@@ -73,6 +73,8 @@ export const seedingList = seedingListRead;
 export const seedValues = z.strictObject({
   cycleId: z.guid().optional(), seedingDate: z.iso.date(), seedLotId: z.guid().optional(),
   lanePercents: lanePercentValues.optional(), crew: crewIds.optional(), responsibleAccountId: z.guid().optional(),
+  // The work-day plan the session is recorded from; the API then takes the crew from the plan.
+  workDayPlanId: z.guid().optional(),
   laneNumbers: numbers.min(1).refine(value => new Set(value).size === value.length),
   quantity: z.number().positive(), confirmOverPlan: z.boolean().optional(),
   overPlanReason: z.string().trim().min(1).max(1000).optional(),

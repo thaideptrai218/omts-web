@@ -19,6 +19,7 @@ const executor = z.enum(planExecutors).catch("ZoneManager").default("ZoneManager
 export type PlanAction = "Edit" | "Assign" | "Receive" | "HandOver" | "Finish" | "Cancel" | "Harvest" | "SkipLane";
 
 const account = z.object({ id, name: text });
+const workPlanStatuses = ["Staffing", "Ready", "InProgress", "Completed", "Cancelled"] as const;
 export const zoneRef = z.object({ id, code: text, name: text });
 export const planLane = z.object({ laneId: id, laneNumber: count, state: z.enum(laneStates), lotCode: opt, skippedAt: opt, skippedBy: account.nullish(), skipReason: opt });
 export const planLot = z.object({ id, lotCode: text, cageCount: cages, estimatedKg: z.number(), harvestedAt: text });
@@ -33,6 +34,8 @@ export const planLine = z.object({
   locked: z.boolean(),
   /** The first day the oysters of the raft are mature ("yyyy-MM-dd"), null when the seed gives no days; only a warning before an early harvest, never a block. */
   expectedHarvestDate: z.iso.date().nullish(),
+  /** The work-day plan (Kế hoạch ngày làm) of the line's raft: who harvests it. Opened in its own dialog; `full` false = the raft is short of people and the plan cannot be handed out. */
+  workPlan: z.object({ id, code: text, status: z.enum(workPlanStatuses), requiredPeople: count, present: count, missing: count, full: z.boolean() }).nullish(),
 });
 export const planOrder = z.object({ id, code: text, statusId: count, status: text, customer: z.object({ id, code: text, name: text }).nullish() });
 export const planProgress = z.object({ lines: count, linesDone: count, lanes: count, lanesHarvested: count, lanesSkipped: count });
@@ -40,6 +43,8 @@ export const planView = z.object({
   id, code: text, statusId: count, status: text, zones: z.array(zoneRef), plannedAt: text, note: opt, createdBy: account.nullish(),
   executor, assignedAt: opt, assignedBy: account.nullish(), completedAt: opt, cancelledAt: opt, cancelledBy: account.nullish(), cancelReason: opt,
   lines: z.array(planLine), orders: z.array(planOrder), progress: planProgress, allowedActions: z.array(text), createdAt: text, rowVersion: text,
+  /** The people of the plan's rafts against the people needed, summed over their work-day plans. */
+  staffing: z.object({ requiredPeople: count.nullish(), confirmed: count, invited: count, missing: count, ready: z.boolean() }).nullish(),
 });
 export const planRow = z.object({
   id, code: text, statusId: count, status: text, zones: z.array(zoneRef), plannedAt: text, note: opt, raftCodes: z.array(text), orders: z.array(planOrder), progress: planProgress,
@@ -64,16 +69,6 @@ export const eligibleRaft = z.object({
 /** The API answers `{ rafts }`; the BFF hands on the list itself, which the browser reads with the same schema. */
 export const eligibleRafts = z.union([z.object({ rafts: z.array(eligibleRaft) }).transform((value) => value.rafts), z.array(eligibleRaft)]);
 
-/**
- * The Nhân công of a plan (GET api/harvest-plans/{id}/staffing): for each line the caller sees, the employees assigned to it for the day of the plan. `checkedIn`: the employee already checked in that day, so cannot be
- * taken off. `canEdit` (of the plan and of each line): the caller may choose the crew now (role, status of the plan and day not past).
- */
-export const staffingEmployee = z.object({ employeeId: id, code: text, name: text, assignmentId: id, checkedIn: z.boolean() });
-export const staffingLine = z.object({
-  lineId: id, raftId: id, raftCode: text, zoneId: id, zoneCode: text, laneNumbers: z.array(count), plannedDate: z.iso.date(), employees: z.array(staffingEmployee), canEdit: z.boolean(),
-});
-export const planStaffing = z.object({ planId: id, planCode: text, rowVersion: text, lines: z.array(staffingLine), canEdit: z.boolean() });
-
 /** A save, assign, receive, hand over, finish or cancel answers `{ plan, message, messageCode }`; the skip actions answer the plan itself. */
 export const planAnswer = z.union([z.object({ plan: planView }).transform((value) => value.plan), planView]);
 /** The answer of assign, receive, hand over, finish, cancel and the skip actions is not read: the screen reloads the plan. */
@@ -82,9 +77,6 @@ export const ack = z.unknown();
 export const planList = z.union([z.object({ plans: z.array(planView) }).transform((value) => value.plans), z.array(planView)]);
 
 export type PlanView = z.infer<typeof planView>;
-export type StaffingEmployee = z.infer<typeof staffingEmployee>;
-export type StaffingLine = z.infer<typeof staffingLine>;
-export type PlanStaffing = z.infer<typeof planStaffing>;
 export type PlanLine = z.infer<typeof planLine>;
 export type PlanLane = z.infer<typeof planLane>;
 export type PlanRow = z.infer<typeof planRow>;

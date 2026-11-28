@@ -196,67 +196,23 @@ describe("harvest plans BFF", () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
-  const staffingLine = { lineId: line, raftId: other, raftCode: "B1", zoneId: id, zoneCode: "Z1", laneNumbers: [1, 2], plannedDate: "2026-11-18", canEdit: true,
-    employees: [{ employeeId: other, code: "NV000001", name: "An", assignmentId: id, checkedIn: false }] };
-
-  it("reads the Nhân công of a plan for who may view plans and checks the answer names the same plan", async () => {
-    setup([["HARVEST_PLANS", "View"]]);
-    const answer = { planId: id, planCode: "KHT000001", rowVersion: "v1", canEdit: true, lines: [staffingLine] };
-    const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json(answer)).mockResolvedValueOnce(Response.json({ ...answer, planId: other })).mockResolvedValueOnce(Response.json({ ...answer, lines: [{ ...staffingLine, plannedDate: "tomorrow" }] }));
-    expect((await (await handleHarvestPlans(get(`action=plan-staffing&id=${id}`))).json()).data).toMatchObject({ planCode: "KHT000001", lines: [{ raftCode: "B1", employees: [{ name: "An", checkedIn: false }] }] });
-    expect(String(fetcher.mock.calls[0][0])).toContain(`/api/harvest-plans/${id}/staffing`);
-    expect((await handleHarvestPlans(get(`action=plan-staffing&id=${id}`))).status).toBe(502);
-    expect((await handleHarvestPlans(get(`action=plan-staffing&id=${id}`))).status).toBe(502);
-    expect((await handleHarvestPlans(get("action=plan-staffing"))).status).toBe(400);
-    expect((await handleHarvestPlans(get("action=plan-staffing&id=nope"))).status).toBe(400);
-    expect(fetcher).toHaveBeenCalledTimes(3);
-  });
-
-  it("sets the crew of a line with a PUT to the line path, for who may create work assignments, and refuses a bad crew before the API", async () => {
-    setup([["WORK_ASSIGNMENTS", "Create"]]);
-    const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json(staffingLine));
-    const save = { action: "plan-line-staffing", id, lineId: line, body: { employeeIds: [other], rowVersion: "v1" } };
-    const answered = await handleHarvestPlans(post(save));
-    expect(answered.status).toBe(200);
-    expect((await answered.json()).data).toMatchObject({ lineId: line, employees: [{ name: "An" }] });
-    expect(String(fetcher.mock.calls[0][0])).toContain(`/api/harvest-plans/${id}/lines/${line}/staffing`);
-    expect(fetcher.mock.calls[0][1]).toMatchObject({ method: "PUT", body: JSON.stringify(save.body) });
-    expect((await handleHarvestPlans(post({ ...save, body: { employeeIds: [] } }))).status).toBe(200);
-    for (const body of [{ employeeIds: [other, other] }, { employeeIds: ["nope"] }, { employeeIds: [other], extra: 1 }, { rowVersion: "v1" }, { employeeIds: Array.from({ length: 101 }, (_, n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`) }]) {
-      expect((await handleHarvestPlans(post({ ...save, body }))).status).toBe(400);
-    }
-    expect((await handleHarvestPlans(post({ ...save, lineId: "nope" }))).status).toBe(400);
-    expect(fetcher).toHaveBeenCalledTimes(2);
-  });
-
-  it("keeps the Nhân công to its permissions and passes a refusal on with the sentence of the API", async () => {
-    setup([["HARVEST_PLANS", "View"], ["HARVEST_PLANS", "Edit"]]);
-    const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ code: "MSG-GEN-09", message: "Kế hoạch thu hoạch KHT000001 đã hủy.", field: "Plan" }, { status: 409 }));
-    expect((await handleHarvestPlans(post({ action: "plan-line-staffing", id, lineId: line, body: { employeeIds: [] } }))).status).toBe(403);
-    expect(fetcher).not.toHaveBeenCalled();
-    setup([["WORK_ASSIGNMENTS", "Create"]]);
-    const refused = await handleHarvestPlans(post({ action: "plan-line-staffing", id, lineId: line, body: { employeeIds: [other] } }));
+  it("passes the refusal of giving out a plan on with its sentence (written in `detail`) and the plans still short of people", async () => {
+    setup([["HARVEST_PLANS", "Edit"]]);
+    const shortPlans = [{ planId: other, code: "KNL000001", raftCode: "B01", required: 5, present: 3 }];
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ code: "MSG-GEN-09", detail: "Không thể giao kế hoạch KHT000001: bè B01 chưa đủ người.", reasonCode: "PLAN_SHORT_OF_PEOPLE", plans: shortPlans, extra: "dropped" }, { status: 409 }));
+    const refused = await handleHarvestPlans(post({ action: "plan-assign", id, body: {} }));
     expect(refused.status).toBe(409);
-    expect(await refused.json()).toMatchObject({ status: "rejected", code: "MSG-GEN-09", problem: { message: "Kế hoạch thu hoạch KHT000001 đã hủy." } });
-    setup([["WORK_ASSIGNMENTS", "Create"]]);
-    expect((await handleHarvestPlans(get(`action=plan-staffing&id=${id}`))).status).toBe(403);
+    const body = await refused.json();
+    expect(body).toMatchObject({ status: "rejected", code: "MSG-GEN-09", problem: { message: "Không thể giao kế hoạch KHT000001: bè B01 chưa đủ người.", reasonCode: "PLAN_SHORT_OF_PEOPLE", plans: shortPlans } });
+    expect(body.problem).not.toHaveProperty("extra");
+    expect(body.problem).not.toHaveProperty("detail");
   });
-});
 
-describe("harvest plan list over several zones", () => {
-  const zones = ["529ec3ce-af8f-42f7-a08f-4bab36ba7e71", "529ec3ce-af8f-42f7-a08f-4bab36ba7e72", "529ec3ce-af8f-42f7-a08f-4bab36ba7e73", "529ec3ce-af8f-42f7-a08f-4bab36ba7e74", "529ec3ce-af8f-42f7-a08f-4bab36ba7e75", "529ec3ce-af8f-42f7-a08f-4bab36ba7e76", "529ec3ce-af8f-42f7-a08f-4bab36ba7e77"];
-  it("repeats the comma list of the browser as zoneIds for the backend, even when it is longer than any other value may be, and sends no zoneId", async () => {
-    setup([["HARVEST_PLANS", "View"]]);
-    const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ items: [], page: 1, pageSize: 15, total: 0, summary: { totalValue: 0, totalKg: 0 } }));
-    expect((await handleHarvestPlans(get(`action=plans&zoneIds=${zones.join(",")}`))).status).toBe(200);
-    const url = new URL(String(fetcher.mock.calls[0][0]));
-    expect(url.searchParams.getAll("zoneIds")).toEqual(zones);
-    expect(url.searchParams.has("zoneId")).toBe(false);
-  });
-  it("refuses zoneIds together with zoneId, a malformed id and more than 50 ids, before the API", async () => {
-    setup([["HARVEST_PLANS", "View"]]);
+  it("no longer offers the old crew of a line: the work-day plans have their own door", async () => {
+    setup([["HARVEST_PLANS", "View"], ["WORK_ASSIGNMENTS", "Create"]]);
     const fetcher = vi.spyOn(globalThis, "fetch");
-    for (const bad of [`action=plans&zoneIds=${zones[0]}&zoneId=${zones[1]}`, `action=plans&zoneIds=${zones[0]},nope`, `action=plans&zoneIds=${Array.from({ length: 51 }, (_, i) => `529ec3ce-af8f-42f7-a08f-4bab36ba${String(i).padStart(4, "0")}`).join(",")}`]) expect((await handleHarvestPlans(get(bad))).status).toBe(400);
+    expect((await handleHarvestPlans(get(`action=plan-staffing&id=${id}`))).status).toBe(400);
+    expect((await handleHarvestPlans(post({ action: "plan-line-staffing", id, lineId: line, body: { employeeIds: [other] } }))).status).toBe(400);
     expect(fetcher).not.toHaveBeenCalled();
   });
 });

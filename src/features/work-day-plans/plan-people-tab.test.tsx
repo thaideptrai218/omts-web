@@ -1,0 +1,89 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+
+const mocks = vi.hoisted(() => ({ confirm: vi.fn(), removeMember: vi.fn(), invite: vi.fn(), payOutsider: vi.fn() }));
+vi.mock("./repository", async (original) => ({ ...(await original<typeof import("./repository")>()), planRepository: mocks }));
+vi.mock("@/features/payroll/repository", () => ({ payrollRepository: { payers: vi.fn().mockResolvedValue({ status: "success", data: [] }) } }));
+vi.mock("@/features/payroll/use-bank-accounts", () => ({ useBankAccounts: () => [] }));
+import { ToastProvider } from "@/components/ui/toast-provider";
+import type { WorkDayPlan } from "./contracts";
+import { PlanPeopleTab } from "./plan-people-tab";
+import type { PlanRights } from "./use-plan-rights";
+
+const rights: PlanRights = { owner: true, can: () => true, canReadPeople: () => true, canPay: true, canReadHires: true };
+const base = {
+  id: "50000000-0000-4000-8000-000000000001", code: "KNL000001", kind: "Seeding", status: "Staffing", workDate: "2026-11-30", zone: { id: "z", code: "KV01", name: "Khu 1" }, raft: { id: "r", code: "B01" },
+  requiredPeople: 2, staffing: { required: 2, confirmed: 0, outsiders: 1, present: 1, missing: 1, invited: 1, full: false }, rowVersion: "v1",
+  allowed: { canEdit: true, canCancel: true, canComplete: false, canStaff: true, canSetRequiredPeople: true, canPayOutsiders: true },
+  members: [
+    { id: "m1", employeeId: "e1", code: "NV01", name: "Lan", phoneNumber: "0912", state: "Invited", deadline: "2026-11-30T07:30:00+07:00" },
+    { id: "m2", employeeId: "e2", code: "NV02", name: "Minh", state: "ConfirmedOnBehalf", respondedAt: "2026-11-30T06:00:00+07:00", reason: "Gọi điện xác nhận", confirmedBy: "Hải" },
+    { id: "m3", employeeId: "e3", code: "NV03", name: "Nam", state: "Declined" },
+  ],
+  outsiders: [{ id: "o1", people: 1, ratePerSession: 300000, amount: 300000, payeeName: "Ông Ba", paid: false }],
+} as unknown as WorkDayPlan;
+const renderTab = (plan: WorkDayPlan = base, onPlan = vi.fn()) => { render(<ToastProvider><PlanPeopleTab plan={plan} rights={rights} onPlan={onPlan} /></ToastProvider>); return onPlan; };
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value(this: HTMLDialogElement) { this.setAttribute("open", ""); } });
+  Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value(this: HTMLDialogElement) { this.removeAttribute("open"); } });
+});
+afterEach(cleanup);
+
+describe("Người tham gia", () => {
+  it("lists the members with their state and answer, and offers Xác nhận thay only to people who have not said yes", () => {
+    renderTab();
+    const row = (name: string) => screen.getByRole("row", { name: new RegExp(name) });
+    expect(within(row("Lan")).getByText("Đã mời")).toBeTruthy();
+    expect(within(row("Lan")).getByRole("button", { name: "Xác nhận thay" })).toBeTruthy();
+    expect(within(row("Nam")).getByRole("button", { name: "Xác nhận thay" })).toBeTruthy();
+    expect(within(row("Minh")).getByText("Xác nhận thay")).toBeTruthy();
+    expect(within(row("Minh")).queryByRole("button", { name: "Xác nhận thay" })).toBeNull();
+    expect(within(row("Minh")).getByText(/Gọi điện xác nhận/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Thanh toán" })).toBeTruthy();
+  });
+
+  it("requires a reason to confirm on behalf and replaces the plan with the answer", async () => {
+    const answered = { ...base, status: "Ready" };
+    mocks.confirm.mockResolvedValue({ status: "success", data: answered });
+    const onPlan = renderTab();
+    fireEvent.click(within(screen.getByRole("row", { name: /Lan/ })).getByRole("button", { name: "Xác nhận thay" }));
+    const agree = await screen.findByRole("button", { name: "Đồng ý" });
+    expect((agree as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Lý do"), { target: { value: "Gọi điện" } });
+    fireEvent.click(agree);
+    await waitFor(() => expect(mocks.confirm).toHaveBeenCalledWith(base.id, "m1", "Gọi điện"));
+    await waitFor(() => expect(onPlan).toHaveBeenCalledWith(answered));
+  });
+
+  it("asks the move question when the person is on another raft that day and sends it again with moveExisting", async () => {
+    mocks.confirm.mockResolvedValueOnce({ status: "error", httpStatus: 409, code: "MSG-LABOR-06", uncertain: false, problem: { parameters: { employee_name: "Lan", raft_code: "B02", date: "2026-11-30", new_raft_code: "B01" } } })
+      .mockResolvedValueOnce({ status: "success", data: base });
+    renderTab();
+    fireEvent.click(within(screen.getByRole("row", { name: /Lan/ })).getByRole("button", { name: "Xác nhận thay" }));
+    fireEvent.change(await screen.findByLabelText("Lý do"), { target: { value: "Gọi điện" } });
+    fireEvent.click(screen.getByRole("button", { name: "Đồng ý" }));
+    expect(await screen.findByText("Lan đã được phân công ở bè B02 ngày 30/11/2026. Chuyển Lan sang bè B01?")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Đồng ý" }));
+    await waitFor(() => expect(mocks.confirm).toHaveBeenLastCalledWith(base.id, "m1", "Gọi điện", true));
+  });
+
+  it("shows the refusal of a removal of someone who has checked in", async () => {
+    mocks.removeMember.mockResolvedValue({ status: "error", httpStatus: 409, code: "MSG-LABOR-07", uncertain: false, problem: { parameters: { employee_name: "Minh" } } });
+    renderTab();
+    fireEvent.click(within(screen.getByRole("row", { name: /Minh/ })).getByRole("button", { name: "Gỡ Minh" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Đồng ý" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Minh đã điểm danh");
+  });
+
+  it("hides every action once the plan is over, and the payment unless the plan allows it", () => {
+    renderTab({ ...base, status: "Completed" } as WorkDayPlan);
+    expect(screen.queryByRole("button", { name: "Xác nhận thay" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Mời/ })).toBeNull();
+    cleanup();
+    renderTab({ ...base, allowed: { ...base.allowed, canPayOutsiders: false } } as WorkDayPlan);
+    expect(screen.queryByRole("button", { name: "Thanh toán" })).toBeNull();
+  });
+});

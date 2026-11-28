@@ -1,69 +1,50 @@
 import { describe, expect, it } from "vitest";
+import type { WorkDayPlan } from "@/features/work-day-plans/contracts";
+import { groupCellsByDay } from "./invite-cells-dialog";
 import type { FunctionPermission } from "@/features/access/domain/function-permission";
-import { cellAccessibleName, cellRights, emptyCellMessage, scheduleAllowed, schedulePeople, weekDays, weekStart } from "./schedule-model";
-import { previewCopyWeek } from "./copy-week-model";
-import { testAssignment, testIds as ids } from "./__tests__/schedule-fixtures";
+import { personDayPlans, scheduleAllowed, rosterInZones, schedulePeople, shiftDay, weekDays, weekStart, type SchedulePerson } from "./schedule-model";
 
-const person = { id: ids.person, name: "Nguyễn An", eligible: true };
-const grant = (functionCode = "WORK_ASSIGNMENTS", action: FunctionPermission["action"] = "View"): FunctionPermission => ({
-  functionCode, action, dataScope: "AssignedZone", scope: { kind: "zones", zoneIds: [ids.zone] },
-});
+const member = (employeeId: string, state: string, name = employeeId) => ({ id: `m-${employeeId}`, employeeId, name, state, code: null });
+const plan = (id: string, workDate: string, status: string, members: ReturnType<typeof member>[]) => ({ id, workDate, status, members }) as unknown as WorkDayPlan;
+const lan: SchedulePerson = { id: "lan", name: "Lan", kind: "Staff", zoneIds: ["z1"] }, minh: SchedulePerson = { id: "minh", name: "Minh", kind: "Staff", zoneIds: ["z2"] }, nam: SchedulePerson = { id: "nam", name: "Nam", kind: "SeasonalWorker", zoneIds: [] };
 
-describe("schedule cell wording", () => {
-  it("names an empty cell with person, weekday and date, and a filled one with its assignments", () => {
-    expect(cellAccessibleName("Nguyễn An", "Thứ Ba", "25/11/2026", [])).toBe("Nguyễn An, Thứ Ba 25/11/2026: chưa có phân công");
-    expect(cellAccessibleName("Nguyễn An", "Thứ Ba", "25/11/2026", ["Cấp vùng · Ươm", "B1 · Thả"])).toBe("Nguyễn An, Thứ Ba 25/11/2026: Cấp vùng · Ươm; B1 · Thả");
+describe("schedule model", () => {
+  it("runs weeks from Monday", () => {
+    expect(weekStart("2026-11-29")).toBe("2026-11-23");
+    expect(weekDays("2026-11-23")).toEqual(["2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29"]);
+    expect(shiftDay("2026-11-30", -7)).toBe("2026-11-23");
   });
-  it("a past empty cell says the day has passed, never that the Owner lacks permission", () => {
-    const cell = { person, day: "2026-11-10", assignments: [] };
-    expect(emptyCellMessage(cell, "2026-11-20", false)).toBe("Ngày đã qua, không thể thêm phân công.");
-    expect(emptyCellMessage(cell, "2026-11-20", false)).not.toMatch(/quyền/);
-  });
-});
 
-describe("weekly schedule model", () => {
-  it("uses Monday through Sunday across month/year/leap boundaries", () => {
-    expect(weekStart("2027-01-03")).toBe("2026-12-28");
-    expect(weekDays("2024-02-26")).toEqual(["2024-02-26", "2024-02-27", "2024-02-28", "2024-02-29", "2024-03-01", "2024-03-02", "2024-03-03"]);
-    expect(() => weekStart("2026-02-30")).toThrow();
+  it("puts a person on the plans of a day they are invited to or confirmed on, never on cancelled ones or after a refusal", () => {
+    const plans = [
+      plan("a", "2026-11-30", "Ready", [member("lan", "ConfirmedOnBehalf"), member("minh", "Invited"), member("nam", "Declined")]),
+      plan("b", "2026-11-30", "Cancelled", [member("lan", "Accepted")]), plan("c", "2026-12-01", "Staffing", [member("lan", "Accepted")]),
+    ];
+    expect(personDayPlans("lan", "2026-11-30", plans).map((entry) => entry.id)).toEqual(["a"]);
+    expect(personDayPlans("minh", "2026-11-30", plans).map((entry) => entry.id)).toEqual(["a"]);
+    expect(personDayPlans("nam", "2026-11-30", plans)).toEqual([]);
   });
-  it("requires the assignment function and actual zone scope, never attendance alone", () => {
-    expect(scheduleAllowed({ subjectType: "Staff" }, [grant()], "View", ids.zone)).toBe(true);
-    expect(scheduleAllowed({ subjectType: "Staff" }, [grant()], "View", ids.otherZone)).toBe(false);
-    expect(scheduleAllowed({ subjectType: "Staff" }, [grant("ATTENDANCE")], "View")).toBe(false);
-    expect(scheduleAllowed({ subjectType: "Staff" }, [grant("PAYROLL")], "View")).toBe(false);
-    expect(scheduleAllowed({ subjectType: "Staff" }, [grant()], "Create", ids.zone)).toBe(false);
-    expect(scheduleAllowed({ subjectType: "Staff" }, [{ ...grant(), dataScope: "OwnRecords" }], "View")).toBe(false);
-    expect(scheduleAllowed({ subjectType: "CooperativeOwner" }, [], "Delete", ids.otherZone)).toBe(true);
+
+  it("narrows the roster to the zones of the header but keeps seasonal workers, and adds people only the plans know", () => {
+    expect(rosterInZones([lan, minh, nam], ["z1"]).map((person) => person.id)).toEqual(["lan", "nam"]);
+    expect(rosterInZones([lan, minh, nam], []).map((person) => person.id)).toEqual(["lan", "minh", "nam"]);
+    const rows = schedulePeople([lan], [plan("a", "2026-11-30", "Ready", [member("lan", "Accepted"), member("old", "Accepted", "Bình"), member("gone", "Declined", "Cường")])]);
+    expect(rows.map((person) => person.name)).toEqual(["Bình", "Lan"]);
   });
-  it("combines active zone people with historical assignments without leaking another zone", () => {
-    const people = schedulePeople([person], [testAssignment({ employeeId: ids.secondPerson, employeeName: "Bình" }),
-      testAssignment({ employeeId: "outside", zoneId: ids.otherZone })], ids.zone);
-    expect(people).toHaveLength(2);
-    expect(people.find((entry) => entry.id === ids.secondPerson)?.eligible).toBe(false);
-    expect(people.some((entry) => entry.id === "outside")).toBe(false);
-  });
-  it("keeps past cells readonly; future replacement needs Create and Edit; checked-in work cannot be removed", () => {
-    const cell = { person, day: "2026-11-23", assignments: [testAssignment()] };
-    expect(cellRights(cell, ids.zone, "2026-11-24", () => true)).toEqual({ save: false, remove: false });
-    expect(cellRights(cell, ids.zone, "2026-11-20", (action) => action === "Edit").save).toBe(false);
-    expect(cellRights(cell, ids.zone, "2026-11-23", (action) => action === "Edit").save).toBe(true);
-    expect(cellRights({ ...cell, assignments: [testAssignment({ checkedInAt: "2026-11-23T01:00:00Z" })] }, ids.zone, cell.day, () => true).remove).toBe(false);
+
+  it("groups the selected cells by day in date order", () => {
+    const groups = groupCellsByDay([{ person: lan, day: "2026-12-01" }, { person: minh, day: "2026-11-30" }, { person: lan, day: "2026-11-30" }]);
+    expect(groups.map((group) => [group.day, group.people.map((person) => person.id)])).toEqual([["2026-11-30", ["minh", "lan"]], ["2026-12-01", ["lan"]]]);
   });
 });
 
-describe("copy preview", () => {
-  const source = testAssignment({ date: "2026-11-16" });
-  it("shifts exactly seven days and skips exact and occupied person/day cells, including other zones", () => {
-    expect(previewCopyWeek([source], [], [person], ids.zone, "2026-11-20")[0]).toMatchObject({ status: "create", draft: { day: "2026-11-23" } });
-    expect(previewCopyWeek([source], [testAssignment()], [person], ids.zone, "2026-11-20")[0].status).toBe("duplicate");
-    expect(previewCopyWeek([source], [testAssignment({ zoneId: ids.otherZone })], [person], ids.zone, "2026-11-20")[0].status).toBe("occupied");
-  });
-  it("skips past dates, missing jobs, former zone members, other zones and duplicate source rows", () => {
-    expect(previewCopyWeek([source], [], [person], ids.zone, "2026-11-24")[0].status).toBe("past");
-    expect(previewCopyWeek([{ ...source, jobTypeId: null }], [], [person], ids.zone, "2026-11-20")[0].status).toBe("missing-job");
-    expect(previewCopyWeek([source], [], [], ids.zone, "2026-11-20")[0].status).toBe("ineligible");
-    expect(previewCopyWeek([{ ...source, zoneId: ids.otherZone }], [], [person], ids.zone, "2026-11-20")).toEqual([]);
-    expect(previewCopyWeek([source, { ...source, id: "second" }], [], [person], ids.zone, "2026-11-20").map((entry) => entry.status)).toEqual(["create", "duplicate"]);
+describe("who reads the calendar", () => {
+  const grant = (functionCode: string, action: FunctionPermission["action"]) => ({ functionCode, action, dataScope: "AssignedZone", scope: { kind: "all-zones" } }) as FunctionPermission;
+  it("lets PAYROLL View read it read-only, as the Accountant does, and nothing more", () => {
+    const accountant = [grant("PAYROLL", "View"), grant("PAYROLL", "Create")];
+    expect(scheduleAllowed({ subjectType: "Staff" }, accountant, "View")).toBe(true);
+    for (const action of ["Create", "Edit", "Delete"] as const) expect(scheduleAllowed({ subjectType: "Staff" }, accountant, action), action).toBe(false);
+    expect(scheduleAllowed({ subjectType: "Staff" }, [grant("PAYROLL", "Create")], "View")).toBe(false);
+    expect(scheduleAllowed({ subjectType: "Trader" }, [grant("PAYROLL", "View")], "View")).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eligibleRafts, planList, planStaffing, planView, staffingLine } from "./contracts";
+import { eligibleRafts, planList, planView } from "./contracts";
 
 const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const zone = { id: id(1), code: "Z1", name: "Vùng 1" };
@@ -38,13 +38,12 @@ describe("harvest plan contracts", () => {
     expect(planView.parse({ ...plan, executor: "Somebody" }).executor).toBe("ZoneManager");
   });
 
-  it("reads the Nhân công of a plan and one saved line, and refuses a line without its day", () => {
-    const line = { lineId: id(7), raftId: id(2), raftCode: "B1", zoneId: id(1), zoneCode: "Z1", laneNumbers: [1, 2], plannedDate: "2026-11-18", canEdit: true,
-      employees: [{ employeeId: id(8), code: "NV000001", name: "An", assignmentId: id(9), checkedIn: true }] };
-    const staffing = planStaffing.parse({ planId: id(6), planCode: "KHT000001", rowVersion: "v", canEdit: true, lines: [line] });
-    expect(staffing.lines[0]).toMatchObject({ raftCode: "B1", laneNumbers: [1, 2], employees: [{ name: "An", checkedIn: true }] });
-    expect(staffingLine.parse(line).plannedDate).toBe("2026-11-18");
-    expect(staffingLine.safeParse({ ...line, plannedDate: "18/11/2026" }).success).toBe(false);
-    expect(staffingLine.safeParse({ ...line, employees: [{ ...line.employees[0], checkedIn: "yes" }] }).success).toBe(false);
+  it("reads the work-day plan of each line and the people summed over them, and refuses an unknown status", () => {
+    const workPlan = { id: id(8), code: "KNL000001", status: "Staffing", requiredPeople: 5, present: 3, missing: 2, full: false };
+    const view = planView.parse({ ...plan, lines: [{ ...plan.lines[0], workPlan }], staffing: { requiredPeople: 5, confirmed: 3, invited: 1, declined: 0, external: 0, missing: 2, ready: false } });
+    expect(view.lines[0].workPlan).toMatchObject({ code: "KNL000001", present: 3, missing: 2, full: false });
+    expect(view.staffing).toMatchObject({ requiredPeople: 5, missing: 2, ready: false });
+    expect(planView.parse(plan).lines[0].workPlan).toBeUndefined();
+    expect(planView.safeParse({ ...plan, lines: [{ ...plan.lines[0], workPlan: { ...workPlan, status: "Done" } }] }).success).toBe(false);
   });
 });

@@ -1,0 +1,80 @@
+import { bffClient, inputError, type Failure, type Result } from "@/features/input-items/repository";
+import { formatMessage } from "@/shared/messages/message-catalog";
+import * as c from "./contracts";
+
+export type { Failure, Result };
+
+const { read, json } = bffClient("/api/work-day-plans");
+const ids = (values?: readonly string[]) => values?.length ? values.join(",") : undefined;
+
+export type PlanBody = {
+  kind: c.PlanKind; code: string | null; workDate: string; startsAt: string | null; expectedEndAt: string | null; zoneId: string | null; raftId: string | null;
+  nurseryBatchId: string | null; responsibleAccountId: string | null; requiredPeople: number; note: string | null;
+};
+export type OutsiderBody = { people: number; ratePerSession: number; payeeName: string | null; note: string | null };
+export type OutsiderPayBody = { method: "Cash" | "BankTransfer"; paidAt?: string; cashAccountId?: string; paidById?: string; note?: string };
+
+/** Calls of the BFF door of Kế hoạch ngày làm. Every write answers the whole plan, so a screen replaces its copy with the answer. */
+export const planRepository = {
+  /** The plans of a period (at most 62 days); `zoneIds` empty = every zone the caller sees. The list carries no members or outsider lines. */
+  list: (query: { from: string; to: string; zoneIds?: readonly string[]; kind?: c.PlanKind; status?: c.PlanStatus }, signal?: AbortSignal) =>
+    read("plans", { from: query.from, to: query.to, zoneIds: ids(query.zoneIds), kind: query.kind, status: query.status }, c.planList, signal),
+  detail: (id: string, signal?: AbortSignal) => read("plan", { id }, c.workDayPlan, signal),
+  /** The plans of one day the caller can still staff: the "invite into a plan" choices. */
+  dayOptions: (date: string, zoneIds?: readonly string[], signal?: AbortSignal) => read("day-options", { date, zoneIds: ids(zoneIds) }, c.planList, signal),
+  /** The outsider lines of the plans, newest day last (Owner and Accountant); `paid: false` = still to pay. `zoneIds` empty = every zone. */
+  outsiderHires: (query: { paid?: boolean; zoneIds?: readonly string[] }, signal?: AbortSignal) =>
+    read("outsider-hires", { paid: query.paid === undefined ? undefined : String(query.paid), zoneIds: ids(query.zoneIds) }, c.outsiderHireList, signal),
+  responsibles: (zoneId: string, signal?: AbortSignal) => read("responsibles", { zoneId }, c.responsibles, signal),
+  availability: (date: string, employeeIds: readonly string[], signal?: AbortSignal) => read("availability", { date, employeeIds: ids(employeeIds) }, c.availability, signal),
+  create: (body: PlanBody & { clientOperationId: string }) => json("create", { body }, c.workDayPlan),
+  update: (id: string, body: PlanBody, rowVersion: string) => json("update", { id, body: { ...body, rowVersion } }, c.workDayPlan),
+  cancel: (id: string, reason: string, rowVersion?: string) => json("cancel", { id, body: { reason, ...(rowVersion ? { rowVersion } : {}) } }, c.workDayPlan),
+  complete: (id: string, rowVersion?: string) => json("complete", { id, body: rowVersion ? { rowVersion } : {} }, c.workDayPlan),
+  invite: (id: string, employeeIds: readonly string[], deadlineMinutes: c.DeadlineMinutes) => json("invite", { id, body: { employeeIds, deadlineMinutes } }, c.workDayPlan),
+  /** Confirms an invited person on their behalf (answered by phone or Zalo); `moveExisting` answers the question of MSG-LABOR-06. */
+  confirm: (id: string, memberId: string, reason: string, moveExisting = false) => json("confirm", { id, memberId, body: { reason, ...(moveExisting ? { moveExisting } : {}) } }, c.workDayPlan),
+  removeMember: (id: string, memberId: string) => json("remove-member", { id, memberId, body: {} }, c.workDayPlan),
+  setRequiredPeople: (id: string, requiredPeople: number, rowVersion?: string) => json("required-people", { id, body: { requiredPeople, ...(rowVersion ? { rowVersion } : {}) } }, c.workDayPlan),
+  addOutsider: (id: string, body: OutsiderBody) => json("outsider-add", { id, body }, c.workDayPlan),
+  updateOutsider: (id: string, outsiderId: string, body: OutsiderBody, rowVersion?: string) => json("outsider-update", { id, outsiderId, body: { ...body, ...(rowVersion ? { rowVersion } : {}) } }, c.workDayPlan),
+  removeOutsider: (id: string, outsiderId: string) => json("outsider-remove", { id, outsiderId }, c.workDayPlan),
+  payOutsider: (id: string, outsiderId: string, body: OutsiderPayBody) => json("outsider-pay", { id, outsiderId, body }, c.workDayPlan),
+};
+
+/** The fields a refused plan form names, in the words of the screen. */
+const fieldNames: Record<string, string> = {
+  Kind: "Loại kế hoạch", Zone: "Vùng", Raft: "Bè", "Nursery batch": "Đợt ươm", "Work date": "Ngày làm", "Required people": "Số người cần", "Starts at": "Giờ bắt đầu",
+  "Expected end at": "Giờ kết thúc dự kiến", Code: "Mã", Note: "Ghi chú", "Plan responsible": "Người phụ trách", Employees: "Nhân viên", "Deadline minutes": "Hạn trả lời",
+  "Paid at": "Thời gian chi", Method: "Phương thức thanh toán", "Cash account": "Tài khoản chi", "Paid by": "Người chi", Amount: "Số tiền", People: "Số người", "Rate per session": "Đơn giá mỗi buổi",
+  "Payee name": "Người nhận", Reason: "Lý do", "Job type": "Loại việc",
+};
+const vietnamese = /[ăâđêôơưàáạảãèéẹẻẽìíịỉĩòóọỏõùúụủũỳýỵỷỹ]/i;
+const dayText = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value.slice(8)}/${value.slice(5, 7)}/${value.slice(0, 4)}` : value;
+
+/** A catalogue sentence filled from the `parameters` of the problem (dates as dd/mm/yyyy); a placeholder without a value is dropped. */
+function filled(code: "MSG-LABOR-04" | "MSG-LABOR-06" | "MSG-LABOR-07", parameters: Record<string, unknown>) {
+  const params = Object.fromEntries(Object.entries(parameters).map(([key, value]) => [key, typeof value === "string" ? dayText(value) : Array.isArray(value) ? value.join(", ") : String(value ?? "")]));
+  return formatMessage({ code, params }).replace(/\{[a-z_0-9]+\}/g, "").replace(/\s+/g, " ").trim();
+}
+
+/** The question the Zone Manager answers when confirming someone who is on another raft that day (409 MSG-LABOR-06); undefined for any other failure. */
+export const moveQuestion = (result: Failure) => result.code === "MSG-LABOR-06" && result.problem?.parameters ? filled("MSG-LABOR-06", result.problem.parameters) : undefined;
+
+/** Text of the plans still short of people, as "bè B01 (3/5), B02 (0/2)". */
+export const shortPlansText = (plans: readonly { raftCode?: string | null; code: string; required: number; present: number }[]) =>
+  plans.map((plan) => `${plan.raftCode ? `bè ${plan.raftCode}` : plan.code} (${plan.present}/${plan.required})`).join(", ");
+
+/** The text of a failed call: the API's Vietnamese sentence for a plan rule, the filled catalogue sentence for the labour rules, the named fields of a refused form, otherwise the usual wording. */
+export function planError(result: Failure): string {
+  const { code, problem } = result;
+  if (code === "MSG-GEN-09" && problem?.reasonCode === "PLAN_SHORT_OF_PEOPLE" && problem.plans?.length) return `Chưa đủ người: ${shortPlansText(problem.plans)}. Hãy mời thêm người, thêm nhân công thuê ngoài hoặc giảm số người cần.`;
+  if (code === "MSG-GEN-09" && problem?.message && vietnamese.test(problem.message)) return problem.message;
+  if ((code === "MSG-LABOR-04" || code === "MSG-LABOR-06" || code === "MSG-LABOR-07") && problem?.parameters) return filled(code, problem.parameters);
+  if (code === "MSG-LABOR-06") return "Có nhân viên đã được phân công ở bè khác trong ngày này.";
+  if (code === "MSG-LABOR-07") return "Có nhân viên đã điểm danh trong ngày nên không thể gỡ hoặc đổi chỗ làm.";
+  if (code === "MSG-GEN-02" && problem?.field === "Code") return "Mã kế hoạch này đã có. Hãy nhập mã khác hoặc để trống để hệ thống tự tạo.";
+  const names = [...(problem?.fields ?? []), ...(problem?.field ? [problem.field] : [])].map((name) => fieldNames[name] ?? name);
+  if (result.httpStatus === 400 && names.length) return `Vui lòng kiểm tra lại: ${[...new Set(names)].join(", ")}.`;
+  return inputError(result);
+}

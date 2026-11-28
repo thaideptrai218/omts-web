@@ -59,7 +59,7 @@ const harvestBase = z.strictObject({ lanePercents: lanePercentValues.optional(),
 /** The plan fixes the raft; its harvest takes all harvestable lanes on the backend. */
 export const planHarvestValues = z.strictObject({
   laneNumbers: numbers.max(0), finishedLaneNumbers: numbers.max(0), cageCount: harvestLineValues.shape.cageCount, estimatedKg: z.null(),
-  productLines: z.array(harvestLineValues.extend({ kg: z.null() })).length(1), harvestPlanLineId: z.guid(), crew: crewIds.optional(),
+  productLines: z.array(harvestLineValues.extend({ kg: z.null() })).length(1), harvestPlanLineId: z.guid(), crew: crewIds.optional(), workDayPlanId: z.guid().optional(),
 });
 export const harvestValues = z.union([harvestBase.safeExtend({ harvestPlanLineId: z.guid().optional() }), planHarvestValues]);
 /** Non-blocking notice saved with the lot (e.g. ESTIMATED_KG_FAR_FROM_CAGES); the web words it by code. */

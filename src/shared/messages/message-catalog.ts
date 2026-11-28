@@ -50,6 +50,8 @@ export const messageCatalog = {
   "MSG-PLAN-04": "Kế hoạch đã có lô thu hoạch nên không hủy được. Hãy dùng Kết thúc để đóng kế hoạch.",
   "MSG-LABOR-03": "Thông tin nhân viên bị trùng. Bản nháp được giữ; hãy đối chiếu hồ sơ hiện có.",
   "MSG-LABOR-04": "Không thể thay đổi cho ngày {date}: bảng lương kỳ {period} đã khóa đến hết ngày {locked_until}. Hãy chọn ngày sau {locked_until}.{send_back_note}",
+  "MSG-LABOR-06": "{employee_name} đã được phân công ở bè {raft_code} ngày {date}. Chuyển {employee_name} sang bè {new_raft_code}?",
+  "MSG-LABOR-07": "{employee_name} đã điểm danh trong ngày nên không thể gỡ hoặc đổi chỗ làm. Muốn đổi bè, dùng Đổi việc cho nhóm.",
   "MSG-LABOR-28": "Chưa thể chốt bảng lương: {reason_list}.",
   "MSG-LABOR-31": "Chưa thể chốt bảng lương ({period}): còn {count} yêu cầu của nhân viên trong kỳ chờ duyệt ({request_list}). Hãy duyệt hoặc từ chối các yêu cầu này trước.",
   "MSG-LABOR-34": "{employee_name}: số tiền trả không được lớn hơn {owed_amount} đ còn phải trả.",
