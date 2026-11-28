@@ -3,8 +3,8 @@ import Link from "next/link";
 import { useCallback, useMemo, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
-import { ClockInput } from "@/components/ui/management-screen/clock-input";
 import { CollapsibleSection } from "@/components/ui/management-screen/management-table";
+import { TimePickerField } from "@/components/ui/management-screen/time-picker-field";
 import { useToast } from "@/components/ui/toast-provider";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
 import { useSelectedZones } from "@/features/api-workspace/selected-zones";
@@ -122,8 +122,8 @@ export function PlanInfoForm({ plan, defaults = {}, rights, onSaved, onChanged, 
           onChange={(event) => set({ workDate: event.target.value, startsAt: onDay(values.startsAt, event.target.value), expectedEndAt: onDay(values.expectedEndAt, event.target.value) })} />
         <div className="block text-xs font-medium text-text-muted">Giờ làm (HH:mm)
           <div className="mt-1 grid grid-cols-2 gap-2">
-            <ClockInput prefix="Từ" label="Giờ bắt đầu" placeholder="07:00" disabled={fixed} allowClear value={values.startsAt.slice(11, 16)} onChange={(time) => set({ startsAt: atTime(values.workDate, time) })} />
-            <ClockInput prefix="Đến" label="Giờ kết thúc dự kiến" placeholder="--:--" allowClear value={values.expectedEndAt.slice(11, 16)} onChange={(time) => set({ expectedEndAt: atTime(values.workDate, time) })} />
+            <TimePickerField prefix="Từ" label="Giờ bắt đầu" placeholder="07:00" disabled={fixed} allowClear value={values.startsAt.slice(11, 16)} onChange={(time) => set({ startsAt: atTime(values.workDate, time) })} />
+            <TimePickerField prefix="Đến" label="Giờ kết thúc dự kiến" placeholder="--:--" allowClear value={values.expectedEndAt.slice(11, 16)} onChange={(time) => set({ expectedEndAt: atTime(values.workDate, time) })} />
           </div>
         </div>
       </CollapsibleSection>
