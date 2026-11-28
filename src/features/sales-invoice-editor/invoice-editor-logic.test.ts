@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { LotForSale } from "@/features/sales-invoices/contracts";
 import { invoiceDraft, type DraftLine } from "./contracts";
 import {
-  buildCreateBody, buildUpdateBody, discountShare, firstProblem, invoiceTotals, lineFromDraft, lineMoney, lotOptions, noAnswers, withAnswer, withQuantity,
+  buildCreateBody, buildUpdateBody, capToLots, discountShare, firstProblem, kgLeftForLine, overdrawnLot, savedTakes, invoiceTotals, lineFromDraft, lineMoney, lotOptions, noAnswers, withAnswer, withQuantity,
   type EditorLine, type Form,
 } from "./invoice-editor-logic";
 
@@ -165,5 +165,42 @@ describe("thân yêu cầu", () => {
     expect(draft).toMatchObject({ advanceLeft: 0, nextCode: "HD000002" });
     expect(lineFromDraft(draft.lines[0], "k", [])).toMatchObject({ quantity: "", lotId: "" });
     expect(invoiceDraft.safeParse({ ...draft, lines: [{ ...draft.lines[0], unitId: "x" }] }).success).toBe(false);
+  });
+});
+
+describe("kg cân là chuẩn: không lấy quá số kg còn của lô", () => {
+  // Lô ZO-05 còn 216 kg Hàu sữa; đơn đặt còn phải giao 500 kg (ảnh lỗi 28/11).
+  const fat = (over: Partial<LotForSale> = {}) => lot(1, { id: id(31), lotCode: "ZO-05", remainingKg: 216, products: [{ productId: id(1), productCode: "SP1", productName: "Hàu sữa", harvestedKg: 216, remainingKg: 216 }], ...over });
+  const order500 = () => kg({ quantity: "500", kg: "500", lotId: id(31), lotCode: "ZO-05" });
+
+  it("dòng điền sẵn từ đơn bị hạ xuống số kg còn của lô", () => {
+    expect(capToLots([order500()], [fat()])[0]).toMatchObject({ quantity: "216", kg: "216" });
+  });
+  it("hai dòng cùng lô chia nhau số kg còn; dòng sau hết lô thì để trống", () => {
+    const [first, second] = capToLots([order500(), kg({ key: "z", quantity: "50", kg: "50", lotId: id(31), lotCode: "ZO-05" })], [fat()]);
+    expect(first).toMatchObject({ kg: "216" });
+    expect(second).toMatchObject({ quantity: "", kg: "" });
+  });
+  it("dòng tính theo lồng: số lồng làm tròn xuống, kg theo số lồng", () => {
+    const pen = cage({ quantity: "20", lotId: id(32), lotCode: "B02-1" });
+    expect(capToLots([pen], [lot(2, { id: id(32), remainingKg: 100 })])[0]).toMatchObject({ quantity: "6.666", kg: "99.99" });
+  });
+  it("lô không có trong danh sách bán thì để API kiểm tra", () => {
+    expect(capToLots([order500()], [])[0]).toMatchObject({ kg: "500" });
+    expect(overdrawnLot([order500()], [], new Map())).toBeUndefined();
+  });
+  it("chặn lưu khi tổng các dòng vượt số kg còn, nêu tên lô", () => {
+    const lines = [kg({ quantity: "200", kg: "200", lotId: id(31), lotCode: "ZO-05" }), kg({ key: "z", quantity: "20", kg: "20", lotId: id(31), lotCode: "ZO-05" })];
+    expect(overdrawnLot(lines, [fat()], new Map())).toContain("Lô ZO-05 chỉ còn 216 kg");
+    expect(firstProblem(form({ lines }), invoiceTotals({ lines, discount: 0, otherCharges: 0, advanceLeft: 0, cash: 0 }), { payment: false, stock: { lots: [fat()], saved: new Map() } })).toContain("chỉ còn 216 kg");
+    expect(overdrawnLot([lines[0]], [fat()], new Map())).toBeUndefined();
+  });
+  it("sửa hóa đơn: số kg hóa đơn đã lấy được tính lại cho chính nó", () => {
+    const savedLine = kg({ lineId: id(70), quantity: "200", kg: "200", lotId: id(31), lotCode: "ZO-05" });
+    const saved = savedTakes([savedLine]);
+    const lots = [fat({ products: [{ productId: id(1), productCode: "SP1", productName: "Hàu sữa", harvestedKg: 216, remainingKg: 16 }] })];
+    expect(kgLeftForLine(savedLine, [savedLine], lots, saved)).toBe(216);
+    expect(overdrawnLot([{ ...savedLine, kg: "216", quantity: "216" }], lots, saved)).toBeUndefined();
+    expect(overdrawnLot([{ ...savedLine, kg: "217", quantity: "217" }], lots, saved)).toContain("chỉ còn 216 kg");
   });
 });

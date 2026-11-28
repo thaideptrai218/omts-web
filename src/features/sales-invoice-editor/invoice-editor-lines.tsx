@@ -1,6 +1,5 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
 import { ApproxKg } from "@/components/ui/approx-kg";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { MoneyInput, QuantityStepper, fmt } from "@/features/purchase-documents/document-parts";
@@ -11,10 +10,10 @@ import { ProductSizeChip } from "@/features/products/product-size";
 import type { LotForSale } from "@/features/sales-invoices/contracts";
 import { kgPerCageOfUnit } from "@/shared/format/approx-kg";
 import { InvoiceLotSelect } from "./invoice-lot-select";
-import { countsInKg, fillFromLot, isActive, lineMoney, lotOptions, withQuantity, type EditorLine } from "./invoice-editor-logic";
+import { countsInKg, fillFromLot, isActive, kgLeftForLine, lineMoney, lotOptions, quantityForKg, withQuantity, type EditorLine } from "./invoice-editor-logic";
 
 type Props = {
-  lines: readonly EditorLine[]; lots: readonly LotForSale[]; notWholeLots: ReadonlySet<string>; kgPerCage?: number;
+  lines: readonly EditorLine[]; lots: readonly LotForSale[]; saved: ReadonlyMap<string, number>; notWholeLots: ReadonlySet<string>; kgPerCage?: number;
   onChange(key: string, next: (line: EditorLine) => EditorLine): void; onRemove(key: string): void; onPickUnit(key: string, unitId: string): void; onWholeLot(lotId: string, checked: boolean): void;
 };
 
@@ -28,14 +27,15 @@ const unitCellLine = (line: EditorLine) => ({
  * The lines of the invoice, in the table of the receipt editor: what is ordered and already delivered (when the invoice is of an order), the quantity of this delivery in the unit of the line,
  * the harvest lot, the weighed kg (always needed for the stock book), the price per unit (the order's price to start from, free to bargain) and the amount.
  */
-export function InvoiceEditorLines({ lines, lots, notWholeLots, onChange, onRemove, onPickUnit, onWholeLot }: Props) {
+export function InvoiceEditorLines({ lines, lots, saved, notWholeLots, onChange, onRemove, onPickUnit, onWholeLot }: Props) {
   const progress = lines.some((line) => line.ordered !== null);
-  /** What is left on the lot of the line, in the unit of the line (kg ÷ kg per unit); null without a lot the API lists for sale. */
-  // The kg this invoice already holds on each lot when it is opened for a change: the API's remaining kg no longer count them, so they are added back.
-  const [savedKg] = useState(() => lines.filter((line) => line.lineId !== null && line.lotId).reduce((sum, line) => sum.set(line.lotId, (sum.get(line.lotId) ?? 0) + (Number(line.kg.replace(",", ".")) || 0)), new Map<string, number>()));
+  /**
+   * What is left for the line, in its unit: the kg of its product on the lot, plus what the saved invoice gives back, less what the other lines take from the same lot (the weighed kg are the truth).
+   * Rounded down, so the kg it stands for never exceed the lot. Null without a lot the API lists for sale.
+   */
   const lotLeft = (line: EditorLine) => {
-    const left = line.lotId ? lots.find((lot) => lot.id === line.lotId)?.remainingKg ?? null : null;
-    return left === null ? null : Math.round(((left + (savedKg.get(line.lotId) ?? 0)) / (line.factor || 1)) * 100) / 100;
+    const kg = kgLeftForLine(line, lines, lots, saved);
+    return kg === null ? null : quantityForKg(kg, line.factor);
   };
   /** The quantity typed, never above what is left on the lot. */
   const capped = (value: string, left: number | null) => left !== null && (Number(value.replace(",", ".")) || 0) > left ? String(left) : value;
