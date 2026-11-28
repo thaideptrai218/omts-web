@@ -12,6 +12,7 @@ import { customerPaymentsPlan } from "./customer-payments-plan";
 import { harvestYieldPlan } from "./harvest-yield-plan";
 import { salesInvoiceListPlan } from "./sales-invoice-list-plan";
 import { salesReportPlan } from "./sales-report-plan";
+import { afterSalesReportPlan } from "./after-sales-report-plan";
 import { dashboardPlan } from "./dashboard-plan";
 import { endOfDayReportPlan } from "./end-of-day-report-plan";
 import { productReportPlan } from "./product-report-plan";
@@ -44,6 +45,7 @@ export function planOperation(areaName: string, method: string, query: URLSearch
   if (area.data === "sales-report" && query.get("action") === "dashboard") return dashboardPlan(method, query);
   if (area.data === "end-of-day-report") return endOfDayReportPlan(method, query, input);
   if (area.data === "sales-report" || area.data === "customer-report") return salesReportPlan(area.data, method, query, input);
+  if (area.data === "after-sales-report") return afterSalesReportPlan(method, query, input);
   if (area.data === "product-report") return productReportPlan(method, query, input);
   if (area.data === "supplier-report") return supplierReportPlan(method, query, input);
   if (area.data === "financial-report") return financialReportPlan(method, query, input);
