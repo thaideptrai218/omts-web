@@ -27,7 +27,7 @@ describe("shared API navigation shell", () => {
     expect(within(cultivation).getByRole("link", { name: "Bè nuôi" }).getAttribute("href")).toBe("/workspace/rafts");
     expect(within(cultivation).queryByRole("link", { name: "Bắt đầu chu kỳ nuôi" })).toBeNull();
     expect(within(cultivation).getByRole("link", { name: "Nhật ký" }).getAttribute("href")).toBe("/farming/logs");
-    const personnel = within(nav).getByText("Nhân sự", { exact: true }).closest("details")!;
+    const personnel = [...nav.querySelectorAll("summary")].find((item) => item.textContent?.trim() === "Nhân viên")!.closest("details")!;
     fireEvent.click(personnel.querySelector("summary")!);
     expect(within(personnel).getByRole("link", { name: "Danh sách nhân viên" }).getAttribute("href")).toBe("/workspace/employees");
     expect(within(personnel).getByRole("link", { name: "Phân công và chấm công" }).getAttribute("href")).toBe("/operations/workforce");
@@ -53,9 +53,9 @@ describe("shared API navigation shell", () => {
     expect(nav.querySelector('a[href="/workspace/accounts"]')).toBeNull();
     expect(nav.querySelector('a[href="/operations/workforce"]')).toBeNull();
     expect(nav.querySelector('a[href="/farming/cycles"]')).toBeNull();
-    const sales = within(nav).getByText("Kinh doanh", { exact: true }).closest("details")!;
-    fireEvent.click(sales.querySelector("summary")!);
-    expect(within(sales).getByRole("link", { name: "Yêu cầu mua hàu" })).toBeTruthy();
+    const trade = within(nav).getByText("Giao dịch", { exact: true }).closest("details")!;
+    fireEvent.click(trade.querySelector("summary")!);
+    expect(within(trade).getByRole("link", { name: "Yêu cầu mua hàu" })).toBeTruthy();
   });
   it("puts the overview first and moves settings destinations into the header settings menu", () => {
     const view = setup("CooperativeOwner");
@@ -95,7 +95,7 @@ describe("shared API navigation shell", () => {
   it("closes a top navigation group after selecting a destination", () => {
     const view = setup("Trader");
     const nav = within(view.container).getByRole("navigation", { name: "Chức năng" });
-    const sales = within(nav).getByText("Kinh doanh", { exact: true }).closest("details")!;
+    const sales = within(nav).getByText("Hàng hóa", { exact: true }).closest("details")!;
     fireEvent.click(sales.querySelector("summary")!);
     expect(sales.open).toBe(true);
     sales.addEventListener("click", event => event.preventDefault());
