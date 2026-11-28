@@ -106,6 +106,10 @@ function Editor({ access, disposal, copy, prefill, products, zones }: { access: 
     if (noLot >= 0) { setError(`Dòng ${noLot + 1}: chọn lô thu hoạch.`); return; }
     const bad = lines.findIndex((line) => !kgOf(line.kg) || Math.round(kgOf(line.kg)! * 1000) / 1000 !== kgOf(line.kg));
     if (bad >= 0) { setError(`Dòng ${bad + 1}: nhập số kg lớn hơn 0, tối đa 3 chữ số thập phân.`); return; }
+    // Phiếu đã hoàn thành giữ sẵn số kg của nó nên được dùng lại đúng phần đó.
+    const heldKg = (line: Line) => completed ? (disposal?.lines ?? []).filter((row) => row.productId === line.productId && row.harvestLotId === line.lotId).reduce((sum, row) => sum + row.kg, 0) : 0;
+    const over = finishing ? lines.findIndex((line) => { const lot = lotsOf(line)?.find((row) => row.lotId === line.lotId); return !!lot && kgOf(line.kg)! > Math.round((Math.max(lot.remainingKg, 0) + heldKg(line)) * 1000) / 1000; }) : -1;
+    if (over >= 0) { const line = lines[over], lot = lotsOf(line)!.find((row) => row.lotId === line.lotId)!; setError(`Dòng ${over + 1}: lô ${lot.lotCode} chỉ còn ${fmt(Math.max(lot.remainingKg, 0) + heldKg(line))} kg ${line.productName}, không xuất hủy quá số này.`); return; }
     const seen = new Set<string>(), repeated = lines.findIndex((line) => { const pair = `${line.productId}:${line.lotId}`; if (seen.has(pair)) return true; seen.add(pair); return false; });
     if (repeated >= 0) { setError(`Dòng ${repeated + 1}: sản phẩm này đã có dòng cho lô đó. Gộp số kg vào một dòng.`); return; }
     if (finishing) {
