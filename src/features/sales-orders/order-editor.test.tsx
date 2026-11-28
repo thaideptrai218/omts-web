@@ -70,7 +70,7 @@ it("prefills customer, line, pickup and source from a purchase request and sends
   await waitFor(() => expect(state.push).toHaveBeenCalledWith("/sales/orders?code=DH000001"));
 });
 
-it("defaults a new line to the cage unit with the approximate kg, at its list price, and asks the Owner's question again with the flag set", async () => {
+it("defaults a new line to the cage unit at its list price, without an approximate kg, and asks the Owner's question again with the flag set", async () => {
   state.context.identity.subjectType = "Staff";
   state.context.permissions.functionPermissions = [{ functionCode: "SALES_ORDERS", action: "Create" }];
   state.create.mockResolvedValueOnce({ status: "error", httpStatus: 409, code: "MSG-SALE-10", confirmation: { field: "lines[0].priceDecidedByOwner", lineNumber: 1 } });
@@ -81,9 +81,9 @@ it("defaults a new line to the cage unit with the approximate kg, at its list pr
   await user.type(screen.getByLabelText("Tìm hàng hóa theo mã hoặc tên"), "Hàu");
   await user.click(await screen.findByRole("button", { name: /Hàu sữa/ }));
   expect((screen.getByLabelText("Đơn vị tính dòng 1") as HTMLSelectElement).value).toBe(ids.cage);
-  expect(screen.getByText(/≈ 15 kg/)).toBeTruthy();
-  expect(screen.getByText(/\(ước tính\)/)).toBeTruthy();
   expect((screen.getByLabelText("Đơn giá dòng 1") as HTMLInputElement).value).toBe("850.000");
+  // The cage line shows no approximate kg: the weighed kg are the truth.
+  expect(screen.queryByText(/≈/)).toBeNull();
   expect((screen.getByLabelText("Nguồn đặt") as HTMLSelectElement).value).toBe("AtPort");
   await user.click(screen.getByRole("button", { name: "Đặt hàng" }));
   expect(await screen.findByText("Đơn giá khác bảng giá")).toBeTruthy();

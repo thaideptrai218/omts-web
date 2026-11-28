@@ -17,6 +17,8 @@ import { CustomerQrDialog, type QrShown } from "@/features/customers/customer-qr
 import { ErrorNotice, Skeleton, useRemote } from "@/features/operations/ui";
 import { EditorFrame, ItemFinder, SideRow, fmt, nowLocal, vnLocal } from "@/features/purchase-documents/document-parts";
 import purchaseStyles from "@/features/purchase-documents/purchases.module.css";
+import { OrderNote } from "@/features/sales-pos/pos-parts";
+import posStyles from "@/features/sales-pos/pos.module.css";
 import { listReceivers } from "@/features/purchase-documents/repository";
 import type { ItemOption } from "@/features/purchase-documents/types";
 import type { InvoiceConfirmation } from "@/features/sales-invoices/confirmation-problem";
@@ -155,9 +157,12 @@ function Editor({ access, start, products, people }: { access: OrderAccess; star
     {qr && <CustomerQrDialog shown={qr.shown} onClose={() => router.push(orderHref(qr.code))} />}
     {reprint && <CustomerQrDialog reprintId={reprint} onClose={() => setReprint(undefined)} />}
     <div className={purchaseStyles.editorBody}>
-      <div className={purchaseStyles.linesPanel}>
-        <OrderLinesTable lines={lines} onChange={update} onRemove={(lineKey) => setLines((current) => current.filter((line) => line.key !== lineKey))} />
-        {!lines.length && <div className={purchaseStyles.emptyLines}><InterfaceIcon name="product" /><strong>Chưa có hàng trong đơn</strong><span>Tìm hàng theo mã hoặc tên ở ô phía trên để thêm dòng.</span></div>}
+      <div className={posStyles.panel}>
+        <div className={posStyles.list}>
+          <OrderLinesTable lines={lines} onChange={update} onRemove={(lineKey) => setLines((current) => current.filter((line) => line.key !== lineKey))} />
+          {!lines.length && <div className={purchaseStyles.emptyLines}><InterfaceIcon name="product" /><strong>Chưa có hàng trong đơn</strong><span>Tìm hàng theo mã hoặc tên ở ô phía trên để thêm dòng.</span></div>}
+        </div>
+        <OrderNote value={note} onChange={setNote} />
       </div>
       <aside className={purchaseStyles.side} aria-label="Thông tin đơn đặt hàng">
         <div className={purchaseStyles.sideScroll}>
@@ -179,11 +184,10 @@ function Editor({ access, start, products, people }: { access: OrderAccess; star
           {order && advanced > 0 && <SideRow label="Khách đã ứng">{fmt(advanced)}</SideRow>}
           {waitingQr.map((row) => <SideRow key={row.paymentId} label={row.paymentCode}><button type="button" className={purchaseStyles.refundLink} onClick={() => setReprint(row.paymentId)}><InterfaceIcon name="payment" />Hiện mã QR</button></SideRow>)}
           {canAdvance && <OrderAdvanceFields value={advance} total={room} disabled={pending} onChange={setAdvance} />}
-          <textarea className={purchaseStyles.sideNote} aria-label="Ghi chú" placeholder="Ghi chú" maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} />
           <ErrorNotice error={error} />
         </div>
-        <div className={purchaseStyles.sideActions}>
-          <Button variant="secondary" disabled={pending} onClick={() => void save(true)}>In</Button>
+        <div className={posStyles.pay} style={{ gridTemplateColumns: "1fr 2fr", gridAutoFlow: "row" }}>
+          <Button variant="secondary" className={posStyles.secondary} disabled={pending} onClick={() => void save(true)}>In</Button>
           <Button disabled={pending} onClick={() => void save(false)}>{order ? "Lưu" : "Đặt hàng"}</Button>
         </div>
       </aside>

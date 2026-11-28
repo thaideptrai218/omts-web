@@ -19,6 +19,8 @@ import { IN_USE, type ProductRow } from "@/features/products/contracts";
 import { productRepository } from "@/features/products/repository";
 import { EditorFrame, ItemFinder, MoneyInput, SideRow, fmt, viDateTime } from "@/features/purchase-documents/document-parts";
 import purchaseStyles from "@/features/purchase-documents/purchases.module.css";
+import { CashChips, OrderNote, PayMethods } from "@/features/sales-pos/pos-parts";
+import posStyles from "@/features/sales-pos/pos.module.css";
 import type { ItemOption } from "@/features/purchase-documents/types";
 import { ORDER, type OrderView } from "@/features/sales-orders/contracts";
 import { ORDERS_PATH, orderHref } from "@/features/sales-orders/order-labels";
@@ -34,6 +36,7 @@ import type { z } from "zod";
 import type { InvoiceDraft } from "./contracts";
 import { FinishOrderDialog } from "./finish-order-dialog";
 import { InvoiceEditorLines } from "./invoice-editor-lines";
+import { InvoiceTransferPanel } from "./invoice-transfer-panel";
 import { buildCreateBody, buildUpdateBody, capToLots, discountShare, firstProblem, invoiceTotals, lineFromDraft, savedTakes, type EditorLine, type EditorUnit, type Form, type PaymentMode } from "./invoice-editor-logic";
 import { invoiceEditorRepository as repository } from "./repository";
 import { useInvoiceSubmit } from "./use-invoice-submit";
@@ -118,7 +121,9 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
   const [savedLotTakes] = useState(() => savedTakes(lines));
   const [code, setCode] = useState(invoice?.code ?? ""), [note, setNote] = useState(invoice?.note ?? ""), [otherCharges, setOtherCharges] = useState(invoice?.otherCharges ?? 0);
   const [discountValue, setDiscountValue] = useState(invoice?.discount ?? 0), [discountTouched, setDiscountTouched] = useState(!!invoice);
-  const [cash, setCash] = useState(0), [payLater, setPayLater] = useState(false);
+  // How the rest after the cash is paid, as the payment radios of the KiotViet sale screen: all in cash, by VietQR transfer, or later (debt).
+  const [cash, setCash] = useState(0), [method, setMethod] = useState<"cash" | "transfer" | "later">("cash");
+  const payLater = method === "later";
   const [notWholeLots, setNotWholeLots] = useState<ReadonlySet<string>>(() => invoice ? new Set([...new Set(invoice.lines.map((line) => line.harvestLotId))].filter((lot) => invoice.lines.filter((line) => line.harvestLotId === lot).every((line) => !line.soldWholeLot))) : new Set(start.lots.map((lot) => lot.id))); // A new invoice closes no lot until "Bán hết lô" is ticked.
   const [error, setError] = useState<string>(), [pending, setPending] = useState<PendingSale>(), [saved, setSaved] = useState<Saved>(), [asking, setAsking] = useState(false);
   const [openedAt] = useState(() => new Date().toISOString());
@@ -206,18 +211,21 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
     {submitter.question && <InvoiceQuestionDialog question={submitter.question} />}
     {pending && <VietQrDialog key={pending.code} sale={pending} ask={submitter.ask} onInvoice={(result) => { setPending(undefined); submitter.renew(); pendingList.reload(); afterSaved(result); }} onLeave={() => { setPending(undefined); submitter.renew(); pendingList.reload(); }} />}
     <div className={purchaseStyles.editorBody}>
-      <div className={purchaseStyles.linesPanel}>
+      <div className={posStyles.panel}>
+       <div className={posStyles.list}>
         {!invoice && !pending && <VietQrResumeNotice sales={pendingList.data ?? []} onResume={setPending} />}
         <InvoiceEditorLines lines={lines} lots={start.lots} saved={savedLotTakes} notWholeLots={notWholeLots} kgPerCage={kgPerCage} onChange={change} onPickUnit={pickUnit}
           onRemove={(key) => setLines((current) => current.filter((line) => line.key !== key))}
           onWholeLot={(lotId, checked) => setNotWholeLots((current) => { const next = new Set(current); if (checked) next.delete(lotId); else next.add(lotId); return next; })} />
         {!lines.length && <div className={purchaseStyles.emptyLines}><InterfaceIcon name="product" /><strong>Chưa có hàng trong hóa đơn</strong><span>Tìm hàng theo mã hoặc tên ở ô phía trên để thêm dòng.</span></div>}
+       </div>
+       <OrderNote value={note} onChange={setNote} placeholder="Ghi chú hóa đơn" />
       </div>
       <aside className={purchaseStyles.side} aria-label="Thông tin hóa đơn bán">
         <div className={purchaseStyles.sideScroll}>
           <div className={purchaseStyles.supplierChosen}><InterfaceIcon name="user" /><span><strong>{walkIn || !customer ? "Khách lẻ" : customer.name}</strong>
             {!walkIn && customer && (customer.code || customer.phoneNumber) && <small>{customer.code && <Link className={purchaseStyles.link} href={customerHref(customer.code)} target="_blank">{customer.code}</Link>}{customer.code && customer.phoneNumber && " · "}{customer.phoneNumber}</small>}</span></div>
-          <SideRow label="Mã hóa đơn"><input aria-label="Mã hóa đơn" readOnly={lockedCode} maxLength={30} placeholder={draft?.nextCode ? `${draft.nextCode} (tự động)` : "Mã hóa đơn tự động"}
+          <SideRow label="Mã hóa đơn"><input aria-label="Mã hóa đơn" readOnly={lockedCode || method === "transfer"} maxLength={30} placeholder={draft?.nextCode ? `${draft.nextCode} (tự động)` : "Mã hóa đơn tự động"}
             title={lockedCode ? "Hóa đơn đã nhận chuyển khoản VietQR theo mã này nên giữ nguyên mã" : "Để trống để hệ thống tự cấp mã"} value={code} onChange={(event) => setCode(event.target.value.replace(/\s/g, ""))} /></SideRow>
           <SideRow label="Vùng">{zone?.code ?? "—"}</SideRow>
           {order && <SideRow label="Đơn đặt hàng"><Link className={purchaseStyles.code} href={orderHref(order.code)} target="_blank">{order.code}</Link></SideRow>}
@@ -236,16 +244,19 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
           </> : <>
             <SideRow label="Đã tạm ứng (tự động)">{fmt(totals.advance)}</SideRow>
             <SideRow label="Khách thanh toán (tiền mặt)"><MoneyInput label="Khách thanh toán" value={cash || null} disabled={locked} onChange={(value) => { setCash(value); setError(undefined); }} /></SideRow>
-            {totals.rest > 0 && <label className={purchaseStyles.sub}><input type="checkbox" checked={payLater} disabled={locked} onChange={(event) => setPayLater(event.target.checked)} /> Trả sau phần còn lại <strong>{fmt(totals.rest)}</strong> (cần Chủ HTX đồng ý)</label>}
-            {totals.extra > 0 && <p className={purchaseStyles.sub}>Khách đưa dư {fmt(totals.extra)} đ: hệ thống sẽ hỏi trừ vào công nợ hay trả lại.</p>}
-            {totals.rest > 0 && <p className={purchaseStyles.sub}>VietQR thu {fmt(totals.rest)} đ bằng chuyển khoản; hóa đơn được lưu khi ngân hàng báo đã nhận tiền.</p>}
+            <PayMethods name="invoice-rest" label="Phần còn lại trả bằng" value={method} disabled={locked} onChange={(next) => { setMethod(next); setError(undefined); }}
+              options={walkIn ? [["cash", "Tiền mặt"], ["transfer", "Chuyển khoản"]] : [["cash", "Tiền mặt"], ["transfer", "Chuyển khoản"], ["later", "Trả sau"]]} />
+            {method === "cash" && <CashChips due={totals.due} value={cash} disabled={locked} onPick={(amount) => { setCash(amount); setError(undefined); }} />}
+            {method === "transfer" && totals.rest > 0 && <SideRow label="Chuyển khoản">{fmt(totals.rest)}</SideRow>}
+            {method === "transfer" && totals.rest > 0 && <InvoiceTransferPanel amount={totals.rest} typedCode={code} disabled={locked} onCode={setCode} onEnough={() => void submit("transfer")} />}
+            {method === "later" && totals.rest > 0 && <SideRow label="Ghi nợ (cần Chủ HTX đồng ý)">{fmt(totals.rest)}</SideRow>}
+            {totals.extra > 0 && <SideRow label="Tiền thừa trả khách">{fmt(totals.extra)}</SideRow>}
+            {totals.extra > 0 && !walkIn && <p className={purchaseStyles.sub}>Hệ thống sẽ hỏi trừ tiền thừa vào công nợ hay trả lại khách.</p>}
           </>}
-          <textarea className={purchaseStyles.sideNote} aria-label="Ghi chú" placeholder="Ghi chú" maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} />
           <ErrorNotice error={error} />
         </div>
-        <div className={purchaseStyles.sideActions} style={invoice || totals.rest <= 0 ? { gridTemplateColumns: "1fr" } : undefined}>
-          {!invoice && totals.rest > 0 && <Button variant="secondary" disabled={locked} onClick={() => void submit("vietQr")}>Thanh toán VietQR</Button>}
-          <Button isPending={submitter.saving} disabled={locked} onClick={() => void submit("standard")}>{invoice ? "Lưu" : "Hoàn thành"}</Button>
+        <div className={posStyles.pay}>
+          <Button isPending={submitter.saving} disabled={locked} onClick={() => void submit(!invoice && method === "transfer" && totals.rest > 0 ? "transfer" : "standard")}>{invoice ? "Lưu" : "Thanh toán"}</Button>
         </div>
       </aside>
     </div>

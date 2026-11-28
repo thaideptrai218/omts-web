@@ -11,7 +11,8 @@ const id = z.guid(), money = z.number(), at = z.iso.datetime({ offset: true });
 export const originState = z.enum(["NotPublished", "Published", "Withdrawn"]);
 export const paymentTerm = z.enum(["PayNow", "PayLater"]);
 /** Phần tiền không trả bằng tiền mặt: ghi nợ, hoặc trả bằng mã VietQR của hóa đơn (bán chờ chuyển khoản, 202). */
-export const restPayment = z.enum(["None", "PayLater", "VietQr"]);
+// "Transfer": chuyển khoản theo mã VietQR hiện sẵn ở khung thanh toán (nội dung = mã hóa đơn), hóa đơn lưu ngay; "VietQr" (giao dịch chờ) chỉ còn cho giao dịch cũ.
+export const restPayment = z.enum(["None", "PayLater", "VietQr", "Transfer"]);
 
 /** Lô thu hoạch có thể chọn bán; kg còn lại chỉ để tham khảo, không chặn bán (BR-HARVEST-02). */
 export const lotForSale = z.object({

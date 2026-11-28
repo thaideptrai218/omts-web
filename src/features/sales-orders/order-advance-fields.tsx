@@ -5,6 +5,7 @@ import { listAccounts } from "@/features/cash-book/repository";
 import { useRemote } from "@/features/operations/ui";
 import { MoneyInput, SideRow } from "@/features/purchase-documents/document-parts";
 import purchaseStyles from "@/features/purchase-documents/purchases.module.css";
+import { CashChips, PayMethods } from "@/features/sales-pos/pos-parts";
 import type { Advance } from "./order-logic";
 
 const methods: readonly (readonly [Advance["method"], string])[] = [["Cash", "Tiền mặt"], ["OtherTransfer", "Chuyển khoản"], ["VietQr", "VietQR"]];
@@ -26,8 +27,8 @@ export function OrderAdvanceFields({ value, total, disabled, onChange }: { value
   const pick = (next: Advance["method"]) => onChange({ ...value, method: next, cashAccountId: value.cashAccountId || (next === "Cash" ? "" : accounts.find((row) => row.isVietQr)?.id ?? accounts[0]?.id ?? "") });
   return <>
     <SideRow label="Khách thanh toán"><MoneyInput label="Khách thanh toán" disabled={disabled} value={value.amount || null} invalid={value.amount > total} onChange={(amount) => onChange({ ...value, amount })} /></SideRow>
-    <div className={purchaseStyles.methods} role="radiogroup" aria-label="Phương thức thanh toán">{shown.map(([key, label]) =>
-      <label key={key}><input type="radio" className="sr-only" name="order-advance-method" checked={value.method === key} disabled={disabled} onChange={() => pick(key)} />{label}</label>)}</div>
+    <PayMethods name="order-advance-method" label="Phương thức thanh toán" options={shown} value={value.method} disabled={disabled} onChange={pick} />
+    {value.method === "Cash" && <CashChips due={total} value={value.amount} disabled={disabled} onPick={(amount) => onChange({ ...value, amount })} />}
     {value.method !== "Cash" && accounts.length > 0 && <SideRow label="Tài khoản nhận"><AccountPicker label="Tài khoản nhận" accounts={accounts} value={value.cashAccountId} disabled={disabled} onChange={(cashAccountId) => onChange({ ...value, cashAccountId })} /></SideRow>}
     {value.method === "OtherTransfer" && <SideRow label="Mã giao dịch"><input aria-label="Mã giao dịch ngân hàng" maxLength={100} disabled={disabled} value={value.bankReference} onChange={(event) => onChange({ ...value, bankReference: event.target.value })} /></SideRow>}
     {value.method === "VietQr" && value.amount > 0 && <p className={purchaseStyles.sub}>Mã QR của phiếu thu hiện ngay sau khi lưu; phiếu hoàn tất khi tiền chuyển về.</p>}
