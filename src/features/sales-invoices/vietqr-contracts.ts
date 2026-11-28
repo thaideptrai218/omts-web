@@ -19,6 +19,15 @@ const vietQrView = z.object({
   accountNumber: z.string().max(40), accountHolderName: z.string().max(200), amount: vnd, content: z.string().max(40),
 });
 
+/** POST /api/sales-invoices/transfer-qr: mã hóa đơn giữ cho lần bán này (nội dung chuyển khoản), mã VietQR của số tiền, và số tiền đã về với mã đó. */
+export const transferQr = z.object({ code: pendingCode, qr: vietQrView, receivedAmount: vnd })
+  .refine((value) => isVietQrPayloadConsistent(value.qr.payload, value.qr.amount, value.qr.content), "Mã VietQR không khớp số tiền hoặc nội dung");
+export type TransferQr = z.infer<typeof transferQr>;
+export const transferQrBody = z.strictObject({ amount: vnd.positive(), code: pendingCode.optional() });
+/** GET /api/sales-invoices/transfer-received?code=: tiền đã về với mã hóa đơn mà chưa có hóa đơn; invoiceSaved khi đã có hóa đơn mang mã đó. */
+export const transferReceived = z.object({ code: pendingCode, receivedAmount: vnd, invoiceSaved: z.boolean() });
+export type TransferReceived = z.infer<typeof transferReceived>;
+
 export const pendingSale = z.object({
   code: pendingCode, status: pendingStatus, zone: z.object({ id, code: z.string(), name: z.string() }),
   customer: z.object({ id, name: z.string(), phoneNumber: z.string().nullable() }).nullable(), walkInCustomer: z.boolean(),
