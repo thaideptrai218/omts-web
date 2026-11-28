@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { FunctionPermission } from "@/features/access/domain/function-permission";
 
-const mocks = vi.hoisted(() => ({ list: vi.fn(), detail: vi.fn(), dayOptions: vi.fn(), invite: vi.fn(), responsibles: vi.fn(), roster: vi.fn(), subjectType: "Staff", grants: [] as FunctionPermission[] }));
-vi.mock("@/features/work-day-plans/repository", async (original) => ({ ...(await original<typeof import("@/features/work-day-plans/repository")>()), planRepository: { list: mocks.list, detail: mocks.detail, dayOptions: mocks.dayOptions, invite: mocks.invite, responsibles: mocks.responsibles } }));
+const mocks = vi.hoisted(() => ({ list: vi.fn(), detail: vi.fn(), dayOptions: vi.fn(), invite: vi.fn(), responsibles: vi.fn(), roster: vi.fn(), outsiderHires: vi.fn(), subjectType: "Staff", grants: [] as FunctionPermission[] }));
+vi.mock("@/features/work-day-plans/repository", async (original) => ({ ...(await original<typeof import("@/features/work-day-plans/repository")>()), planRepository: { list: mocks.list, detail: mocks.detail, dayOptions: mocks.dayOptions, invite: mocks.invite, responsibles: mocks.responsibles, outsiderHires: mocks.outsiderHires } }));
 vi.mock("./schedule-service", () => ({ loadRoster: mocks.roster }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => ({ identity: { subjectType: mocks.subjectType }, permissions: { functionPermissions: mocks.grants } }) }));
 import { ToastProvider } from "@/components/ui/toast-provider";
@@ -34,10 +34,30 @@ beforeEach(() => {
   mocks.roster.mockResolvedValue({ status: "success", data: [{ id: ids.lan, name: "Lan", code: "NV01", kind: "Staff", zoneIds: [ids.zone] }, { id: ids.minh, name: "Minh", code: "NV02", kind: "Staff", zoneIds: [ids.zone] }] });
   mocks.invite.mockResolvedValue({ status: "success", data: plan() });
   mocks.responsibles.mockResolvedValue({ status: "success", data: [] });
+  mocks.outsiderHires.mockResolvedValue({ status: "success", data: [] });
 });
 afterEach(cleanup);
 
+const hire = { id: "60000000-0000-4000-8000-000000000001", planId: ids.plan, planCode: "KNL000001", kind: "Seeding", planStatus: "Ready", workDate: today, zone: { id: ids.zone, code: "KV01", name: "Khu 1" }, raft: { id: ids.raft, code: "B01" },
+  people: 3, ratePerSession: 300000, amount: 900000, payeeName: "Tổ anh Ba", note: null, paid: false, cashVoucherId: null, cashVoucherCode: null, paidAt: null, paidBy: null, rowVersion: "v1" };
+
 describe("Lịch làm việc vùng", () => {
+  it("lets the Accountant (PAYROLL View) read the calendar and the unpaid outsider lines, with no way to add a plan", async () => {
+    mocks.subjectType = "Staff";
+    mocks.grants = [{ functionCode: "PAYROLL", action: "View", dataScope: "AssignedZone", scope: { kind: "all-zones" } }, { functionCode: "PAYROLL", action: "Create", dataScope: "AssignedZone", scope: { kind: "all-zones" } }] as FunctionPermission[];
+    mocks.outsiderHires.mockResolvedValue({ status: "success", data: [hire] });
+    renderScreen();
+    expect(await screen.findByRole("button", { name: /KNL000001, Thả giống/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: `Thêm kế hoạch ngày ${formatVietnameseDate(today)}` })).toBeNull();
+    expect(mocks.outsiderHires).toHaveBeenCalledWith({ paid: false, zoneIds: undefined }, expect.anything());
+    fireEvent.click(await screen.findByRole("button", { name: "Thuê ngoài chưa trả (1)" }));
+    const dialog = await screen.findByRole("dialog", { name: "Thuê ngoài chưa trả" });
+    expect(within(dialog).getByText("3 × 300.000")).toBeTruthy();
+    expect(within(dialog).getByText("Tổ anh Ba")).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Thanh toán" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "KNL000001" })).toBeTruthy();
+  });
+
   it("denies access without WORK_ASSIGNMENTS View and reads nothing", () => {
     mocks.subjectType = "Staff";
     renderScreen();

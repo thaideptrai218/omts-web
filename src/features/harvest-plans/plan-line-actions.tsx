@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { HarvestForm } from "@/features/cultivation-api/records-harvest-form";
+import { HarvestWithPlan } from "@/features/cultivation-api/harvest-plan-entry";
 import type { PlanAction, PlanLine, PlanView } from "./contracts";
 import type { PlanAccess } from "./plan-access";
 import { harvestPlanFor, lineCanHarvest } from "./plan-logic";
@@ -13,6 +14,8 @@ export function PlanLineActions({ plan, line, access, onChanged }: { plan: Pick<
   if (!access.harvest || !lineCanHarvest(line) || !can("Harvest")) return null;
   return <span className="inline-flex flex-wrap gap-2">
     <Button className="w-auto" onClick={() => setOpen(true)}>Thu hoạch</Button>
-    {open && <HarvestForm zoneId={line.zone.id} raftId={line.raftId} plan={harvestPlanFor(plan, line)} onClose={() => setOpen(false)} onSaved={() => { setOpen(false); onChanged(); }} />}
+    {open && (line.workPlan
+      ? <HarvestWithPlan workPlanId={line.workPlan.id} zoneId={line.zone.id} raftId={line.raftId} plan={harvestPlanFor(plan, line)} onClose={() => setOpen(false)} onSaved={() => { setOpen(false); onChanged(); }} />
+      : <HarvestForm zoneId={line.zone.id} raftId={line.raftId} plan={harvestPlanFor(plan, line)} onClose={() => setOpen(false)} onSaved={() => { setOpen(false); onChanged(); }} />)}
   </span>;
 }

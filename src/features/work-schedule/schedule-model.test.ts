@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { WorkDayPlan } from "@/features/work-day-plans/contracts";
 import { groupCellsByDay } from "./invite-cells-dialog";
-import { personDayPlans, rosterInZones, schedulePeople, shiftDay, weekDays, weekStart, type SchedulePerson } from "./schedule-model";
+import type { FunctionPermission } from "@/features/access/domain/function-permission";
+import { personDayPlans, scheduleAllowed, rosterInZones, schedulePeople, shiftDay, weekDays, weekStart, type SchedulePerson } from "./schedule-model";
 
 const member = (employeeId: string, state: string, name = employeeId) => ({ id: `m-${employeeId}`, employeeId, name, state, code: null });
 const plan = (id: string, workDate: string, status: string, members: ReturnType<typeof member>[]) => ({ id, workDate, status, members }) as unknown as WorkDayPlan;
@@ -34,5 +35,16 @@ describe("schedule model", () => {
   it("groups the selected cells by day in date order", () => {
     const groups = groupCellsByDay([{ person: lan, day: "2026-12-01" }, { person: minh, day: "2026-11-30" }, { person: lan, day: "2026-11-30" }]);
     expect(groups.map((group) => [group.day, group.people.map((person) => person.id)])).toEqual([["2026-11-30", ["minh", "lan"]], ["2026-12-01", ["lan"]]]);
+  });
+});
+
+describe("who reads the calendar", () => {
+  const grant = (functionCode: string, action: FunctionPermission["action"]) => ({ functionCode, action, dataScope: "AssignedZone", scope: { kind: "all-zones" } }) as FunctionPermission;
+  it("lets PAYROLL View read it read-only, as the Accountant does, and nothing more", () => {
+    const accountant = [grant("PAYROLL", "View"), grant("PAYROLL", "Create")];
+    expect(scheduleAllowed({ subjectType: "Staff" }, accountant, "View")).toBe(true);
+    for (const action of ["Create", "Edit", "Delete"] as const) expect(scheduleAllowed({ subjectType: "Staff" }, accountant, action), action).toBe(false);
+    expect(scheduleAllowed({ subjectType: "Staff" }, [grant("PAYROLL", "Create")], "View")).toBe(false);
+    expect(scheduleAllowed({ subjectType: "Trader" }, [grant("PAYROLL", "View")], "View")).toBe(false);
   });
 });

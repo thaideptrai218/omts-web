@@ -19,6 +19,8 @@ import { earlyHarvestQuestion } from "@/features/harvest-plans/plan-maturity";
 import { farmingFieldError } from "./farming-problem";
 import { harvestWarningTexts } from "./harvest-warning-text";
 import { HarvestRaftProgress } from "./harvest-raft-progress-bar";
+import type { WorkDayPlan } from "@/features/work-day-plans/contracts";
+import { PlanCrewList } from "@/features/work-day-plans/plan-crew-list";
 import { RecordCrewPicker } from "./record-crew-picker";
 import { crewAssignmentNotice } from "./record-crew-assignment-notice";
 import { useHarvestProducts } from "./harvest-product-lines";
@@ -40,10 +42,10 @@ export function harvestInvalidFieldText(error: z.ZodError): string {
 /**
  * "Thu hoạch" of a plan line, a same-day action (the only way a harvest is recorded, owner decision 18/11/2026): the raft is the plan line's and the whole raft is harvested, so the one number to give is
  * "Số lồng thu được" (the plan's expected cages to start from). No kg is typed here: the kg are weighed cage by cage at the port. After the save the form shows the next step, weighing the lot cage by cage.
- * Warnings of the saved lot come back as notices.
+ * Warnings of the saved lot come back as notices. With `workPlan` (the raft's work-day plan, read with its people) the crew is the plan's, shown read-only, and the plan id is sent with the lot.
  */
-export function HarvestForm({ zoneId, raftId, plan, onClose, onSaved }: {
-  zoneId: string; raftId: string; plan: Pick<HarvestPlanTarget, "lineId" | "planCode" | "raftCode" | "expectedProductId" | "expectedCageCount"> & Partial<Pick<HarvestPlanTarget, "expectedHarvestDate" | "orders" | "planId">>; onClose(): void; onSaved(): void;
+export function HarvestForm({ zoneId, raftId, plan, workPlan, onClose, onSaved }: {
+  zoneId: string; raftId: string; plan: Pick<HarvestPlanTarget, "lineId" | "planCode" | "raftCode" | "expectedProductId" | "expectedCageCount"> & Partial<Pick<HarvestPlanTarget, "expectedHarvestDate" | "orders" | "planId">>; workPlan?: WorkDayPlan; onClose(): void; onSaved(): void;
 }) {
   const [productId, setProductId] = useState(plan.expectedProductId ?? ""), [cages, setCages] = useState<number | null>(plan.expectedCageCount ?? null);
   const [started] = useState(cages);
@@ -74,7 +76,7 @@ export function HarvestForm({ zoneId, raftId, plan, onClose, onSaved }: {
     if (bad || photoBusy) return;
     if (cages != null && maxCages != null && cages > maxCages) { setError(`Không thu quá ${fmt(maxCages)} lồng của kế hoạch.`); return; }
     const parsed = c.planHarvestValues.safeParse({ laneNumbers: [], finishedLaneNumbers: [], cageCount: cages, estimatedKg: null, productLines: [{ productId, cageCount: cages, kg: null }],
-      harvestPlanLineId: plan.lineId, ...(crew.length ? { crew } : {}) });
+      harvestPlanLineId: plan.lineId, ...(workPlan ? { workDayPlanId: workPlan.id } : crew.length ? { crew } : {}) });
     if (!parsed.success) { setError(harvestInvalidFieldText(parsed.error)); return; }
     setError(undefined);
     // Too early for the oysters: only a question to confirm, the harvest is never refused for it.
@@ -108,7 +110,7 @@ export function HarvestForm({ zoneId, raftId, plan, onClose, onSaved }: {
           <UnitInput label="Số lồng thu được" unit="lồng" decimals={2} step={0.5} min={0.01} max={maxCages ?? 100000} error={cages != null && maxCages != null && cages > maxCages ? `Không thu quá ${fmt(maxCages)} lồng của kế hoạch.` : undefined} value={cages} onChange={setCages} />
           <p className={flowStyles.harvestHint}>{plan.expectedCageCount != null ? `Kế hoạch dự kiến ${fmt(plan.expectedCageCount)} lồng. ` : ""}Thu cả bè. Số kg sẽ cân từng lồng tại cảng.</p>
         </div>
-        <CollapsibleSection title="Nhân viên cùng thu" description="Những người đi thu chuyến này." columns={1}><RecordCrewPicker label="Nhân viên cùng thu" raftId={raftId} zoneId={zoneId} values={crew} onChange={setCrew} /></CollapsibleSection>
+        <CollapsibleSection title="Nhân viên cùng thu" description="Những người đi thu chuyến này." columns={1}>{workPlan ? <PlanCrewList plan={workPlan} label="Nhân viên cùng thu" /> : <RecordCrewPicker label="Nhân viên cùng thu" raftId={raftId} zoneId={zoneId} values={crew} onChange={setCrew} />}</CollapsibleSection>
         <CollapsibleSection title="Ảnh thu hoạch (không bắt buộc, tối đa 3)" defaultOpen={false} columns={1}>
           <PhotoPicker required={false} label="Ảnh chuyến thu hoạch" files={photos} onChange={value => { setPhotos(value); setPhotoError(undefined); }} onBusyChange={setPhotoBusy} error={photoError || farmingFieldError(editor.mutation.failure?.problem, "Photos")} />
         </CollapsibleSection>

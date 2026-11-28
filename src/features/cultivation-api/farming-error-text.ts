@@ -1,3 +1,4 @@
+import { planGateText } from "@/shared/messages/plan-gate-text";
 import { nurseryPoolExceededText, stockShortageText, type FarmingProblem } from "./farming-problem";
 
 const harvestFieldText: Record<string, string> = {
@@ -19,6 +20,9 @@ export function farmingErrorText(result: FailedResult, unit?: string): string | 
   const problem = result.problem;
   if ([result.code, problem?.code, problem?.reasonCode].includes("NURSERY_POOL_EXCEEDED")) return nurseryPoolExceededText(problem);
   if (!problem) return undefined;
+  // The work-day plan gates (409 MSG-GEN-09) of a record or a check-in: one explanation for every form.
+  const gate = result.httpStatus === 409 ? planGateText(problem.reasonCode) : undefined;
+  if (gate) return gate;
   if (problem.reasonCode === "SEEDING_COMPLETED") return "Chu kỳ đã đánh dấu hoàn tất thả giống nên không thể ghi nhận, sửa hoặc xóa lần thả. Hãy tải lại để xem trạng thái mới.";
   if (problem.hint && /[À-ỹ]/.test(problem.hint)) return problem.hint;
   // A question the backend asks (over plan, empty seeding, owner approval) is answered in the form; it is not an error to show.

@@ -56,7 +56,7 @@ export function OutsiderFormDialog({ plan, outsider, onClose, onSaved }: { plan:
  * "Thanh toán" of an outsider line, on the same voucher form as the wages (WagePaymentCreateDialog): one voucher of "Chi nhân công thuê ngoài" for people x rate. The amount is
  * fixed by the line; the Owner or Accountant picks who creates the voucher, when, and how it was paid.
  */
-export function OutsiderPayDialog({ plan, outsider, onClose, onPaid }: { plan: WorkDayPlan; outsider: PlanOutsider; onClose(): void; onPaid(plan: WorkDayPlan): void }) {
+export function OutsiderPayDialog({ plan, outsider, onClose, onPaid }: { plan: Pick<WorkDayPlan, "id" | "code">; outsider: PlanOutsider; onClose(): void; onPaid(plan: WorkDayPlan): void }) {
   const { notify } = useToast(), action = usePlanAction(), bank = useBankAccounts(true);
   const payers = useRemote(useCallback((signal: AbortSignal) => payrollRepository.payers(signal), []));
   const [paidById, setPaidById] = useState(""), [paidAt, setPaidAt] = useState(() => businessTime()), [method, setMethod] = useState<"Cash" | "BankTransfer">("Cash");

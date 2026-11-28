@@ -10,7 +10,8 @@ const reason = z.string().trim().min(1).max(1000);
 const rowVersion = z.string().min(1).max(200);
 // `crew`: the employees who did the nursery work (optional, max 100); `replaceCrew` on an edit sets exactly that list (none = clear).
 const crew = z.array(guid).max(100).refine(ids => new Set(ids).size === ids.length);
-export const createValues = z.strictObject({ seedLotId: guid, quantity: positive, startDate: z.iso.date(), note: z.string().max(1000).optional(), crew: crew.optional(), responsibleAccountId: guid.optional() });
+// `workDayPlanId`: the plan the batch is started from (the API takes its crew from the plan and ignores `crew`).
+export const createValues = z.strictObject({ seedLotId: guid, quantity: positive, startDate: z.iso.date(), note: z.string().max(1000).optional(), crew: crew.optional(), responsibleAccountId: guid.optional(), workDayPlanId: guid.optional() });
 export const updateValues = z.strictObject({ quantity: positive.optional(), startDate: z.iso.date().optional(), note: z.string().max(1000).optional(), rowVersion,
   keepPhotoIds: z.array(guid).max(3).optional(), crew: crew.optional(), replaceCrew: z.boolean().optional(), responsibleAccountId: guid.optional() });
 // V2: completing a nursery only records survivors, date and photos; no raft allocation.

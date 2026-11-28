@@ -8,10 +8,12 @@ import { useSelectedZones } from "@/features/api-workspace/selected-zones";
 import { ErrorNotice, Field, Skeleton, businessToday, useRemote } from "@/features/operations/ui";
 import type { WorkDayPlan } from "@/features/work-day-plans/contracts";
 import { WorkDayPlanDialog } from "@/features/work-day-plans/plan-dialog";
+import { planRepository } from "@/features/work-day-plans/repository";
 import type { PlanDraftDefaults } from "@/features/work-day-plans/plan-info-form";
 import { usePlanRights } from "@/features/work-day-plans/use-plan-rights";
 import { formatVietnameseDate, isDateOnly } from "@/shared/format/date-only";
 import { DayOptionsPopover } from "./day-options-popover";
+import { OutsiderHiresDialog } from "./outsider-hires-dialog";
 import { InviteCellsDialog } from "./invite-cells-dialog";
 import { PersonBoard, cellKey } from "./person-board";
 import { PlanBoard } from "./plan-board";
@@ -41,12 +43,15 @@ function ScheduleScreenContent() {
   const zoneIds = useMemo(() => zoneKey ? zoneKey.split(",") : [], [zoneKey]);
   const [view, setView] = useState<View>("plans"), [pickedDay, setPickedDay] = useState(businessToday), [monday, setMonday] = useState(() => weekStart(businessToday()));
   const [dialog, setDialog] = useState<DialogState>(), [cell, setCell] = useState<ScheduleCell>(), [selecting, setSelecting] = useState(false), [selected, setSelected] = useState<ReadonlyMap<string, ScheduleCell>>(new Map());
-  const [inviting, setInviting] = useState(false);
+  const [inviting, setInviting] = useState(false), [showHires, setShowHires] = useState(false);
   const anchor = useRef<HTMLElement | null>(null);
   const today = businessToday(), days = weekDays(monday), canCreate = rights.can("Create");
 
   const week = useWeekPlans(monday, zoneIds);
   const members = usePlanMembers(week.data, view === "people");
+  // The outsider lines still to pay (Owner, Accountant): the count sits on the toolbar button and the dialog lists the lines.
+  const readHires = rights.canReadHires;
+  const hires = useRemote(useCallback((signal: AbortSignal) => readHires ? planRepository.outsiderHires({ paid: false, zoneIds: zoneKey ? zoneKey.split(",") : undefined }, signal) : Promise.resolve({ status: "success" as const, data: [] }), [readHires, zoneKey]));
   const readPeople = rights.canReadPeople();
   const roster = useRemote(useCallback((signal: AbortSignal) => view === "people" && readPeople ? loadRoster(signal) : Promise.resolve({ status: "success" as const, data: [] }), [view, readPeople]));
   const people = useMemo(() => schedulePeople(rosterInZones(roster.data ?? [], zoneIds), members.plans), [roster.data, zoneIds, members.plans]);
@@ -72,6 +77,7 @@ function ScheduleScreenContent() {
       <div className={styles.filters}>
         <Field label="Chọn ngày trong tuần" type="date" value={pickedDay} onChange={(event) => { setPickedDay(event.target.value); if (isDateOnly(event.target.value)) setWeek(event.target.value); }} />
       </div>
+      {readHires && <Button variant="secondary" className="w-auto" onClick={() => setShowHires(true)}>Thuê ngoài chưa trả{hires.data ? ` (${hires.data.length})` : ""}</Button>}
       <nav aria-label="Chọn tuần" className={styles.weekNav}>
         <Button variant="secondary" className="w-auto" aria-label="Tuần trước" onClick={() => setWeek(shiftDay(monday, -7))}>‹</Button>
         <Button variant="secondary" className="w-auto" onClick={() => setWeek(businessToday())}>Tuần này</Button>
@@ -111,6 +117,7 @@ function ScheduleScreenContent() {
       onCreate={() => { setDialog({ defaults: { date: cell.day }, thenInvite: [cell.person.id] }); setCell(undefined); }} />}
     {dialog && <WorkDayPlanDialog key={dialog.planId ?? "new"} planId={dialog.planId} defaults={dialog.defaults} thenInvite={dialog.thenInvite}
       onChanged={refresh} onClose={() => { setDialog(undefined); refresh(); }} />}
+    {showHires && <OutsiderHiresDialog hires={hires} canPay={rights.canPay} onClose={() => setShowHires(false)} onPaid={() => { hires.refresh(); }} />}
     {inviting && <InviteCellsDialog cells={[...selected.values()]} zoneIds={zoneIds} canCreate={canCreate} onClose={() => { setInviting(false); refresh(); }} onDone={() => { setInviting(false); clearSelection(); refresh(); }} />}
   </section>;
 }

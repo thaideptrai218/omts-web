@@ -62,6 +62,22 @@ describe("work-day plans BFF", () => {
     expect((await handleWorkDayPlans(get("action=responsibles"))).status).toBe(400);
   });
 
+  it("lets PAYROLL View read the plans and the unpaid outsider lines, and nothing else", async () => {
+    setup([["PAYROLL", "View"]]);
+    const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => Response.json(String(input).includes("outsider-hires") ? [] : String(input).endsWith(id) ? plan : [plan]));
+    expect((await handleWorkDayPlans(get("action=plans&from=2026-11-23&to=2026-11-29"))).status).toBe(200);
+    expect((await handleWorkDayPlans(get(`action=plan&id=${id}`))).status).toBe(200);
+    expect((await handleWorkDayPlans(get(`action=outsider-hires&paid=false&zoneIds=${id},${other}`))).status).toBe(200);
+    const url = new URL(String(fetcher.mock.calls[2][0]));
+    expect(url.pathname).toBe("/api/work-day-plans/outsider-hires");
+    expect([url.searchParams.get("paid"), url.searchParams.getAll("zoneIds")]).toEqual(["false", [id, other]]);
+    expect((await handleWorkDayPlans(get("action=day-options&date=2026-11-30"))).status).toBe(403);
+    expect((await handleWorkDayPlans(get("action=outsider-hires&paid=maybe"))).status).toBe(400);
+    setup([["WORK_ASSIGNMENTS", "View"]]);
+    expect((await handleWorkDayPlans(get("action=outsider-hires&paid=false"))).status).toBe(403);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
   it("passes the writes to their API calls, with the right method and permission", async () => {
     setup([["WORK_ASSIGNMENTS", "Create"], ["WORK_ASSIGNMENTS", "Edit"], ["WORK_ASSIGNMENTS", "Delete"]]);
     const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json(plan));

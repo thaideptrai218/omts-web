@@ -22,6 +22,9 @@ export const planRepository = {
   detail: (id: string, signal?: AbortSignal) => read("plan", { id }, c.workDayPlan, signal),
   /** The plans of one day the caller can still staff: the "invite into a plan" choices. */
   dayOptions: (date: string, zoneIds?: readonly string[], signal?: AbortSignal) => read("day-options", { date, zoneIds: ids(zoneIds) }, c.planList, signal),
+  /** The outsider lines of the plans, newest day last (Owner and Accountant); `paid: false` = still to pay. `zoneIds` empty = every zone. */
+  outsiderHires: (query: { paid?: boolean; zoneIds?: readonly string[] }, signal?: AbortSignal) =>
+    read("outsider-hires", { paid: query.paid === undefined ? undefined : String(query.paid), zoneIds: ids(query.zoneIds) }, c.outsiderHireList, signal),
   responsibles: (zoneId: string, signal?: AbortSignal) => read("responsibles", { zoneId }, c.responsibles, signal),
   availability: (date: string, employeeIds: readonly string[], signal?: AbortSignal) => read("availability", { date, employeeIds: ids(employeeIds) }, c.availability, signal),
   create: (body: PlanBody & { clientOperationId: string }) => json("create", { body }, c.workDayPlan),

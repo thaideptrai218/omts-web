@@ -26,6 +26,9 @@ type Access = { any: readonly (readonly [string, string])[] };
 const assignments = (action: string): Access => ({ any: [["WORK_ASSIGNMENTS", action]] });
 /** Paying an outsider line is a payroll act (the same right as paying wages), not a staffing one. */
 const payroll: Access = { any: [["PAYROLL", "Create"]] };
+/** The Accountant reads the plans and the outsider lines to pay with PAYROLL View; the API still answers for the zones and the plan. */
+const readers: Access = { any: [["WORK_ASSIGNMENTS", "View"], ["PAYROLL", "View"]] };
+const payrollView: Access = { any: [["PAYROLL", "View"]] };
 
 type Query = Record<string, string>;
 type Plan = { path: string; method: "GET" | "POST" | "PUT" | "DELETE"; access: Access; schema: z.ZodType; body?: unknown; expectedId?: string };
@@ -45,13 +48,14 @@ function forward(query: Query, names: readonly string[]) {
 
 type Read = (q: Query) => Plan;
 const reads: Record<string, Read> = {
-  plans: (q) => ({ path: `${P}${forward(q, ["from", "to", "zoneIds", "kind", "status"])}`, method: "GET", access: assignments("View"), schema: c.planList }),
-  plan: (q) => ({ path: `${P}/${q.id}`, method: "GET", access: assignments("View"), schema: c.workDayPlan, expectedId: q.id }),
+  plans: (q) => ({ path: `${P}${forward(q, ["from", "to", "zoneIds", "kind", "status"])}`, method: "GET", access: readers, schema: c.planList }),
+  plan: (q) => ({ path: `${P}/${q.id}`, method: "GET", access: readers, schema: c.workDayPlan, expectedId: q.id }),
   "day-options": (q) => ({ path: `${P}/day-options${forward(q, ["date", "zoneIds"])}`, method: "GET", access: assignments("Create"), schema: c.planList }),
+  "outsider-hires": (q) => ({ path: `${P}/outsider-hires${forward(q, ["paid", "zoneIds"])}`, method: "GET", access: payrollView, schema: c.outsiderHireList }),
   responsibles: (q) => ({ path: `${P}/responsibles${forward(q, ["zoneId"])}`, method: "GET", access: assignments("Create"), schema: c.responsibles }),
   availability: (q) => ({ path: `${P}/availability${forward(q, ["date", "employeeIds"])}`, method: "GET", access: assignments("Create"), schema: c.availability }),
 };
-const readNames = new Set(["action", "id", "from", "to", "zoneIds", "zoneId", "kind", "status", "date", "employeeIds"]);
+const readNames = new Set(["action", "id", "from", "to", "zoneIds", "zoneId", "kind", "status", "date", "employeeIds", "paid"]);
 
 const planBody = z.strictObject({
   kind: z.enum(["Nursery", "Seeding"]), code, workDate: z.iso.date(), startsAt: instant.nullable().optional(), expectedEndAt: instant.nullable().optional(),
@@ -117,6 +121,7 @@ function readPlan(query: URLSearchParams): Plan | undefined {
   if (action === "availability" && (!values.date || !values.employeeIds)) return;
   if (action === "responsibles" && !values.zoneId) return;
   for (const name of ["zoneIds", "employeeIds"]) if (values[name] && !idList.safeParse(values[name]).success) return;
+  if (values.paid && !["true", "false"].includes(values.paid)) return;
   if (values.kind && !kindValues.has(values.kind) || values.status && !statusValues.has(values.status)) return;
   return reads[action](values);
 }

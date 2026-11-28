@@ -31,6 +31,9 @@ export const planAllowed = z.object({
   canEdit: z.boolean(), canCancel: z.boolean(), canComplete: z.boolean(), canStaff: z.boolean(), canSetRequiredPeople: z.boolean(), canPayOutsiders: z.boolean(),
 });
 
+/** The seeding session or nursery batch a plan produced (only the detail carries it): a session has no code and names its cycle, a batch has a code. */
+export const planRecord = z.object({ kind: z.enum(["SeedingRecord", "NurseryBatch"]), id, code: opt, cycleId: id.nullish() });
+
 export const workDayPlan = z.object({
   id, code: text, kind: z.enum(planKinds), status: z.enum(planStatuses), workDate: z.iso.date(), startsAt: instant.nullish(), expectedEndAt: instant.nullish(),
   zone: z.object({ id, code: text, name: text }),
@@ -38,9 +41,15 @@ export const workDayPlan = z.object({
   harvestPlan: z.object({ harvestPlanId: id, harvestPlanCode: text, lineId: id, lineNumber: count }).nullish(),
   responsible: z.object({ id, name: text }).nullish(), createdBy: opt, requiredPeople: count, staffing: planStaffing,
   note: opt, completedAt: instant.nullish(), cancelledAt: instant.nullish(), cancelReason: opt, allowed: planAllowed, createdAt: instant.nullish(), rowVersion: text,
-  members: z.array(planMember).nullish(), outsiders: z.array(planOutsider).nullish(),
+  members: z.array(planMember).nullish(), outsiders: z.array(planOutsider).nullish(), record: planRecord.nullish(),
 });
 export const planList = z.array(workDayPlan);
+/** One outsider line of the list "Thuê ngoài chưa trả" (Accountant and Owner), with the plan it belongs to. */
+export const outsiderHire = z.object({
+  id, planId: id, planCode: text, kind: z.enum(planKinds), planStatus: z.enum(planStatuses), workDate: z.iso.date(), zone: z.object({ id, code: text, name: text }), raft: ref.nullish(),
+  people: count, ratePerSession: z.number(), amount: z.number(), payeeName: opt, note: opt, paid: z.boolean(), cashVoucherId: id.nullish(), cashVoucherCode: opt, paidAt: instant.nullish(), paidBy: opt, rowVersion: text.nullish(),
+});
+export const outsiderHireList = z.array(outsiderHire);
 export const responsibles = z.array(z.object({ accountId: id, name: text, isCaller: z.boolean() }));
 export const availability = z.array(z.object({ employeeId: id, onLeave: z.boolean(), checkedIn: z.boolean(), planId: id.nullish(), place: opt }));
 /** A job type, raft or batch choice of a plan form is read through the workspace repositories; only the nursery batches of a zone come from the nursery door. */
@@ -49,6 +58,8 @@ export const nurseryBatchChoices = z.object({ items: z.array(z.object({ id, code
 export type WorkDayPlan = z.infer<typeof workDayPlan>;
 export type PlanMember = z.infer<typeof planMember>;
 export type PlanOutsider = z.infer<typeof planOutsider>;
+export type OutsiderHire = z.infer<typeof outsiderHire>;
+export type PlanRecord = z.infer<typeof planRecord>;
 export type PlanAvailability = z.infer<typeof availability>[number];
 
 /** A refusal of "Giao" for the plans still short of people (409 `PLAN_SHORT_OF_PEOPLE`). */

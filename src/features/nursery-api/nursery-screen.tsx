@@ -20,7 +20,7 @@ import { useRemote } from "@/features/operations/ui";
 import { DISCONTINUED, type ZoneRow } from "@/features/zones-api/zone-model";
 import { nurseryService } from "./service";
 import { NurseryTable, defaultNurseryColumns, nurseryColumns } from "./nursery-table";
-import { NurseryStartDialog } from "./nursery-start-dialog";
+import { NurseryStartEntry } from "./nursery-start-dialog";
 import { NurseryCompleteDialog, type CompletionMode } from "./nursery-complete-dialog";
 import { NurseryDetailPanel } from "./nursery-detail-panel";
 import type { NurseryDetail } from "./contracts";
@@ -83,7 +83,7 @@ function NurseryDirectory({ zones, filter, initialZone, initialLot }: { zones: r
       {list.loading ? <ListSkeleton /> : list.error ? <ListStateMessage error={list.error} onRetry={list.reload} retryLabel="Tải lại đợt ươm" /> : !rows.length ? <ListStateMessage>{search || status || time.from ? "Không có đợt ươm phù hợp bộ lọc." : "Chưa có đợt ươm giống nào."}</ListStateMessage>
         : <NurseryTable rows={rows} visible={manyZones && !visible.includes("zone") ? [...visible, "zone"] : visible} sort={sort} onSort={next => change(() => setSort(next))} expanded={expanded} onToggle={id => void guard.leave(() => setExpanded(value => value === id ? undefined : id))} detail={row => <NurseryDetailPanel key={`${row.id}:${detailVersion}`} id={row.id} zoneId={row.zoneId} guard={guard} onChanged={batch => saved(batch, undefined, false)} onComplete={batch => setCompleting({ batch, mode: "complete" })} onCorrect={batch => setCompleting({ batch, mode: "survivors" })} />} />}
     </ManagementScroller>
-    {creating && createZones.length > 0 && !pinnedId && <NurseryStartDialog zones={createZones} initialZone={filter.singleZoneId ?? createZones[0].id} initialLotId={initialLot} onClose={() => setCreating(false)} onSaved={batch => saved(batch, "Đã bắt đầu ươm giống, đợt")} />}
+    {creating && createZones.length > 0 && !pinnedId && <NurseryStartEntry zones={createZones.some(zone => zone.id === filter.singleZoneId) ? createZones.filter(zone => zone.id === filter.singleZoneId) : createZones} initialLotId={initialLot} onClose={() => setCreating(false)} onSaved={batch => saved(batch, "Đã bắt đầu ươm giống, đợt")} />}
     {completing && <NurseryCompleteDialog batch={completing.batch} mode={completing.mode} onClose={() => setCompleting(undefined)} onSaved={batch => saved(batch, completing.mode === "complete" ? "Đã hoàn tất ươm, đợt" : "Đã sửa số sống sót (ước tính), đợt")} />}
   </ManagementLayout>;
 }

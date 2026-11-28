@@ -9,6 +9,8 @@ vi.mock("@/features/cultivation-api/records-shared", () => ({ harvestRepo: { rea
 vi.mock("@/features/cultivation-api/records-harvest-lane-form", () => ({ HarvestLaneForm: ({ raftId, zoneId, data, onSaved, onClose }: { raftId: string; zoneId: string; data: { lanes: unknown[] }; onSaved(): void; onClose(): void }) =>
   <div role="dialog" aria-label="Ghi nhận chuyến thu hoạch"><p>Chọn làn · {data.lanes.length} làn · {zoneId} · {raftId}</p><button type="button" onClick={onSaved}>Lưu</button><button type="button" onClick={onClose}>Bỏ qua</button></div> }));
 vi.mock("@/features/cultivation-api/records-seeding-form", () => ({ SeedingForm: ({ cycleId, onSaved }: { cycleId: string; onSaved(): void }) => <div role="dialog" aria-label="Ghi nhận thả giống"><p>cycle {cycleId}</p><button type="button" onClick={onSaved}>Lưu</button></div> }));
+// A new seeding is recorded from a work-day plan: the chooser is stood in for by one button that picks a plan.
+vi.mock("@/features/work-day-plans/plan-chooser-dialog", () => ({ PlanChooserDialog: ({ onPick }: { onPick(plan: unknown): void }) => <div role="dialog" aria-label="Chọn kế hoạch thả giống"><button type="button" onClick={() => onPick({ id: "plan" })}>Chọn kế hoạch</button></div> }));
 vi.mock("@/features/cultivation-api/records-complete-seeding-dialog", () => ({ CompleteSeeding: ({ onSaved }: { onSaved(): void }) => <div role="dialog" aria-label="Hoàn tất thả giống"><button type="button" onClick={onSaved}>Hoàn tất</button></div> }));
 import { JourneyRecordDialog } from "./raft-journey-record";
 
@@ -38,6 +40,7 @@ describe("recording from the journey, in place", () => {
   it("opens the seeding form for the open cycle, or the completion dialog for Hoàn tất thả giống", async () => {
     mocks.seedRead.mockResolvedValue({ status: "success", data: { records: [], nurseryBatchId: null } });
     mount("journey-seeding-record", "seeding");
+    fireEvent.click(await screen.findByRole("button", { name: "Chọn kế hoạch" }));
     expect(await screen.findByText(`cycle ${cycleId}`)).toBeTruthy();
     cleanup();
     mount("journey-seeding-complete", "seeding");

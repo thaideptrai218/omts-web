@@ -14,6 +14,8 @@ export function usePlanRights() {
   const canReadPeople = (zoneId?: string) => owner || grants.some((grant) => grant.functionCode === "LABOR_WORKERS" && grant.action === "View" && grant.dataScope === "AssignedZone"
     && (grant.scope.kind === "all-zones" || (zoneId ? grant.scope.zoneIds.includes(zoneId) : grant.scope.zoneIds.length > 0)));
   const canPay = owner || grants.some((grant) => grant.functionCode === "PAYROLL" && grant.action === "Create");
-  return { owner, can, canReadPeople, canPay };
+  /** The list of outsider lines still to pay: the Owner, or PAYROLL View (the Accountant). */
+  const canReadHires = owner || grants.some((grant) => grant.functionCode === "PAYROLL" && grant.action === "View");
+  return { owner, can, canReadPeople, canPay, canReadHires };
 }
 export type PlanRights = ReturnType<typeof usePlanRights>;

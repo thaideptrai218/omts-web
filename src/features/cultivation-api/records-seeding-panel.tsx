@@ -14,6 +14,7 @@ import * as c from "./records-contracts";
 import { CompleteSeeding } from "./records-complete-seeding-dialog";
 import { openCrewOf, useIsCooperativeOwner } from "./record-crew-attendance";
 import { SeedingForm } from "./records-seeding-form";
+import { NewSeedingEntry } from "./seeding-plan-entry";
 import type { SortState } from "@/components/ui/management-screen/management-table";
 import { seedingCompletionPrompt } from "./seeding-completion-prompt";
 import { defaultSeedingSort, seedingRunningTotals, sortSeedingRecords } from "./seeding-records-sort";
@@ -48,7 +49,9 @@ export function SeedingPanel({ zoneId, raftId, cycleId, cycleStartDate }: { zone
   // Beside "Ghi nhận thả giống": enabled once a record exists (completion does not need every lane at 100%); before that it stays disabled with a reason. Hidden when completed.
   const hasRecords = !!data?.records.length, showComplete = !!data && !completed && allowed("Create") && (canComplete || !hasRecords);
   const reload = () => { setSelected(undefined); remote.reload(); };
-  const form = (record: z.infer<typeof c.seedingRecord> | null) => data && <SeedingForm zoneId={zoneId} raftId={raftId} cycleId={cycleId} cycleStartDate={cycleStartDate} data={data} record={record} allowed={allowed} onClose={() => setSelected(undefined)} onSaved={reload} />;
+  // A new seeding goes through the work-day plan of the raft first; a correction opens the form on its record.
+  const form = (record: z.infer<typeof c.seedingRecord> | null) => data && (record ? <SeedingForm zoneId={zoneId} raftId={raftId} cycleId={cycleId} cycleStartDate={cycleStartDate} data={data} record={record} allowed={allowed} onClose={() => setSelected(undefined)} onSaved={reload} />
+    : <NewSeedingEntry zoneId={zoneId} raftId={raftId} cycleId={cycleId} cycleStartDate={cycleStartDate} data={data} allowed={allowed} onClose={() => setSelected(undefined)} onSaved={reload} />);
   const toggle = (id: string) => setExpanded(current => current === id ? undefined : id);
   return (
     <section className={flowStyles.recordsPanel}>

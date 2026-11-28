@@ -11,7 +11,7 @@ import type { WorkDayPlan } from "./contracts";
 import { PlanPeopleTab } from "./plan-people-tab";
 import type { PlanRights } from "./use-plan-rights";
 
-const rights: PlanRights = { owner: true, can: () => true, canReadPeople: () => true, canPay: true };
+const rights: PlanRights = { owner: true, can: () => true, canReadPeople: () => true, canPay: true, canReadHires: true };
 const base = {
   id: "50000000-0000-4000-8000-000000000001", code: "KNL000001", kind: "Seeding", status: "Staffing", workDate: "2026-11-30", zone: { id: "z", code: "KV01", name: "Khu 1" }, raft: { id: "r", code: "B01" },
   requiredPeople: 2, staffing: { required: 2, confirmed: 0, outsiders: 1, present: 1, missing: 1, invited: 1, full: false }, rowVersion: "v1",

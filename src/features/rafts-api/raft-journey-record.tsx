@@ -7,7 +7,7 @@ import { openCrewOf } from "@/features/cultivation-api/record-crew-attendance";
 import { CompleteSeeding } from "@/features/cultivation-api/records-complete-seeding-dialog";
 import { HarvestLaneForm } from "@/features/cultivation-api/records-harvest-lane-form";
 import { harvestList, seedingList } from "@/features/cultivation-api/records-contracts";
-import { SeedingForm } from "@/features/cultivation-api/records-seeding-form";
+import { NewSeedingEntry } from "@/features/cultivation-api/seeding-plan-entry";
 import { harvestRepo, seedRepo, useAllowed } from "@/features/cultivation-api/records-shared";
 import { Skeleton, useRemote } from "@/features/operations/ui";
 
@@ -36,5 +36,5 @@ function SeedingDialog({ zoneId, raftId, cycleId, cycleStartDate, complete, onCl
   if (remote.error || !data) return <Dialog open title="Thả giống" onOpenChange={open => { if (!open) onClose(); }}><ListStateMessage error={remote.error ?? "Không tải được thả giống."} onRetry={remote.reload} retryLabel="Tải lại" /></Dialog>;
   return complete
     ? <CompleteSeeding cycleId={cycleId} zoneId={zoneId} hasRecords={data.records.length > 0} openCrew={openCrewOf(...data.records.map(record => record.crew))} onClose={onClose} onSaved={onDone} />
-    : <SeedingForm zoneId={zoneId} raftId={raftId} cycleId={cycleId} cycleStartDate={cycleStartDate} data={data} record={null} allowed={allowed} onClose={onClose} onSaved={onDone} />;
+    : <NewSeedingEntry zoneId={zoneId} raftId={raftId} cycleId={cycleId} cycleStartDate={cycleStartDate} data={data} allowed={allowed} onClose={onClose} onSaved={onDone} />;
 }

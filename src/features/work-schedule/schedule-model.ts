@@ -11,6 +11,8 @@ export type ScheduleCell = { person: SchedulePerson; day: string };
 /** Function grants, including their zone scopes, are the only Staff authorization input. */
 export function scheduleAllowed(identity: { subjectType: string }, grants: readonly FunctionPermission[], action: Parameters<ScheduleAccess>[0], zoneId?: string) {
   if (identity.subjectType === "CooperativeOwner") return true;
+  // The Accountant reads the calendar (every zone, no writes) with PAYROLL View, to see the plans behind the people hired outside.
+  if (action === "View" && identity.subjectType === "Staff" && grants.some((grant) => grant.functionCode === "PAYROLL" && grant.action === "View")) return true;
   return identity.subjectType === "Staff" && grants.some((grant) => grant.functionCode === "WORK_ASSIGNMENTS"
     && grant.action === action && grant.dataScope === "AssignedZone"
     && (grant.scope.kind === "all-zones" || (zoneId ? grant.scope.zoneIds.includes(zoneId) : grant.scope.zoneIds.length > 0)));
