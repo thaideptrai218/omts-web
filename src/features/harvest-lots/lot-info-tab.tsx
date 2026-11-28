@@ -77,6 +77,7 @@ export function LotInfoTab({ lot }: { lot: Lot }) {
         <div><span>Đã bán</span><span>{fmt(figures.soldKg)} kg</span></div>
         <div><span>Trả lại</span><span>{fmt(figures.returnedKg)} kg</span></div>
         <div><span>Hao hụt</span><span>{fmt(figures.lostKg)} kg</span></div>
+        {!!figures.disposedKg && <div><span>Trong đó đã xuất hủy</span><span>{fmt(figures.disposedKg)} kg</span></div>}
         <div className={styles.strong}><span>Còn lại</span><span>{fmt(figures.remainingKg)} kg</span></div>
         {!figures.notFinal && <div><span>Chênh lệch</span><span>{fmt(figures.differenceKg)} kg</span></div>}
       </div>
