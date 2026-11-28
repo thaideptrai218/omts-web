@@ -39,6 +39,8 @@ export const toLocalValue = (value: string | null | undefined) => value ? busine
 /** A picker value as the instant the API takes (null when empty). */
 export const fromLocalValue = (value: string) => value ? toApiTime(value) : null;
 /** The same clock time on another day: moving the day of a plan keeps its start and end hours. */
+/** A clock time (HH:mm) on the plan day as a picker value; an empty time clears it. */
+export const atTime = (day: string, time: string) => time && day ? `${day}T${time}` : "";
 export const onDay = (local: string, day: string) => local && day ? `${day}${local.slice(10)}` : local;
 
 /** Plans of a day, in the order a card list shows them: earliest start first, then by code. */

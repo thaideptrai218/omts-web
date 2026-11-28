@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useCallback, useMemo, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
+import { ClockInput } from "@/components/ui/management-screen/clock-input";
 import { CollapsibleSection } from "@/components/ui/management-screen/management-table";
 import { useToast } from "@/components/ui/toast-provider";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
@@ -13,7 +14,7 @@ import { nurseryRepository } from "@/features/nursery-api/repository";
 import { planHref } from "@/features/harvest-plans/plan-labels";
 import { loadInUseZones } from "@/features/zones-api/in-use-zones";
 import { nurseryBatchChoices, type PlanKind, type WorkDayPlan } from "./contracts";
-import { fromLocalValue, kindLabel, onDay, toLocalValue } from "./plan-model";
+import { atTime, fromLocalValue, kindLabel, onDay, toLocalValue } from "./plan-model";
 import { planRepository, type PlanBody } from "./repository";
 import { usePlanAction } from "./use-plan-action";
 import type { PlanRights } from "./use-plan-rights";
@@ -119,8 +120,12 @@ export function PlanInfoForm({ plan, defaults = {}, rights, onSaved, onChanged, 
         <Field label="Mã kế hoạch" maxLength={30} placeholder="Mã tự động" title="Để trống để hệ thống tự cấp mã KNL…" value={values.code} onChange={(event) => set({ code: event.target.value.replace(/\s/g, "") })} />
         <Field label="Ngày làm *" type="date" required disabled={fixed} min={creating ? businessToday() : undefined} value={values.workDate}
           onChange={(event) => set({ workDate: event.target.value, startsAt: onDay(values.startsAt, event.target.value), expectedEndAt: onDay(values.expectedEndAt, event.target.value) })} />
-        <Field label="Giờ bắt đầu" type="datetime-local" disabled={fixed} value={values.startsAt} onChange={(event) => set({ startsAt: event.target.value })} />
-        <Field label="Giờ kết thúc dự kiến" type="datetime-local" value={values.expectedEndAt} onChange={(event) => set({ expectedEndAt: event.target.value })} />
+        <div className="block text-xs font-medium text-text-muted">Giờ làm (HH:mm)
+          <div className="mt-1 grid grid-cols-2 gap-2">
+            <ClockInput prefix="Từ" label="Giờ bắt đầu" placeholder="07:00" disabled={fixed} allowClear value={values.startsAt.slice(11, 16)} onChange={(time) => set({ startsAt: atTime(values.workDate, time) })} />
+            <ClockInput prefix="Đến" label="Giờ kết thúc dự kiến" placeholder="--:--" allowClear value={values.expectedEndAt.slice(11, 16)} onChange={(time) => set({ expectedEndAt: atTime(values.workDate, time) })} />
+          </div>
+        </div>
       </CollapsibleSection>
       <CollapsibleSection title="Địa điểm và nhân sự" description="Vùng, bè hoặc đợt ươm, người phụ trách và số người cần.">
         <Select label="Vùng *" value={values.zoneId} disabled={fixed} onChange={(event) => set({ zoneId: event.target.value, raftId: "", nurseryBatchId: "", responsibleId: "" })}>

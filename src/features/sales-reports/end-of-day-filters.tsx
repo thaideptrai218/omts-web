@@ -1,8 +1,7 @@
 "use client";
-import { useState } from "react";
+import { ClockInput } from "@/components/ui/management-screen/clock-input";
 import { DatePickerField } from "@/components/ui/management-screen/date-picker-field";
 import { FilterGroup } from "@/components/ui/management-screen/management-layout";
-import screen from "@/components/ui/management-screen/management-screen.module.css";
 import { DateRangeField } from "@/components/ui/management-screen/time-range-filter";
 import { customRange } from "@/components/ui/management-screen/time-range-limits";
 import type { EndOfDayConcern, EndOfDayOrientation } from "./end-of-day-contracts";
@@ -12,24 +11,6 @@ import { ReportChoice, ReportFilterRail, type useReportZones } from "./report-fi
 import s from "./report-live.module.css";
 
 const LAYOUT_OPTIONS: readonly (readonly [EndOfDayLayout, string])[] = [["table", "Dạng bảng"], ["paper", "Báo cáo"]];
-
-/** Giờ gõ tay dạng HH:mm (tự chèn dấu hai chấm); giá trị sai khi rời ô thì trả lại giờ cũ. Nhãn Từ/Đến luôn hiện trong ô nền riêng như lọc khoảng số. */
-function ClockInput({ prefix, label, value, fallback, onChange }: Readonly<{ prefix: string; label: string; value: string; fallback: string; onChange(value: string): void }>) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const commit = () => {
-    if (draft === null) return;
-    const match = /^(\d{1,2}):?(\d{2})$/.exec(draft.trim());
-    if (match && Number(match[1]) < 24 && Number(match[2]) < 60) onChange(`${match[1].padStart(2, "0")}:${match[2]}`);
-    setDraft(null);
-  };
-  const mask = (raw: string) => { const digits = raw.replace(/\D/g, "").slice(0, 4); return digits.length > 2 ? `${digits.slice(0, 2)}:${digits.slice(2)}` : digits; };
-  return (
-    <label className={screen.rangeField}><span>{prefix}</span>
-      <input aria-label={label} inputMode="numeric" maxLength={5} placeholder={fallback} value={draft ?? (value || fallback)}
-        onChange={(event) => setDraft(mask(event.target.value))} onBlur={commit} onKeyDown={(event) => { if (event.key === "Enter") commit(); }} />
-    </label>
-  );
-}
 
 type TimeProps = Readonly<{ filters: EndOfDayFilters; today: string; onChange(patch: Partial<EndOfDayFilters>): void }>;
 
