@@ -144,3 +144,30 @@ it("walks an Owner plan: hint and buttons come from the API, no Receive or HandO
   expect(buttons()).toEqual(expect.arrayContaining(["Hoàn thành"]));
   expect(buttons()).not.toContain("Nhận kế hoạch");
 });
+
+const shortLine = (workPlan: object) => ({ ...view().lines[0], workPlan });
+const staffed = { id: id(70), code: "KNL000003", status: "Ready", requiredPeople: 4, present: 4, missing: 0, full: true };
+const unstaffed = { id: id(71), code: "KNL000004", status: "Staffing", requiredPeople: 5, present: 3, missing: 2, full: false };
+
+it("disables Phân công with the reason while a raft is short of people, and enables it once every raft has its people", async () => {
+  await open(draft({ lines: [shortLine(staffed), { ...shortLine(unstaffed), id: id(3), raftCode: "B1-02" }] }), ownerAccess);
+  const give = screen.getByRole("button", { name: "Phân công" }) as HTMLButtonElement;
+  expect(give.disabled).toBe(true);
+  expect(give.title).toBe("Bè B1-02 chưa đủ người");
+  expect(screen.getByTestId("plan-short-of-people").textContent).toContain("Bè B1-02 chưa đủ người");
+  cleanup();
+  await open(draft({ lines: [shortLine(staffed)] }), ownerAccess);
+  expect((screen.getByRole("button", { name: "Phân công" }) as HTMLButtonElement).disabled).toBe(false);
+});
+
+it("lists the work-day plan of each raft under Nhân công with people and status, instead of the old crew picker", async () => {
+  const user = userEvent.setup();
+  await open(view({ lines: [shortLine(unstaffed)] }), ownerAccess);
+  await user.click(screen.getByRole("tab", { name: "Nhân công" }));
+  const table = screen.getByRole("table", { name: "Kế hoạch ngày làm của các bè" });
+  const row = within(table).getByRole("row", { name: /B1-01/ });
+  expect(within(row).getByText("3/5")).toBeTruthy();
+  expect(within(row).getByText("Chưa đủ người")).toBeTruthy();
+  expect(within(row).getByRole("button", { name: "KNL000004" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Chỉnh sửa" })).toBeNull();
+});

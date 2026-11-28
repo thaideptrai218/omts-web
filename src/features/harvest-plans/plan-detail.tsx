@@ -23,7 +23,7 @@ import type { PlanAccess } from "./plan-access";
 import { PLANS_PATH, PlanStatus } from "./plan-labels";
 import { executorLabel, planNextStepHint, planTotals } from "./plan-logic";
 import { PlanLineActions } from "./plan-line-actions";
-import { PlanStaffingTab } from "./plan-staffing-tab";
+import { PlanWorkPlansTab, shortRaftsText } from "./plan-work-plans-tab";
 import styles from "./plans.module.css";
 import { errorText, planRepository, type Result } from "./repository";
 
@@ -32,7 +32,7 @@ const tabs = [{ key: "info" as const, label: "Thông tin" }, { key: "staffing" a
 const dash = (value: string | null | undefined) => value || "—";
 const zoneCodes = (zones: readonly { code: string }[]) => zones.map((zone) => zone.code).join(", ") || "—";
 
-/** The row opened under the list: the plan with its lines (rafts), and the buttons the API allows now, and under "Nhân công" the employees chosen for each line. */
+/** The row opened under the list: the plan with its lines (rafts), and the buttons the API allows now, and under "Nhân công" the work-day plan of each raft with its people. */
 export function PlanDetailPanel({ id, access, onChanged }: { id: string; access: PlanAccess; onChanged(): void }) {
   const remote = useRemote(useCallback((signal: AbortSignal) => planRepository.detail(id, signal), [id]));
   const [tab, setTab] = useState<Tab>("info");
@@ -40,7 +40,7 @@ export function PlanDetailPanel({ id, access, onChanged }: { id: string; access:
   if (remote.error || !remote.data) return <ListStateMessage error={remote.error ?? "Không tải được kế hoạch thu hoạch."} onRetry={remote.reload} retryLabel="Tải lại kế hoạch" />;
   return <section className={listStyles.detail} aria-label={`Chi tiết ${remote.data.code}`}>
     <Subtabs<Tab> label="Nội dung kế hoạch thu hoạch" tabs={tabs} value={tab} onChange={setTab} />
-    {tab === "info" ? <Body key={remote.data.rowVersion} plan={remote.data} access={access} onChanged={() => { remote.reload(); onChanged(); }} /> : <PlanStaffingTab key={remote.data.rowVersion} plan={remote.data} access={access} />}
+    {tab === "info" ? <Body key={remote.data.rowVersion} plan={remote.data} access={access} onChanged={() => { remote.reload(); onChanged(); }} /> : <PlanWorkPlansTab plan={remote.data} onChanged={remote.refresh} />}
   </section>;
 }
 
@@ -51,6 +51,8 @@ function Body({ plan, access, onChanged }: { plan: PlanView; access: PlanAccess;
   const can = (action: PlanAction) => plan.allowedActions.includes(action);
   const totals = planTotals(plan.lines);
   const hint = planNextStepHint(plan.statusId, access.owner ? "owner" : "zone", plan.executor);
+  // A plan cannot be given out while a raft is short of people.
+  const shortOfPeople = shortRaftsText(plan);
 
   async function run(work: () => Promise<Result<unknown>>, done: string) {
     setPending(true); setError(undefined);
@@ -85,6 +87,7 @@ function Body({ plan, access, onChanged }: { plan: PlanView; access: PlanAccess;
     </Dialog>}
     <header className={docStyles.head}><div><h3>{plan.code}</h3><PlanStatus statusId={plan.statusId} />{plan.statusId !== PLAN.draft && <span className={styles.executorTag}>{executorLabel[plan.executor]}</span>}</div></header>
     {hint && <p className="text-sm text-text-muted" data-testid="plan-next-step">{hint}</p>}
+    {shortOfPeople && can("Assign") && <p className="text-sm text-warning" role="status" data-testid="plan-short-of-people">{shortOfPeople}. Chưa giao được; mở tab Nhân công để bổ sung người.</p>}
     <div className={`${docStyles.headFacts} ${styles.planFacts}`}>
       <div><span>Thời gian dự kiến:</span><strong>{viDateTime(plan.plannedAt)}</strong></div>
       <div><span>Vùng:</span>{plan.zones.length ? <strong className="flex flex-wrap gap-x-2">{plan.zones.map((zone) => <Link key={zone.id} className={docStyles.link} href={farmingReferenceHref("zone", { recordId: zone.id, search: zone.code })}>{zone.code}</Link>)}</strong> : <strong>—</strong>}</div>
@@ -123,7 +126,7 @@ function Body({ plan, access, onChanged }: { plan: PlanView; access: PlanAccess;
       </div>
       <div>
         {can("Edit") && access.edit && <Button className="w-auto" disabled={pending} onClick={() => router.push(`${PLANS_PATH}/${plan.id}/edit`)}><InterfaceIcon name="pencil" className="size-4" />Chỉnh sửa</Button>}
-        {can("Assign") && access.edit && <Button className="w-auto" variant="secondary" disabled={pending} onClick={() => { setExecutor("ZoneManager"); setAssigning(true); }}><InterfaceIcon name="check" className="size-4" />Phân công</Button>}
+        {can("Assign") && access.edit && <Button className="w-auto" variant="secondary" disabled={pending || !!shortOfPeople} title={shortOfPeople} onClick={() => { setExecutor("ZoneManager"); setAssigning(true); }}><InterfaceIcon name="check" className="size-4" />Phân công</Button>}
         {can("Receive") && access.harvest && <Button className="w-auto" disabled={pending} onClick={() => void receive()}><InterfaceIcon name="check" className="size-4" />Nhận kế hoạch</Button>}
         {can("HandOver") && access.harvest && <Button className="w-auto" disabled={pending} onClick={() => void handOver()}><InterfaceIcon name="check" className="size-4" />Bàn giao cho chủ</Button>}
         {can("Finish") && access.edit && <Button className="w-auto" disabled={pending} onClick={() => void finish()}><InterfaceIcon name="check" className="size-4" />Hoàn thành</Button>}
