@@ -4,6 +4,7 @@ import { BrandMark } from "@/components/brand/brand-mark";
 import { CooperativeName } from "@/components/brand/cooperative-name-context";
 import { PublicFrame } from "@/features/public-site/public-frame";
 import site from "@/features/public-site/public-site.module.css";
+import { LOOKUP_PATH } from "@/features/trace-lookup/qr-content";
 import type { OriginCopy } from "./origin-copy";
 
 type Props = {
@@ -27,7 +28,12 @@ export function OriginPageShell({ copy, brand, children }: Props) {
   return (
     <PublicFrame
       lang="vi" skipLabel={copy.skip} headerLabel={copy.headerLabel} brand={mark}
-      footer={<p><strong>{brand ? brand.name : <CooperativeName />}</strong>{copy.footer}</p>}
+      footer={(
+        <>
+          <p><strong>{brand ? brand.name : <CooperativeName />}</strong>{copy.footer}</p>
+          <nav className={site.footLinks} aria-label="Cuối trang"><Link href={LOOKUP_PATH}>Tra cứu mã khác</Link></nav>
+        </>
+      )}
     >
       {children}
     </PublicFrame>

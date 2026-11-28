@@ -3,6 +3,7 @@ import { samplePhotos } from "@/features/origin-page/origin-sample";
 import type { JourneyStep } from "@/features/public-site/journey-line";
 
 export const navLinks = [
+  { href: "/tra-cuu", label: "Tra cứu" },
   { href: "#san-pham", label: "Sản phẩm" },
   { href: "#con-giong", label: "Con giống" },
   { href: "#xem-mau", label: "Truy xuất" },

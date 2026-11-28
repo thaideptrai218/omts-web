@@ -45,7 +45,7 @@ export function LandingPage({ data, example, signedIn = false }: Props) {
         </>
       )}
     >
-      <LandingHero background={background.url} credit={background.caption} example={example} entry={entry} />
+      <LandingHero background={background.url} credit={background.caption} example={example} />
       <LandingProductsSection products={data?.products ?? []} example={example} />
       <LandingSeedSection example={example} />
       <LandingTraceGallerySection images={imagesOf(data, "Gallery", defaultImages.gallery)} exampleHref={example.href} />
