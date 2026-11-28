@@ -7,8 +7,8 @@ import { openCrewOf } from "@/features/cultivation-api/record-crew-attendance";
 import { CompleteSeeding } from "@/features/cultivation-api/records-complete-seeding-dialog";
 import { HarvestLaneForm } from "@/features/cultivation-api/records-harvest-lane-form";
 import { harvestList, seedingList } from "@/features/cultivation-api/records-contracts";
-import { NewSeedingEntry } from "@/features/cultivation-api/seeding-plan-entry";
-import { harvestRepo, seedRepo, useAllowed } from "@/features/cultivation-api/records-shared";
+import { SeedingRecordEntry } from "@/features/cultivation-api/seeding-plan-entry";
+import { harvestRepo, seedRepo } from "@/features/cultivation-api/records-shared";
 import { Skeleton, useRemote } from "@/features/operations/ui";
 
 type Scope = { zoneId: string; raftId: string; cycleId: string; cycleStartDate?: string };
@@ -28,13 +28,14 @@ function HarvestDialog({ zoneId, raftId, onClose, onDone }: { zoneId: string; ra
   return <HarvestLaneForm zoneId={zoneId} raftId={raftId} data={remote.data} onClose={onClose} onSaved={onDone} />;
 }
 
-function SeedingDialog({ zoneId, raftId, cycleId, cycleStartDate, complete, onClose, onDone }: Scope & { complete: boolean; onClose(): void; onDone(): void }) {
-  const allowed = useAllowed("seeding", zoneId);
+function SeedingDialog({ zoneId, raftId, cycleId, complete, onClose, onDone }: Scope & { complete: boolean; onClose(): void; onDone(): void }) {
+  return complete ? <CompleteSeedingDialog zoneId={zoneId} cycleId={cycleId} onClose={onClose} onDone={onDone} /> : <SeedingRecordEntry zoneId={zoneId} raftId={raftId} onClose={onClose} onSaved={onDone} />;
+}
+
+function CompleteSeedingDialog({ zoneId, cycleId, onClose, onDone }: { zoneId: string; cycleId: string; onClose(): void; onDone(): void }) {
   const remote = useRemote(useMemo(() => (signal: AbortSignal) => seedRepo.read("list", { id: cycleId, zoneId }, seedingList, signal), [cycleId, zoneId]));
   const data = remote.data;
   if (remote.loading) return <Dialog open title="Thả giống" onOpenChange={open => { if (!open) onClose(); }}><Skeleton /></Dialog>;
   if (remote.error || !data) return <Dialog open title="Thả giống" onOpenChange={open => { if (!open) onClose(); }}><ListStateMessage error={remote.error ?? "Không tải được thả giống."} onRetry={remote.reload} retryLabel="Tải lại" /></Dialog>;
-  return complete
-    ? <CompleteSeeding cycleId={cycleId} zoneId={zoneId} hasRecords={data.records.length > 0} openCrew={openCrewOf(...data.records.map(record => record.crew))} onClose={onClose} onSaved={onDone} />
-    : <NewSeedingEntry zoneId={zoneId} raftId={raftId} cycleId={cycleId} cycleStartDate={cycleStartDate} data={data} allowed={allowed} onClose={onClose} onSaved={onDone} />;
+  return <CompleteSeeding cycleId={cycleId} zoneId={zoneId} hasRecords={data.records.length > 0} openCrew={openCrewOf(...data.records.map(record => record.crew))} onClose={onClose} onSaved={onDone} />;
 }

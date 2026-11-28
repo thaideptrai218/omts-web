@@ -1,16 +1,16 @@
 "use client";
-import Link from "next/link";
 import { useCallback, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast-provider";
+import { HarvestLotPreview } from "@/features/cultivation-api/harvest-lot-preview";
 import { HarvestWithPlan } from "@/features/cultivation-api/harvest-plan-entry";
 import { useAllowed } from "@/features/cultivation-api/records-shared";
-import { SeedingFromPlan } from "@/features/cultivation-api/seeding-plan-entry";
-import { farmingReferenceHref } from "@/features/farming-management/farming-reference-href";
-import { nurseryLink } from "@/features/farming-management/entity-links";
-import { lotsHref } from "@/features/harvest-lots/lot-labels";
+import { SeedingRecordDialog } from "@/features/cultivation-api/seeding-record-dialog";
+import { SeedingRecordEntry } from "@/features/cultivation-api/seeding-plan-entry";
 import { harvestPlanFor, lineCanHarvest } from "@/features/harvest-plans/plan-logic";
 import { planRepository as harvestPlanRepository } from "@/features/harvest-plans/repository";
+import { NurseryBatchDialog } from "@/features/nursery-api/nursery-batch-dialog";
 import { NurseryStartDialog } from "@/features/nursery-api/nursery-start-dialog";
 import { ErrorNotice, Skeleton, useRemote } from "@/features/operations/ui";
 import { isClosed, kindLabel } from "./plan-model";
@@ -50,21 +50,22 @@ function notRunning(plan: WorkDayPlan) {
 }
 
 function SeedingRecord({ plan, running, onSaved }: { plan: WorkDayPlan; running: boolean; onSaved(): void | Promise<void> }) {
-  const [open, setOpen] = useState(false), can = useAllowed("seeding", plan.zone.id)("Create");
+  const [open, setOpen] = useState(false), [viewing, setViewing] = useState(false), can = useAllowed("seeding", plan.zone.id)("Create");
   const record = plan.record?.kind === "SeedingRecord" ? plan.record : undefined;
-  if (record) return <p>Đã ghi nhận thả giống.{" "}
-    <Link className={s.link} href={farmingReferenceHref("seeding", { zoneId: plan.zone.id, raftId: plan.raft?.id, cycleId: record.cycleId, recordId: record.id })}>Xem lần thả giống</Link></p>;
+  if (record) return <><p>Đã ghi nhận thả giống.{" "}
+    {record.cycleId && plan.raft ? <button type="button" className={s.link} onClick={() => setViewing(true)}>Xem lần thả giống</button> : null}</p>
+    {viewing && record.cycleId && plan.raft && <SeedingRecordDialog recordId={record.id} zoneId={plan.zone.id} raftId={plan.raft.id} cycleId={record.cycleId} onClose={() => setViewing(false)} onChanged={() => void onSaved()} />}</>;
   if (!running) return <p className={s.muted} role="status">{notRunning(plan)}</p>;
   if (!can) return <p className={s.muted} role="status">Bạn chưa có quyền ghi nhận thả giống ở vùng này.</p>;
   return <><div><Button className="w-auto" onClick={() => setOpen(true)}>Ghi nhận thả giống</Button></div>
-    {open && <SeedingFromPlan plan={plan} onClose={() => setOpen(false)} onSaved={() => { setOpen(false); void onSaved(); }} />}</>;
+    {open && <SeedingRecordEntry zoneId={plan.zone.id} raftId={plan.raft?.id} plan={plan} onClose={() => setOpen(false)} onSaved={() => { setOpen(false); void onSaved(); }} />}</>;
 }
 
 function NurseryRecord({ plan, running, onSaved }: { plan: WorkDayPlan; running: boolean; onSaved(): void | Promise<void> }) {
-  const [open, setOpen] = useState(false), can = useAllowed("cultivation-cycles", plan.zone.id)("Create");
+  const [open, setOpen] = useState(false), [viewing, setViewing] = useState(false), can = useAllowed("cultivation-cycles", plan.zone.id)("Create");
   const record = plan.record?.kind === "NurseryBatch" ? plan.record : undefined;
-  const href = record ? nurseryLink(record.code, plan.zone.id) : undefined;
-  if (record) return <p>Đã bắt đầu mẻ ươm {record.code}.{href && <>{" "}<Link className={s.link} href={href}>Xem mẻ ươm</Link></>}</p>;
+  if (record) return <><p>Đã bắt đầu mẻ ươm {record.code}. <button type="button" className={s.link} onClick={() => setViewing(true)}>Xem mẻ ươm</button></p>
+    {viewing && <NurseryBatchDialog batchId={record.id} zoneId={plan.zone.id} title={`Mẻ ươm ${record.code ?? ""}`.trim()} onChanged={() => void onSaved()} onClose={() => setViewing(false)} />}</>;
   if (!running) return <p className={s.muted} role="status">{notRunning(plan)}</p>;
   if (!can) return <p className={s.muted} role="status">Bạn chưa có quyền bắt đầu mẻ ươm ở vùng này.</p>;
   return <><div><Button className="w-auto" onClick={() => setOpen(true)}>Bắt đầu mẻ ươm</Button></div>
@@ -73,8 +74,7 @@ function NurseryRecord({ plan, running, onSaved }: { plan: WorkDayPlan; running:
 
 /** A care day of a running batch makes no record: it links to the batch and is completed with "Hoàn thành". */
 function CareDay({ plan, onPlan }: { plan: WorkDayPlan; onPlan(plan: WorkDayPlan): void }) {
-  const { notify } = useToast(), action = usePlanAction(), batch = plan.nurseryBatch!;
-  const link = nurseryLink(batch.code, plan.zone.id);
+  const { notify } = useToast(), action = usePlanAction(), batch = plan.nurseryBatch!, [viewing, setViewing] = useState(false);
   async function complete() {
     const result = await action.run(() => planRepository.complete(plan.id, plan.rowVersion));
     if (result?.status !== "success") return;
@@ -82,7 +82,8 @@ function CareDay({ plan, onPlan }: { plan: WorkDayPlan; onPlan(plan: WorkDayPlan
     onPlan(result.data);
   }
   return <>
-    <p>Ngày chăm sóc của mẻ ươm {link ? <Link className={s.link} href={link}>{batch.code}</Link> : batch.code}. Ngày này không tạo mẻ mới.</p>
+    <p>Ngày chăm sóc của mẻ ươm <button type="button" className={s.link} onClick={() => setViewing(true)}>{batch.code}</button>. Ngày này không tạo mẻ mới.</p>
+    {viewing && <NurseryBatchDialog batchId={batch.id} zoneId={plan.zone.id} title={`Mẻ ươm ${batch.code}`} onClose={() => setViewing(false)} />}
     <ErrorNotice error={action.error} />
     {plan.allowed.canComplete ? <div><Button className="w-auto" isPending={action.pending} onClick={() => void complete()}>Hoàn thành</Button></div>
       : !isClosed(plan.status) && <p className={s.muted} role="status">Bấm Hoàn thành sau khi mọi người đã điểm danh ra về.</p>}
@@ -91,14 +92,16 @@ function CareDay({ plan, onPlan }: { plan: WorkDayPlan; onPlan(plan: WorkDayPlan
 
 /** The lot of the plan's KHT line, or the button that opens the harvest form of that line. */
 function HarvestRecord({ plan, running, onSaved }: { plan: WorkDayPlan; running: boolean; onSaved(): void | Promise<void> }) {
-  const [open, setOpen] = useState(false), can = useAllowed("harvest", plan.zone.id)("Create");
+  const [open, setOpen] = useState(false), [viewing, setViewing] = useState(false), can = useAllowed("harvest", plan.zone.id)("Create");
   const link = plan.harvestPlan;
   const remote = useRemote(useCallback((signal: AbortSignal) => link ? harvestPlanRepository.detail(link.harvestPlanId, signal) : Promise.resolve({ status: "success" as const, data: undefined }), [link]));
   if (!link) return <p className={s.muted} role="status">Kế hoạch thu hoạch đi theo một dòng của kế hoạch KHT.</p>;
   if (remote.loading) return <Skeleton />;
   const view = remote.data, line = view?.lines.find((item) => item.id === link.lineId);
   if (remote.error || !view || !line) return <><ErrorNotice error={remote.error ?? "Không tìm thấy dòng kế hoạch thu hoạch."} /><Button className="w-auto" variant="secondary" onClick={remote.reload}>Tải lại</Button></>;
-  if (line.lot) return <p>Đã ghi nhận lô <Link className={s.link} href={lotsHref(line.lot.lotCode)}>{line.lot.lotCode}</Link>.</p>;
+  if (line.lot) return <><p>Đã ghi nhận lô <button type="button" className={s.link} onClick={() => setViewing(true)}>{line.lot.lotCode}</button>.</p>
+    {viewing && <Dialog open size="xl" title={`Lô thu hoạch ${line.lot.lotCode}`} onOpenChange={(next) => { if (!next) setViewing(false); }}>
+      <HarvestLotPreview id={line.lot.id} zoneId={plan.zone.id} onClose={() => setViewing(false)} onSaved={() => { remote.refresh(); void onSaved(); }} /></Dialog>}</>;
   if (!running) return <p className={s.muted} role="status">{notRunning(plan)}</p>;
   if (!can || !lineCanHarvest(line) || !view.allowedActions.includes("Harvest")) return <p className={s.muted} role="status">Chưa ghi nhận được thu hoạch ở dòng này: kế hoạch KHT chưa được giao hoặc bạn chưa có quyền thu hoạch ở vùng này.</p>;
   return <><div><Button className="w-auto" onClick={() => setOpen(true)}>Ghi nhận thu hoạch</Button></div>
