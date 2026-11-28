@@ -13,7 +13,8 @@ vi.mock("@/features/zones-api/in-use-zones", async () => {
 });
 vi.mock("@/features/zones-api/zone-model", async original => ({ ...(await original<typeof import("@/features/zones-api/zone-model")>()), readZoneDetail: state.zoneDetail }));
 vi.mock("./service", async original => ({ ...(await original<typeof import("./service")>()), nurseryService: { list: state.list } }));
-vi.mock("./nursery-start-dialog", () => ({ NurseryStartDialog: ({ initialZone, zones }: { initialZone: string; zones: { id: string }[] }) => <div role="dialog" data-initial-zone={initialZone} data-zones={zones.map(zone => zone.id).join(",")} /> }));
+// A batch starts from a work-day plan of the zone (the entry then picks the zone of the plan); only the zones offered to it matter here.
+vi.mock("./nursery-start-dialog", () => ({ NurseryStartEntry: ({ zones }: { zones: { id: string }[] }) => <div role="dialog" data-zones={zones.map(zone => zone.id).join(",")} /> }));
 vi.mock("./nursery-detail-panel", () => ({ NurseryDetailPanel: () => null }));
 import { NurseryScreen } from "./nursery-screen";
 import { HeaderZones, chooseHeaderZones, headerZoneIds, headerZones } from "@/test/header-zones";
@@ -67,17 +68,18 @@ describe("nursery screen and the header zones", () => {
     await waitFor(() => expect(last().zoneIds).toBeUndefined());
     expect(stored()).toEqual({ kind: "all" });
   });
-  it("starts a nursery in the one chosen zone, or in the first zone while several are chosen", async () => {
+  it("starts a nursery from a plan of the one chosen zone, or of any zone the user may start in while several are chosen", async () => {
     show();
     await screen.findByText("NU03");
     fireEvent.click(screen.getByRole("button", { name: "+ Bắt đầu ươm" }));
-    expect((await screen.findByRole("dialog")).getAttribute("data-initial-zone")).toBe(headerZoneIds[0]);
+    expect((await screen.findByRole("dialog")).getAttribute("data-zones")?.split(",")).toContain(headerZoneIds[0]);
+    expect((await screen.findByRole("dialog")).getAttribute("data-zones")?.split(",").length).toBeGreaterThan(1);
     cleanup();
     chooseHeaderZones([headerZoneIds[1]]);
     show();
     await screen.findByText("NU03");
     fireEvent.click(screen.getByRole("button", { name: "+ Bắt đầu ươm" }));
-    expect((await screen.findByRole("dialog")).getAttribute("data-initial-zone")).toBe(headerZoneIds[1]);
+    expect((await screen.findByRole("dialog")).getAttribute("data-zones")).toBe(headerZoneIds[1]);
   });
   it("opens on the zone of a link by narrowing the header to it before the first read", async () => {
     state.params = new URLSearchParams({ zoneId: headerZoneIds[2] }).toString();
