@@ -109,7 +109,12 @@ export type IssuePage = z.infer<typeof issuePage>;
 export const problemExtras = z.object({
   field: z.string().max(60).optional(), fields: z.array(z.string().max(60)).max(20).optional(), existingId: id.optional(),
   references: z.array(z.object({ name: z.string().max(100), count })).max(20).optional(),
-  message: z.string().max(400).optional(), itemId: id.optional(), seedLotLineId: id.nullish(), balanceAfter: num.optional(),
+  message: z.string().max(1000).optional(), itemId: id.optional(), seedLotLineId: id.nullish(), balanceAfter: num.optional(),
+  /** The reason of a 409 MSG-GEN-09 (e.g. PLAN_SHORT_OF_PEOPLE), the employees of a 409 MSG-LABOR-06 and the work-day plans still short of people. */
+  reasonCode: z.string().max(60).optional(), employeeIds: z.array(id).max(200).optional(),
+  /** The values the API's sentence is built from (employee_name, raft_code, date, ...), for the screens that word the sentence in Vietnamese themselves. */
+  parameters: z.record(z.string().max(60), z.union([z.string().max(300), z.number(), z.boolean(), z.null(), z.array(z.string().max(60)).max(50)])).optional().catch(undefined),
+  plans: z.array(z.object({ planId: id, code: z.string().max(60), raftCode: z.string().max(60).nullish(), required: count, present: count })).max(100).optional(),
 });
 export type Problem = z.infer<typeof problemExtras>;
 
