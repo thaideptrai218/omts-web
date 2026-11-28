@@ -3,6 +3,7 @@ import { SelectBox } from "@/components/ui/select-box";
 import { useToast } from "@/components/ui/toast-provider";
 import Link from "next/link";
 import { useCallback, useState } from "react";
+import { digitsOnly } from "@/components/form/phone-input-rules";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
@@ -84,7 +85,7 @@ function AccountDialog({ kind, account, onClose }: { kind: "Bank" | "EWallet"; a
     <div className={styles.formGrid}>
       {bank ? <Field label="Ngân hàng *" wide><SelectBox className={styles.input} disabled={banks.loading || account?.isVietQr} value={values.bankBin} onChange={set("bankBin")}><option value="">{banks.loading ? "Đang tải…" : "Chọn ngân hàng"}</option>{(banks.data ?? []).map((row) => <option key={row.bin} value={row.bin}>{row.shortName} - {row.name}</option>)}</SelectBox></Field>
         : <Field label="Ví điện tử *" wide><input className={styles.input} maxLength={100} placeholder="Ví dụ: MoMo, ZaloPay" value={values.providerName} onChange={set("providerName")} /></Field>}
-      <Field label="Số tài khoản *"><input className={styles.input} maxLength={30} readOnly={account?.isVietQr} value={values.accountNumber} onChange={set("accountNumber")} /></Field>
+      <Field label="Số tài khoản *"><input className={styles.input} maxLength={30} inputMode={bank ? "numeric" : undefined} readOnly={account?.isVietQr} value={values.accountNumber} onChange={bank ? (event) => setValues((current) => ({ ...current, accountNumber: digitsOnly(event.target.value, 30) })) : set("accountNumber")} /></Field>
       <Field label="Chủ tài khoản *"><input className={styles.input} maxLength={200} value={values.holderName} onChange={set("holderName")} /></Field>
       <Field label="Ghi chú" wide><input className={styles.input} maxLength={500} value={values.note} onChange={set("note")} /></Field>
       {account && !account.isVietQr && <label className={`${styles.check} ${styles.formWide}`}><input type="checkbox" checked={values.isActive} onChange={(event) => setValues((current) => ({ ...current, isActive: event.target.checked }))} />Đang dùng</label>}

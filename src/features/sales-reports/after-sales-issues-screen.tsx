@@ -1,68 +1,79 @@
 "use client";
-/*
- * FRAME ONLY: no data source yet. Wire to the after-sales issues report API
- * (period, group-by, zones, customer; file export) once available.
- * SCR-REPORT-03 "Vấn đề sau bán". Layout shell: no fetch, no mock data.
- */
-import { useState } from "react";
-import { ZoneFilterField, useZoneFilter } from "@/features/api-workspace/zone-filter";
-import { ChartFrame } from "./chart-frame";
-import { FrameSection, FrameTable, FrameTiles } from "./frame-parts";
-import { AllOptionSelect, PeriodFilter, RadioFilter, type FilterOption } from "./report-filter-parts";
-import { ReportScreenShell } from "./report-screen-shell";
-import s from "./report-frame.module.css";
+import { Suspense, useState } from "react";
+import { BarChart } from "@/components/ui/charts/bar-chart";
+import { formatMoneyShort } from "@/components/ui/charts/format-money-short";
+import { ListStateMessage } from "@/components/ui/management-screen/management-table";
+import { ListSkeleton } from "@/features/farming-management/detail-parts";
+import { formatVietnameseDate } from "@/shared/format/date-only";
+import { foldVietnamese } from "@/shared/presentation/fold-text";
+import { PostSaleGroupsTable, PostSaleItemsCard, postSaleLabel } from "./after-sales-issues-tables";
+import { postSaleGroupBy, type PostSaleGroup, type PostSaleGroupBy } from "./post-sale-contracts";
+import { EntityFilter, useCustomerOptions } from "./report-entity-filters";
+import { ReportChoice, ReportFilterRail, useReportZones } from "./report-filter-rail";
+import { count, kg, plainKg, vnd } from "./report-format";
+import { ReportPage, ReportViewToggle, type ReportView } from "./report-page";
+import { ReportCard, ReportTiles } from "./report-parts";
+import { useReportFilters } from "./use-report-filters";
+import { usePostSaleReport } from "./use-post-sale-report";
+import s from "./report-live.module.css";
 
-const GROUP_OPTIONS: readonly FilterOption[] = [
-  { value: "customer", label: "Khách hàng" },
-  { value: "zone", label: "Vùng nuôi" },
-  { value: "harvest", label: "Lô thu hoạch" },
-];
+const GROUP_OPTIONS = [["customer", "Khách hàng"], ["zone", "Vùng nuôi"], ["lot", "Lô thu hoạch"]] as const;
+const DEFAULTS = { groupBy: "customer" as PostSaleGroupBy, customerId: "" };
+const TOP_N = 10;
 
-const TILE_LABELS = ["Khiếu nại đã gửi", "Phiếu trả hàng", "Giảm giá sau bán (₫)", "Hóa đơn đã hủy"];
-const COLUMNS = [
-  "Đã gửi", "Chờ phản hồi", "Từ chối", "Chấp nhận",
-  "Số phiếu", "kg trả", "kg hủy", "Giá trị (₫)",
-  "Số lần", "Số tiền (₫)",
-  "Số hóa đơn", "Tổng tiền (₫)",
-];
-const COLUMN_GROUPS = [
-  { label: "Khiếu nại", span: 4 },
-  { label: "Hàng trả", span: 4 },
-  { label: "Giảm giá sau bán", span: 2 },
-  { label: "Hóa đơn đã hủy", span: 2 },
-] as const;
-const DETAIL_HEADINGS = ["Ngày", "Loại", "Hóa đơn", "Khách hàng", "Ghi chú hoặc lý do", "Số tiền (₫)"];
+/** Giá trị vấn đề sau bán của một nhóm: hàng trả + giảm giá + hóa đơn hủy. */
+const valueOf = (group: PostSaleGroup) => (group.returnsValue ?? 0) + (group.priceCutsAmount ?? 0) + (group.cancelledTotal ?? 0);
 
+/** Báo cáo Vấn đề sau bán (SCR-REPORT-03): khiếu nại, hàng trả, giảm giá sau bán và hóa đơn đã hủy theo kỳ, gộp theo khách, vùng hoặc lô. */
 export function AfterSalesIssuesScreen() {
-  const [groupBy, setGroupBy] = useState("customer"), zoneFilter = useZoneFilter({ followLink: false });
-  const group = GROUP_OPTIONS.find((option) => option.value === groupBy)?.label ?? "Nhóm";
-  const lower = group.toLocaleLowerCase("vi");
+  return <Suspense fallback={<ListSkeleton />}><AfterSalesWorkspace /></Suspense>;
+}
+
+function AfterSalesWorkspace() {
+  const filters = useReportFilters(DEFAULTS, { allowed: { groupBy: postSaleGroupBy }, guidKeys: ["customerId"] });
+  const zones = useReportZones("after-sales-report"), customers = useCustomerOptions();
+  const [view, setView] = useState<ReportView>("table"), [search, setSearch] = useState(""), [open, setOpen] = useState<{ key: string; label: string }>();
+  const { applied, draft } = filters;
+  const groupBy = applied.extra.groupBy, byLot = groupBy === "lot";
+  const postSale = usePostSaleReport({ from: filters.query.from, to: filters.query.to, groupBy, zoneIds: applied.zoneIds, customerId: applied.extra.customerId }, open?.key);
+  const { report, items } = postSale, data = report.data, totals = data?.totals;
+  const groupName = GROUP_OPTIONS.find(([key]) => key === groupBy)![1], lower = groupName.toLocaleLowerCase("vi");
+  const term = foldVietnamese(search.trim());
+  const shown = (data?.groups ?? []).filter((group) => !term || foldVietnamese(postSaleLabel(group)).includes(term));
+  // Theo lô không chia được tiền của cả hóa đơn nên biểu đồ dùng khối lượng hàng trả.
+  const measure = byLot ? (group: PostSaleGroup) => group.returnedKg : valueOf;
+  const seriesName = byLot ? "Khối lượng hàng trả" : "Giá trị vấn đề sau bán";
+  const chartTitle = `${seriesName} theo ${lower}`;
+  const points = [...shown].sort((a, b) => measure(b) - measure(a)).slice(0, TOP_N).map((group) => ({ label: postSaleLabel(group), values: [measure(group)] }));
+  const empty = data && !data.groups.length ? "Không có vấn đề sau bán nào trong kỳ đã chọn." : undefined;
   return (
-    <ReportScreenShell
-      title="Vấn đề sau bán"
-      description="Khiếu nại, hàng trả, giảm giá sau bán và hóa đơn đã hủy theo kỳ, gộp theo khách hàng, vùng nuôi hoặc lô thu hoạch."
-      icon="inbox"
-      filters={
-        <>
-          {/* TODO(api): filter values feed the report query; the customer options come from the backend list; the zone filter is the header selection. */}
-          <PeriodFilter />
-          <RadioFilter legend="Nhóm theo" name="after-sales-group" options={GROUP_OPTIONS} value={groupBy} onChange={setGroupBy} />
-          <ZoneFilterField filter={zoneFilter} />
-          <AllOptionSelect label="Khách hàng" allLabel="Tất cả khách hàng" />
-        </>
-      }
-    >
-      <p className={s.period}>Kỳ báo cáo: — · nhóm theo {lower} · mỗi vấn đề tính vào kỳ của ngày xảy ra</p>
-      <FrameTiles label="Tổng hợp toàn kỳ" labels={TILE_LABELS} />
-      <ChartFrame title={`Giá trị vấn đề sau bán theo ${lower} (hàng trả + giảm giá + hóa đơn hủy)`} kind="bar" legend={["Giá trị vấn đề sau bán (₫)"]} valueAxis="Giá trị vấn đề sau bán (₫)" categoryAxis={group} />
-      <FrameSection title="Số liệu theo nhóm">
-        {/* TODO(api): grouped rows, totals row and row expansion come from the report response. */}
-        <FrameTable caption="Vấn đề sau bán theo nhóm" headings={[group, ...COLUMNS]} groups={COLUMN_GROUPS} groupStart={1} rightAligned={Array.from({ length: COLUMNS.length }, (_, index) => index + 1)} />
-      </FrameSection>
-      <FrameSection title="Các vấn đề của nhóm đã chọn">
-        {/* TODO(api): issue rows of the selected group; invoice code links to the sales invoice screen. */}
-        <FrameTable caption="Các vấn đề của nhóm đã chọn" headings={DETAIL_HEADINGS} rightAligned={[5]} />
-      </FrameSection>
-    </ReportScreenShell>
+    <ReportPage storageKey="after-sales-report" icon="inbox" title="Vấn đề sau bán" filterLabel="Bộ lọc báo cáo vấn đề sau bán" canView={postSale.canView}
+      filters={<ReportFilterRail time={draft.time} onTime={(time) => filters.change({ time })} zoneIds={draft.zoneIds} onZones={(zoneIds) => filters.change({ zoneIds })} zones={zones}
+        problem={filters.problem} busy={report.loading} onApply={() => { setOpen(undefined); filters.apply(); }} onReset={() => { setOpen(undefined); filters.reset(); }}>
+        <ReportChoice legend="Nhóm theo" value={draft.extra.groupBy} options={GROUP_OPTIONS} onChange={(value) => { setOpen(undefined); filters.applyNow({ groupBy: value as PostSaleGroupBy }); }} />
+        <EntityFilter legend="Khách hàng" allLabel="Tất cả khách hàng" value={draft.extra.customerId} source={customers} onChange={(customerId) => filters.change({ extra: { customerId } })} />
+      </ReportFilterRail>}
+      search={{ value: search, placeholder: "Tìm nhóm trong bảng", onChange: setSearch }}
+      onExport={postSale.canExport ? postSale.exportFile : undefined} exporting={postSale.exporting} exportError={postSale.exportError}
+      loading={report.loading} error={report.error} onRetry={report.reload} hasData={!!data} emptyMessage={empty}>
+      {data && totals && <>
+        <p className={s.period}>{formatVietnameseDate(data.from)} – {formatVietnameseDate(data.to)} · mỗi vấn đề tính vào kỳ của ngày xảy ra</p>
+        <ReportTiles label="Tổng hợp toàn kỳ" tiles={[
+          { label: "Khiếu nại đã gửi", value: count(totals.claimsSent) },
+          { label: "Phiếu trả hàng", value: count(totals.returnsCount), hint: `Trả ${kg(totals.returnedKg)} · ${vnd(totals.returnsValue)}` },
+          { label: "Giảm giá sau bán", value: vnd(totals.priceCutsAmount), hint: `${count(totals.priceCutsCount)} lần` },
+          { label: "Hóa đơn đã hủy", value: count(totals.cancelledCount), hint: vnd(totals.cancelledTotal) },
+        ]} />
+        <ReportCard title={view === "chart" ? chartTitle : `Số liệu theo ${lower}`} actions={<ReportViewToggle view={view} onChange={setView} />}>
+          {!shown.length ? <ListStateMessage>Không có nhóm nào khớp từ khóa tìm kiếm.</ListStateMessage>
+            : view === "chart"
+              ? <BarChart points={points} series={[{ name: seriesName }]} valueFormat={byLot ? kg : vnd} axisFormat={byLot ? plainKg : formatMoneyShort} ariaLabel={`${chartTitle}, ${points.length} nhóm`} />
+              : <PostSaleGroupsTable caption={`Số liệu theo ${lower}`} firstHeader={groupName} groups={shown} totals={totals} openKey={open?.key}
+                onOpen={(group) => setOpen((current) => current?.key === group.key ? undefined : { key: group.key, label: postSaleLabel(group) })} />}
+        </ReportCard>
+        {byLot && <p className={s.muted}>Theo lô thu hoạch, giá trị trả, tiền giảm giá và tiền hóa đơn hủy tính cho cả hóa đơn nên không chia theo lô (hiện &quot;—&quot;).</p>}
+        {view === "table" && open && <PostSaleItemsCard label={open.label} data={items.data} loading={items.loading} error={items.error} onRetry={items.reload} />}
+      </>}
+    </ReportPage>
   );
 }
