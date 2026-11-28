@@ -6,9 +6,9 @@ import * as editor from "@/features/sales-invoice-editor/contracts";
 import type { OperationPlan } from "./operation-plan";
 
 const area = "sales-invoices" as const, id = z.guid();
-const readQuery = z.strictObject({ action: z.enum(["lots", "order-draft", "next-code", "detail", "publish-check", "pending"]), id: id.optional(), code: v.pendingCode.optional() });
+const readQuery = z.strictObject({ action: z.enum(["lots", "order-draft", "next-code", "detail", "publish-check", "pending", "transfer-received"]), id: id.optional(), code: v.pendingCode.optional() });
 // `id` của thao tác ghi là GUID hóa đơn (finish/resend/update) hoặc mã hóa đơn đang chờ (change-payment/stop): repository dùng chung một tham số id.
-const writeInput = z.strictObject({ action: z.enum(["create", "update", "finish", "resend", "change-payment", "stop"]), id: z.string().max(40).optional(), zoneId: z.undefined().optional(), body: z.unknown().default({}) });
+const writeInput = z.strictObject({ action: z.enum(["create", "update", "finish", "resend", "change-payment", "stop", "transfer-qr"]), id: z.string().max(40).optional(), zoneId: z.undefined().optional(), body: z.unknown().default({}) });
 
 /**
  * Kế hoạch gọi backend cho hóa đơn bán lập từ đơn đặt hàng (SALE-04/05): đọc lô còn bán, form "Xử lý đặt hàng" (invoice-draft), mã hóa đơn kế tiếp, chi tiết,
@@ -25,6 +25,8 @@ export function salesInvoicesPlan(method: string, query: URLSearchParams, input?
       return code ? { ...base, path: `/api/sales-invoices/pending/${code}`, permission: "Create", schema: v.pendingSale }
         : { ...base, path: "/api/sales-invoices/pending", permission: "Create", schema: z.array(v.pendingSale) };
     }
+    // Chuyển khoản: màn bán hỏi vài giây một lần tiền đã về với mã hóa đơn chưa.
+    if (action === "transfer-received" && code && !refId) return { ...base, path: `/api/sales-invoices/transfer-received?code=${code}`, permission: "Create", schema: v.transferReceived };
     if (code) return;
     // Lô còn bán; kèm id đơn đặt hàng thì lô của kế hoạch thu hoạch phục vụ đơn đó được gợi ý và đứng đầu.
     if (action === "lots") return { ...base, path: refId ? `/api/harvest-lots/for-sale?salesOrderId=${refId}` : "/api/harvest-lots/for-sale", permission: "Create", schema: c.lotsForSale };
@@ -44,6 +46,11 @@ export function salesInvoicesPlan(method: string, query: URLSearchParams, input?
     const values = c.createInvoice.safeParse(body);
     // 201 hóa đơn đã lưu hoặc 202 giao dịch VietQR đang chờ (payment.rest = VietQr): kết quả là một trong hai. Khách và vùng lấy từ đơn nên không gửi zoneId.
     return values.success ? { ...base, path: "/api/sales-invoices", schema: v.createResult, body: values.data } : undefined;
+  }
+  if (action === "transfer-qr" && rawId === undefined) {
+    // Giữ mã hóa đơn và dựng mã VietQR của số tiền cho khung thanh toán (trước khi lưu hóa đơn).
+    const values = v.transferQrBody.safeParse(body);
+    return values.success ? { ...base, path: "/api/sales-invoices/transfer-qr", schema: v.transferQr, body: values.data } : undefined;
   }
   if (action === "update" && invoiceId) {
     // Sửa hóa đơn (như sửa phiếu nhập): quyền Edit, chỉ Chủ HTX hoặc người được cấp. Trả về hóa đơn đã lưu và tình trạng gửi lại cho khách (SalesInvoiceSent).

@@ -171,7 +171,8 @@ export function invoiceTotals(input: { lines: readonly EditorLine[]; discount: n
 export type Answers = { priceLines: ReadonlySet<number>; discount: boolean; payLater: boolean; subtract: boolean | null; owedBack: boolean };
 export const noAnswers: Answers = { priceLines: new Set(), discount: false, payLater: false, subtract: null, owedBack: false };
 
-export type PaymentMode = "standard" | "vietQr";
+/** "transfer": the rest by bank transfer to the VietQR code shown in the panel, the invoice saved now (KiotViet "Chuyển khoản"); "vietQr": the old sale that waited for its transfer. */
+export type PaymentMode = "standard" | "vietQr" | "transfer";
 export type Form = {
   lines: readonly EditorLine[]; code: string; note: string; discount: number; otherCharges: number; cash: number; payLater: boolean;
   notWholeLots: ReadonlySet<string>; walkIn: boolean;
@@ -194,10 +195,11 @@ export function firstProblem(form: Form, totals: Totals, options: { payment: boo
   if (overdrawn) return overdrawn;
   const trimmed = form.code.trim();
   if (trimmed && !codePattern.test(trimmed)) return "Mã hóa đơn gồm chữ, số, dấu chấm, gạch ngang hoặc gạch dưới, tối đa 30 ký tự.";
-  if (options.mode === "vietQr" && trimmed.length > vietQrCodeLength) return `Mã hóa đơn dùng làm nội dung chuyển khoản VietQR nên tối đa ${vietQrCodeLength} ký tự.`;
+  if ((options.mode === "vietQr" || options.mode === "transfer") && trimmed.length > vietQrCodeLength) return `Mã hóa đơn dùng làm nội dung chuyển khoản VietQR nên tối đa ${vietQrCodeLength} ký tự.`;
   if (totals.discount > totals.subtotal + totals.otherCharges) return "Giảm giá không được lớn hơn tổng tiền hàng.";
   if (!options.payment) return undefined;
   if (options.mode === "vietQr") return totals.rest > 0 ? undefined : "Không còn số tiền cần thu qua VietQR: tiền mặt và tiền ứng đã đủ.";
+  if (options.mode === "transfer") return trimmed ? undefined : "Chưa có mã hóa đơn cho nội dung chuyển khoản: chờ mã VietQR hiện ra.";
   if (totals.rest > 0 && !form.payLater) return "Khách chưa thanh toán đủ: nhận thêm tiền, chọn Trả sau hoặc thanh toán VietQR phần còn lại.";
   if (totals.rest > 0 && form.walkIn) return "Khách lẻ không thể trả sau: hãy nhận đủ tiền.";
   return undefined;
@@ -229,6 +231,8 @@ export function buildCreateBody(orderId: string, form: Form, answers: Answers, t
     salesOrderId: orderId, ...common(form, answers, totals, () => true),
     // VietQR: the rest waits for the transfer, so there is nothing to subtract from the debt and nothing owed.
     payment: mode === "vietQr" ? { cashAmount: totals.cash, rest: "VietQr", subtractExtraFromDebt: null, payLaterOwnerAgreed: false }
+      // Chuyển khoản: the invoice takes what arrived with its code; the code (the transfer content) is in the body.
+      : mode === "transfer" ? { cashAmount: totals.cash, rest: "Transfer", subtractExtraFromDebt: null, payLaterOwnerAgreed: false }
       : { cashAmount: totals.cash, rest: totals.rest > 0 ? "PayLater" : "None", subtractExtraFromDebt: answers.subtract, payLaterOwnerAgreed: answers.payLater },
     deduplicationKey,
   };

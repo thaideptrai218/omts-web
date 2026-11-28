@@ -63,7 +63,16 @@ describe("kế hoạch BFF cho hóa đơn bán", () => {
     const pending = { code: "HD000124", status: "Awaiting", zone: { id: id(1), code: "VP01", name: "V" }, customer: null, walkInCustomer: true, total: 5, cashAmount: 0, toPayAmount: 5, receivedAmount: 0, vietQr: null, createdAt: "2026-11-09T03:00:00+07:00", invoiceId: null, invoice: null, endedAt: null };
     expect(plan?.schema.safeParse(pending).success).toBe(true);
     expect(plan?.schema.safeParse({ nothing: 1 }).success).toBe(false);
-    expect(planOperation("sales-invoices", "POST", q(), { action: "create", body: { ...qr, payment: { cashAmount: 0, rest: "Transfer" } } })).toBeUndefined();
+    expect(planOperation("sales-invoices", "POST", q(), { action: "create", body: { ...qr, payment: { cashAmount: 0, rest: "Cheque" } } })).toBeUndefined();
+  });
+  it("chuyển khoản: giữ mã hóa đơn kèm mã VietQR, hỏi tiền đã về theo mã, rồi lưu hóa đơn với rest Transfer", () => {
+    expect(planOperation("sales-invoices", "POST", q(), { action: "transfer-qr", body: { amount: 4_827_027 } })).toMatchObject({ method: "POST", path: "/api/sales-invoices/transfer-qr", permission: "Create" });
+    expect(planOperation("sales-invoices", "POST", q(), { action: "transfer-qr", body: { amount: 4_827_027, code: "HD000124" } })?.body).toEqual({ amount: 4_827_027, code: "HD000124" });
+    expect(planOperation("sales-invoices", "POST", q(), { action: "transfer-qr", body: { amount: 0 } })).toBeUndefined();
+    expect(planOperation("sales-invoices", "POST", q(), { action: "transfer-qr", body: { amount: 5, code: "../x" } })).toBeUndefined();
+    expect(planOperation("sales-invoices", "GET", q("action=transfer-received&code=HD000124"))).toMatchObject({ path: "/api/sales-invoices/transfer-received?code=HD000124", permission: "Create" });
+    expect(planOperation("sales-invoices", "GET", q("action=transfer-received"))).toBeUndefined();
+    expect(planOperation("sales-invoices", "POST", q(), { action: "create", body: { ...body, code: "HD000124", payment: { cashAmount: 0, rest: "Transfer" } } })?.path).toBe("/api/sales-invoices");
   });
   it("đọc danh sách và chi tiết giao dịch chờ; mã phải đúng dạng và không lẫn với hành động khác", () => {
     expect(planOperation("sales-invoices", "GET", q("action=pending"))).toMatchObject({ path: "/api/sales-invoices/pending", permission: "Create", method: "GET" });

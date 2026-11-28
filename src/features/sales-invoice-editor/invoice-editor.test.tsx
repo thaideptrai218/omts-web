@@ -11,13 +11,16 @@ const ids = {
 const state = vi.hoisted(() => ({
   context: { identity: { subjectType: "CooperativeOwner", username: "owner", accountId: "x" }, permissions: { functionPermissions: [] as { functionCode: string; action: string; scope: { kind: string }; dataScope: string }[] } },
   push: vi.fn(), draft: vi.fn(), lots: vi.fn(), invoice: vi.fn(), pending: vi.fn(), create: vi.fn(), update: vi.fn(), orderDetail: vi.fn(), finish: vi.fn(), products: vi.fn(),
+  transferQr: vi.fn(), transferReceived: vi.fn(),
 }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => state.context }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: state.push }), useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/features/harvest-settings-lookup/use-kg-per-cage", () => ({ useKgPerCage: () => ({ kgPerCage: undefined, loading: false }) }));
 vi.mock("./repository", async (original) => ({
   ...(await original<typeof import("./repository")>()),
-  invoiceEditorRepository: { draft: state.draft, lots: state.lots, invoice: state.invoice, pending: state.pending, create: state.create, update: state.update },
+  invoiceEditorRepository: {
+    draft: state.draft, lots: state.lots, invoice: state.invoice, pending: state.pending, create: state.create, update: state.update, transferQr: state.transferQr, transferReceived: state.transferReceived,
+  },
 }));
 vi.mock("@/features/sales-orders/repository", async (original) => ({ ...(await original<typeof import("@/features/sales-orders/repository")>()), orderRepository: { detail: state.orderDetail, finish: state.finish } }));
 vi.mock("@/features/products/repository", async (original) => ({ ...(await original<typeof import("@/features/products/repository")>()), productRepository: { all: state.products } }));
@@ -87,7 +90,9 @@ it("opens the order with its remaining lines, the lot of the plan chosen, the di
   expect(lotOptionsOfLine1[2].textContent).toMatch(/^B02-1/);
   expect((screen.getByLabelText("Đơn giá dòng 2") as HTMLInputElement).value).toBe("1.200.000");
   // The unit of a line of the order is fixed by the order: a locked cell select, like the unit of a receipt line that already gave goods away.
-  expect(screen.getByRole("columnheader", { name: "ĐVT" })).toBeTruthy();
+  expect(screen.getByRole("group", { name: /^Dòng 1:/ })).toBeTruthy();
+  // What is left on the lot shows under the product name, like the batch of the KiotViet sale screen.
+  expect(screen.getAllByText(/^Còn [0-9]/).length).toBeGreaterThan(0);
   const unitOfLine2 = screen.getByLabelText("Đơn vị tính dòng 2") as HTMLSelectElement;
   expect(unitOfLine2.disabled).toBe(true); expect(unitOfLine2.value).toBe(ids.cageUnit);
   expect(screen.getByText("Thương lái An", { exact: false })).toBeTruthy();
@@ -104,12 +109,12 @@ it("sends the invoice of the order with the unit quantity and the weighed kg, th
   state.create.mockResolvedValue({ status: "success", data: saved(true) });
   mount({ orderId: ids.order });
   await screen.findByText("Hóa đơn bán · đơn DH000001");
-  await user.click(screen.getByRole("button", { name: "Hoàn thành" }));
+  await user.click(screen.getByRole("button", { name: "Thanh toán" }));
   expect((await screen.findByRole("alert")).textContent).toMatch(/Dòng 2: nhập số kg cân/);
   expect(state.create).not.toHaveBeenCalled();
   await user.type(screen.getByLabelText("Kg cân dòng 2"), "28,5");
   await user.type(screen.getByLabelText("Khách thanh toán"), "4827027");
-  await user.click(screen.getByRole("button", { name: "Hoàn thành" }));
+  await user.click(screen.getByRole("button", { name: "Thanh toán" }));
   await waitFor(() => expect(state.create).toHaveBeenCalledTimes(1));
   expect(state.create.mock.calls[0][0]).toMatchObject({
     salesOrderId: ids.order, discount: 72_973, payment: { cashAmount: 4_827_027, rest: "None" },
@@ -133,7 +138,7 @@ it("keeps the order as it is when the question to end it is skipped, and does no
   await screen.findByText("Hóa đơn bán · đơn DH000001");
   await user.type(screen.getByLabelText("Kg cân dòng 2"), "28,5");
   await user.type(screen.getByLabelText("Khách thanh toán"), "4827027");
-  await user.click(screen.getByRole("button", { name: "Hoàn thành" }));
+  await user.click(screen.getByRole("button", { name: "Thanh toán" }));
   await user.click(await screen.findByRole("button", { name: "Bỏ qua" }));
   expect(state.finish).not.toHaveBeenCalled();
   expect(await screen.findByText("Đã lập hóa đơn HD000001")).toBeTruthy();
@@ -142,7 +147,7 @@ it("keeps the order as it is when the question to end it is skipped, and does no
   await screen.findByText("Hóa đơn bán · đơn DH000001");
   await user.type(screen.getByLabelText("Kg cân dòng 2"), "28,5");
   await user.type(screen.getByLabelText("Khách thanh toán"), "4827027");
-  await user.click(screen.getByRole("button", { name: "Hoàn thành" }));
+  await user.click(screen.getByRole("button", { name: "Thanh toán" }));
   expect(await screen.findByText("Đã lập hóa đơn HD000001")).toBeTruthy();
   expect(screen.queryByText("Kết thúc đơn đặt hàng?")).toBeNull();
 });
@@ -153,8 +158,8 @@ it("answers the question of pay later and sends the same save again with the agr
   mount({ orderId: ids.order });
   await screen.findByText("Hóa đơn bán · đơn DH000001");
   await user.type(screen.getByLabelText("Kg cân dòng 2"), "28,5");
-  await user.click(screen.getByRole("checkbox", { name: /Trả sau/ }));
-  await user.click(screen.getByRole("button", { name: "Hoàn thành" }));
+  await user.click(screen.getByRole("radio", { name: "Trả sau" }));
+  await user.click(screen.getByRole("button", { name: "Thanh toán" }));
   await user.click(await screen.findByRole("button", { name: "Chủ HTX đã đồng ý" }));
   await waitFor(() => expect(state.create).toHaveBeenCalledTimes(2));
   expect(state.create.mock.calls[0][0].payment).toMatchObject({ rest: "PayLater", payLaterOwnerAgreed: false });
@@ -162,17 +167,25 @@ it("answers the question of pay later and sends the same save again with the agr
   expect(state.create.mock.calls[1][0].deduplicationKey).toBe(state.create.mock.calls[0][0].deduplicationKey);
 });
 
-it("starts a VietQR sale for the rest and sends nothing about the debt", async () => {
+it("Chuyển khoản: shows the VietQR code of the rest before saving and saves the sale by itself once the money arrived with the invoice code", async () => {
   const user = userEvent.setup();
-  state.create.mockResolvedValueOnce({ status: "error", httpStatus: 409, uncertain: false });
+  const qr = { payload: "000201", bankBin: "970436", bankName: "Vietcombank", accountNumber: "0541000123456", accountHolderName: "HTX TRUNG NAM", amount: 4_827_027, content: "HD000002" };
+  state.transferQr.mockResolvedValue({ status: "success", data: { code: "HD000002", qr, receivedAmount: 0 } });
+  state.transferReceived.mockResolvedValueOnce({ status: "success", data: { code: "HD000002", receivedAmount: 0, invoiceSaved: false } })
+    .mockResolvedValue({ status: "success", data: { code: "HD000002", receivedAmount: 4_827_027, invoiceSaved: false } });
   mount({ orderId: ids.order });
   await screen.findByText("Hóa đơn bán · đơn DH000001");
   await user.type(screen.getByLabelText("Kg cân dòng 2"), "28,5");
-  await user.click(screen.getByRole("button", { name: "Thanh toán VietQR" }));
-  await waitFor(() => expect(state.create).toHaveBeenCalledTimes(1));
-  expect(state.create.mock.calls[0][0].payment).toEqual({ cashAmount: 0, rest: "VietQr", subtractExtraFromDebt: null, payLaterOwnerAgreed: false });
-  expect((await screen.findByRole("alert")).textContent).toMatch(/VietQR/);
-});
+  await user.click(screen.getByRole("radio", { name: "Chuyển khoản" }));
+  // The code of the rest (total less the advance) shows in the payment panel, with the invoice code as the transfer content; the code field follows the kept code.
+  await waitFor(() => expect(state.transferQr).toHaveBeenCalledWith(4_827_027, undefined));
+  expect(await screen.findByText("Đang chờ khách chuyển khoản…")).toBeTruthy();
+  expect(screen.getByText("HD000002", { selector: "b" })).toBeTruthy();
+  expect((screen.getByLabelText("Mã hóa đơn") as HTMLInputElement).value).toBe("HD000002");
+  // No click: once the money arrived the sale is saved, paid by transfer, with the kept code.
+  await waitFor(() => expect(state.create).toHaveBeenCalledTimes(1), { timeout: 8000 });
+  expect(state.create.mock.calls[0][0]).toMatchObject({ code: "HD000002", payment: { cashAmount: 0, rest: "Transfer", subtractExtraFromDebt: null, payLaterOwnerAgreed: false } });
+}, 12_000);
 
 it("changes an invoice like a receipt: prefilled, customer and zone locked, a change saved whole with the row version after the user confirms", async () => {
   const user = userEvent.setup();
