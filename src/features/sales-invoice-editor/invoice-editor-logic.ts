@@ -52,6 +52,68 @@ export function fillFromLot(line: EditorLine, lot: LotForSale | undefined): Edit
   return countsInKg(line) ? filled : { ...filled, kg: String(Math.round(quantity * (line.factor || 1) * 1000) / 1000) };
 }
 
+/** The key of a product on a lot: what the ledger holds and what the lines take are counted per product on each lot. */
+const takeKey = (lotId: string, productId: string) => `${lotId}|${productId}`;
+
+/** The kg of the product the API lists as left on the lot (the lot's own remaining for an old lot not split per product); null for a lot the API does not list for sale. */
+export function lotKgLeft(lot: LotForSale | undefined, productId: string): number | null {
+  if (!lot) return null;
+  return lot.products?.length ? lot.products.find((own) => own.productId === productId)?.remainingKg ?? 0 : lot.remainingKg;
+}
+
+/** The weighed kg the saved invoice already takes from each product on each lot: an edit gives them back before it takes again, and the API's remaining no longer counts them. */
+export function savedTakes(lines: readonly EditorLine[]): ReadonlyMap<string, number> {
+  const taken = new Map<string, number>();
+  for (const line of lines) if (line.lineId !== null && line.lotId) taken.set(takeKey(line.lotId, line.productId), (taken.get(takeKey(line.lotId, line.productId)) ?? 0) + (toKg(line.kg) || 0));
+  return taken;
+}
+
+/** What is left for one line in kg: the lot's remaining plus what the saved invoice gives back, less what the other lines of the form take from the same product on the same lot. */
+export function kgLeftForLine(line: EditorLine, lines: readonly EditorLine[], lots: readonly LotForSale[], saved: ReadonlyMap<string, number>): number | null {
+  const left = line.lotId ? lotKgLeft(lots.find((lot) => lot.id === line.lotId), line.productId) : null;
+  if (left === null) return null;
+  const key = takeKey(line.lotId, line.productId);
+  const others = lines.filter((other) => other.key !== line.key && isActive(other) && takeKey(other.lotId, other.productId) === key).reduce((sum, other) => sum + (toKg(other.kg) || 0), 0);
+  return Math.max(0, Math.round((left + (saved.get(key) ?? 0) - others) * 1000) / 1000);
+}
+
+/** The quantity in the unit of the line that `kg` allows, rounded down so the kg it weighs never exceeds them. */
+export const quantityForKg = (kg: number, factor: number) => Math.floor((kg / (factor || 1)) * 1000) / 1000;
+
+/**
+ * The lines a new invoice starts with never take more than the lots hold (the weighed kg are the truth): each line is lowered, in order, to what its lot still has after the lines before it.
+ * A line counted in another unit gets the kg of that quantity.
+ */
+export function capToLots(lines: readonly EditorLine[], lots: readonly LotForSale[]): EditorLine[] {
+  const capped: EditorLine[] = [];
+  for (const line of lines) {
+    const left = kgLeftForLine(line, capped, lots, new Map());
+    const quantity = Number(line.quantity.replace(",", ".")) || 0;
+    if (left === null || !(quantity > 0) || quantity * (line.factor || 1) <= left) { capped.push(line); continue; }
+    const allowed = quantityForKg(left, line.factor);
+    const next = withQuantity(line, allowed > 0 ? String(allowed) : "");
+    capped.push(countsInKg(next) || !(allowed > 0) ? next : { ...next, kg: String(Math.round(allowed * (line.factor || 1) * 1000) / 1000) });
+  }
+  return capped;
+}
+
+/** The first product on a lot that the lines take more of than is left, in the user's words; undefined when every lot holds enough. A lot the API no longer lists is checked by the API. */
+export function overdrawnLot(lines: readonly EditorLine[], lots: readonly LotForSale[], saved: ReadonlyMap<string, number>): string | undefined {
+  const taken = new Map<string, { line: EditorLine; kg: number }>();
+  for (const line of lines.filter(isActive)) {
+    if (!line.lotId) continue;
+    const key = takeKey(line.lotId, line.productId), kg = toKg(line.kg) || 0;
+    taken.set(key, { line, kg: (taken.get(key)?.kg ?? 0) + kg });
+  }
+  for (const [key, { line, kg }] of taken) {
+    const left = lotKgLeft(lots.find((lot) => lot.id === line.lotId), line.productId);
+    if (left === null) continue;
+    const available = Math.round((left + (saved.get(key) ?? 0)) * 1000) / 1000;
+    if (Math.round(kg * 1000) / 1000 > available) return `Lô ${line.lotCode} chỉ còn ${kgText(available)} kg ${line.productName}, các dòng đang lấy ${kgText(Math.round(kg * 1000) / 1000)} kg. Hãy giảm số lượng hoặc chọn thêm lô khác.`;
+  }
+  return undefined;
+}
+
 /** A line of the draft from "Xử lý đặt hàng": what is left to deliver, at the price and in the unit of the order line, with the lot the draft proposes already chosen. */
 export function lineFromDraft(source: DraftLine, key: string, productUnits: readonly EditorUnit[]): EditorLine {
   const remaining = source.quantity > 0 ? source.quantity : 0;
@@ -118,7 +180,7 @@ const codePattern = /^[A-Za-z0-9._-]{1,30}$/;
 export const vietQrCodeLength = 25;
 
 /** The first thing wrong with the form in the user's words; undefined when it can be sent. `payment` is false when an invoice is changed (what was paid stays as it is). */
-export function firstProblem(form: Form, totals: Totals, options: { payment: boolean; mode?: PaymentMode }): string | undefined {
+export function firstProblem(form: Form, totals: Totals, options: { payment: boolean; mode?: PaymentMode; stock?: { lots: readonly LotForSale[]; saved: ReadonlyMap<string, number> } }): string | undefined {
   const active = form.lines.map((line, index) => ({ line, position: index + 1 })).filter(({ line }) => isActive(line));
   if (!active.length) return "Nhập số lượng ít nhất một dòng hàng.";
   for (const { line, position } of active) {
@@ -128,6 +190,8 @@ export function firstProblem(form: Form, totals: Totals, options: { payment: boo
     if (!(kg > 0) || Math.round(kg * 1000) / 1000 !== kg) return `Dòng ${position}: nhập số kg cân, lớn hơn 0, tối đa 3 chữ số thập phân.`;
     if (!(line.unitPrice && line.unitPrice > 0)) return `Dòng ${position}: nhập đơn giá.`;
   }
+  const overdrawn = options.stock ? overdrawnLot(form.lines, options.stock.lots, options.stock.saved) : undefined;
+  if (overdrawn) return overdrawn;
   const trimmed = form.code.trim();
   if (trimmed && !codePattern.test(trimmed)) return "Mã hóa đơn gồm chữ, số, dấu chấm, gạch ngang hoặc gạch dưới, tối đa 30 ký tự.";
   if (options.mode === "vietQr" && trimmed.length > vietQrCodeLength) return `Mã hóa đơn dùng làm nội dung chuyển khoản VietQR nên tối đa ${vietQrCodeLength} ký tự.`;

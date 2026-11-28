@@ -34,7 +34,7 @@ import type { z } from "zod";
 import type { InvoiceDraft } from "./contracts";
 import { FinishOrderDialog } from "./finish-order-dialog";
 import { InvoiceEditorLines } from "./invoice-editor-lines";
-import { buildCreateBody, buildUpdateBody, discountShare, firstProblem, invoiceTotals, lineFromDraft, type EditorLine, type EditorUnit, type Form, type PaymentMode } from "./invoice-editor-logic";
+import { buildCreateBody, buildUpdateBody, capToLots, discountShare, firstProblem, invoiceTotals, lineFromDraft, savedTakes, type EditorLine, type EditorUnit, type Form, type PaymentMode } from "./invoice-editor-logic";
 import { invoiceEditorRepository as repository } from "./repository";
 import { useInvoiceSubmit } from "./use-invoice-submit";
 
@@ -82,12 +82,13 @@ function initialLines(start: Start, products: readonly ProductRow[]): EditorLine
   const productOf = (id: string) => products.find((row) => row.id === id);
   if (start.kind === "new") {
     const picked = start.lots.find((lot) => lot.id === start.pickedLotId);
-    return start.draft.lines.map((line) => {
+    // The weighed kg are the truth: what the order still asks for is lowered to what each lot holds, so nothing starts above the lot.
+    return capToLots(start.draft.lines.map((line) => {
       const row = lineFromDraft(line, crypto.randomUUID(), unitsOf(productOf(line.productId)));
       // A lot split per product sells only its products; an old lot without product lines sells any.
       const holds = picked && (!picked.products?.length || picked.products.some((product) => product.productId === line.productId));
       return holds ? { ...row, lotId: picked.id, lotCode: picked.lotCode } : row;
-    });
+    }), start.lots);
   }
   const orderLines = new Map((start.order?.lines ?? []).map((line) => [line.id, line]));
   return start.invoice.lines.map((line) => {
@@ -113,6 +114,8 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
   const lockedCode = !!invoice?.payments.some((payment) => payment.method === "VietQrInvoice" && payment.statusId !== PAYMENT_CANCELLED);
 
   const [lines, setLines] = useState<EditorLine[]>(() => initialLines(start, products));
+  // What the saved invoice already takes from each lot: an edit may take it again.
+  const [savedLotTakes] = useState(() => savedTakes(lines));
   const [code, setCode] = useState(invoice?.code ?? ""), [note, setNote] = useState(invoice?.note ?? ""), [otherCharges, setOtherCharges] = useState(invoice?.otherCharges ?? 0);
   const [discountValue, setDiscountValue] = useState(invoice?.discount ?? 0), [discountTouched, setDiscountTouched] = useState(!!invoice);
   const [cash, setCash] = useState(0), [payLater, setPayLater] = useState(false);
@@ -158,7 +161,7 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
     setSaved(result); setAsking(!!(result.order?.canFinish ?? result.orderCanFinish));
   }
   async function submit(mode: PaymentMode) {
-    const problem = firstProblem(form, totals, { payment: !invoice, mode: invoice ? undefined : mode });
+    const problem = firstProblem(form, totals, { payment: !invoice, mode: invoice ? undefined : mode, stock: { lots: start.lots, saved: savedLotTakes } });
     if (problem) { setError(problem); return; }
     setError(undefined);
     const signature = JSON.stringify([lines, code, note, discount, otherCharges, cash, payLater, [...notWholeLots], mode]);
@@ -205,7 +208,7 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
     <div className={purchaseStyles.editorBody}>
       <div className={purchaseStyles.linesPanel}>
         {!invoice && !pending && <VietQrResumeNotice sales={pendingList.data ?? []} onResume={setPending} />}
-        <InvoiceEditorLines lines={lines} lots={start.lots} notWholeLots={notWholeLots} kgPerCage={kgPerCage} onChange={change} onPickUnit={pickUnit}
+        <InvoiceEditorLines lines={lines} lots={start.lots} saved={savedLotTakes} notWholeLots={notWholeLots} kgPerCage={kgPerCage} onChange={change} onPickUnit={pickUnit}
           onRemove={(key) => setLines((current) => current.filter((line) => line.key !== key))}
           onWholeLot={(lotId, checked) => setNotWholeLots((current) => { const next = new Set(current); if (checked) next.delete(lotId); else next.add(lotId); return next; })} />
         {!lines.length && <div className={purchaseStyles.emptyLines}><InterfaceIcon name="product" /><strong>Chưa có hàng trong hóa đơn</strong><span>Tìm hàng theo mã hoặc tên ở ô phía trên để thêm dòng.</span></div>}
