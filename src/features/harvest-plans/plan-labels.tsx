@@ -6,7 +6,10 @@ export const PLANS_PATH = "/farming/harvest-plans";
 /** A plan is opened in its list by its code. */
 export const planHref = (code: string) => `${PLANS_PATH}?code=${encodeURIComponent(code)}`;
 /** The editor of a new plan made for one or more orders. */
-export const newPlanHref = (orderIds: readonly string[]) => orderIds.length ? `${PLANS_PATH}/new?${orderIds.map((id) => `order=${encodeURIComponent(id)}`).join("&")}` : `${PLANS_PATH}/new`;
+export const newPlanHref = (orderIds: readonly string[], date?: string) => {
+  const query = [...orderIds.map((id) => `order=${encodeURIComponent(id)}`), ...(date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? [`date=${date}`] : [])].join("&");
+  return query ? `${PLANS_PATH}/new?${query}` : `${PLANS_PATH}/new`;
+};
 export const planStatusLabel: Record<number, string> = { 4201: "Phiếu tạm", 4202: "Đã giao QLV", 4206: "Đã nhận", 4203: "Đang thu", 4207: "Đã bàn giao", 4204: "Hoàn thành", 4205: "Đã hủy" };
 /** In the order of the flow: Draft, Assigned, Received, Harvesting, HandedOver, Completed, Cancelled. */
 export const allPlanStatuses = [PLAN.draft, PLAN.assigned, PLAN.received, PLAN.harvesting, PLAN.handedOver, PLAN.completed, PLAN.cancelled];

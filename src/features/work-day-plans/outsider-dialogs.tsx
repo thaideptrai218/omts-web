@@ -15,8 +15,24 @@ import { MoneyInput, fmt } from "@/features/purchase-documents/document-parts";
 import { Field, MethodChoice } from "@/features/purchase-documents/payment-dialogs";
 import purchaseStyles from "@/features/purchase-documents/purchases.module.css";
 import type { PlanOutsider, WorkDayPlan } from "./contracts";
+import type { OutsiderLine } from "./plan-draft";
 import { planRepository } from "./repository";
 import { usePlanAction } from "./use-plan-action";
+
+export const outsiderPeopleProblem = (people: string) => /^\d+$/.test(people) && Number(people) >= 1 && Number(people) <= 500 ? undefined : "Số người phải từ 1 đến 500.";
+
+/** The fields of an outsider line: how many people were hired, the rate of one session, who is paid and a note. */
+function OutsiderFields({ people, rate, payee, note, disabled, onPeople, onRate, onPayee, onNote }: {
+  people: string; rate: number; payee: string; note: string; disabled: boolean; onPeople(value: string): void; onRate(value: number): void; onPayee(value: string): void; onNote(value: string): void;
+}) {
+  return <fieldset disabled={disabled} className="grid min-w-0 gap-3 sm:grid-cols-2">
+    <TextField label="Số người *" type="number" inputMode="numeric" min={1} max={500} required value={people} onChange={(event) => onPeople(event.target.value)} />
+    <div className="block text-xs font-medium text-text-muted">Đơn giá một buổi (đ) *<div className="mt-1"><MoneyInput label="Đơn giá một buổi" className="omts-control" value={rate} onChange={onRate} /></div></div>
+    <TextField label="Người nhận tiền" maxLength={200} value={payee} onChange={(event) => onPayee(event.target.value)} />
+    <div className="block text-xs font-medium text-text-muted">Thành tiền<div className="omts-control mt-1 flex items-center">{fmt((Number(people) || 0) * rate)} đ</div></div>
+    <div className="sm:col-span-2"><Note label="Ghi chú" maxLength={500} value={note} onChange={(event) => onNote(event.target.value)} /></div>
+  </fieldset>;
+}
 
 /** "Thêm nhân công thuê ngoài" / "Sửa": how many people were hired, the rate of one session, who is paid and a note. */
 export function OutsiderFormDialog({ plan, outsider, onClose, onSaved }: { plan: WorkDayPlan; outsider?: PlanOutsider; onClose(): void; onSaved(plan: WorkDayPlan): void }) {
@@ -26,7 +42,8 @@ export function OutsiderFormDialog({ plan, outsider, onClose, onSaved }: { plan:
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!/^\d+$/.test(people) || Number(people) < 1 || Number(people) > 500) return setProblem("Số người phải từ 1 đến 500.");
+    const issue = outsiderPeopleProblem(people);
+    if (issue) return setProblem(issue);
     setProblem(undefined);
     const body = { people: Number(people), ratePerSession: rate, payeeName: payee.trim() || null, note: note.trim() || null };
     const result = await action.run(() => outsider ? planRepository.updateOutsider(plan.id, outsider.id, body, outsider.rowVersion ?? undefined) : planRepository.addOutsider(plan.id, body));
@@ -37,16 +54,32 @@ export function OutsiderFormDialog({ plan, outsider, onClose, onSaved }: { plan:
   return <Dialog open size="md" dismissible={!action.pending} title={outsider ? "Sửa nhân công thuê ngoài" : "Thêm nhân công thuê ngoài"} onOpenChange={(open) => { if (!open) onClose(); }}>
     <form onSubmit={(event) => void submit(event)} noValidate>
       <ErrorNotice error={problem ?? action.error} />
-      <fieldset disabled={action.pending} className="grid min-w-0 gap-3 sm:grid-cols-2">
-        <TextField label="Số người *" type="number" inputMode="numeric" min={1} max={500} required value={people} onChange={(event) => setPeople(event.target.value)} />
-        <div className="block text-xs font-medium text-text-muted">Đơn giá một buổi (đ) *<div className="mt-1"><MoneyInput label="Đơn giá một buổi" className="omts-control" value={rate} onChange={setRate} /></div></div>
-        <TextField label="Người nhận tiền" maxLength={200} value={payee} onChange={(event) => setPayee(event.target.value)} />
-        <div className="block text-xs font-medium text-text-muted">Thành tiền<div className="omts-control mt-1 flex items-center">{fmt((Number(people) || 0) * rate)} đ</div></div>
-        <div className="sm:col-span-2"><Note label="Ghi chú" maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} /></div>
-      </fieldset>
+      <OutsiderFields people={people} rate={rate} payee={payee} note={note} disabled={action.pending} onPeople={setPeople} onRate={setRate} onPayee={setPayee} onNote={setNote} />
       <div className="mt-5 flex justify-end gap-3">
         <Button className="w-auto" type="button" variant="secondary" disabled={action.pending} onClick={onClose}>Bỏ qua</Button>
         <Button className="w-auto" type="submit" isPending={action.pending}>Lưu</Button>
+      </div>
+    </form>
+  </Dialog>;
+}
+
+/** An outsider line of a plan that is not made yet (the stepper of a new plan): the same fields, kept by the caller until the plan is created. */
+export function OutsiderDraftDialog({ line, onClose, onSaved }: { line?: OutsiderLine; onClose(): void; onSaved(line: OutsiderLine): void }) {
+  const [people, setPeople] = useState(String(line?.people ?? 1)), [rate, setRate] = useState<number>(line?.ratePerSession ?? 0);
+  const [payee, setPayee] = useState(line?.payeeName ?? ""), [note, setNote] = useState(line?.note ?? ""), [problem, setProblem] = useState<string>();
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const issue = outsiderPeopleProblem(people);
+    if (issue) return setProblem(issue);
+    onSaved({ people: Number(people), ratePerSession: rate, payeeName: payee.trim() || null, note: note.trim() || null });
+  }
+  return <Dialog open size="md" title={line ? "Sửa nhân công thuê ngoài" : "Thêm nhân công thuê ngoài"} onOpenChange={(open) => { if (!open) onClose(); }}>
+    <form onSubmit={submit} noValidate>
+      <ErrorNotice error={problem} />
+      <OutsiderFields people={people} rate={rate} payee={payee} note={note} disabled={false} onPeople={setPeople} onRate={setRate} onPayee={setPayee} onNote={setNote} />
+      <div className="mt-5 flex justify-end gap-3">
+        <Button className="w-auto" type="button" variant="secondary" onClick={onClose}>Bỏ qua</Button>
+        <Button className="w-auto" type="submit">Lưu</Button>
       </div>
     </form>
   </Dialog>;

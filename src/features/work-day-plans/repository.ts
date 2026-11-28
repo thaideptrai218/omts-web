@@ -26,6 +26,8 @@ export const planRepository = {
   outsiderHires: (query: { paid?: boolean; zoneIds?: readonly string[] }, signal?: AbortSignal) =>
     read("outsider-hires", { paid: query.paid === undefined ? undefined : String(query.paid), zoneIds: ids(query.zoneIds) }, c.outsiderHireList, signal),
   responsibles: (zoneId: string, signal?: AbortSignal) => read("responsibles", { zoneId }, c.responsibles, signal),
+  /** The rafts of a zone a Thả giống plan can be made for, with the reason for each that cannot, and whether the zone has seed lots. */
+  seedingOptions: (zoneId: string, date: string, signal?: AbortSignal) => read("seeding-options", { zoneId, date }, c.seedingOptions, signal),
   availability: (date: string, employeeIds: readonly string[], signal?: AbortSignal) => read("availability", { date, employeeIds: ids(employeeIds) }, c.availability, signal),
   create: (body: PlanBody & { clientOperationId: string }) => json("create", { body }, c.workDayPlan),
   update: (id: string, body: PlanBody, rowVersion: string) => json("update", { id, body: { ...body, rowVersion } }, c.workDayPlan),

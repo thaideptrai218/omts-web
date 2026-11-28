@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { createWorkspaceRepository } from "@/features/api-workspace/workspace-repository";
 import { workspaceError } from "@/features/api-workspace/workspace-error";
@@ -25,8 +25,12 @@ export function availabilityWarnings(entry: PlanAvailability | undefined, planId
  * "Mời nhân viên": one search box over the employees still working (matched by code, name or phone). A match shows what the day already holds for the person (leave, other
  * work, check-in); picking adds the person to the table below, where it can be removed again before the invitation is sent.
  */
-export function EmployeeInvitePicker({ date, planId, skip, picked, onChange }: {
-  date: string; planId?: string; skip: ReadonlySet<string>; picked: ReadonlyMap<string, PickedPerson>; onChange(next: ReadonlyMap<string, PickedPerson>): void;
+export function EmployeeInvitePicker<T extends PickedPerson = PickedPerson>({ date, planId, skip, picked, onChange, make, extra }: {
+  date: string; planId?: string; skip: ReadonlySet<string>; picked: ReadonlyMap<string, T>; onChange(next: ReadonlyMap<string, T>): void;
+  /** Makes the entry kept for a person who is picked (a caller that keeps more than the person, such as a reason); the person itself by default. */
+  make?(person: PickedPerson): T;
+  /** One more column of the picked table, for what the caller keeps for each person. */
+  extra?: { head: string; cell(person: T): ReactNode };
 }) {
   const [search, setSearch] = useState(""), [open, setOpen] = useState(false), [matches, setMatches] = useState<readonly PickedPerson[]>(), [error, setError] = useState<string>();
   const [availabilityOf, setAvailabilityOf] = useState<ReadonlyMap<string, PlanAvailability>>(new Map());
@@ -57,7 +61,7 @@ export function EmployeeInvitePicker({ date, planId, skip, picked, onChange }: {
     return () => document.removeEventListener("mousedown", close);
   }, [open]);
 
-  const add = (row: PickedPerson) => { onChange(new Map(picked).set(row.id, row)); setSearch(""); setMatches(undefined); setOpen(false); };
+  const add = (row: PickedPerson) => { onChange(new Map(picked).set(row.id, make ? make(row) : row as T)); setSearch(""); setMatches(undefined); setOpen(false); };
   const remove = (id: string) => { const next = new Map(picked); next.delete(id); onChange(next); };
   const options = term ? matches?.filter((row) => !picked.has(row.id) && !skip.has(row.id)) : undefined;
   return <div className={s.picker} ref={root}>
@@ -80,10 +84,11 @@ export function EmployeeInvitePicker({ date, planId, skip, picked, onChange }: {
     </ul>}
     {picked.size > 0 && <div className={s.subTable}>
       <table className={s.table}>
-        <thead><tr><th>Mã</th><th>Nhân viên</th><th>SĐT</th><th>Lưu ý</th><th aria-label="Bỏ chọn" /></tr></thead>
+        <thead><tr><th>Mã</th><th>Nhân viên</th><th>SĐT</th><th>Lưu ý</th>{extra && <th>{extra.head}</th>}<th aria-label="Bỏ chọn" /></tr></thead>
         <tbody>{[...picked.values()].map((row) => <tr key={row.id}>
           <td>{row.code}</td><td>{row.name}</td><td>{row.phone || "—"}</td>
           <td className={s.warn}>{availabilityWarnings(availabilityOf.get(row.id), planId).join(" · ") || "—"}</td>
+          {extra && <td className={s.wrap}>{extra.cell(row)}</td>}
           <td><button type="button" className={s.iconButton} aria-label={`Bỏ chọn ${row.name}`} onClick={() => remove(row.id)}><InterfaceIcon name="trash" className="size-4" /></button></td>
         </tr>)}</tbody>
       </table>

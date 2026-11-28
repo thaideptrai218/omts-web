@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { FunctionPermission } from "@/features/access/domain/function-permission";
 
-const mocks = vi.hoisted(() => ({ list: vi.fn(), detail: vi.fn(), dayOptions: vi.fn(), invite: vi.fn(), responsibles: vi.fn(), roster: vi.fn(), outsiderHires: vi.fn(), subjectType: "Staff", grants: [] as FunctionPermission[] }));
-vi.mock("@/features/work-day-plans/repository", async (original) => ({ ...(await original<typeof import("@/features/work-day-plans/repository")>()), planRepository: { list: mocks.list, detail: mocks.detail, dayOptions: mocks.dayOptions, invite: mocks.invite, responsibles: mocks.responsibles, outsiderHires: mocks.outsiderHires } }));
+const mocks = vi.hoisted(() => ({ list: vi.fn(), detail: vi.fn(), dayOptions: vi.fn(), invite: vi.fn(), responsibles: vi.fn(), seedingOptions: vi.fn(), roster: vi.fn(), outsiderHires: vi.fn(), subjectType: "Staff", grants: [] as FunctionPermission[] }));
+vi.mock("@/features/work-day-plans/repository", async (original) => ({ ...(await original<typeof import("@/features/work-day-plans/repository")>()), planRepository: { list: mocks.list, detail: mocks.detail, dayOptions: mocks.dayOptions, invite: mocks.invite, responsibles: mocks.responsibles, seedingOptions: mocks.seedingOptions, outsiderHires: mocks.outsiderHires } }));
 vi.mock("./schedule-service", () => ({ loadRoster: mocks.roster }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => ({ identity: { subjectType: mocks.subjectType }, permissions: { functionPermissions: mocks.grants } }) }));
 import { ToastProvider } from "@/components/ui/toast-provider";
@@ -34,6 +34,7 @@ beforeEach(() => {
   mocks.roster.mockResolvedValue({ status: "success", data: [{ id: ids.lan, name: "Lan", code: "NV01", kind: "Staff", zoneIds: [ids.zone] }, { id: ids.minh, name: "Minh", code: "NV02", kind: "Staff", zoneIds: [ids.zone] }] });
   mocks.invite.mockResolvedValue({ status: "success", data: plan() });
   mocks.responsibles.mockResolvedValue({ status: "success", data: [] });
+  mocks.seedingOptions.mockResolvedValue({ status: "success", data: { zoneId: "z", hasSeedLots: true, rafts: [] } });
   mocks.outsiderHires.mockResolvedValue({ status: "success", data: [] });
 });
 afterEach(cleanup);

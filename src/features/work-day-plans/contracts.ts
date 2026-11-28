@@ -51,6 +51,11 @@ export const outsiderHire = z.object({
 });
 export const outsiderHireList = z.array(outsiderHire);
 export const responsibles = z.array(z.object({ accountId: id, name: text, isCaller: z.boolean() }));
+/** The rafts of a zone a Thả giống plan can be made for (`canSeed`, else the `reasonCode` NO_SEED_LOT or NO_FREE_LANE with the sentence) and whether the zone has seed lots at all. */
+export const seedingOptions = z.object({
+  zoneId: id, hasSeedLots: z.boolean(),
+  rafts: z.array(z.object({ id, code: text, canSeed: z.boolean(), reasonCode: z.enum(["NO_SEED_LOT", "NO_FREE_LANE"]).nullish(), reason: opt })),
+});
 export const availability = z.array(z.object({ employeeId: id, onLeave: z.boolean(), checkedIn: z.boolean(), planId: id.nullish(), place: opt }));
 /** A job type, raft or batch choice of a plan form is read through the workspace repositories; only the nursery batches of a zone come from the nursery door. */
 export const nurseryBatchChoices = z.object({ items: z.array(z.object({ id, code: text, itemName: opt })) });
@@ -60,6 +65,7 @@ export type PlanMember = z.infer<typeof planMember>;
 export type PlanOutsider = z.infer<typeof planOutsider>;
 export type OutsiderHire = z.infer<typeof outsiderHire>;
 export type PlanRecord = z.infer<typeof planRecord>;
+export type SeedingOptions = z.infer<typeof seedingOptions>;
 export type PlanAvailability = z.infer<typeof availability>[number];
 
 /** A refusal of "Giao" for the plans still short of people (409 `PLAN_SHORT_OF_PEOPLE`). */

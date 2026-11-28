@@ -9,7 +9,8 @@ import { ErrorNotice, Field, Skeleton, businessToday, useRemote } from "@/featur
 import type { WorkDayPlan } from "@/features/work-day-plans/contracts";
 import { WorkDayPlanDialog } from "@/features/work-day-plans/plan-dialog";
 import { planRepository } from "@/features/work-day-plans/repository";
-import type { PlanDraftDefaults } from "@/features/work-day-plans/plan-info-form";
+import type { InvitePerson } from "@/features/work-day-plans/plan-create-stepper";
+import type { PlanDraftDefaults } from "@/features/work-day-plans/plan-form-model";
 import { usePlanRights } from "@/features/work-day-plans/use-plan-rights";
 import { formatVietnameseDate, isDateOnly } from "@/shared/format/date-only";
 import { DayOptionsPopover } from "./day-options-popover";
@@ -23,7 +24,7 @@ import { usePlanMembers, useWeekPlans } from "./use-week-plans";
 import styles from "./work-schedule.module.css";
 
 type View = "plans" | "people";
-type DialogState = { planId?: string; defaults?: PlanDraftDefaults; thenInvite?: readonly string[] };
+type DialogState = { planId?: string; defaults?: PlanDraftDefaults; thenInvite?: readonly InvitePerson[] };
 
 export function WorkScheduleScreen() {
   const context = useApiWorkspace();
@@ -114,7 +115,7 @@ function ScheduleScreenContent() {
 
     {cell && <DayOptionsPopover anchor={anchor} person={cell.person} day={cell.day} zoneIds={zoneIds} canCreate={canCreate} onClose={() => setCell(undefined)}
       onInvited={() => { setCell(undefined); refresh(); }}
-      onCreate={() => { setDialog({ defaults: { date: cell.day }, thenInvite: [cell.person.id] }); setCell(undefined); }} />}
+      onCreate={() => { setDialog({ defaults: { date: cell.day }, thenInvite: [cell.person] }); setCell(undefined); }} />}
     {dialog && <WorkDayPlanDialog key={dialog.planId ?? "new"} planId={dialog.planId} defaults={dialog.defaults} thenInvite={dialog.thenInvite}
       onChanged={refresh} onClose={() => { setDialog(undefined); refresh(); }} />}
     {showHires && <OutsiderHiresDialog hires={hires} canPay={rights.canPay} onClose={() => setShowHires(false)} onPaid={() => { hires.refresh(); }} />}

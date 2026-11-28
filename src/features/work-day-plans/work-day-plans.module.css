@@ -41,3 +41,23 @@
 .dayGroup:last-child { border-bottom:0; }
 .dayGroup > header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
 .link { color:var(--omts-color-primary); text-decoration:underline; }
+.stepHead { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; }
+.steps { display:flex; flex-wrap:wrap; gap:6px; margin:0; padding:0; list-style:none; }
+.step { display:flex; align-items:center; gap:8px; min-height:34px; padding:0 12px 0 6px; border:1px solid var(--omts-color-border); border-radius:999px; background:var(--omts-color-surface); font-size:13px; font-weight:600; color:var(--omts-color-text-muted); }
+.step b { display:grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--omts-color-primary-soft); color:var(--omts-color-primary); font-size:12px; }
+.step:hover:not(:disabled) { border-color:var(--omts-color-primary); color:var(--omts-color-primary); }
+.step[aria-current="step"] { border-color:var(--omts-color-primary); background:var(--omts-color-primary-soft); color:var(--omts-color-text); }
+.step[aria-current="step"] b { background:var(--omts-color-primary); color:#fff; }
+.step[data-done] b { background:var(--omts-color-primary); color:#fff; }
+.step:disabled { opacity:.55; cursor:not-allowed; }
+.step:focus-visible { outline:2px solid var(--omts-color-primary); outline-offset:1px; }
+.behalf { display:grid; gap:6px; min-width:220px; }
+.behalfTick { display:flex; align-items:center; gap:6px; font-size:12px; }
+.summary { display:grid; gap:0; margin:0; border:1px solid var(--omts-color-border); border-radius:8px; }
+.summary > div { display:grid; grid-template-columns:minmax(120px,160px) minmax(0,1fr); gap:12px; padding:8px 12px; border-bottom:1px solid var(--omts-color-border); }
+.summary > div:last-child { border-bottom:0; }
+.summary dt { font-size:12px; font-weight:650; color:var(--omts-color-text-muted); }
+.summary dd { margin:0; font-size:13px; overflow-wrap:anywhere; }
+.failures { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
+.failures li { display:grid; gap:2px; padding:8px 12px; border:1px solid color-mix(in srgb, var(--omts-color-danger, #b42318) 30%, transparent); border-radius:6px; background:color-mix(in srgb, var(--omts-color-danger, #b42318) 6%, transparent); }
+.failures li span { font-size:12px; color:var(--omts-color-danger, #b42318); }
