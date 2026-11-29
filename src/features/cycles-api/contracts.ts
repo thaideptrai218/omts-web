@@ -17,12 +17,12 @@ const rawNurseryBatch = z.object({ id: z.string().min(1), code: z.string().min(1
   remaining: z.number().nullish(), survivors: z.number().nullish(), seeded: z.number().nullish() });
 export const rawNurseryBatchList = z.union([z.array(rawNurseryBatch), z.object({ items: z.array(rawNurseryBatch) }), z.object({ batches: z.array(rawNurseryBatch) })]);
 /**
- * Manual start of a cycle (NURSERY MODEL V2, section 3): one finished nursery batch, the planned total yield (kg) and the start date; the photos travel beside it.
- * No product: the cycle's "loại hàu" is derived by the backend from the seed item of the nursed batch.
+ * Manual start of a cycle by oyster kind ("raft X farms kind Y from day Z"): the kind (a product in use), the planned total yield (kg), the start date, and optionally the pieces of seed expected; the
+ * photos travel beside it. The cycle is not bound to one nursery batch: any ready batch of the same kind may seed it.
  */
-export const cycleStartInput = z.strictObject({ nurseryBatchId: z.guid(), startDate: z.iso.date(), targetYieldKg: z.number().positive(), note: z.string().max(1000).optional() });
-/** Edit of an open cycle: yield, start date and note always; the nursed batch only while no lane was seeded (409 CYCLE_SEED_LOCKED otherwise), which re-derives the loại hàu. */
-export const cycleEditInput = z.strictObject({ startDate: z.iso.date().nullable().optional(), targetYieldKg: z.number().positive().nullable().optional(), note: z.string().max(1000).optional(), nurseryBatchId: z.guid().optional() });
+export const cycleStartInput = z.strictObject({ productId: z.guid(), expectedSeedQuantity: z.number().positive().optional(), startDate: z.iso.date(), targetYieldKg: z.number().positive(), note: z.string().max(1000).optional() });
+/** Edit of an open cycle: yield, start date and note always; the oyster kind only while no seeding was recorded (409 CYCLE_SEED_LOCKED otherwise). */
+export const cycleEditInput = z.strictObject({ startDate: z.iso.date().nullable().optional(), targetYieldKg: z.number().positive().nullable().optional(), note: z.string().max(1000).optional(), productId: z.guid().optional() });
 export const cycleView = cycleSummary.extend({ raftId: z.guid(), raftCode: z.string(), expectedSeedQuantity: z.number().nullable().default(null), targetYieldKg: z.number().nullable(), seedingCompletedOn: z.string().nullable(), assessment: z.string().nullable(), closedEarly: z.boolean(), daysOfFarming: z.number(), canEdit: z.boolean(), canCancel: z.boolean(),
   note: z.string().nullish(), planPhotos: stepPhotosSchema.optional(), planPhotosFromNursery: z.boolean().nullish(),
   // The nursed batch (V2): `nurseryRemaining` is the pool left for every raft, `nurserySeeded` what this cycle took; `seedLot` (on the summary) names the seed of the batch.
