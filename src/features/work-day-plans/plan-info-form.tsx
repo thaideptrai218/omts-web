@@ -27,7 +27,7 @@ export function PlanInfoForm({ plan, rights, onChanged, onClose }: { plan: WorkD
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const issue = planFormProblem(values, false);
+    const issue = planFormProblem(values, false, choices.options.data, !plan.sourceNurseryBatch, plan.raft?.id);
     setProblem(issue);
     if (issue) return;
     const body = toBody(values);

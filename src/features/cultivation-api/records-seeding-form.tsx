@@ -54,7 +54,9 @@ export function SeedingForm({ zoneId, raftId, cycleId, cycleStartDate, data, rec
   // A plan of a later day starts the form on today: a seeding is never dated in the future.
   const startDate = record?.seedingDate ?? (fromPlan && fromPlan.workDate < businessToday() ? fromPlan.workDate : businessToday()), startResponsible = record?.responsibleAccountId ?? fromPlan?.responsible?.id ?? "";
   const [date, setDate] = useState(startDate), [lot, setLot] = useState(record?.seedLot.id ?? "");
-  const [quantity, setQuantity] = useState(String(record?.quantity ?? "")), [lanes, setLanes] = useState(record?.laneNumbers ?? []);
+  // A new seeding from a plan starts on the pieces the plan expects.
+  const startQuantity = String(record?.quantity ?? fromPlan?.expectedQuantity ?? "");
+  const [quantity, setQuantity] = useState(startQuantity), [lanes, setLanes] = useState(record?.laneNumbers ?? []);
   const [reason, setReason] = useState(""), [overReason, setOverReason] = useState(""), [asked, setAsked] = useState(false), [error, setError] = useState<string>();
   const [laneDirty, setLaneDirty] = useState(false), [lanePending, setLanePending] = useState(false);
   const [photos, setPhotos] = useState<File[]>([]), [photoBusy, setPhotoBusy] = useState(false);
@@ -67,7 +69,7 @@ export function SeedingForm({ zoneId, raftId, cycleId, cycleStartDate, data, rec
   // A correction first releases its own quantity, then takes the replacement from the shared pool.
   const capacityNursery = remaining == null ? null : remaining + (record?.quantity ?? 0);
   const nurseryExhausted = fromNursery && capacityNursery !== null && capacityNursery <= 0;
-  const dirty = responsible !== startResponsible || !!photos.length || kept.length !== (record?.photos?.length ?? 0) || JSON.stringify(percents) !== JSON.stringify(Object.fromEntries(Object.entries(record?.lanePercents ?? {}).map(([lane, value]) => [lane, String(value)]))) || date !== startDate || lot !== (record?.seedLot.id ?? "") || quantity !== String(record?.quantity ?? "") || JSON.stringify(lanes) !== JSON.stringify(record?.laneNumbers ?? []) || !!reason || JSON.stringify(crew) !== JSON.stringify(record?.crew?.map(member => member.id) ?? []);
+  const dirty = responsible !== startResponsible || !!photos.length || kept.length !== (record?.photos?.length ?? 0) || JSON.stringify(percents) !== JSON.stringify(Object.fromEntries(Object.entries(record?.lanePercents ?? {}).map(([lane, value]) => [lane, String(value)]))) || date !== startDate || lot !== (record?.seedLot.id ?? "") || quantity !== startQuantity || JSON.stringify(lanes) !== JSON.stringify(record?.laneNumbers ?? []) || !!reason || JSON.stringify(crew) !== JSON.stringify(record?.crew?.map(member => member.id) ?? []);
   // The unit always comes from the Vật tư & Giống catalogue (the lot's unit), never a fixed word.
   const selectedLot = lots.data?.lots.find(v => v.id === lot);
   const seedUnit = selectedLot?.unit ?? record?.seedLot.unit ?? "mảnh";
@@ -145,7 +147,7 @@ export function SeedingForm({ zoneId, raftId, cycleId, cycleStartDate, data, rec
     {record && !record.canCorrect && <p className="mb-4 text-sm text-text-muted">Bản ghi đang được khóa theo trạng thái chu kỳ hoặc lô thu hoạch. Không thể sửa hoặc xóa ở trạng thái này.</p>}
     <form onSubmit={event => { event.preventDefault(); void save(); }}>
       <fieldset disabled={!editable || editor.disabled || laneDirty} className="grid min-w-0 items-start gap-4 md:grid-cols-[minmax(0,1fr)_220px]"><div className="grid min-w-0 items-start gap-4 sm:grid-cols-2">
-        {fromPlan && !record && <p className="min-w-0 text-sm sm:col-span-2" role="status">Theo kế hoạch <strong>{fromPlan.code}</strong> · bè {data.raftCode} · ngày {fromPlan.workDate.split("-").reverse().join("/")}</p>}
+        {fromPlan && !record && <p className="min-w-0 text-sm sm:col-span-2" role="status">Theo kế hoạch <strong>{fromPlan.code}</strong> · bè {data.raftCode} · ngày {fromPlan.workDate.split("-").reverse().join("/")}{fromPlan.sourceNurseryBatch ? ` · đợt ươm ${fromPlan.sourceNurseryBatch.code}` : ""}{fromPlan.expectedQuantity != null ? ` · dự kiến ${n(fromPlan.expectedQuantity)} mảnh` : ""}</p>}
         {fromNursery ? <SeedingNurseryQuantitySummary code={data.nurseryCode} name={data.seedLot?.itemName ?? record?.seedLot.itemName} remaining={remaining} /> : <div className="min-w-0 sm:col-span-2"><p className="mb-2 text-xs text-text-muted">Không qua ươm</p><Select label="Lô giống *" required value={lot} onChange={event => edited(setLot)(event.target.value)}>
           <option value="">Chọn lô giống</option>
           {record && !lots.data?.lots.some(v => v.id === record.seedLot.id) && <option value={record.seedLot.id}>{record.seedLot.code}</option>}

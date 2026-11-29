@@ -36,6 +36,7 @@ export function WorkDayPlanDialog({ planId, defaults, startOn = "info", thenInvi
         <StatusPill tone={statusTone[plan.status]}>{statusLabel[plan.status]}</StatusPill>
         <StatusPill tone={plan.staffing.full ? "success" : "warning"}>{staffingBadge(plan.staffing)}</StatusPill>
         <span className={s.muted}>Ngày {viDate(plan.workDate)}</span>
+        {plan.sourceNurseryBatch && <span className={s.muted}>Đợt ươm {plan.sourceNurseryBatch.code}{plan.expectedQuantity != null ? ` · dự kiến ${plan.expectedQuantity.toLocaleString("vi-VN", { maximumFractionDigits: 3 })} mảnh` : ""}</span>}
         {plan.cancelReason && <span className={s.danger}>Lý do hủy: {plan.cancelReason}</span>}
       </header>}
       {creating ? <PlanCreateStepper defaults={defaults} thenInvite={thenInvite} rights={rights} onClose={onClose} onCreated={(next) => onChanged?.(next, true)} onOpenPlan={(next) => { detail.setLatest(next); setTab("people"); }} />
