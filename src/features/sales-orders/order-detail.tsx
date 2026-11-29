@@ -29,10 +29,13 @@ import { ORDER, type OrderAction, type OrderView } from "./contracts";
 import type { OrderAccess } from "./order-access";
 import { ORDERS_PATH, OrderStatus, advanceMethodLabel, planHarvestHref, processOrderHref, sourceLabel } from "./order-labels";
 import { progressText } from "./order-logic";
+import { OrderProgressStrip, useOrderProgress } from "./order-progress";
+import { activePlanOf, liveInvoiceOf } from "./order-progress-logic";
 import { errorText, orderRepository } from "./repository";
 
 type Tab = "info" | "history";
-const INVOICE_CANCELLED = 3502, PLAN_CANCELLED = 4205;
+type Progress = ReturnType<typeof useOrderProgress>;
+const INVOICE_CANCELLED = 3502;
 const tabs = [{ key: "info" as const, label: "Thông tin" }, { key: "history" as const, label: "Lịch sử" }];
 const dash = (value: string | null | undefined) => value || "—";
 
@@ -49,13 +52,14 @@ export function OrderDetailPanel({ id, access, onChanged }: { id: string; access
 }
 
 function Body({ order, tab, access, onChanged }: { order: OrderView; tab: Tab; access: OrderAccess; onChanged(): void }) {
+  const progress = useOrderProgress(order, order.allowedActions.includes("Process") && !!processOrderHref(order.id));
   return <div className={listStyles.tabBody}>
-    {tab === "info" ? <InfoTab order={order} /> : <HistoryTab order={order} />}
-    <Actions order={order} access={access} onChanged={onChanged} />
+    {tab === "info" ? <InfoTab order={order} progress={progress} /> : <HistoryTab order={order} />}
+    <Actions order={order} access={access} progress={progress} onChanged={onChanged} />
   </div>;
 }
 
-function InfoTab({ order }: { order: OrderView }) {
+function InfoTab({ order, progress }: { order: OrderView; progress: Progress }) {
   const [codeTerm, setCodeTerm] = useState(""), [nameTerm, setNameTerm] = useState("");
   const availability = useProductAvailability(order.statusId === ORDER.draft || order.statusId === ORDER.delivering);
   const shown = order.lines.filter((line) => line.productCode.toLowerCase().includes(codeTerm.trim().toLowerCase()) && line.productName.toLowerCase().includes(nameTerm.trim().toLowerCase()));
@@ -76,13 +80,14 @@ function InfoTab({ order }: { order: OrderView }) {
       {order.statusId === ORDER.cancelled && <div><span>Hủy lúc:</span><strong>{order.cancelledAt ? viDateTime(order.cancelledAt) : "—"}</strong></div>}
       {order.cancelReason && <div><span>Lý do hủy:</span><span className={styles.danger}>{order.cancelReason}</span></div>}
     </div>
-    <div className={styles.innerScroll}><table className={styles.inner}><thead><tr><th>Mã hàng</th><th>Tên hàng</th><th>Đơn vị</th><th className={styles.num}>Số lượng</th><th className={styles.num}>Đã giao</th><th className={styles.num}>Đơn giá</th><th className={styles.num}>Thành tiền</th></tr></thead>
+    {order.statusId !== ORDER.cancelled && <OrderProgressStrip steps={progress.steps} />}
+    <div className={styles.innerScroll}><table className={styles.inner}><thead><tr><th>Mã hàng</th><th>Tên hàng</th><th>Đơn vị</th><th className={styles.num}>Số lượng</th><th className={styles.num}>Giao</th><th className={styles.num}>Đơn giá</th><th className={styles.num}>Thành tiền</th></tr></thead>
       <tbody>
         <tr className={styles.lineSearch}><td style={{ width: 140 }}><input type="search" aria-label="Tìm mã hàng" placeholder="Tìm mã" value={codeTerm} onChange={(event) => setCodeTerm(event.target.value)} /></td><td><input type="search" aria-label="Tìm tên hàng" placeholder="Tìm tên hàng" value={nameTerm} onChange={(event) => setNameTerm(event.target.value)} /></td><td colSpan={5} /></tr>
         {shown.map((line) => <tr key={line.id}>
           <td><Link className={styles.link} href={productHref(line.productCode)}>{line.productCode}</Link></td>
           <td>{line.productName}<ProductSizeChip size={line} />{line.note && <span className={styles.sub}> {line.note}</span>}{line.quantity > line.deliveredQuantity && availability(line.productId) && <span className={styles.sub}> · {availability(line.productId)}</span>}</td>
-          <td>{line.unitName}</td><td className={styles.num}>{fmt(line.quantity)}<ApproxKg cages={line.quantity} kgPerCage={kgPerCageOfUnit({ name: line.unitName, factor: line.factor })} className={styles.sub} /></td><td className={styles.num}>{fmt(line.deliveredQuantity)}</td>
+          <td>{line.unitName}</td><td className={styles.num}>{fmt(line.quantity)}<ApproxKg cages={line.quantity} kgPerCage={kgPerCageOfUnit({ name: line.unitName, factor: line.factor })} className={styles.sub} /></td><td className={`${styles.num} ${order.statusId === ORDER.completed && line.deliveredQuantity < line.quantity ? styles.danger : ""}`.trim()} title={order.statusId === ORDER.completed && line.deliveredQuantity < line.quantity ? "Giao chưa đủ số lượng đặt" : undefined}>{fmt(line.deliveredQuantity)}/{fmt(line.quantity)}</td>
           <td className={styles.num}>{fmt(line.unitPrice)}{line.unitPrice !== line.listPrice && <span className={styles.sub}> niêm yết {fmt(line.listPrice)}</span>}</td>
           <td className={styles.num}><strong>{fmt(line.amount)}</strong></td></tr>)}
         {!shown.length && <tr><td colSpan={7} className={styles.empty}>Không có dòng hàng phù hợp.</td></tr>}
@@ -103,14 +108,15 @@ function InfoTab({ order }: { order: OrderView }) {
   </>;
 }
 
-function Actions({ order, access, onChanged }: { order: OrderView; access: OrderAccess; onChanged(): void }) {
+function Actions({ order, access, progress, onChanged }: { order: OrderView; access: OrderAccess; progress: Progress; onChanged(): void }) {
   const router = useRouter(), confirmation = useActionDialog(), { notify } = useToast();
   const [error, setError] = useState<string>(), [pending, setPending] = useState(false);
   const can = (action: OrderAction) => order.allowedActions.includes(action);
   const open = order.statusId === ORDER.draft || order.statusId === ORDER.delivering;
   // An order has at most one active plan: with one, the plan code is shown in the order ("Kế hoạch thu hoạch") instead of the button.
-  const activePlan = order.harvestPlans.find((plan) => plan.statusId !== PLAN_CANCELLED);
+  const activePlan = activePlanOf(order);
   const planHarvest = planHarvestHref(order.id), processHref = processOrderHref(order.id);
+  const { stage } = progress, canProcess = can("Process") && !!processHref && open && !liveInvoiceOf(order);
   const advanced = order.advances.reduce((sum, advance) => sum + advance.amount, 0);
 
   async function cancel() {
@@ -143,10 +149,14 @@ function Actions({ order, access, onChanged }: { order: OrderView; access: Order
         {can("Print") && access.exportFile && <Button className="w-auto" variant="ghost" disabled={pending} onClick={() => void print()}><InterfaceIcon name="download" className="size-4" />Xuất file</Button>}
       </div>
       <div>
-        {can("Process") && processHref && <Button className="w-auto" disabled={pending} onClick={() => router.push(processHref)}><InterfaceIcon name="receipt" className="size-4" />Xử lý đặt hàng</Button>}
         {can("Edit") && open && access.edit && <Button className="w-auto" variant="secondary" disabled={pending} onClick={() => router.push(`${ORDERS_PATH}/${order.id}/edit`)}><InterfaceIcon name="pencil" className="size-4" />Mở phiếu</Button>}
         {can("Finish") && <Button className="w-auto" variant="secondary" disabled={pending} onClick={() => void finish()}><InterfaceIcon name="check" className="size-4" />Kết thúc</Button>}
-        {can("PlanHarvest") && planHarvest && !activePlan && <Button className="w-auto" variant="secondary" disabled={pending} onClick={() => router.push(planHarvest)}><InterfaceIcon name="calendar" className="size-4" />Lập kế hoạch thu hoạch</Button>}
+        {/* The button of the stage leads, on the right: Lập kế hoạch thu hoạch, then Mở kế hoạch, then Tạo hóa đơn (only once weighed lots wait to be invoiced). */}
+        {stage === "invoice" && activePlan && progress.planAccess && <Button className="w-auto" variant="secondary" disabled={pending} onClick={() => router.push(planHref(activePlan.code))}><InterfaceIcon name="calendar" className="size-4" />Mở kế hoạch</Button>}
+        {canProcess && stage !== "invoice" && <Button className="w-auto" variant="secondary" disabled title="Chưa có lô đã cân còn hàng để lập hóa đơn"><InterfaceIcon name="receipt" className="size-4" />Tạo hóa đơn</Button>}
+        {stage === "plan-new" && can("PlanHarvest") && planHarvest && <Button className="w-auto" disabled={pending} onClick={() => router.push(planHarvest)}><InterfaceIcon name="calendar" className="size-4" />Lập kế hoạch thu hoạch</Button>}
+        {stage === "plan-open" && activePlan && progress.planAccess && <Button className="w-auto" disabled={pending} onClick={() => router.push(planHref(activePlan.code))}><InterfaceIcon name="calendar" className="size-4" />Mở kế hoạch</Button>}
+        {stage === "invoice" && canProcess && processHref && <Button className="w-auto" disabled={pending || progress.lotsLoading} onClick={() => router.push(processHref)}><InterfaceIcon name="receipt" className="size-4" />Tạo hóa đơn</Button>}
       </div>
     </footer></>;
 }

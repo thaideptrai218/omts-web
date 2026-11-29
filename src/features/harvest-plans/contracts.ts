@@ -21,7 +21,8 @@ const account = z.object({ id, name: text });
 const workPlanStatuses = ["Staffing", "Ready", "InProgress", "Completed", "Cancelled"] as const;
 export const zoneRef = z.object({ id, code: text, name: text });
 export const planLane = z.object({ laneId: id, laneNumber: count, state: z.enum(laneStates), lotCode: opt, skippedAt: opt, skippedBy: account.nullish(), skipReason: opt });
-export const planLot = z.object({ id, lotCode: text, cageCount: cages, estimatedKg: z.number(), harvestedAt: text });
+/** `weighedKg` is null until the lot is weighed. */
+export const planLot = z.object({ id, lotCode: text, cageCount: cages, estimatedKg: z.number(), harvestedAt: text, weighedKg: z.number().nullish() });
 export const planLine = z.object({
   id, lineNumber: count, raftId: id, raftCode: text, zone: zoneRef,
   /** The product the raft farms, read from the raft when the plan was saved: never typed on the plan. */
