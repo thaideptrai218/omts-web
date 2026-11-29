@@ -1,5 +1,6 @@
 "use client";
-import { KctVatRow } from "@/features/purchase-documents/kct-vat-row";
+import { SalesVatRow } from "@/features/sales-pos/line-vat-field";
+import { rateLabel } from "@/features/sales-pos/sales-vat";
 import { ApproxKg } from "@/components/ui/approx-kg";
 import { kgPerCageOfUnit } from "@/shared/format/approx-kg";
 import Link from "next/link";
@@ -76,23 +77,24 @@ function InfoTab({ order }: { order: OrderView }) {
       {order.statusId === ORDER.cancelled && <div><span>Hủy lúc:</span><strong>{order.cancelledAt ? viDateTime(order.cancelledAt) : "—"}</strong></div>}
       {order.cancelReason && <div><span>Lý do hủy:</span><span className={styles.danger}>{order.cancelReason}</span></div>}
     </div>
-    <div className={styles.innerScroll}><table className={styles.inner}><thead><tr><th>Mã hàng</th><th>Tên hàng</th><th>Đơn vị</th><th className={styles.num}>Số lượng</th><th className={styles.num}>Đã giao</th><th className={styles.num}>Đơn giá</th><th className={styles.num}>Thành tiền</th></tr></thead>
+    <div className={styles.innerScroll}><table className={styles.inner}><thead><tr><th>Mã hàng</th><th>Tên hàng</th><th>Đơn vị</th><th className={styles.num}>Số lượng</th><th className={styles.num}>Đã giao</th><th className={styles.num}>Đơn giá</th><th className={styles.num}>Thành tiền</th><th className={styles.num}>Thuế GTGT</th></tr></thead>
       <tbody>
-        <tr className={styles.lineSearch}><td style={{ width: 140 }}><input type="search" aria-label="Tìm mã hàng" placeholder="Tìm mã" value={codeTerm} onChange={(event) => setCodeTerm(event.target.value)} /></td><td><input type="search" aria-label="Tìm tên hàng" placeholder="Tìm tên hàng" value={nameTerm} onChange={(event) => setNameTerm(event.target.value)} /></td><td colSpan={5} /></tr>
+        <tr className={styles.lineSearch}><td style={{ width: 140 }}><input type="search" aria-label="Tìm mã hàng" placeholder="Tìm mã" value={codeTerm} onChange={(event) => setCodeTerm(event.target.value)} /></td><td><input type="search" aria-label="Tìm tên hàng" placeholder="Tìm tên hàng" value={nameTerm} onChange={(event) => setNameTerm(event.target.value)} /></td><td colSpan={6} /></tr>
         {shown.map((line) => <tr key={line.id}>
           <td><Link className={styles.link} href={productHref(line.productCode)}>{line.productCode}</Link></td>
           <td>{line.productName}<ProductSizeChip size={line} />{line.note && <span className={styles.sub}> {line.note}</span>}{line.quantity > line.deliveredQuantity && availability(line.productId) && <span className={styles.sub}> · {availability(line.productId)}</span>}</td>
           <td>{line.unitName}</td><td className={styles.num}>{fmt(line.quantity)}<ApproxKg cages={line.quantity} kgPerCage={kgPerCageOfUnit({ name: line.unitName, factor: line.factor })} className={styles.sub} /></td><td className={styles.num}>{fmt(line.deliveredQuantity)}</td>
           <td className={styles.num}>{fmt(line.unitPrice)}{line.unitPrice !== line.listPrice && <span className={styles.sub}> niêm yết {fmt(line.listPrice)}</span>}</td>
-          <td className={styles.num}><strong>{fmt(line.amount)}</strong></td></tr>)}
-        {!shown.length && <tr><td colSpan={7} className={styles.empty}>Không có dòng hàng phù hợp.</td></tr>}
+          <td className={styles.num}><strong>{fmt(line.amount)}</strong></td>
+          <td className={styles.num}>{rateLabel(line.vatRateName)}{line.vatAmount > 0 && <span className={styles.sub}> {fmt(line.vatAmount)}</span>}</td></tr>)}
+        {!shown.length && <tr><td colSpan={8} className={styles.empty}>Không có dòng hàng phù hợp.</td></tr>}
       </tbody></table></div>
     <div className={styles.foot}>
       <textarea className={styles.noteEdit} aria-label="Ghi chú" placeholder="Ghi chú..." readOnly value={order.note ?? ""} />
       <div className={styles.sums}>
         <div><span>Tổng tiền hàng ({order.lines.length})</span><span>{fmt(order.subtotal)}</span></div>
+        <SalesVatRow layout="sum" vatTotal={order.vatTotal} lines={order.lines} />
         <div><span>Giảm giá</span><span>{fmt(order.discount)}</span></div>
-        <KctVatRow layout="sum" />
         <div className={styles.strong}><span>Khách cần trả</span><span>{fmt(order.total)}</span></div>
         <div><span>Khách đã trả</span><span>{fmt(order.customerPaid)}</span></div>
         {order.advanceReserved && <div><span>Tiền ứng giữ riêng cho đơn</span><span>{fmt(order.advanceLeft)}</span></div>}

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { LotForSale } from "@/features/sales-invoices/contracts";
 import { invoiceDraft, type DraftLine } from "./contracts";
 import {
-  buildCreateBody, buildUpdateBody, capToLots, discountShare, firstProblem, kgLeftForLine, overdrawnLot, savedTakes, invoiceTotals, lineFromDraft, lineMoney, lotOptions, noAnswers, withAnswer, withQuantity,
+  buildCreateBody, buildUpdateBody, capToLots, discountShare, firstProblem, kgLeftForLine, overdrawnLot, savedTakes, invoiceTotals, lineFromDraft, lineMoney, lineVatMoney, lotOptions, noAnswers, withAnswer, withQuantity,
   type EditorLine, type Form,
 } from "./invoice-editor-logic";
 
@@ -10,8 +10,8 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")
 const lot = (n: number, over: Partial<LotForSale> = {}): LotForSale => ({
   id: id(n), lotCode: `B0${n}-1`, raftId: id(90), raftCode: "B0", zoneId: id(91), zoneCode: "VP01", zoneName: "Vùng", harvestDate: "2026-11-01", remainingKg: 100, statusId: 1, status: "Open", originState: "NotPublished", withdrawnAt: null, ...over,
 });
-const kgLine: DraftLine = { salesOrderLineId: id(11), productId: id(1), productCode: "SP1", productName: "Hàu sữa", unitId: id(21), unitCode: "K", unitName: "kg", factor: 1, orderedQuantity: 100, deliveredQuantity: 40, quantity: 60, unitPrice: 50_000, listPrice: 52_000, suggestedLotId: id(31), suggestedLotCode: "B01-1", suggestedByPlan: true };
-const cageLine: DraftLine = { salesOrderLineId: id(12), productId: id(2), productCode: "SP2", productName: "Hàu lồng", unitId: id(22), unitCode: "L", unitName: "Lồng", factor: 15, orderedQuantity: 2, deliveredQuantity: 0, quantity: 2, unitPrice: 1_200_000, listPrice: null };
+const kgLine: DraftLine = { salesOrderLineId: id(11), productId: id(1), productCode: "SP1", productName: "Hàu sữa", unitId: id(21), unitCode: "K", unitName: "kg", factor: 1, orderedQuantity: 100, deliveredQuantity: 40, quantity: 60, unitPrice: 50_000, listPrice: 52_000, vatRateId: null, vatRateName: null, vatPercent: null, vatAmount: 0, suggestedLotId: id(31), suggestedLotCode: "B01-1", suggestedByPlan: true };
+const cageLine: DraftLine = { salesOrderLineId: id(12), productId: id(2), productCode: "SP2", productName: "Hàu lồng", unitId: id(22), unitCode: "L", unitName: "Lồng", factor: 15, orderedQuantity: 2, deliveredQuantity: 0, quantity: 2, unitPrice: 1_200_000, listPrice: null, vatRateId: null, vatRateName: null, vatPercent: null, vatAmount: 0 };
 const kg = (over: Partial<EditorLine> = {}) => ({ ...lineFromDraft(kgLine, "a", []), ...over });
 const cage = (over: Partial<EditorLine> = {}) => ({ ...lineFromDraft(cageLine, "b", []), lotId: id(32), lotCode: "B02-1", kg: "28,5", ...over });
 const form = (over: Partial<Form> = {}): Form => ({ lines: [kg(), cage()], code: "", note: "", discount: 0, otherCharges: 0, cash: 0, payLater: false, notWholeLots: new Set(), walkIn: false, ...over });
@@ -33,6 +33,36 @@ describe("tiền theo đơn vị của dòng", () => {
   it("dòng từ đơn: số còn lại, giá và đơn vị của dòng đơn, lô gợi ý đầu tiên đã chọn; dòng đã đủ để trống số lượng", () => {
     expect(kg()).toMatchObject({ quantity: "60", kg: "60", unitPrice: 50_000, referencePrice: 50_000, lotId: id(31), orderLineId: id(11), ordered: 100, delivered: 40 });
     expect(lineFromDraft({ ...cageLine, deliveredQuantity: 2, quantity: 0 }, "c", [])).toMatchObject({ quantity: "", kg: "", unitName: "Lồng", lotId: "" });
+  });
+});
+
+describe("thuế GTGT bán ra", () => {
+  const taxed = (percent: number | null, over: Partial<EditorLine> = {}) => kg({ vatRateId: id(70), vatName: percent === null ? "KCT" : `${percent}%`, vatPercent: percent, ...over });
+  it("dòng lấy mức thuế của dòng đơn; không có mức thì đọc như KCT", () => {
+    expect(lineFromDraft({ ...kgLine, vatRateId: id(70), vatRateName: "8%", vatPercent: 8, vatAmount: 240_000 }, "k", [])).toMatchObject({ vatRateId: id(70), vatName: "8%", vatPercent: 8 });
+    expect(kg()).toMatchObject({ vatRateId: null, vatName: null, vatPercent: null });
+  });
+  it("thuế mỗi dòng làm tròn nửa lên rồi cộng; tổng = tiền hàng + thuế - giảm giá + thu khác", () => {
+    expect(lineVatMoney(taxed(8))).toBe(240_000);
+    expect(lineVatMoney(taxed(8, { kg: "12,345", quantity: "12,345", unitPrice: 30_001 }))).toBe(29_629);
+    expect(lineVatMoney(taxed(null))).toBe(0);
+    const lines = [taxed(8), taxed(10, { kg: "1", quantity: "1", unitPrice: 5 })];
+    // 3.000.000 x 8% = 240.000; 5 x 10% = 0,5 -> 1
+    expect(invoiceTotals({ lines, discount: 100_000, otherCharges: 20_000, advanceLeft: 0, cash: 0 })).toMatchObject({ subtotal: 3_000_005, vatTotal: 240_001, total: 3_160_006 });
+  });
+  it("giảm giá tính trên tổng có thuế và không làm đổi thuế; vượt tiền hàng + thuế thì báo", () => {
+    const lines = [taxed(10)];
+    const totals = invoiceTotals({ lines, discount: 3_200_000, otherCharges: 0, advanceLeft: 0, cash: 0 });
+    expect(totals).toMatchObject({ vatTotal: 300_000, total: 100_000 });
+    expect(firstProblem(form({ lines, discount: 3_200_000 }), totals, { payment: false })).toBeUndefined();
+    const over = invoiceTotals({ lines, discount: 3_400_000, otherCharges: 0, advanceLeft: 0, cash: 0 });
+    expect(firstProblem(form({ lines, discount: 3_400_000 }), over, { payment: false })).toMatch(/Giảm giá/);
+  });
+  it("gửi mức thuế của dòng cho backend, và không gửi gì khi dòng chưa có mức", () => {
+    const f = form({ lines: [taxed(8, { lotId: id(31) }), kg({ lotId: id(31), orderLineId: null })] });
+    const body = buildCreateBody(id(50), f, noAnswers, invoiceTotals({ lines: f.lines, discount: 0, otherCharges: 0, advanceLeft: 0, cash: 0 }), id(60));
+    expect(body.lines[0]).toMatchObject({ vatRateId: id(70) });
+    expect(body.lines[1]).not.toHaveProperty("vatRateId");
   });
 });
 

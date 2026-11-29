@@ -52,16 +52,18 @@ function InfoTab(props: TabProps) {
   // The seeds this product is the "Loại hàu bán ra" of, read only: the link is made on the seed item, never here.
   const seeds = record.sourceSeeds ?? [];
   const sourceSeeds: [string, ReactNode] = ["Giống nguồn", seeds.length ? <span key="seeds" className={inputStyles.unitList}>{seeds.map((seed) => <Link key={seed.id} className={inputStyles.link} href={itemHref(seed.code, "Seed")}>{seed.name} <small>· {seed.code}</small></Link>)}</span> : null];
+  // The price is before VAT; an API without output VAT sends no rate, which shows as "—".
+  const salesVat: [string, ReactNode] = ["Thuế GTGT bán ra", record.salesVatRateName];
   const inUnit = (value: number | null | undefined) => value == null || !props.unit ? "—" : `${fmt(inUnitQuantity(value, props.unit.factor))} ${props.unit.name}`;
   // With a unit picked on the list only that unit shows (its code, price and quantity); otherwise the whole unit list.
   const facts: [string, ReactNode][] = props.unit ? [
     ["Mã sản phẩm", props.unit.code], ["Tên sản phẩm", record.name], ["Nhóm sản phẩm", record.categoryName], sourceSeeds, ["Đơn vị tính", props.unit.name],
-    ["Giá bán", record.unitPrice == null ? null : `${fmt(unitSalePrice(record.unitPrice, props.unit))} đồng/${props.unit.name}`], ["Còn lại", inUnit(record.onHandKg)],
+    ["Giá bán", record.unitPrice == null ? null : `${fmt(unitSalePrice(record.unitPrice, props.unit))} đồng/${props.unit.name}`], salesVat, ["Còn lại", inUnit(record.onHandKg)],
     ["Cỡ thương phẩm", sizeFigure(record.sizeMinCm, record.sizeMaxCm)], ["Định mức tối thiểu", inUnit(record.minKg)], ["Định mức tối đa", inUnit(record.maxKg)], ["Người tạo", record.createdBy], ["Ngày tạo", viDateTime(record.createdAt)],
   ] : [
     ["Mã sản phẩm", record.code], ["Tên sản phẩm", record.name], ["Nhóm sản phẩm", record.categoryName], sourceSeeds,
     ["Đơn vị tính", <span key="units" className={inputStyles.unitList}>{record.units.map((unit) => <span key={unit.id}>{unit.isBase ? unit.name : `${unit.name} = ${fmt(unit.factor)} kg`} <small>· {unit.code}</small></span>)}</span>],
-    ["Giá bán", record.unitPrice == null ? null : `${fmt(record.unitPrice)} đồng/kg`], ["Còn lại", kg(record.onHandKg)],
+    ["Giá bán", record.unitPrice == null ? null : `${fmt(record.unitPrice)} đồng/kg`], salesVat, ["Còn lại", kg(record.onHandKg)],
     ["Cỡ thương phẩm", sizeFigure(record.sizeMinCm, record.sizeMaxCm)], ["Định mức tối thiểu", kg(record.minKg)], ["Định mức tối đa", kg(record.maxKg)], ["Người tạo", record.createdBy], ["Ngày tạo", viDateTime(record.createdAt)],
   ];
   return <div className={listStyles.tabBody}>

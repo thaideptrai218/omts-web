@@ -34,6 +34,9 @@ const payment = z.object({
 });
 /** Đơn vị của dòng và số lượng theo đơn vị đó; hóa đơn cũ (lập trước khi có đơn vị) không có hai trường này: dòng tính theo kg. */
 const lineUnit = z.object({ id, code: z.string(), name: z.string(), factor: money });
+/** Thuế GTGT bán ra của dòng, theo mức thuế lúc lập dòng (bản chụp). Hóa đơn cũ hoặc backend chưa có thuế: không có mức, 0 tiền thuế, đọc như KCT. */
+const wholeMoney0 = money.nullish().transform((value) => value ?? 0);
+export const lineVatFields = { vatRateId: id.nullish(), vatRateName: z.string().nullish(), vatPercent: money.nullish().transform((value) => value ?? null), vatAmount: wholeMoney0 };
 const line = z.object({
   id, lineNumber: z.number().int(), productId: id, productName: z.string(), harvestLotId: id, lotCode: z.string(), kg: money, unitPrice: money, listPrice: money,
   // PriceList | DecidedByOwner | OrderPrice (giá của dòng đơn đặt hàng): chỉ dùng để hiển thị nhãn, nên không chặn giá trị mới.
@@ -41,6 +44,7 @@ const line = z.object({
   unit: lineUnit.nullish(), quantity: money.nullish(), salesOrderLineId: id.nullish(),
   // Ngày thu hoạch của lô (dùng cho nhãn in QR); backend cũ không trả.
   harvestDate: z.iso.date().nullish(),
+  ...lineVatFields,
 });
 const sending = z.object({ channel: z.string(), phoneNumber: z.string().nullable(), deliveryStatusId: z.number().int(), deliveryStatus: z.string(), deliveryStatusAt: at.nullable() });
 
@@ -48,7 +52,7 @@ export const salesInvoice = z.object({
   id, code: z.string(), invoicedAt: at, invoiceDate: z.iso.date(), zone: z.object({ id, code: z.string(), name: z.string() }),
   customer: z.object({ id, name: z.string(), phoneNumber: z.string().nullable(), code: z.string().nullish() }).nullable(), walkInCustomer: z.boolean(),
   salesOrder: z.object({ id, code: z.string() }).nullish(), note: z.string().nullish(),
-  purchaseRequestId: id.nullable(), takesRequestInFull: z.boolean(), lines: z.array(line), totalKg: money, subtotal: money, discount: money, discountDecidedByOwner: z.boolean(),
+  purchaseRequestId: id.nullable(), takesRequestInFull: z.boolean(), lines: z.array(line), totalKg: money, subtotal: money, vatTotal: wholeMoney0, discount: money, discountDecidedByOwner: z.boolean(),
   otherCharges: money, priceCutTotal: money, total: money, paymentTerm, statusId: z.number().int(), status: z.string(), payments: z.array(payment), createdBy: accountRef,
   qrToken: z.string().nullable(), qrUrl: z.string().nullable(), qrDecidedAt: at.nullable(), deliveryStatusId: z.number().int(), deliveryStatus: z.string(), sendings: z.array(sending), rowVersion: z.string(),
 });
@@ -75,6 +79,7 @@ const code = z.string().regex(/^[A-Za-z0-9._-]{1,30}$/);
 export const lineEntry = z.strictObject({
   productId: id, harvestLotId: id, kg: z.number().positive().max(1_000_000), salesOrderLineId: id.nullable().optional(), unitId: id.optional(),
   quantity: z.number().positive().max(1_000_000_000).optional(), unitPrice: z.number().int().positive().nullable().optional(), priceDecidedByOwner: z.boolean().optional(),
+  vatRateId: id.optional(),
 });
 const invoiceFields = {
   code: code.nullable().optional(), note: z.string().max(1000).nullable().optional(),

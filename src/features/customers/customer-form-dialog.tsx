@@ -1,6 +1,5 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { digitsOnly } from "@/components/form/phone-input-rules";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { CollapsibleSection, managementStyles } from "@/components/ui/management-screen/management-table";
@@ -171,7 +170,7 @@ export function CustomerFormDialog({ record, required = noRequiredFields, inline
             {!bankKnown && <option value={values.bankBin}>{record?.bankName ?? values.bankBin}</option>}
             {bankList.map((bank) => <option key={bank.bin} value={bank.bin}>{bank.shortName} - {bank.name}</option>)}
           </Select>
-          <Field label={`Số tài khoản${star(required.bank)}`} maxLength={19} inputMode="numeric" autoComplete="off" disabled={!values.bankBin} value={values.bankAccountNumber} onChange={(event) => { const bankAccountNumber = digitsOnly(event.target.value, 19); setValues((current) => ({ ...current, bankAccountNumber })); }} />
+          <Field label={`Số tài khoản${star(required.bank)}`} maxLength={19} autoComplete="off" disabled={!values.bankBin} value={values.bankAccountNumber} onChange={(event) => { const bankAccountNumber = event.target.value.replace(/[^A-Za-z0-9]/g, "").slice(0, 19); setValues((current) => ({ ...current, bankAccountNumber })); }} />
           {banks.error && <p className={`${styles.hint} ${styles.wide}`}>Chưa tải được danh sách ngân hàng nên chưa đổi được thông tin này; thông tin hiện có được giữ nguyên.</p>}
         </CollapsibleSection>
       </fieldset>

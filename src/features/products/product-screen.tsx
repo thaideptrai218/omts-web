@@ -44,6 +44,7 @@ const columns: readonly Column[] = [
     </span>}</span> },
   { key: "category", label: "Nhóm sản phẩm", sort: "category", render: (row) => dash(row.categoryName) },
   { key: "price", label: "Giá bán", sort: "unitPrice", numeric: true, render: (row, unitId) => { const unit = chosenUnit(row, unitId); return row.unitPrice == null ? "—" : <>{fmt(unitSalePrice(row.unitPrice, unit))}<span className={inputStyles.muted}> /{unit.name}</span></>; } },
+  { key: "salesVat", label: "Thuế GTGT bán ra", defaultHidden: true, render: (row) => dash(row.salesVatRateName) },
   { key: "onHand", label: "Còn lại", sort: "onHand", numeric: true, render: (row, unitId) => { const unit = chosenUnit(row, unitId); return <span className={(row.onHandKg ?? 0) < 0 ? inputStyles.neg : undefined}>{perUnit(row.onHandKg, unit.factor)}<span className={inputStyles.muted}> {unit.name}</span></span>; } },
   { key: "size", label: "Cỡ thương phẩm (cm)", render: (row) => dash(sizeFigure(row.sizeMinCm, row.sizeMaxCm)) },
   { key: "min", label: "Định mức tối thiểu (kg)", numeric: true, defaultHidden: true, render: (row) => fmt(row.minKg) },

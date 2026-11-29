@@ -45,6 +45,7 @@ export function ClaimInvoiceTab({ claim }: { claim: StaffClaim }) {
       <div className={s.sums} role="group" aria-label="Tổng hợp hóa đơn">
         <div><span>Tổng khối lượng</span><span>{num(invoice.lines.reduce((sum, line) => sum + line.kg, 0))} kg</span></div>
         <div><span>Tiền hàng</span><span>{vnd(invoice.subtotal)}</span></div>
+        {invoice.vatTotal > 0 && <div><span>Thuế GTGT</span><span>{vnd(invoice.vatTotal)}</span></div>}
         <div><span>Giảm giá</span><span>{vnd(invoice.discount)}</span></div>
         <div><span>Thu khác</span><span>{vnd(invoice.otherCharges)}</span></div>
         <div><span>Giảm giá sau khiếu nại</span><span>{invoice.priceCutTotal > 0 ? vnd(invoice.priceCutTotal) : "—"}</span></div>
