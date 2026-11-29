@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRemote } from "@/features/operations/ui";
 import type { WorkDayPlan } from "@/features/work-day-plans/contracts";
-import { planRepository } from "@/features/work-day-plans/repository";
+import { planRepository, type Result } from "@/features/work-day-plans/repository";
+import { periodWindows } from "./plan-list-model";
 import { shiftDay } from "./schedule-model";
 
 /** The plans of the week from `monday` in the zones of the header (none = every zone the caller sees). `refresh` rereads them without a loading state. */
@@ -45,4 +46,22 @@ export function usePlanMembers(list: readonly WorkDayPlan[] | undefined, enabled
   // The members read for the plan as it is now; a plan changed since (another row version) shows without members until it is read again.
   const plans = (list ?? []).map((plan) => { const read = details.get(plan.id); return read && read.rowVersion === plan.rowVersion ? read : plan; });
   return { plans, ...progress };
+}
+
+/**
+ * The plans of any period for the list: read in windows of at most 62 days (the API's limit) side by side and joined. `zoneKey` is the header zones as "id,id" (empty = every zone the caller sees).
+ * A window that fails fails the whole read, so the list never shows a period with a hole in it.
+ */
+export function usePlanPeriod(range: { from: string; to: string }, zoneKey: string) {
+  const { from, to } = range;
+  return useRemote(useCallback(async (signal: AbortSignal): Promise<Result<WorkDayPlan[]>> => {
+    const zoneIds = zoneKey ? zoneKey.split(",") : undefined;
+    const reads = await Promise.all(periodWindows(from, to).map((window) => planRepository.list({ ...window, zoneIds }, signal)));
+    const plans: WorkDayPlan[] = [];
+    for (const read of reads) {
+      if (read.status !== "success") return read;
+      plans.push(...read.data);
+    }
+    return { status: "success", data: plans };
+  }, [from, to, zoneKey]));
 }

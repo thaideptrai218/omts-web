@@ -138,6 +138,14 @@ export function ToolbarIconButton({ icon, label, disabled, onClick }: { icon: In
   return <button type="button" className={styles.iconButton} aria-label={label} title={label} disabled={disabled} onClick={onClick}><InterfaceIcon name={icon} /></button>;
 }
 
+/**
+ * Icon buttons that switch a screen between views of the same data (list, calendar), side by side in the toolbar; the pressed one is filled. The same look as the other toolbar icon buttons.
+ */
+export function ToolbarViewToggle<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly { key: T; label: string; icon: InterfaceIconName }[]; onChange(key: T): void }) {
+  return <div className={styles.viewToggle} role="group" aria-label={label}>{options.map(option =>
+    <button key={option.key} type="button" className={styles.iconButton} data-on={value === option.key || undefined} aria-pressed={value === option.key} aria-label={option.label} title={option.label} onClick={() => onChange(option.key)}><InterfaceIcon name={option.icon} /></button>)}</div>;
+}
+
 /** Help opens the guide when one exists; without a guide nothing is rendered rather than a dead, disabled button. */
 export function HelpLink({ helpHref }: { helpHref?: string }) {
   return helpHref ? <a className={styles.iconButton} href={helpHref} aria-label="Hướng dẫn" title="Hướng dẫn"><InterfaceIcon name="help" /></a> : null;

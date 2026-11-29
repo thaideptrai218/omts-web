@@ -13,6 +13,8 @@
 .iconButton svg { width:16px; height:16px; }
 .iconButton:hover:not(:disabled) { border-color:var(--omts-color-primary); color:var(--omts-color-primary); }
 .iconButton:disabled { opacity:.45; cursor:not-allowed; }
+.iconButton[data-on] { border-color:var(--omts-color-primary); background:var(--omts-color-primary-soft); color:var(--omts-color-primary); }
+.viewToggle { display:inline-flex; gap:4px; }
 .body { display:grid; grid-template-columns:var(--rail) minmax(0,1fr); gap:var(--gap); flex:1 1 auto; min-height:0; }
 .screen[data-filters="closed"] .body { grid-template-columns:minmax(0,1fr); }
 /* Inside the Cài đặt frame the filters are not a column of the screen: the list takes the full width. */

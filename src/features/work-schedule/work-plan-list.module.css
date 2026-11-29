@@ -1,0 +1,8 @@
+.num { text-align:right; font-variant-numeric:tabular-nums; }
+.muted { color:var(--omts-color-text-muted); }
+.hint { margin:0; font-size:12px; color:var(--omts-color-text-muted); }
+.actionHead { width:1%; }
+.actionCell { text-align:right; }
+.rowAction { min-height:26px; padding:0 10px; border:1px solid var(--omts-color-primary); border-radius:6px; background:var(--omts-color-surface); color:var(--omts-color-primary); font-size:12px; font-weight:600; white-space:nowrap; }
+.rowAction:hover { background:var(--omts-color-primary-soft); }
+.rowAction:focus-visible { outline:2px solid var(--omts-color-primary); outline-offset:1px; }
