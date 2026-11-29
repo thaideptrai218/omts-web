@@ -171,10 +171,11 @@ it("sends the invoice of the order with the unit quantity and the weighed kg, th
   const user = userEvent.setup();
   mount({ orderId: ids.order });
   await screen.findByText("Hóa đơn bán · đơn DH000001");
-  await user.click(screen.getByRole("button", { name: "Thanh toán" }));
-  expect((await screen.findByRole("alert")).textContent).toMatch(/Hàu lồng: nhập số kg cân/);
-  expect(state.create).not.toHaveBeenCalled();
-  await user.type(screen.getByLabelText("Kg cân dòng 2"), "28,5");
+  // The cage line opens with the kg its 2 cages weigh by the unit, never empty; the scale's figure replaces it.
+  const weighed = screen.getByLabelText("Kg cân dòng 2") as HTMLInputElement;
+  expect(weighed.value).not.toBe("");
+  await user.clear(weighed);
+  await user.type(weighed, "28,5");
   await user.click(screen.getByRole("button", { name: "Thanh toán" }));
   await waitFor(() => expect(state.create).toHaveBeenCalledTimes(1));
   expect(state.create.mock.calls[0][0]).toMatchObject({
@@ -195,6 +196,7 @@ it("answers the question of pay later and sends the same save again with the agr
   state.create.mockResolvedValueOnce({ status: "error", httpStatus: 409, uncertain: false, code: "MSG-SALE-12", invoiceConfirmation: { field: "payment.payLaterOwnerAgreed", laterAmount: 4_827_027, debtAmount: 0 } });
   mount({ orderId: ids.order });
   await screen.findByText("Hóa đơn bán · đơn DH000001");
+  await user.clear(screen.getByLabelText("Kg cân dòng 2"));
   await user.type(screen.getByLabelText("Kg cân dòng 2"), "28,5");
   await user.click(screen.getByRole("radio", { name: "Trả sau" }));
   await user.click(screen.getByRole("button", { name: "Thanh toán" }));
@@ -213,6 +215,7 @@ it("Chuyển khoản: shows the VietQR code of the rest before saving and saves 
     .mockResolvedValue({ status: "success", data: { code: "HD000002", receivedAmount: 4_827_027, invoiceSaved: false } });
   mount({ orderId: ids.order });
   await screen.findByText("Hóa đơn bán · đơn DH000001");
+  await user.clear(screen.getByLabelText("Kg cân dòng 2"));
   await user.type(screen.getByLabelText("Kg cân dòng 2"), "28,5");
   await user.click(screen.getByRole("radio", { name: "Chuyển khoản" }));
   // The code of the rest (total less the advance) shows in the payment panel, with the invoice code as the transfer content; the code field follows the kept code.

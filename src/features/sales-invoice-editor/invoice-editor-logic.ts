@@ -35,9 +35,23 @@ export const lineVatMoney = (line: EditorLine) => salesLineVat(lineMoney(line), 
 /** A line with a quantity typed takes part in the invoice; a line of the order with nothing typed (nothing left to deliver) is simply left out. */
 export const isActive = (line: EditorLine) => (countsInKg(line) ? line.kg.trim() : line.quantity.trim()) !== "";
 
-/** Typing the quantity of a kg line sets the weighed kg too: they are the same number. */
+/** The kg a quantity in another unit weighs by the unit's factor (a cage of the product), as a starting value the user may correct with the scale's figure. */
+const kgOf = (quantity: string, factor: number) => {
+  const value = Number(quantity.replace(",", ".")) || 0;
+  return value > 0 ? String(Math.round(value * (factor || 1) * 1000) / 1000) : "";
+};
+
+/** Typing the quantity sets the weighed kg too: the same number on a kg line, the quantity times the unit's kg on a cage line (a kg typed from the scale is kept). */
 export function withQuantity(line: EditorLine, value: string): EditorLine {
-  return countsInKg(line) ? { ...line, quantity: value, kg: value } : { ...line, quantity: value };
+  if (countsInKg(line)) return { ...line, quantity: value, kg: value };
+  // A kg typed from the scale is kept; only an empty or still-estimated kg follows the quantity.
+  const estimated = !line.kg.trim() || line.kg === kgOf(line.quantity, line.factor);
+  return estimated ? { ...line, quantity: value, kg: kgOf(value, line.factor) } : { ...line, quantity: value };
+}
+
+/** A line opened from an order with a quantity but no weighed kg yet gets the kg its quantity weighs, so the field never starts empty. */
+export function withEstimatedKg(line: EditorLine): EditorLine {
+  return countsInKg(line) || line.kg.trim() ? line : { ...line, kg: kgOf(line.quantity, line.factor) };
 }
 
 /**

@@ -40,7 +40,7 @@ import type { z } from "zod";
 import type { InvoiceDraft } from "./contracts";
 import { InvoiceEditorLines } from "./invoice-editor-lines";
 import { InvoiceTransferPanel } from "./invoice-transfer-panel";
-import { buildCreateBody, buildUpdateBody, capToLots, discountShare, firstProblem, groupLines, invoiceTotals, lineFromDraft, dropLot, lotKgLeft, savedTakes, takeLot, type EditorLine, type EditorUnit, type Form, type PaymentMode } from "./invoice-editor-logic";
+import { withEstimatedKg, buildCreateBody, buildUpdateBody, capToLots, discountShare, firstProblem, groupLines, invoiceTotals, lineFromDraft, dropLot, lotKgLeft, savedTakes, takeLot, type EditorLine, type EditorUnit, type Form, type PaymentMode } from "./invoice-editor-logic";
 import { invoiceEditorRepository as repository } from "./repository";
 import { useInvoiceSubmit } from "./use-invoice-submit";
 
@@ -96,7 +96,7 @@ function initialLines(start: Start, products: readonly ProductRow[]): EditorLine
       const chosen = holds ? { ...row, lotId: picked.id, lotCode: picked.lotCode } : row;
       // Only a weighed lot with kg of the product left is offered: a suggested lot that has none is not kept.
       return chosen.lotId && !((lotKgLeft(start.lots.find((lot) => lot.id === chosen.lotId), chosen.productId) ?? 0) > 0) ? { ...chosen, lotId: "", lotCode: "" } : chosen;
-    }), start.lots);
+    }), start.lots).map(withEstimatedKg);
   }
   const orderLines = new Map((start.order?.lines ?? []).map((line) => [line.id, line]));
   // The order counts what this invoice delivered too: what the other invoices delivered is what the "Giao" column adds this invoice's lines to.
