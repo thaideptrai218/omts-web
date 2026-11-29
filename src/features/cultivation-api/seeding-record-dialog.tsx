@@ -29,13 +29,13 @@ export function seedingStatus(record: Pick<SeedingRecord, "canCorrect">, complet
 
 /** The content of the popup of one seeding session: tiles, lane map, the source of the seed, the record facts, photos, crew and history. */
 export function SeedingRecordView({ record, data, zoneId, canAct, canEdit, onEdit, onClose }: { record: SeedingRecord; data: Data; zoneId: string; canAct: boolean; canEdit: boolean; onEdit(): void; onClose(): void }) {
-  const fromNursery = !!data.nurseryBatchId, completed = !!data.seedingCompletedOn;
+  const fromNursery = !!data.nurseryBatchId || !!record.nurseryBatchId, batchCode = record.nurseryCode ?? data.nurseryCode, completed = !!data.seedingCompletedOn;
   const unit = fromNursery ? "mảnh (ước tính)" : record.seedLot.unit;
   const photos = (record.photos ?? []).map((photo, index) => ({ id: photo.id ?? photo.key ?? String(index), url: `/api/operations/seeding?action=photo&id=${record.id}&zoneId=${zoneId}&index=${index}`, label: `Ảnh thả giống ${index + 1}` }));
-  const nurseryHref = nurseryLink(data.nurseryCode, zoneId);
+  const nurseryHref = nurseryLink(batchCode, zoneId);
   const lot = record.seedLot;
   const source: RecordFact[] = fromNursery
-    ? [["Giống", lot.itemName ?? data.seedLot?.itemName ?? "Giống"], ["Đợt ươm nguồn", data.nurseryCode ? nurseryHref ? <Link href={nurseryHref}>{data.nurseryCode}</Link> : data.nurseryCode : null]]
+    ? [["Giống", lot.itemName ?? data.seedLot?.itemName ?? "Giống"], ["Đợt ươm nguồn", batchCode ? nurseryHref ? <Link href={nurseryHref}>{batchCode}</Link> : batchCode : null]]
     : [["Lô giống", lot.code ? <>{lot.code} · {lot.itemCode ? <Link href={farmingReferenceHref("inputItem", { code: lot.itemCode })}>{lot.itemName ?? lot.itemCode}</Link> : lot.itemName ?? "Giống"}</> : null],
       ["Phiếu nhập", lot.receiptCode ? <Link href={farmingReferenceHref("purchaseReceipt", { code: lot.receiptCode })}>{lot.receiptCode}</Link> : null],
       ["Nhà cung cấp", lot.supplierName ? <Link href={farmingReferenceHref("supplier", { search: lot.supplierName })}>{lot.supplierName}</Link> : null]];

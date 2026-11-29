@@ -27,8 +27,12 @@ describe("seeding form units and date window", () => {
     const data = { ...seedData, lanes: [{ laneNumber: 1, canSeed: true, isDamaged: true }, { laneNumber: 2, canSeed: true, statusId: 2002 }, { laneNumber: 3, canSeed: true, state: "OutOfService" }] };
     render(<ToastProvider><SeedingForm zoneId="z" raftId="r" cycleId="c" data={data} record={null} allowed={() => true} onClose={vi.fn()} onSaved={vi.fn()} /></ToastProvider>);
     expect(await screen.findByText("Không có làn đủ điều kiện.")).toBeTruthy();
-    expect(screen.queryByRole("checkbox", { name: /^Làn/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Làn \d+:/ })).toBeNull();
+    // The broken, removed and out-of-service lanes stay on the map, greyed: none of them can be picked.
+    const chips = screen.getAllByRole("checkbox", { name: /^Làn \d+:/ });
+    expect(chips).toHaveLength(3);
+    for (const chip of chips) expect(chip.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(chips[0]);
+    expect(screen.getByText("Đã chọn 0 làn")).toBeTruthy();
   });
   it("shows the catalogue unit of the chosen seed lot next to the quantity and never a hard-coded word", async () => {
     read.mockResolvedValue({ status: "success", data: { raftId: "r", lots: [{ id: lotId, code: "PN1-1", receiptCode: "PN1", supplierName: "NCC", unit: "mảnh", itemName: "Giống hàu", quantityReceived: 100, quantitySeeded: 0, boughtForThisRaft: true, onHand: 80 }] } });

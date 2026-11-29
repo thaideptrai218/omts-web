@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ToastProvider } from "@/components/ui/toast-provider";
 
@@ -58,7 +58,7 @@ it("sends the lanes picked, the lanes finished, the percent of each lane, the pr
   open();
   await selectLane(1);
   await selectLane(2);
-  await user.click(screen.getByRole("checkbox", { name: "Làn 2" }));
+  await user.click(screen.getByRole("checkbox", { name: "Làn 2 thu hết" }));
   await attachPhoto();
   await save(user);
   await waitFor(() => expect(state.upload).toHaveBeenCalledTimes(1));
@@ -68,15 +68,26 @@ it("sends the lanes picked, the lanes finished, the percent of each lane, the pr
   expect(harvestValues.safeParse(body).success).toBe(true);
 });
 
-it("the lanes finished are chosen among the lanes picked and drop out with them", async () => {
+it("a lane picked carries its own thu hết tick, and the tick goes when the lane is unpicked", async () => {
   open();
-  expect(screen.getByText(/Chọn làn thu hoạch ở trên/)).toBeTruthy();
+  expect(screen.queryByRole("checkbox", { name: "Làn 1 thu hết" })).toBeNull();
   await selectLane(1);
-  const finished = screen.getByRole("group", { name: "Làn đã thu hết hàu trong chuyến này" });
-  fireEvent.click(within(finished).getByRole("checkbox", { name: "Làn 1" }));
-  expect((within(finished).getByRole("checkbox", { name: "Làn 1" }) as HTMLInputElement).checked).toBe(true);
+  const tick = screen.getByRole("checkbox", { name: "Làn 1 thu hết" }) as HTMLInputElement;
+  fireEvent.click(tick);
+  expect((screen.getByRole("checkbox", { name: "Làn 1 thu hết" }) as HTMLInputElement).checked).toBe(true);
+  expect(document.querySelector('[data-lane="1"]')?.getAttribute("data-kind")).toBe("finished");
   await selectLane(1);
-  expect(screen.queryByRole("group", { name: "Làn đã thu hết hàu trong chuyến này" })).toBeNull();
+  expect(screen.queryByRole("checkbox", { name: "Làn 1 thu hết" })).toBeNull();
+  expect(screen.getByText("Đã chọn 0 làn")).toBeTruthy();
+});
+
+it("greys the lanes that cannot be harvested with the reason, and a click on one picks nothing", async () => {
+  open();
+  const blocked = screen.getByRole("checkbox", { name: /^Làn 3:/ });
+  expect(blocked.getAttribute("aria-disabled")).toBe("true");
+  expect(blocked.getAttribute("title")).toMatch(/chưa thả giống/);
+  fireEvent.click(blocked);
+  expect(screen.getByText("Đã chọn 0 làn")).toBeTruthy();
 });
 
 it("refuses a save with no lane picked, and sends nothing", async () => {
@@ -123,21 +134,35 @@ it("harvesting before the oysters are mature only asks in the pop-up and still r
   await waitFor(() => expect(state.upload).toHaveBeenCalledTimes(1));
 });
 
-it("refuses more cages than the plan line expects and takes half a cage", async () => {
+it("warns, and still records, when the cages pass what the plan line expects, and takes half a cage", async () => {
   const user = userEvent.setup();
   open();
   await selectLane(1);
   const cages = screen.getByLabelText("Số lồng dòng 1");
   await user.clear(cages);
   await user.type(cages, "7");
-  expect(screen.getByText("Không thu quá 6 lồng của kế hoạch.")).toBeTruthy();
-  await user.click(screen.getByRole("button", { name: "Lưu" }));
-  expect(state.upload).not.toHaveBeenCalled();
+  expect(screen.getByText(/Vượt kế hoạch: 7 lồng, kế hoạch dự kiến 6 lồng\. Vẫn lưu được\./)).toBeTruthy();
   await user.clear(cages);
   await user.type(cages, "2,5");
+  expect(screen.queryByText(/Vượt kế hoạch/)).toBeNull();
   await save(user);
   await waitFor(() => expect(state.upload).toHaveBeenCalledTimes(1));
   expect(state.upload.mock.calls[0][2]).toMatchObject({ cageCount: 2.5, productLines: [{ cageCount: 2.5 }] });
+});
+
+it("records more cages than the plan line expects after the warning is part of the question", async () => {
+  const user = userEvent.setup();
+  open();
+  await selectLane(1);
+  const cages = screen.getByLabelText("Số lồng dòng 1");
+  await user.clear(cages);
+  await user.type(cages, "7");
+  await user.click(screen.getByRole("button", { name: "Lưu" }));
+  await screen.findByRole("button", { name: "Đồng ý" });
+  expect(screen.getByText(/Ghi nhận 7 lồng/).textContent).toContain("Vượt kế hoạch: 7 lồng");
+  await user.click(screen.getByRole("button", { name: "Đồng ý" }));
+  await waitFor(() => expect(state.upload).toHaveBeenCalledTimes(1));
+  expect(state.upload.mock.calls[0][2]).toMatchObject({ cageCount: 7 });
 });
 
 it("photos are optional: the section is collapsed, titled optional with the 3 maximum, and the form saves with none", async () => {

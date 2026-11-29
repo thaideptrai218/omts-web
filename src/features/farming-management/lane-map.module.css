@@ -23,3 +23,9 @@
 .legend [data-kind="this"] { --lane-color: var(--omts-brand, var(--omts-color-primary)); }
 .legend [data-kind="OutOfService"] i { background: repeating-linear-gradient(135deg, var(--omts-lane-inactive) 0 5px, var(--omts-lane-track) 5px 9px); }
 .note { margin: 0; font-size: 12px; color: var(--omts-color-text-muted); }
+/* Select mode: the chips are buttons of the lane picker; a lane that cannot be picked is greyed with its reason as the tooltip. */
+.item { display: contents; }
+.pick { cursor: pointer; font-family: inherit; }
+.pick:hover:not([data-blocked]) { filter: brightness(0.95); }
+.pick:focus-visible { outline: 2px solid var(--omts-brand, var(--omts-color-primary)); outline-offset: 1px; }
+.pick[data-blocked] { cursor: not-allowed; filter: grayscale(1); opacity: 0.55; }

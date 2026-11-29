@@ -7,7 +7,7 @@ import { crewAssignmentFields, crewIds, crewReadFields } from "./record-crew-con
 import { laneProgressReadFields } from "@/features/farming-management/lane-progress-contracts";
 const numbers = z.array(z.number().int().positive());
 const incidentLaneFields = { ...laneProgressReadFields, isDamaged: z.boolean().optional(), isOutOfService: z.boolean().optional(), statusId: z.number().int().optional(), lineLengthM: z.number().positive().nullish() };
-export { seedLots, seedingRecord, seedingList, seedValues, seedCorrection, seedingPreview, seedingSaved } from "./seeding-contracts";
+export { seedLots, seedingRecord, seedingList, seedValues, seedPlanValues, seedCorrection, seedingPreview, seedingSaved } from "./seeding-contracts";
 export const materialRecord = z.object({ id: z.guid(), raftId: z.guid(), raftCode: z.string(), cycleId: z.guid().nullable(), usageDate: z.iso.date(), repairReason: z.string(), itemId: z.guid(), itemCode: z.string(), itemName: z.string(), unit: z.string(), quantity: z.number(), recordedByName: z.string().nullable(), recordedAt: z.string(), canEdit: z.boolean(), rowVersion: z.string(), issueId: z.guid().nullish(), issueCode: z.string().nullish() });
 export const materialList = z.object({ raftId: z.guid(), raftCode: z.string(), canRecord: z.boolean(), groups: z.array(z.object({ cycle: cycleSummary.nullable(), locked: z.boolean(), repairs: z.array(z.object({ usageDate: z.iso.date(), repairReason: z.string(), records: z.array(materialRecord) })) })) });
 export const materialValues = z.strictObject({ usageDate: z.iso.date(), repairReason: z.string().trim().min(1), items: z.array(z.strictObject({ itemId: z.guid(), quantity: z.number().positive() })).min(1) });
@@ -60,7 +60,7 @@ const harvestBase = z.strictObject({ lanePercents: lanePercentValues.optional(),
 /** A new trip is recorded from a plan line (KHT) and its work-day plan: the raft is the line's, the lanes harvested and finished are the form's and the crew is the plan's (so none is sent with a plan). */
 export const harvestValues = harvestBase.safeExtend({ harvestPlanLineId: z.guid().optional(), workDayPlanId: z.guid().optional() });
 /** Non-blocking notice saved with the lot (e.g. ESTIMATED_KG_FAR_FROM_CAGES); the web words it by code. */
-export const harvestWarning = z.object({ code: z.string().max(60), message: z.string().max(400).nullish(), details: z.record(z.string(), z.unknown()).nullish() });
+export const harvestWarning = z.object({ code: z.string().max(60), message: z.string().max(400).nullish(), details: z.record(z.string(), z.unknown()).nullish(), parameters: z.record(z.string(), z.unknown()).nullish() });
 /** `orderCagesTotal` / `orderCagesHarvested` / `orderComplete` (backend 13/11/2026): where the request stands with this trip; absent on older backends. */
 export const harvestSaved = z.object({ lot: z.object({ id: z.guid(), lotCode: z.string(), purchaseRequestCode: z.string().nullish() }), everySeededLaneHarvested: z.boolean().nullish(), cycleRowVersion: z.string().nullish(), ...crewAssignmentFields, warnings: z.array(harvestWarning).default([]),
   orderCagesTotal: z.number().nullish().catch(undefined), orderCagesHarvested: z.number().nullish().catch(undefined), orderComplete: z.boolean().nullish().catch(undefined) });
