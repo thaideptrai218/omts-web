@@ -18,8 +18,7 @@ import { UnitInput } from "@/components/form/unit-input";
 import { EditorFrame, SideRow, nowLocal, viDateTime, vnLocal } from "@/features/purchase-documents/document-parts";
 import purchaseStyles from "@/features/purchase-documents/purchases.module.css";
 import styles from "./plans.module.css";
-import { PLAN, type EligibleRaft, type PlanDraft, type PlanExecutor, type PlanView } from "./contracts";
-import { PlanExecutorChoice } from "./plan-executor-choice";
+import { PLAN, type EligibleRaft, type PlanDraft, type PlanView } from "./contracts";
 import { PlanCoverage } from "./plan-coverage";
 import { usePlanAccess, type PlanAccess } from "./plan-access";
 import { PLANS_PATH, planHref, planStatusLabel } from "./plan-labels";
@@ -28,6 +27,7 @@ import { earlyHarvestWarning, readiness, readinessText } from "./plan-maturity";
 import { useOrderNeeds } from "./plan-order-needs";
 import { PlanOrderPicker } from "./plan-order-picker";
 import { errorText, planRepository, problemText } from "./repository";
+import { shortRaftsText } from "./plan-work-plans-tab";
 
 type Start = { plan?: PlanView; copy?: PlanView; drafts: PlanDraft[] };
 
@@ -77,7 +77,7 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
   const { kgPerCage: settingKgPerCage } = useKgPerCage(identity.subjectType === "CooperativeOwner" ? identity.accountId : undefined); // Owner-only read: others use the default kg of a cage.
   const kgPerCage = settingKgPerCage ?? DEFAULT_KG_PER_CAGE;
   const [form, setForm] = useState<PlanForm>(() => initialForm(start, plannedOn, startRaftId ? eligible.find((raft) => raft.raftId === startRaftId) : undefined));
-  const [error, setError] = useState<string>(), [pending, setPending] = useState(false), [executor, setExecutor] = useState<PlanExecutor>("ZoneManager");
+  const [error, setError] = useState<string>(), [pending, setPending] = useState(false);
   const givenOut = !!plan && plan.statusId !== PLAN.draft;
   /** The rafts that can be chosen, with the rafts of the lines already on the plan (they may have stopped being eligible, e.g. their lot is recorded). */
   const catalog = useMemo(() => {
@@ -110,28 +110,30 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
     patchLine(line.key, { raftId, ...(lacking ? { cages: String(lacking) } : {}) });
   }
 
-  async function save(assign: boolean): Promise<void> {
+  // A plan already saved knows the work-day plan of each raft: while one is short of people it cannot be confirmed. A new plan has none yet; the confirm itself says so if a raft is short.
+  const shortOfPeople = plan ? shortRaftsText(plan) : undefined;
+  async function save(confirm: boolean): Promise<void> {
     if (pending) return;
     const problem = planFormProblem(form);
     if (problem) { setError(problem); return; }
     const lacking = shortageText(rows);
-    if (lacking && !(await confirmation.confirm(`KHT còn thiếu ${lacking} so với đơn đặt hàng. Vẫn ${assign ? "lưu và phân công" : "lưu"}?`))) return;
+    if (lacking && !(await confirmation.confirm(`KHT còn thiếu ${lacking} so với đơn đặt hàng. Vẫn ${confirm ? "lưu và chốt" : "lưu"}?`))) return;
     setPending(true); setError(undefined);
     const body = buildPlanBody(form);
     const result = plan ? await planRepository.update(plan.id, body) : await planRepository.create(body);
     if (result.status !== "success") { setPending(false); setError(problemText(result)); return; }
     const saved = result.data;
-    if (assign) {
-      const given = await planRepository.assign(saved.id, saved.rowVersion, executor);
-      if (given.status !== "success") {
+    if (confirm) {
+      const confirmed = await planRepository.confirm(saved.id, saved.rowVersion);
+      if (confirmed.status !== "success") {
         setPending(false);
-        notify({ tone: "danger", title: `Đã lưu ${saved.code} nhưng chưa giao được: ${errorText(given) ?? "không rõ lỗi"}` });
+        notify({ tone: "danger", title: `Đã lưu ${saved.code} nhưng chưa chốt được: ${errorText(confirmed) ?? "không rõ lỗi"}` });
         router.push(planHref(saved.code));
         return;
       }
     }
     setPending(false);
-    notify({ tone: "success", title: assign ? executor === "Owner" ? `Đã lưu và phân công ${saved.code}: chủ tự thu hoạch.` : `Đã lưu và giao ${saved.code} cho quản lý vùng.` : `Đã lưu kế hoạch thu hoạch ${saved.code}.` });
+    notify({ tone: "success", title: confirm ? `Đã lưu và chốt kế hoạch ${saved.code}.` : `Đã lưu kế hoạch thu hoạch ${saved.code}.` });
     router.push(planHref(saved.code));
   }
 
@@ -171,20 +173,20 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
           <SideRow label="Mã kế hoạch"><input aria-label="Mã kế hoạch" maxLength={30} placeholder="Mã tự động" title="Để trống để hệ thống tự cấp mã" value={form.code} disabled={givenOut} onChange={(event) => patch({ code: event.target.value.replace(/\s/g, "") })} /></SideRow>
           <SideRow label="Thời gian dự kiến *"><DatePickerField label="Thời gian dự kiến" withTime value={form.plannedAt} onChange={(plannedAt) => patch({ plannedAt })} /></SideRow>
           <SideRow label="Trạng thái">{planStatusLabel[plan?.statusId ?? PLAN.draft]}</SideRow>
-          {plan?.assignedAt && <SideRow label="Giao lúc">{viDateTime(plan.assignedAt)}</SideRow>}
+          {plan?.assignedAt && <SideRow label="Chốt lúc">{viDateTime(plan.assignedAt)}</SideRow>}
           <PlanOrderPicker ownPlanId={plan?.id} value={form.orderIds} known={[...(plan?.orders ?? []), ...start.drafts.map((draft) => draft.salesOrder)]} details={orders.byOrder} detailsLoading={orders.loading} disabled={pending} onToggle={(orderId, picked) => patch({ orderIds: picked ? [...form.orderIds, orderId] : form.orderIds.filter((value) => value !== orderId) })} />
           {form.orderIds.length > 0 && <PlanCoverage rows={rows} loading={orders.loading} error={orders.error} onRetry={orders.reload} />}
           <textarea className={purchaseStyles.sideNote} aria-label="Ghi chú" placeholder="Ghi chú" maxLength={1000} value={form.note} onChange={(event) => patch({ note: event.target.value })} />
           {earlyWarnings.length > 0 && <div className={styles.earlyWarning} role="status"><strong>Cảnh báo: thu hoạch sớm hơn dự kiến</strong><ul>{earlyWarnings.map((warning) => <li key={warning}>{warning}</li>)}</ul></div>}
-          {!givenOut && <PlanExecutorChoice value={executor} onChange={setExecutor} disabled={pending} />}
           <ErrorNotice error={error} />
-          {!access.owner && <p className={purchaseStyles.sub}>Chỉ Chủ hợp tác xã lập và giao kế hoạch thu hoạch.</p>}
+          {!access.owner && <p className={purchaseStyles.sub}>Chỉ Chủ hợp tác xã lập và chốt kế hoạch thu hoạch.</p>}
+          {shortOfPeople && !givenOut && <p className={purchaseStyles.sub} role="status" data-testid="plan-short-of-people">{shortOfPeople}. Chưa chốt được; mở tab Bè và nhân công của kế hoạch để bổ sung người.</p>}
           {plan && <Link className={purchaseStyles.sub} href={planHref(plan.code)}>Xem kế hoạch</Link>}
         </div>
         <div className={purchaseStyles.sideActions}>
           {givenOut ? <Button disabled={pending} onClick={() => void save(false)}>Lưu</Button> : <>
             <Button variant="secondary" disabled={pending} onClick={() => void save(false)}>Lưu tạm</Button>
-            <Button disabled={pending} onClick={() => void save(true)}>Lưu &amp; Phân công</Button>
+            <Button disabled={pending || !!shortOfPeople} title={shortOfPeople} onClick={() => void save(true)}>Lưu &amp; Chốt kế hoạch</Button>
           </>}
         </div>
       </aside>

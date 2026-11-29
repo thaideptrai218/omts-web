@@ -2,7 +2,6 @@
 import { operationAllowed } from "@/features/operations/permissions";
 import { formatVietnameseDate } from "@/shared/format/date-only";
 import { DashboardWaterOverview } from "@/features/water-overview/dashboard-water-overview";
-import { OwnerHandedOverPlans } from "@/features/workspace-home/owner-handed-over-plans";
 import { OwnerPendingApprovals } from "@/features/workspace-home/owner-pending-approvals";
 import { useApiWorkspace } from "./api-workspace-shell";
 import { OverviewNotifications } from "./overview-notifications";
@@ -41,7 +40,6 @@ export function OwnerOverview() {
         </div>
         <div className={styles.column}>
           {isOwner && <OwnerPendingApprovals remote={dashboard} />}
-          {isOwner && <OwnerHandedOverPlans />}
           <DashboardWaterOverview />
           <OverviewNotifications remote={dashboard} identity={identity} permissions={grants} withTasks={!isOwner} />
           {isOwner && <OverviewRecentActivity remote={data.activity} />}

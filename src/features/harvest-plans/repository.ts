@@ -8,7 +8,7 @@ const { read, json } = bffClient("/api/harvest-plans");
 
 /** The API's own sentence for the plan rules (it names the lane and the raft); otherwise the usual wording of the code. */
 const own = (result: Failure) => result.code?.startsWith("MSG-PLAN-") && result.problem?.message ? result.problem.message
-  : result.code === "MSG-GEN-09" && result.problem?.reasonCode === "PLAN_SHORT_OF_PEOPLE" && result.problem.plans?.length ? `Chưa giao được: ${shortPlansText(result.problem.plans)} chưa đủ người. Hãy mở tab Bè và nhân công để bổ sung người.` : undefined;
+  : result.code === "MSG-GEN-09" && result.problem?.reasonCode === "PLAN_SHORT_OF_PEOPLE" && result.problem.plans?.length ? `Chưa chốt được: ${shortPlansText(result.problem.plans)} chưa đủ người. Hãy mở tab Bè và nhân công để bổ sung người.` : undefined;
 export const errorText = (result: Result<unknown>) => result.status === "success" ? undefined : own(result) ?? inputErrorText(result);
 export const problemText = (result: Failure) => own(result) ?? inputProblemText(result);
 
@@ -25,13 +25,8 @@ export const planRepository = {
   assigned: (signal?: AbortSignal) => read("plans-assigned", {}, c.planList, signal),
   create: (body: SaveBody) => json("plan-create", { body }, c.planAnswer),
   update: (id: string, body: SaveBody) => json("plan-update", { id, body }, c.planAnswer),
-  /** Gives the plan out; `executor` says who harvests it (the API takes the zone manager when it is left out) and cannot change afterwards. */
-  assign: (id: string, rowVersion?: string, executor?: c.PlanExecutor) => json("plan-assign", { id, body: { ...(rowVersion ? { rowVersion } : {}), ...(executor ? { executor } : {}) } }, c.ack),
-  /** The Zone Manager takes the plan given to the zone ("Nhận kế hoạch"). */
-  receive: (id: string, rowVersion?: string) => json("plan-receive", { id, body: rowVersion ? { rowVersion } : {} }, c.ack),
-  /** The Zone Manager hands the plan over to the Owner once every line is done ("Bàn giao cho chủ"). */
-  handOver: (id: string, rowVersion?: string) => json("plan-hand-over", { id, body: rowVersion ? { rowVersion } : {} }, c.ack),
-  finish: (id: string, rowVersion?: string) => json("plan-finish", { id, body: rowVersion ? { rowVersion } : {} }, c.ack),
+  /** "Chốt kế hoạch": a Phiếu tạm becomes Đã chốt; refused (409 PLAN_SHORT_OF_PEOPLE) while a raft's work-day plan is short of people. */
+  confirm: (id: string, rowVersion?: string) => json("plan-confirm", { id, body: rowVersion ? { rowVersion } : {} }, c.ack),
   cancel: (id: string, reason: string, rowVersion?: string) => json("plan-cancel", { id, body: { reason, ...(rowVersion ? { rowVersion } : {}) } }, c.ack),
   skipLanes: (id: string, lineId: string, laneNumbers: number[], reason: string) => json("plan-skip-lanes", { id, lineId, body: { laneNumbers, reason } }, c.ack),
   unskipLanes: (id: string, lineId: string, laneNumbers: number[]) => json("plan-unskip-lanes", { id, lineId, body: { laneNumbers } }, c.ack),

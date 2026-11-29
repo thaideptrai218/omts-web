@@ -7,16 +7,15 @@ import { z } from "zod";
  */
 const id = z.guid(), text = z.string(), opt = text.nullish(), count = z.number().int(), cages = z.number();
 
-export const PLAN = { draft: 4201, assigned: 4202, harvesting: 4203, completed: 4204, cancelled: 4205, received: 4206, handedOver: 4207 } as const;
+/** The status ids of a plan; 4202 is "Đã chốt". 4206 and 4207 (received, handed over) are never produced any more: the API moved those plans to 4202, 4203 or 4204. */
+export const PLAN = { draft: 4201, assigned: 4202, harvesting: 4203, completed: 4204, cancelled: 4205 } as const;
 export const laneStates = ["Planned", "Harvested", "Skipped"] as const;
 export type PlanLaneState = (typeof laneStates)[number];
-/** Who harvests a plan: the zone manager (receives, harvests, hands over) or the Owner himself (harvests and completes). Chosen once, when the plan is assigned; plans made before the choice are ZoneManager. */
-export const planExecutors = ["ZoneManager", "Owner"] as const;
-export type PlanExecutor = (typeof planExecutors)[number];
-/** Defensive: an answer without `executor` (an older API) reads as a plan of the zone manager. */
-const executor = z.enum(planExecutors).catch("ZoneManager").default("ZoneManager");
-/** What the caller may do with a plan now (`allowedActions`); the screens show exactly these buttons. */
-export type PlanAction = "Edit" | "Assign" | "Receive" | "HandOver" | "Finish" | "Cancel" | "Harvest" | "SkipLane";
+/**
+ * What the caller may do with a plan now (`allowedActions`); the screens show exactly these buttons. A plan is Phiếu tạm, then "Chốt kế hoạch" makes it Đã chốt (only when every raft's work-day plan is Đủ người),
+ * the first lot makes it Đang thu, and it becomes Hoàn thành by itself when every line is done: there is no one to give it to, to receive it, to hand it over or to finish it by hand.
+ */
+export type PlanAction = "Edit" | "Confirm" | "Cancel" | "Harvest" | "SkipLane";
 
 const account = z.object({ id, name: text });
 const workPlanStatuses = ["Staffing", "Ready", "InProgress", "Completed", "Cancelled"] as const;
@@ -41,14 +40,14 @@ export const planOrder = z.object({ id, code: text, statusId: count, status: tex
 export const planProgress = z.object({ lines: count, linesDone: count, lanes: count, lanesHarvested: count, lanesSkipped: count });
 export const planView = z.object({
   id, code: text, statusId: count, status: text, zones: z.array(zoneRef), plannedAt: text, note: opt, createdBy: account.nullish(),
-  executor, assignedAt: opt, assignedBy: account.nullish(), completedAt: opt, cancelledAt: opt, cancelledBy: account.nullish(), cancelReason: opt,
+  assignedAt: opt, assignedBy: account.nullish(), completedAt: opt, cancelledAt: opt, cancelledBy: account.nullish(), cancelReason: opt,
   lines: z.array(planLine), orders: z.array(planOrder), progress: planProgress, allowedActions: z.array(text), createdAt: text, rowVersion: text,
   /** The people of the plan's rafts against the people needed, summed over their work-day plans. */
   staffing: z.object({ requiredPeople: count.nullish(), confirmed: count, invited: count, missing: count, ready: z.boolean() }).nullish(),
 });
 export const planRow = z.object({
   id, code: text, statusId: count, status: text, zones: z.array(zoneRef), plannedAt: text, note: opt, raftCodes: z.array(text), orders: z.array(planOrder), progress: planProgress,
-  createdBy: opt, rowVersion: text, expectedCageCount: cages.nullish(), executor,
+  createdBy: opt, rowVersion: text, expectedCageCount: cages.nullish(),
 });
 export const planPage = z.object({ items: z.array(planRow), page: count, pageSize: count, total: count });
 export const nextCode = z.object({ code: text });
@@ -69,11 +68,11 @@ export const eligibleRaft = z.object({
 /** The API answers `{ rafts }`; the BFF hands on the list itself, which the browser reads with the same schema. */
 export const eligibleRafts = z.union([z.object({ rafts: z.array(eligibleRaft) }).transform((value) => value.rafts), z.array(eligibleRaft)]);
 
-/** A save, assign, receive, hand over, finish or cancel answers `{ plan, message, messageCode }`; the skip actions answer the plan itself. */
+/** A save, confirm or cancel answers `{ plan, message, messageCode }`; the skip actions answer the plan itself. */
 export const planAnswer = z.union([z.object({ plan: planView }).transform((value) => value.plan), planView]);
-/** The answer of assign, receive, hand over, finish, cancel and the skip actions is not read: the screen reloads the plan. */
+/** The answer of confirm, cancel and the skip actions is not read: the screen reloads the plan. */
 export const ack = z.unknown();
-/** The plans given to the caller's zones that are Assigned, Received or Harvesting. */
+/** The plans of the caller's zones that are Đã chốt or Đang thu. */
 export const planList = z.union([z.object({ plans: z.array(planView) }).transform((value) => value.plans), z.array(planView)]);
 
 export type PlanView = z.infer<typeof planView>;

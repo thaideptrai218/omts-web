@@ -1,38 +1,24 @@
 import { toInstant } from "@/features/sales-orders/order-logic";
 import { foldVietnamese } from "@/shared/presentation/fold-text";
-import type { PlanExecutor, PlanLine, PlanView } from "./contracts";
+import type { PlanLine, PlanView } from "./contracts";
 import { PLAN } from "./contracts";
 
 /** Pure rules of the harvest plan: the totals of a plan, the form lines and the body sent to the API. */
-/** The short label of who harvests a plan, shown in the list and the detail. */
-export const executorLabel: Record<PlanExecutor, string> = { ZoneManager: "Quản lý vùng", Owner: "Chủ tự làm" };
-
-/** A line (a raft) can be harvested now when the API allows it and it has no lot yet; lanes are no longer planned. */
+/** A line (a raft) can be harvested now when the API says so (the plan is Đã chốt or Đang thu, the raft's work-day plan is Đủ người or Đang làm, the caller may harvest there) and it has no lot yet. */
 export const lineCanHarvest = (line: Pick<PlanLine, "lot" | "canHarvest">) => line.canHarvest && !line.lot;
 
-/** Who reads the plan: the Owner (makes, gives out and completes it) or the person that works it in the zone (receives, harvests and hands over). */
+/** Who reads the plan: the Owner (makes, confirms and cancels it) or the person that works it in the zone (records the harvest). */
 export type PlanViewer = "owner" | "zone";
 /**
  * One line telling the viewer what comes next on a plan of this status; empty for a plan that is over. The buttons themselves come from `allowedActions`,
- * so this only explains the stage.
+ * so this only explains the stage. A plan is confirmed once, then harvested raft by raft, and completes by itself when every raft is done.
  */
-export function planNextStepHint(statusId: number, viewer: PlanViewer, executor: PlanExecutor = "ZoneManager"): string {
+export function planNextStepHint(statusId: number, viewer: PlanViewer): string {
   const owner = viewer === "owner";
-  // The Owner harvests it himself: Đã giao, Đang thu, Hoàn thành; no one receives it and nothing is handed over.
-  if (executor === "Owner") {
-    switch (statusId) {
-      case PLAN.draft: return owner ? "Phiếu tạm: kiểm tra các dòng rồi bấm Phân công." : "";
-      case PLAN.assigned: return "Chủ tự thu hoạch: bấm Thu hoạch ở từng bè trong kế hoạch.";
-      case PLAN.harvesting: return "Đang thu: khi mọi bè đã thu xong, bấm Hoàn thành.";
-      default: return "";
-    }
-  }
   switch (statusId) {
-    case PLAN.draft: return owner ? "Phiếu tạm: kiểm tra các dòng rồi bấm Phân công." : "";
-    case PLAN.assigned: return owner ? "Đã giao, chờ quản lý vùng nhận kế hoạch." : "Cần nhận: bấm Nhận kế hoạch để bắt đầu thu hoạch.";
-    case PLAN.received: return owner ? "Quản lý vùng đã nhận, chờ thu hoạch." : "Đã nhận: bấm Thu hoạch ở từng bè trong kế hoạch.";
-    case PLAN.harvesting: return owner ? "Quản lý vùng đang thu hoạch, chờ bàn giao." : "Đang thu: khi mọi bè đã xong, bấm Bàn giao cho chủ.";
-    case PLAN.handedOver: return owner ? "Quản lý vùng đã bàn giao, kiểm tra rồi bấm Hoàn thành." : "Đã bàn giao, chờ chủ hoàn thành.";
+    case PLAN.draft: return owner ? "Phiếu tạm: kiểm tra các dòng và nhân công của từng bè, rồi bấm Chốt kế hoạch." : "";
+    case PLAN.assigned: return "Đã chốt: bấm Ghi nhận thu hoạch ở từng bè khi kế hoạch ngày làm của bè đã đủ người.";
+    case PLAN.harvesting: return "Đang thu: kế hoạch tự hoàn thành khi mọi bè đã thu xong.";
     default: return "";
   }
 }

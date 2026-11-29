@@ -132,22 +132,11 @@ describe("plan form", () => {
 
 describe("next step hint per status", () => {
   it("tells the Owner and the zone worker what comes next, and nothing once the plan is over", () => {
-    expect(planNextStepHint(PLAN.handedOver, "owner")).toBe("Quản lý vùng đã bàn giao, kiểm tra rồi bấm Hoàn thành.");
-    expect(planNextStepHint(PLAN.assigned, "zone")).toContain("Cần nhận");
-    expect(planNextStepHint(PLAN.assigned, "owner")).toContain("chờ quản lý vùng nhận");
-    expect(planNextStepHint(PLAN.received, "zone")).toContain("bấm Thu hoạch");
-    expect(planNextStepHint(PLAN.harvesting, "zone")).toContain("Bàn giao cho chủ");
-    expect(planNextStepHint(PLAN.handedOver, "zone")).toContain("chờ chủ hoàn thành");
+    expect(planNextStepHint(PLAN.draft, "owner")).toContain("Chốt kế hoạch");
     expect(planNextStepHint(PLAN.draft, "zone")).toBe("");
+    expect(planNextStepHint(PLAN.assigned, "zone")).toContain("Ghi nhận thu hoạch");
+    expect(planNextStepHint(PLAN.harvesting, "owner")).toContain("tự hoàn thành");
     expect(planNextStepHint(PLAN.completed, "owner")).toBe("");
     expect(planNextStepHint(PLAN.cancelled, "zone")).toBe("");
-  });
-
-  it("explains the Owner flow (no receiving, no hand over) when the Owner is the executor", () => {
-    expect(planNextStepHint(PLAN.draft, "owner", "Owner")).toContain("Phân công");
-    expect(planNextStepHint(PLAN.assigned, "owner", "Owner")).toContain("bấm Thu hoạch");
-    expect(planNextStepHint(PLAN.harvesting, "owner", "Owner")).toContain("bấm Hoàn thành");
-    expect(planNextStepHint(PLAN.completed, "owner", "Owner")).toBe("");
-    expect(planNextStepHint(PLAN.assigned, "owner", "ZoneManager")).toContain("chờ quản lý vùng nhận");
   });
 });
