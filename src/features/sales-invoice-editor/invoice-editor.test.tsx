@@ -44,7 +44,7 @@ const draft = {
   ],
   subtotal: 5_400_000, orderDiscount: 100_000, discountShare: 72_973, total: 5_327_027, advanceLeft: 500_000, advanceUse: 500_000, nextCode: "HD000002",
 };
-const saved = (canFinish: boolean) => ({ invoice: { id: ids.invoice, code: "HD000001" }, change: 0, subtractedFromDebt: 0, message: "ok", messageCode: "MSG-GEN-05", order: { id: ids.order, code: "DH000001", statusId: 4402, canFinish } });
+const saved = () => ({ invoice: { id: ids.invoice, code: "HD000001" }, change: 0, subtractedFromDebt: 0, message: "ok", messageCode: "MSG-GEN-05", order: { id: ids.order, code: "DH000001", statusId: 4403, canFinish: false } });
 const invoice = {
   id: ids.invoice, code: "HD000001", invoicedAt: "2026-11-12T09:00:00+07:00", invoiceDate: "2026-11-12", zone: { id: ids.zone, code: "VP01", name: "Vùng" }, customer: { id: ids.customer, name: "Thương lái An", phoneNumber: null, code: "KH000001" },
   walkInCustomer: false, salesOrder: { id: ids.order, code: "DH000001" }, note: "cũ", purchaseRequestId: null, takesRequestInFull: false, totalKg: 60, subtotal: 3_000_000, discount: 40_541, discountDecidedByOwner: false, otherCharges: 0, priceCutTotal: 0, total: 2_959_459,
@@ -67,7 +67,7 @@ beforeEach(() => {
     product(ids.cageProduct, "SP000002", "Hàu lồng", [unit("u-base", "kg", 1, true, 80_000), unit(ids.cageUnit, "Lồng", 15, false, 1_200_000)]),
   ] });
   state.pending.mockResolvedValue({ status: "success", data: [] });
-  state.create.mockResolvedValue({ status: "success", data: saved(false) });
+  state.create.mockResolvedValue({ status: "success", data: saved() });
   state.finish.mockResolvedValue({ status: "success", data: { order: {}, creditLeft: 0 } });
   state.invoice.mockResolvedValue({ status: "success", data: invoice });
   state.orderDetail.mockResolvedValue({ status: "success", data: { id: ids.order, lines: [{ id: ids.kgOrderLine, quantity: 100, deliveredQuantity: 100, unitPrice: 50_000 }] } });
@@ -89,9 +89,11 @@ it("opens the order with its remaining lines, the lot of the plan chosen, the di
   expect(lotOptionsOfLine1[1].textContent).toMatch(/^KHT000001 · B01-1/);
   expect(lotOptionsOfLine1[2].textContent).toMatch(/^B02-1/);
   expect((screen.getByLabelText("Đơn giá dòng 2") as HTMLInputElement).value).toBe("1.200.000");
-  // The unit of a line of the order is fixed by the order: a locked cell select, like the unit of a receipt line that already gave goods away.
-  expect(screen.getByRole("group", { name: /^Dòng 1:/ })).toBeTruthy();
-  // What is left on the lot shows under the product name, like the batch of the KiotViet sale screen.
+  // The receipt-style table: one row per product with delivered/ordered (40 delivered before + 60 now = 100/100; the cages 2/2), the lot on its own row under it.
+  expect(screen.getByText("100/100")).toBeTruthy(); // With no earlier delivery the quantity is typed in the product row: − 2/2 lồng +.
+  expect(screen.getByText("/2")).toBeTruthy();
+  expect(screen.getByRole("columnheader", { name: "Giao / Đặt" })).toBeTruthy(); expect(screen.queryByRole("columnheader", { name: "Đặt" })).toBeNull();
+  // What is left on the lot shows under the lot, like the batch of the KiotViet sale screen.
   expect(screen.getAllByText(/^Còn [0-9]/).length).toBeGreaterThan(0);
   const unitOfLine2 = screen.getByLabelText("Đơn vị tính dòng 2") as HTMLSelectElement;
   expect(unitOfLine2.disabled).toBe(true); expect(unitOfLine2.value).toBe(ids.cageUnit);
@@ -101,9 +103,28 @@ it("opens the order with its remaining lines, the lot of the plan chosen, the di
   // Lines of the order without an output VAT rate are untaxed: the Thuế GTGT row right under the goods reads KCT, no money changed.
   expect(screen.getByText("Thuế GTGT").nextElementSibling?.textContent).toBe("KCT");
   expect(screen.getByText("Thuế GTGT").parentElement!.previousElementSibling).toBe(screen.getByText(/^Tổng tiền hàng/).parentElement);
-  expect(screen.getByText("Đã tạm ứng (tự động)").nextElementSibling?.textContent).toBe("500.000");
+  // The deposit is read-only; what the customer pays now starts as the balance.
+  expect(screen.getByText("Khách đã trả").nextElementSibling?.textContent).toBe("500.000");
+  expect((screen.getByLabelText("Khách thanh toán") as HTMLInputElement).value).toBe("4.827.027");
+  expect(screen.getByPlaceholderText("Ghi chú hóa đơn")).toBeTruthy();
 });
 
+it("marks the delivery red when it is short and offers another lot for the rest, filling only what the order still asks", async () => {
+  const user = userEvent.setup();
+  state.lots.mockResolvedValue({ status: "success", data: { lots: [{ ...lot(ids.lotB, "B02-1"), remainingKg: 100 }, { ...lot(ids.lotA, "B01-1", "KHT000001"), remainingKg: 30 }], message: null, messageCode: null } });
+  mount({ orderId: ids.order });
+  await screen.findByText("Hóa đơn bán · đơn DH000001");
+  // The suggested lot holds 30 kg only: 40 delivered before + 30 = 70 of 100.
+  expect((screen.getByLabelText("số lượng dòng 1") as HTMLInputElement).value).toBe("30");
+  expect(screen.getByText("70/100").closest("[title]")?.getAttribute("title")).toBe("Giao chưa đủ số lượng đặt");
+  // The lot already used is not offered again; the other lot takes the 30 kg the order still asks.
+  await user.click(screen.getAllByRole("button", { name: "Thêm lô" })[0]);
+  const next = screen.getByLabelText("Lô thu hoạch dòng 3") as HTMLSelectElement;
+  expect(within(next).queryByRole("option", { name: /B01-1/ })).toBeNull();
+  await user.selectOptions(next, ids.lotB);
+  expect((screen.getByLabelText("số lượng dòng 3") as HTMLInputElement).value).toBe("30");
+  expect(screen.getByText("100/100").getAttribute("title")).toBeNull();
+});
 
 it("adds the output VAT of each line to the goods: 8% on 3.000.000 and 2.400.000 makes 432.000, and the discount does not change it", async () => {
   const vat = { vatRateId: "0f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d0b21", vatRateName: "8%", vatPercent: 8, vatAmount: 0 };
@@ -116,16 +137,15 @@ it("adds the output VAT of each line to the goods: 8% on 3.000.000 and 2.400.000
   // 5.400.000 + 432.000 - 72.973 (share of the order discount) = 5.759.027, less the advance in the amount to pay.
   expect(within(aside).getByText("Khách cần trả").nextElementSibling?.textContent).toBe("5.759.027");
 });
-it("sends the invoice of the order with the unit quantity and the weighed kg, then asks to end the order and ends it on agreement", async () => {
+
+it("sends the invoice of the order with the unit quantity and the weighed kg, the balance as cash, and never asks to end the order", async () => {
   const user = userEvent.setup();
-  state.create.mockResolvedValue({ status: "success", data: saved(true) });
   mount({ orderId: ids.order });
   await screen.findByText("Hóa đơn bán · đơn DH000001");
   await user.click(screen.getByRole("button", { name: "Thanh toán" }));
-  expect((await screen.findByRole("alert")).textContent).toMatch(/Dòng 2: nhập số kg cân/);
+  expect((await screen.findByRole("alert")).textContent).toMatch(/Hàu lồng: nhập số kg cân/);
   expect(state.create).not.toHaveBeenCalled();
   await user.type(screen.getByLabelText("Kg cân dòng 2"), "28,5");
-  await user.type(screen.getByLabelText("Khách thanh toán"), "4827027");
   await user.click(screen.getByRole("button", { name: "Thanh toán" }));
   await waitFor(() => expect(state.create).toHaveBeenCalledTimes(1));
   expect(state.create.mock.calls[0][0]).toMatchObject({
@@ -136,32 +156,9 @@ it("sends the invoice of the order with the unit quantity and the weighed kg, th
     ],
   });
   expect(state.create.mock.calls[0][0]).not.toHaveProperty("customerId");
-  const dialog = await screen.findByRole("dialog");
-  expect(within(dialog).getByText("Kết thúc đơn đặt hàng?")).toBeTruthy();
-  await user.click(within(dialog).getByRole("button", { name: "Đồng ý" }));
-  await waitFor(() => expect(state.finish).toHaveBeenCalledWith(ids.order));
-  expect(await screen.findByText("Đã lập hóa đơn HD000001")).toBeTruthy();
-});
-
-it("keeps the order as it is when the question to end it is skipped, and does not ask when nothing is left to deliver", async () => {
-  const user = userEvent.setup();
-  state.create.mockResolvedValueOnce({ status: "success", data: saved(true) });
-  mount({ orderId: ids.order });
-  await screen.findByText("Hóa đơn bán · đơn DH000001");
-  await user.type(screen.getByLabelText("Kg cân dòng 2"), "28,5");
-  await user.type(screen.getByLabelText("Khách thanh toán"), "4827027");
-  await user.click(screen.getByRole("button", { name: "Thanh toán" }));
-  await user.click(await screen.findByRole("button", { name: "Bỏ qua" }));
-  expect(state.finish).not.toHaveBeenCalled();
-  expect(await screen.findByText("Đã lập hóa đơn HD000001")).toBeTruthy();
-  cleanup();
-  mount({ orderId: ids.order });
-  await screen.findByText("Hóa đơn bán · đơn DH000001");
-  await user.type(screen.getByLabelText("Kg cân dòng 2"), "28,5");
-  await user.type(screen.getByLabelText("Khách thanh toán"), "4827027");
-  await user.click(screen.getByRole("button", { name: "Thanh toán" }));
   expect(await screen.findByText("Đã lập hóa đơn HD000001")).toBeTruthy();
   expect(screen.queryByText("Kết thúc đơn đặt hàng?")).toBeNull();
+  expect(state.finish).not.toHaveBeenCalled();
 });
 
 it("answers the question of pay later and sends the same save again with the agreement and the same key", async () => {

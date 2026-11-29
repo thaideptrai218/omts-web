@@ -1,0 +1,22 @@
+/* Lot rows under a product row of the receipt-style line table: one row per weighed lot the product is taken from. The table itself is the one of the receipt editor. */
+.head td { border-bottom:0; }
+.lotRow td { height:40px; padding-top:3px; padding-bottom:3px; border-bottom:0; background:#fafbfd; }
+.lotRow.last td { border-bottom:1px solid var(--omts-color-border); }
+.lotCell { padding-left:14px; }
+.meta { display:flex; flex-wrap:wrap; align-items:center; gap:2px 12px; margin-top:2px; font-size:12px; color:var(--omts-color-text-muted); }
+.meta label { display:inline-flex; align-items:center; gap:5px; color:var(--omts-color-text); }
+.meta input[type="checkbox"] { width:14px; height:14px; accent-color:var(--omts-color-primary); }
+.left { padding:0 8px; border-radius:999px; background:var(--omts-color-primary-soft); color:var(--omts-color-primary); font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.leftNone { background:#fdecea; color:var(--omts-color-danger, #b42318); }
+.kgInput { width:84px; }
+.short { color:var(--omts-color-danger, #b42318); font-weight:650; }
+.over { color:var(--omts-color-warning, #b54708); font-weight:650; }
+.qtyCell { display:flex; align-items:center; justify-content:flex-end; gap:10px; }
+.kgField { display:inline-flex; align-items:center; gap:6px; color:var(--omts-color-text); }
+.kgField input { text-align:right; }
+.delivery { font-variant-numeric:tabular-nums; white-space:nowrap; }
+.unitName { margin-left:4px; font-size:12px; font-weight:400; color:var(--omts-color-text-muted); }
+.subAmount { font-size:12px; color:var(--omts-color-text-muted); font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap; }
+.addLot { display:inline-flex; align-items:center; gap:5px; height:26px; padding:0 4px; color:var(--omts-color-primary); font-size:12px; font-weight:600; }
+.addLot:hover { text-decoration:underline; }
+.addLot svg { width:14px; height:14px; }

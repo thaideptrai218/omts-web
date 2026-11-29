@@ -44,13 +44,15 @@ export function withQuantity(line: EditorLine, value: string): EditorLine {
  * Choosing a weighed lot fills the quantity with the kg of the line's product still available on it (in the unit of the line), so nothing is retyped; a quantity already typed (or the order's remainder)
  * is only lowered to what the lot has. A lot the API lists has been weighed: its kg are the weighed ones.
  */
-export function fillFromLot(line: EditorLine, lot: LotForSale | undefined): EditorLine {
+export function fillFromLot(line: EditorLine, lot: LotForSale | undefined, need?: number): EditorLine {
   if (!lot) return line;
   const kg = lot.products?.find((own) => own.productId === line.productId)?.remainingKg ?? lot.remainingKg;
   const available = Math.floor((kg / (line.factor || 1)) * 100) / 100;
   if (!(available > 0)) return line;
   const current = Number(line.quantity.replace(",", ".")) || 0;
-  const quantity = current > 0 ? Math.min(current, available) : available, filled = withQuantity(line, String(quantity));
+  // With nothing typed, a lot after the first takes only what the order still asks for (`need`), else all it has.
+  const wanted = current > 0 ? current : need !== undefined && need > 0 ? need : available;
+  const quantity = Math.min(wanted, available), filled = withQuantity(line, String(quantity));
   // A line counted in another unit (a cage) also gets the kg that quantity weighs.
   return countsInKg(line) ? filled : { ...filled, kg: String(Math.round(quantity * (line.factor || 1) * 1000) / 1000) };
 }
@@ -131,15 +133,17 @@ export function lineFromDraft(source: DraftLine, key: string, productUnits: read
 }
 
 /** `lot` is the lot as the API lists it for sale; null for a lot that is only known by the code (already on the line). `suggested`: its harvest plan serves the order. */
-export type LotOption = { id: string; code: string; lot: LotForSale | null; planCode: string | null; suggested: boolean };
+export type LotOption = { id: string; code: string; lot: LotForSale | null; planCode: string | null; suggested: boolean; leftKg: number | null };
 /**
- * The lots a line may name: those of the harvest that hold the product (a lot not split by product holds any), the lots of the harvest plan that serves the order first
- * (marked with the plan code), then the rest in the order of the API. The lot already on the line stays in the list even when it is no longer open (an invoice being changed).
+ * The lots a line may name: the weighed lots of the harvest that hold the product and still have kg of it (a lot not split by product holds any), the lots of the harvest plan that serves the order first
+ * (marked with the plan code), then the rest in the order of the API. The lot already on the line stays in the list even when it has no kg left or is no longer open (an invoice being changed).
+ * `taken`: the lots the other lines of the same product already use, which the line cannot take again.
  */
-export function lotOptions(line: Pick<EditorLine, "productId" | "lotId" | "lotCode">, lots: readonly LotForSale[]): LotOption[] {
-  const fits = lots.filter((lot) => !lot.products?.length || lot.products.some((own) => own.productId === line.productId));
-  const options = fits.map<LotOption>((lot) => ({ id: lot.id, code: lot.lotCode, lot, planCode: lot.harvestPlanCode ?? null, suggested: !!lot.suggested }));
-  if (line.lotId && !options.some((row) => row.id === line.lotId)) options.push({ id: line.lotId, code: line.lotCode, lot: null, planCode: null, suggested: false });
+export function lotOptions(line: Pick<EditorLine, "productId" | "lotId" | "lotCode">, lots: readonly LotForSale[], taken: ReadonlySet<string> = new Set()): LotOption[] {
+  const fits = lots.filter((lot) => lot.id === line.lotId
+    || (!taken.has(lot.id) && (!lot.products?.length || lot.products.some((own) => own.productId === line.productId)) && (lotKgLeft(lot, line.productId) ?? 0) > 0));
+  const options = fits.map<LotOption>((lot) => ({ id: lot.id, code: lot.lotCode, lot, planCode: lot.harvestPlanCode ?? null, suggested: !!lot.suggested, leftKg: lotKgLeft(lot, line.productId) }));
+  if (line.lotId && !options.some((row) => row.id === line.lotId)) options.push({ id: line.lotId, code: line.lotCode, lot: null, planCode: null, suggested: false, leftKg: null });
   return options.map((row, order) => ({ row, order })).sort((a, b) => Number(b.row.suggested) - Number(a.row.suggested) || a.order - b.order).map(({ row }) => row);
 }
 
@@ -188,14 +192,16 @@ export const vietQrCodeLength = 25;
 
 /** The first thing wrong with the form in the user's words; undefined when it can be sent. `payment` is false when an invoice is changed (what was paid stays as it is). */
 export function firstProblem(form: Form, totals: Totals, options: { payment: boolean; mode?: PaymentMode; stock?: { lots: readonly LotForSale[]; saved: ReadonlyMap<string, number> } }): string | undefined {
-  const active = form.lines.map((line, index) => ({ line, position: index + 1 })).filter(({ line }) => isActive(line));
+  const active = form.lines.filter(isActive);
   if (!active.length) return "Nhập số lượng ít nhất một dòng hàng.";
-  for (const { line, position } of active) {
-    if (lineQuantity(line) === null) return `Dòng ${position}: số lượng phải lớn hơn 0, tối đa 3 chữ số thập phân.`;
-    if (!line.lotId) return `Dòng ${position}: chọn lô thu hoạch.`;
+  for (const line of active) {
+    // A product can have several lot lines, so a problem is named by the product, not by a row number.
+    const name = line.productName;
+    if (lineQuantity(line) === null) return `${name}: số lượng phải lớn hơn 0, tối đa 3 chữ số thập phân.`;
+    if (!line.lotId) return `${name}: chọn lô thu hoạch.`;
     const kg = toKg(line.kg);
-    if (!(kg > 0) || Math.round(kg * 1000) / 1000 !== kg) return `Dòng ${position}: nhập số kg cân, lớn hơn 0, tối đa 3 chữ số thập phân.`;
-    if (!(line.unitPrice && line.unitPrice > 0)) return `Dòng ${position}: nhập đơn giá.`;
+    if (!(kg > 0) || Math.round(kg * 1000) / 1000 !== kg) return `${name}: nhập số kg cân, lớn hơn 0, tối đa 3 chữ số thập phân.`;
+    if (!(line.unitPrice && line.unitPrice > 0)) return `${name}: nhập đơn giá.`;
   }
   const overdrawn = options.stock ? overdrawnLot(form.lines, options.stock.lots, options.stock.saved) : undefined;
   if (overdrawn) return overdrawn;
@@ -264,4 +270,33 @@ export function withAnswer(answers: Answers, patch: { kind: "line"; index: numbe
     case "subtract": return { ...answers, subtract: yes };
     default: return answers;
   }
+}
+
+/** The lines of one product on the invoice: the lines of an order line (or, outside the order, of one product in one unit), each on its own lot. */
+export type LineGroup = { key: string; lines: EditorLine[] };
+/** The lines grouped for the table, in the order each group first appears: one row per product with a sub-row per lot. */
+export function groupLines(lines: readonly EditorLine[]): LineGroup[] {
+  const groups = new Map<string, LineGroup>();
+  for (const line of lines) {
+    const key = line.orderLineId ? `order:${line.orderLineId}` : `product:${line.productId}:${line.unitId ?? "kg"}`;
+    const group = groups.get(key) ?? { key, lines: [] };
+    group.lines.push(line);
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}
+
+/** What a group delivers in all and what the order asked: delivered by earlier invoices plus the lines of this one. `ordered` is null for goods outside the order. */
+export function groupDelivery(group: LineGroup): { ordered: number | null; delivered: number; short: boolean } {
+  const ordered = group.lines[0].ordered, before = group.lines[0].delivered ?? 0;
+  const delivered = Math.round((before + group.lines.filter(isActive).reduce((sum, line) => sum + (lineQuantity(line) ?? 0), 0)) * 1000) / 1000;
+  return { ordered, delivered, short: ordered !== null && delivered < ordered };
+}
+
+/** What the order still asks of the product after the other lines of the group, in the unit of the line; undefined for goods outside the order. */
+export function stillNeeded(group: LineGroup, except: EditorLine): number | undefined {
+  const { ordered } = groupDelivery(group);
+  if (ordered === null) return undefined;
+  const others = group.lines.filter((line) => line.key !== except.key && isActive(line)).reduce((sum, line) => sum + (lineQuantity(line) ?? 0), 0);
+  return Math.max(0, Math.round((ordered - (group.lines[0].delivered ?? 0) - others) * 1000) / 1000);
 }

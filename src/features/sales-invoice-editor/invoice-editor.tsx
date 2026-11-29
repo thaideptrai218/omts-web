@@ -21,13 +21,12 @@ import { IN_USE, type ProductRow } from "@/features/products/contracts";
 import { productRepository } from "@/features/products/repository";
 import { EditorFrame, ItemFinder, MoneyInput, SideRow, fmt, viDateTime } from "@/features/purchase-documents/document-parts";
 import purchaseStyles from "@/features/purchase-documents/purchases.module.css";
-import { CashChips, OrderNote, PayMethods } from "@/features/sales-pos/pos-parts";
-import posStyles from "@/features/sales-pos/pos.module.css";
+import { CashChips, PayMethods } from "@/features/sales-pos/pos-parts";
 import type { ItemOption } from "@/features/purchase-documents/types";
 import { ORDER, type OrderView } from "@/features/sales-orders/contracts";
 import { ORDERS_PATH, orderHref } from "@/features/sales-orders/order-labels";
 import { defaultPrice } from "@/features/sales-orders/order-logic";
-import { errorText, orderRepository } from "@/features/sales-orders/repository";
+import { orderRepository } from "@/features/sales-orders/repository";
 import type { LotForSale, SalesInvoice, salesInvoiceSaved } from "@/features/sales-invoices/contracts";
 import { InvoiceFinishPanel } from "@/features/sales-invoices/invoice-finish-panel";
 import { InvoiceQuestionDialog } from "@/features/sales-invoices/invoice-question-dialog";
@@ -36,10 +35,9 @@ import { VietQrResumeNotice } from "@/features/sales-invoices/vietqr-resume-noti
 import { isPendingSale, type PendingSale } from "@/features/sales-invoices/vietqr-contracts";
 import type { z } from "zod";
 import type { InvoiceDraft } from "./contracts";
-import { FinishOrderDialog } from "./finish-order-dialog";
 import { InvoiceEditorLines } from "./invoice-editor-lines";
 import { InvoiceTransferPanel } from "./invoice-transfer-panel";
-import { buildCreateBody, buildUpdateBody, capToLots, discountShare, firstProblem, invoiceTotals, lineFromDraft, savedTakes, type EditorLine, type EditorUnit, type Form, type PaymentMode } from "./invoice-editor-logic";
+import { buildCreateBody, buildUpdateBody, capToLots, discountShare, firstProblem, groupLines, invoiceTotals, lineFromDraft, lotKgLeft, savedTakes, type EditorLine, type EditorUnit, type Form, type PaymentMode } from "./invoice-editor-logic";
 import { invoiceEditorRepository as repository } from "./repository";
 import { useInvoiceSubmit } from "./use-invoice-submit";
 
@@ -92,10 +90,14 @@ function initialLines(start: Start, products: readonly ProductRow[]): EditorLine
       const row = lineFromDraft(line, crypto.randomUUID(), unitsOf(productOf(line.productId)));
       // A lot split per product sells only its products; an old lot without product lines sells any.
       const holds = picked && (!picked.products?.length || picked.products.some((product) => product.productId === line.productId));
-      return holds ? { ...row, lotId: picked.id, lotCode: picked.lotCode } : row;
+      const chosen = holds ? { ...row, lotId: picked.id, lotCode: picked.lotCode } : row;
+      // Only a weighed lot with kg of the product left is offered: a suggested lot that has none is not kept.
+      return chosen.lotId && !((lotKgLeft(start.lots.find((lot) => lot.id === chosen.lotId), chosen.productId) ?? 0) > 0) ? { ...chosen, lotId: "", lotCode: "" } : chosen;
     }), start.lots);
   }
   const orderLines = new Map((start.order?.lines ?? []).map((line) => [line.id, line]));
+  // The order counts what this invoice delivered too: what the other invoices delivered is what the "Giao" column adds this invoice's lines to.
+  const ownQuantity = (orderLineId: string) => start.invoice.lines.filter((line) => line.salesOrderLineId === orderLineId).reduce((sum, line) => sum + (line.quantity ?? line.kg), 0);
   return start.invoice.lines.map((line) => {
     const product = productOf(line.productId), unit = line.unit, orderLine = line.salesOrderLineId ? orderLines.get(line.salesOrderLineId) : undefined;
     const known = unitsOf(product);
@@ -104,7 +106,7 @@ function initialLines(start: Start, products: readonly ProductRow[]): EditorLine
       units: unit && !known.some((row) => row.id === unit.id) ? [{ id: unit.id, name: unit.name, factor: unit.factor, salePrice: null }, ...known] : known,
       unitId: unit?.id ?? null, unitName: unit?.name ?? "kg", factor: unit?.factor ?? 1, quantity: String(line.quantity ?? line.kg), kg: String(line.kg), lotId: line.harvestLotId, lotCode: line.lotCode,
       // A price already on the invoice is not asked about again; only a price typed now is compared with it.
-      unitPrice: line.unitPrice, referencePrice: line.unitPrice, ordered: orderLine?.quantity ?? null, delivered: orderLine?.deliveredQuantity ?? null,
+      unitPrice: line.unitPrice, referencePrice: line.unitPrice, ordered: orderLine?.quantity ?? null, delivered: orderLine ? Math.max(0, orderLine.deliveredQuantity - ownQuantity(orderLine.id)) : null,
       // The line keeps the rate it took when it was made.
       vatRateId: line.vatRateId ?? null, vatName: line.vatRateName ?? null, vatPercent: line.vatPercent,
     };
@@ -126,16 +128,20 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
   const [code, setCode] = useState(invoice?.code ?? ""), [note, setNote] = useState(invoice?.note ?? ""), [otherCharges, setOtherCharges] = useState(invoice?.otherCharges ?? 0);
   const [discountValue, setDiscountValue] = useState(invoice?.discount ?? 0), [discountTouched, setDiscountTouched] = useState(!!invoice);
   // How the rest after the cash is paid, as the payment radios of the KiotViet sale screen: all in cash, by VietQR transfer, or later (debt).
-  const [cash, setCash] = useState(0), [method, setMethod] = useState<"cash" | "transfer" | "later">("cash");
+  const [cashTyped, setCashTyped] = useState<number | null>(null), [method, setMethod] = useState<"cash" | "transfer" | "later">("cash");
   const payLater = method === "later";
   const [notWholeLots, setNotWholeLots] = useState<ReadonlySet<string>>(() => invoice ? new Set([...new Set(invoice.lines.map((line) => line.harvestLotId))].filter((lot) => invoice.lines.filter((line) => line.harvestLotId === lot).every((line) => !line.soldWholeLot))) : new Set(start.lots.map((lot) => lot.id))); // A new invoice closes no lot until "Bán hết lô" is ticked.
-  const [error, setError] = useState<string>(), [pending, setPending] = useState<PendingSale>(), [saved, setSaved] = useState<Saved>(), [asking, setAsking] = useState(false);
+  const [error, setError] = useState<string>(), [pending, setPending] = useState<PendingSale>(), [saved, setSaved] = useState<Saved>();
   const [openedAt] = useState(() => new Date().toISOString());
   const pendingList = useRemote(useCallback((signal: AbortSignal) => draft ? repository.pending(signal) : Promise.resolve<WorkspaceResult<PendingSale[]>>({ status: "success", data: [] }), [draft]));
 
   const subtotal = invoiceTotals({ lines, discount: 0, otherCharges: 0, advanceLeft: 0, cash: 0 }).subtotal;
   // The share of the order discount follows the goods of this invoice until the seller types another amount.
   const discount = draft && !discountTouched ? discountShare(draft, subtotal) : discountValue;
+  // "Khách thanh toán" starts as the balance (the total less what the customer already paid on the order) and stays what the seller typed once changed.
+  const balance = invoiceTotals({ lines, discount, otherCharges, advanceLeft: draft?.advanceLeft ?? 0, cash: 0 }).due;
+  const cash = cashTyped ?? (method === "cash" ? balance : 0);
+  const setCash = (value: number) => setCashTyped(value);
   const totals = invoiceTotals({ lines, discount, otherCharges, advanceLeft: draft?.advanceLeft ?? 0, cash });
   const form: Form = { lines, code, note, discount, otherCharges, cash, payLater, notWholeLots, walkIn };
   const paid = invoice?.payments.reduce((sum, payment) => payment.statusId === PAYMENT_CANCELLED ? sum : sum + (payment.kind === "PaidBack" ? -payment.amount : payment.amount), 0) ?? 0;
@@ -156,6 +162,14 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
       return unit ? { ...line, unitId: unit.id, unitName: unit.name, factor: unit.factor, unitPrice: unit.salePrice, referencePrice: unit.salePrice, kg: unit.factor === 1 ? line.quantity : line.kg } : line;
     });
   }
+  /** Another lot for the goods of a row: a line of the same product and order line with nothing typed yet. */
+  function addLot(key: string) {
+    setLines((current) => {
+      const base = current.find((line) => line.key === key);
+      return base ? [...current, { ...base, key: crypto.randomUUID(), lineId: null, quantity: "", kg: "", lotId: "", lotCode: "" }] : current;
+    });
+    setError(undefined);
+  }
   function add(option: ItemOption) {
     const product = products.find((row) => row.id === option.id), unit = product && (product.units.find((row) => row.isBase) ?? product.units[0]);
     if (!product || !unit) return;
@@ -167,7 +181,7 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
 
   function afterSaved(result: Saved) {
     notify({ tone: "success", title: `Đã lập hóa đơn ${result.invoice.code}.` });
-    setSaved(result); setAsking(!!(result.order?.canFinish ?? result.orderCanFinish));
+    setSaved(result);
   }
   async function submit(mode: PaymentMode) {
     const problem = firstProblem(form, totals, { payment: !invoice, mode: invoice ? undefined : mode, stock: { lots: start.lots, saved: savedLotTakes } });
@@ -192,38 +206,26 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
     if (out.status === "stopped") { setError(out.message); pendingList.reload(); return; }
     if (isPendingSale(out.data)) setPending(out.data); else afterSaved(out.data);
   }
-  async function finishOrder(): Promise<string | undefined> {
-    if (!draft) return undefined;
-    const result = await orderRepository.finish(draft.order.id);
-    if (result.status !== "success") return errorText(result) ?? "Chưa kết thúc được đơn đặt hàng.";
-    notify({ tone: "success", title: `Đơn đặt hàng ${draft.order.code} đã hoàn thành.` });
-    setAsking(false);
-    return undefined;
-  }
   const backHref = invoice ? invoiceHref(invoice.code) : draft ? orderHref(draft.order.code) : ORDERS_PATH;
 
   if (saved) return <div className="mx-auto mt-5 w-full max-w-[44rem]">
-    {asking && draft && <FinishOrderDialog orderCode={draft.order.code} onFinish={finishOrder} onSkip={() => setAsking(false)} />}
     <InvoiceFinishPanel invoice={saved.invoice} change={saved.change} subtracted={saved.subtractedFromDebt} onDone={() => router.push(backHref)} doneLabel="Về đơn đặt hàng" skipLabel="Để sau, về đơn đặt hàng" />
   </div>;
 
   const title = invoice ? `Sửa hóa đơn ${invoice.code}` : draft ? `Hóa đơn bán · đơn ${draft.order.code}` : "Hóa đơn bán";
   const sourceNote = invoice ? "Sửa số lượng, lô, giá hoặc giảm giá: công nợ của khách thay đổi đúng bằng phần chênh lệch; khách và vùng giữ nguyên."
-    : draft ? `Lập từ đơn đặt hàng ${draft.order.code}: số lượng còn lại và giá lấy từ đơn; chọn lô, nhập số kg cân. Dòng bỏ trống số lượng sẽ không vào hóa đơn.` : undefined;
+    : draft ? `Lập từ đơn đặt hàng ${draft.order.code}: số lượng còn lại và giá lấy từ đơn; chọn lô, nhập số kg cân. Chọn lô đã cân; hàng chưa đủ có thể lấy thêm từ lô khác. Dòng bỏ trống số lượng sẽ không vào hóa đơn.` : undefined;
   return <EditorFrame title={title} backHref={backHref} source={sourceNote} tools={<ItemFinder placeholder="Thêm hàng ngoài đơn: tìm theo mã hoặc tên" items={products.filter((product) => product.statusId === IN_USE).map(optionOf)} onPick={add} />}>
     {confirmation.dialog}
     {submitter.question && <InvoiceQuestionDialog question={submitter.question} />}
     {pending && <VietQrDialog key={pending.code} sale={pending} ask={submitter.ask} onInvoice={(result) => { setPending(undefined); submitter.renew(); pendingList.reload(); afterSaved(result); }} onLeave={() => { setPending(undefined); submitter.renew(); pendingList.reload(); }} />}
     <div className={purchaseStyles.editorBody}>
-      <div className={posStyles.panel}>
-       <div className={posStyles.list}>
+      <div className={purchaseStyles.linesPanel}>
         {!invoice && !pending && <VietQrResumeNotice sales={pendingList.data ?? []} onResume={setPending} />}
-        <InvoiceEditorLines lines={lines} catalogue={catalogue} lots={start.lots} saved={savedLotTakes} notWholeLots={notWholeLots} kgPerCage={kgPerCage} onChange={change} onPickUnit={pickUnit}
+        {lines.length > 0 && <InvoiceEditorLines lines={lines} catalogue={catalogue} lots={start.lots} saved={savedLotTakes} notWholeLots={notWholeLots} kgPerCage={kgPerCage} onChange={change} onPickUnit={pickUnit} onAddLot={addLot}
           onRemove={(key) => setLines((current) => current.filter((line) => line.key !== key))}
-          onWholeLot={(lotId, checked) => setNotWholeLots((current) => { const next = new Set(current); if (checked) next.delete(lotId); else next.add(lotId); return next; })} />
+          onWholeLot={(lotId, checked) => setNotWholeLots((current) => { const next = new Set(current); if (checked) next.delete(lotId); else next.add(lotId); return next; })} />}
         {!lines.length && <div className={purchaseStyles.emptyLines}><InterfaceIcon name="product" /><strong>Chưa có hàng trong hóa đơn</strong><span>Tìm hàng theo mã hoặc tên ở ô phía trên để thêm dòng.</span></div>}
-       </div>
-       <OrderNote value={note} onChange={setNote} placeholder="Ghi chú hóa đơn" />
       </div>
       <aside className={purchaseStyles.side} aria-label="Thông tin hóa đơn bán">
         <div className={purchaseStyles.sideScroll}>
@@ -236,7 +238,7 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
           <SideRow label="Thời gian">{viDateTime(invoice?.invoicedAt ?? openedAt)}</SideRow>
           {invoice && <SideRow label="Trạng thái">Hoàn thành</SideRow>}
           <div className={purchaseStyles.divider} />
-          <SideRow label={`Tổng tiền hàng (${lines.filter((line) => line.quantity.trim() || line.kg.trim()).length})`}>{fmt(totals.subtotal)}</SideRow>
+          <SideRow label={`Tổng tiền hàng (${groupLines(lines.filter((line) => line.quantity.trim() || line.kg.trim())).length})`}>{fmt(totals.subtotal)}</SideRow>
           <SalesVatRow layout="side" vatTotal={totals.vatTotal} lines={lines.filter((line) => line.quantity.trim() || line.kg.trim())} />
           <SideRow label="Giảm giá"><DiscountInput label="Giảm giá hóa đơn" base={totals.subtotal + totals.vatTotal} value={discount} invalid={discount > totals.subtotal + totals.vatTotal + otherCharges}
             onChange={(value) => { setDiscountValue(value); setDiscountTouched(true); setError(undefined); }} /></SideRow>
@@ -246,9 +248,9 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
             <SideRow label="Đã thanh toán">{fmt(paid)}</SideRow>
             {totals.total !== invoice.total && <SideRow label="Chênh lệch công nợ">{totals.total > invoice.total ? "+" : "−"}{fmt(Math.abs(totals.total - invoice.total))}</SideRow>}
           </> : <>
-            <SideRow label="Đã tạm ứng (tự động)">{fmt(totals.advance)}</SideRow>
+            <SideRow label="Khách đã trả">{fmt(draft?.advanceLeft ?? 0)}</SideRow>
             <SideRow label="Khách thanh toán (tiền mặt)"><MoneyInput label="Khách thanh toán" value={cash || null} disabled={locked} onChange={(value) => { setCash(value); setError(undefined); }} /></SideRow>
-            <PayMethods name="invoice-rest" label="Phần còn lại trả bằng" value={method} disabled={locked} onChange={(next) => { setMethod(next); setError(undefined); }}
+            <PayMethods name="invoice-rest" label="Phần còn lại trả bằng" value={method} disabled={locked} onChange={(next) => { setMethod(next); setCashTyped(null); setError(undefined); }}
               options={walkIn ? [["cash", "Tiền mặt"], ["transfer", "Chuyển khoản"]] : [["cash", "Tiền mặt"], ["transfer", "Chuyển khoản"], ["later", "Trả sau"]]} />
             {method === "cash" && <CashChips due={totals.due} value={cash} disabled={locked} onPick={(amount) => { setCash(amount); setError(undefined); }} />}
             {method === "transfer" && totals.rest > 0 && <SideRow label="Chuyển khoản">{fmt(totals.rest)}</SideRow>}
@@ -257,9 +259,10 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
             {totals.extra > 0 && <SideRow label="Tiền thừa trả khách">{fmt(totals.extra)}</SideRow>}
             {totals.extra > 0 && !walkIn && <p className={purchaseStyles.sub}>Hệ thống sẽ hỏi trừ tiền thừa vào công nợ hay trả lại khách.</p>}
           </>}
+          <textarea className={purchaseStyles.sideNote} aria-label="Ghi chú" placeholder="Ghi chú hóa đơn" maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} />
           <ErrorNotice error={error} />
         </div>
-        <div className={posStyles.pay}>
+        <div className={purchaseStyles.sideActions} style={{ gridTemplateColumns: "1fr" }}>
           <Button isPending={submitter.saving} disabled={locked} onClick={() => void submit(!invoice && method === "transfer" && totals.rest > 0 ? "transfer" : "standard")}>{invoice ? "Lưu" : "Thanh toán"}</Button>
         </div>
       </aside>

@@ -38,17 +38,19 @@ export const vnLocal = (iso: string) => new Intl.DateTimeFormat("sv-SE", { timeZ
 export const nowLocal = () => vnLocal(new Date().toISOString());
 
 /** Quantity box with − and + steps of one; typing stays free (decimals allowed). Shows vi-VN grouping ("90.000,5"); `value`/`onChange` stay ungrouped ("90000.5"). */
-export function QuantityStepper({ value, onChange, label, max, invalid }: { value: string; onChange(value: string): void; label: string; max?: number; invalid?: boolean }) {
+/** `suffix` sits between the number and the + button, for example "/40 lồng", so the stepper reads − 44/40 lồng +. */
+export function QuantityStepper({ value, onChange, label, max, invalid, suffix }: { value: string; onChange(value: string): void; label: string; max?: number; invalid?: boolean; suffix?: ReactNode }) {
   const current = Number(value.replace(",", ".")) || 0;
   const step = (delta: number) => { const next = Math.max(0, current + delta); onChange(next ? String(max !== undefined ? Math.min(max, next) : next) : ""); };
   const node = useRef<HTMLInputElement>(null), shown = groupNumberText(value.replace(".", ","), 3);
   const grouped = useGroupedNumberEditing(node, shown, 3, (next) => onChange(ungroupNumberText(next.replace(/[^\d.,]/g, ""))));
   // The input comes first in the markup (the buttons are placed around it with `order`): a label around the stepper hands its click to the first
   // control it holds, and that must be the number, not the "−" button that would take one off.
-  return <div className={styles.stepper}>
+  return <div className={suffix ? `${styles.stepper} ${styles.stepperWide}` : styles.stepper}>
     <input ref={node} style={{ order: 1 }} aria-label={label} aria-invalid={invalid || undefined} inputMode="decimal" value={shown} onChange={grouped.onChange} onKeyDown={grouped.onKeyDown} />
     <button type="button" style={{ order: 0 }} aria-label={`Giảm ${label}`} tabIndex={-1} disabled={current <= 0} onClick={() => step(-1)}>−</button>
-    <button type="button" style={{ order: 2 }} aria-label={`Tăng ${label}`} tabIndex={-1} disabled={max !== undefined && current >= max} onClick={() => step(1)}>+</button>
+    {suffix && <span className={styles.stepperSuffix} style={{ order: 2 }}>{suffix}</span>}
+    <button type="button" style={{ order: 3 }} aria-label={`Tăng ${label}`} tabIndex={-1} disabled={max !== undefined && current >= max} onClick={() => step(1)}>+</button>
   </div>;
 }
 
