@@ -1,18 +1,23 @@
 "use client";
-import { useCallback, type ComponentProps } from "react";
+import { useCallback } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { ListStateMessage } from "@/components/ui/management-screen/management-table";
 import { Skeleton, useRemote } from "@/features/operations/ui";
 import { planRepository } from "@/features/work-day-plans/repository";
-import { HarvestForm } from "./records-harvest-form";
+import { HarvestLaneForm, type HarvestLineTarget } from "./records-harvest-lane-form";
+import { harvestList } from "./records-contracts";
+import { harvestRepo } from "./records-shared";
 
 /**
- * The harvest form of a plan line, opened on the line's work-day plan: the plan is read with its people first (they are the crew of the lot, shown read-only) and its id is sent with the lot.
- * A line whose plan cannot be read stops here with the reason instead of recording a lot with a crew the API would ignore.
+ * The harvest form of a plan line, opened on the line's work-day plan: the plan is read with its people first (they are the crew of the lot, shown read-only and its id is sent with the lot) and the raft with
+ * its lanes (the lane board and the kg per cage). A line whose plan or raft cannot be read stops here with the reason instead of recording a lot the API would refuse.
  */
-export function HarvestWithPlan({ workPlanId, ...form }: Omit<ComponentProps<typeof HarvestForm>, "workPlan"> & { workPlanId: string }) {
-  const remote = useRemote(useCallback((signal: AbortSignal) => planRepository.detail(workPlanId, signal), [workPlanId]));
-  if (remote.loading) return <Dialog open title="Thu hoạch" onOpenChange={(open) => { if (!open) form.onClose(); }}><Skeleton /></Dialog>;
-  if (remote.error || !remote.data) return <Dialog open title="Thu hoạch" onOpenChange={(open) => { if (!open) form.onClose(); }}><ListStateMessage error={remote.error ?? "Không tải được kế hoạch ngày làm."} onRetry={remote.reload} retryLabel="Tải lại" /></Dialog>;
-  return <HarvestForm {...form} workPlan={remote.data} />;
+export function HarvestWithPlan({ workPlanId, zoneId, raftId, plan, onClose, onSaved }: { workPlanId: string; zoneId: string; raftId: string; plan: HarvestLineTarget; onClose(): void; onSaved(): void }) {
+  const work = useRemote(useCallback((signal: AbortSignal) => planRepository.detail(workPlanId, signal), [workPlanId]));
+  const screen = useRemote(useCallback((signal: AbortSignal) => harvestRepo.read("list", { id: raftId, zoneId }, harvestList, signal), [raftId, zoneId]));
+  const close = (open: boolean) => { if (!open) onClose(); };
+  if (work.loading || screen.loading) return <Dialog open title="Thu hoạch" onOpenChange={close}><Skeleton /></Dialog>;
+  if (work.error || !work.data) return <Dialog open title="Thu hoạch" onOpenChange={close}><ListStateMessage error={work.error ?? "Không tải được kế hoạch ngày làm."} onRetry={work.reload} retryLabel="Tải lại" /></Dialog>;
+  if (screen.error || !screen.data) return <Dialog open title="Thu hoạch" onOpenChange={close}><ListStateMessage error={screen.error ?? "Không tải được các làn của bè."} onRetry={screen.reload} retryLabel="Tải lại" /></Dialog>;
+  return <HarvestLaneForm zoneId={zoneId} raftId={raftId} data={screen.data} target={plan} workPlan={work.data} onClose={onClose} onSaved={onSaved} />;
 }
