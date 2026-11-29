@@ -15,7 +15,6 @@ import { fmt } from "@/features/purchase-documents/document-parts";
 import type { HarvestPlanTarget } from "@/features/harvest-plans/plan-logic";
 import { earlyHarvestQuestion } from "@/features/harvest-plans/plan-maturity";
 import type { WorkDayPlan } from "@/features/work-day-plans/contracts";
-import { PlanCrewList } from "@/features/work-day-plans/plan-crew-list";
 import { farmingFieldError } from "./farming-problem";
 import { HarvestCycleProductBanner } from "./harvest-cycle-product-banner";
 import { HarvestEstimateHint, harvestEstimate } from "./harvest-estimate-hint";
@@ -26,6 +25,7 @@ import { HarvestPlanSummary } from "./harvest-plan-summary";
 import { HarvestProductLines, blankLine, linesPayload, linesProblem, linesTotals, useHarvestProducts, type HarvestLine } from "./harvest-product-lines";
 import { harvestWarningTexts } from "./harvest-warning-text";
 import { crewAssignmentNotice } from "./record-crew-assignment-notice";
+import { RecordCrewReadOnly, outsiderCountOf, planCrewOf } from "./record-crew-readonly";
 import { RecordLanePercentFields } from "./record-lane-percent-fields";
 import { lanePercentsProblem, selectedLanePercents } from "./record-lane-percents";
 import { overRemainingPercentProblem } from "./seeding-lane-remaining-percent";
@@ -142,7 +142,7 @@ export function HarvestLaneForm({ zoneId, raftId, data, target, workPlan, onClos
             {lanes.length > 0 && <LaneChoices lanes={lanes} values={finished} onChange={setFinished} label="Làn đã thu hết hàu trong chuyến này" />}
           </div>
         </CollapsibleSection>
-        <CollapsibleSection title="Nhân viên cùng thu" description="Lấy theo kế hoạch ngày làm, chỉ xem." columns={1}><PlanCrewList plan={workPlan} label="Nhân viên cùng thu" /></CollapsibleSection>
+        <CollapsibleSection title="Nhân viên cùng thu" description="Lấy theo kế hoạch ngày làm, chỉ xem." columns={1}><RecordCrewReadOnly plan={workPlan} responsible={workPlan.responsible?.name} crew={planCrewOf(workPlan)} outsiders={outsiderCountOf(workPlan)} /></CollapsibleSection>
         <CollapsibleSection title="Sản phẩm thu hoạch" description="Sản phẩm của chu kỳ: số lồng và số kg ước tính." columns={1}>
           {maxCages != null && <p className={overPlan ? "text-sm text-danger" : "text-sm text-text-muted"} role={overPlan ? "alert" : undefined}>{overPlan ?? `Kế hoạch dự kiến ${fmt(maxCages)} lồng.`}</p>}
           <HarvestProductLines lines={lines} products={products.products} loading={products.loading} error={products.error} disabled={editor.disabled} onChange={setLines} />

@@ -47,7 +47,7 @@ it("shows the KHT, the work-day plan, the product and the orders read-only, then
   expect(head).toContain("DH000006 · Khách An");
   expect(await screen.findByText("Hàu sữa", { selector: "dd" })).toBeTruthy();
   expect(screen.getByText("Làn thu hoạch")).toBeTruthy();
-  expect(screen.getByLabelText("Nhân viên cùng thu").textContent).toContain("Nguyễn An");
+  expect(screen.getByLabelText("Người tham gia").textContent).toContain("Nguyễn An");
   expect(screen.queryByLabelText("Tiến độ thu hoạch của bè")).toBeNull();
   expect(screen.queryByLabelText("Số lồng thu được")).toBeNull();
   expect((screen.getByLabelText("Số lồng dòng 1") as HTMLInputElement).value).toBe("6");
