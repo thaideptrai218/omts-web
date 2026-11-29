@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /**
  * Input VAT ("VAT mua vào"): the Owner keeps a catalogue of rates (`/api/vat-rates`); an item and a purchase line point at one of them.
- * `KCT` is the system rate "không chịu thuế GTGT" (oysters sold and seed are always KCT) and has no percent. A line made before input VAT existed has no rate (null).
+ * `KCT` is the system rate "không chịu thuế GTGT" (seed is always KCT; sales start at KCT until the Owner sets another sales default) and has no percent. A line made before input VAT existed has no rate (null).
  *
  * An API that does not have the catalogue yet (404) is served by the earlier fixed list of five rates, whose ids are the old codes
  * ("KCT", "0", "5", "8", "10"); the items and lines of such an API name their rate by those codes in `purchaseVatRate` / `vatRate`.
@@ -17,17 +17,17 @@ const flag = z.boolean().nullish().transform((value) => value ?? false);
 const whole = z.number().nullish().transform((value) => value ?? 0);
 export const vatRateRow = z.object({
   id: z.string().min(1), name: z.string(), percent: z.number().nullish().transform((value) => value ?? null),
-  isExempt: flag, isSystem: flag, isDefault: flag, active: z.boolean(), sortOrder: whole, itemCount: whole, rowVersion: z.string().nullish().transform((value) => value ?? ""),
+  isExempt: flag, isSystem: flag, isDefault: flag, isSalesDefault: flag, active: z.boolean(), sortOrder: whole, itemCount: whole, productCount: whole, rowVersion: z.string().nullish().transform((value) => value ?? ""),
 });
 export type VatRateRow = z.infer<typeof vatRateRow>;
 export const vatRateList = z.array(vatRateRow);
-export const vatRateDeactivated = z.object({ rate: vatRateRow, movedItems: whole });
+export const vatRateDeactivated = z.object({ rate: vatRateRow, movedItems: whole, movedProducts: whole });
 
 /** The rates a screen picks from. `legacy` is true when they are the fixed list of an API without the catalogue. */
 export type VatCatalogue = { rates: readonly VatRateRow[]; legacy: boolean };
 export const emptyVatCatalogue: VatCatalogue = { rates: [], legacy: false };
 const legacyRow = (code: LegacyVatCode, sortOrder: number): VatRateRow => ({
-  id: code, name: code === "KCT" ? "KCT" : `${code}%`, percent: code === "KCT" ? null : Number(code), isExempt: code === "KCT", isSystem: code === "KCT", isDefault: code === "10", active: true, sortOrder, itemCount: 0, rowVersion: "",
+  id: code, name: code === "KCT" ? "KCT" : `${code}%`, percent: code === "KCT" ? null : Number(code), isExempt: code === "KCT", isSystem: code === "KCT", isDefault: code === "10", isSalesDefault: code === "KCT", active: true, sortOrder, itemCount: 0, productCount: 0, rowVersion: "",
 });
 export const legacyVatCatalogue: VatCatalogue = { rates: legacyVatCodes.map((code, index) => legacyRow(code, index)), legacy: true };
 
@@ -51,6 +51,8 @@ export const lineVatPercent = (row: LineVat) => row.vatRateId ? row.vatPercent ?
 
 export const findVatRate = (catalogue: VatCatalogue, id: string | null | undefined) => id ? catalogue.rates.find((rate) => rate.id === id) : undefined;
 export const defaultVatRate = (catalogue: VatCatalogue) => catalogue.rates.find((rate) => rate.isDefault && rate.active);
+/** The rate a new product (and so a new sales line) starts with: the "mức thuế bán ra mặc định", KCT until the Owner changes it. */
+export const salesDefaultVatRate = (catalogue: VatCatalogue) => catalogue.rates.find((rate) => rate.isSalesDefault && rate.active);
 
 /**
  * The choices of a rate picker: the active rates in catalogue order, plus the rate the record has now when it was switched off, so the record still shows its name.

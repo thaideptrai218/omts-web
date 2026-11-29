@@ -11,15 +11,26 @@ export const vatRateRepository = {
   create: (body: RateInput) => json("create", { body }, vatRateRow),
   update: (id: string, body: RateInput & { rowVersion: string }) => json("update", { id, body }, vatRateRow),
   setDefault: (id: string) => json("default", { id }, vatRateRow),
+  /** The rate a new product and a new sales line start with. */
+  setSalesDefault: (id: string) => json("sales-default", { id }, vatRateRow),
   deactivate: (id: string, body: { replacementId?: string; rowVersion: string }) => json("deactivate", { id, body }, vatRateDeactivated),
   activate: (id: string) => json("activate", { id }, vatRateRow),
+};
+
+const vatRateReasons: Record<string, string> = {
+  VAT_RATE_INACTIVE_NOT_SALES_DEFAULT: "Mức thuế đã ngừng dùng nên không đặt làm mức bán ra mặc định được. Hãy dùng lại mức thuế này trước.",
+  VAT_RATE_SALES_DEFAULT_NOT_DEACTIVATED: "Mức thuế này đang là mức bán ra mặc định nên chưa ngừng dùng được. Hãy đặt mức khác làm mặc định bán ra trước.",
 };
 
 /** The text of a failed write: the API's own sentence for a refusal (the default rate, the system rate), otherwise the message of the code. */
 export function vatRateError(result: Failure) {
   if (result.code === "MSG-GEN-02") return "Tên mức thuế này đã có trong danh sách.";
   if (result.code === "MSG06") return "Mức thuế vừa được người khác thay đổi. Hãy tải lại danh sách rồi thử lại.";
-  if (result.code === "MSG-GEN-09" && result.problem?.message) return result.problem.message;
+  if (result.code === "MSG-GEN-09") {
+    const reason = result.problem?.reasonCode && vatRateReasons[result.problem.reasonCode];
+    if (reason) return reason;
+    if (result.problem?.message) return result.problem.message;
+  }
   return inputError(result);
 }
 

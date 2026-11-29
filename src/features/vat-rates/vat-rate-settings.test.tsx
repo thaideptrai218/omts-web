@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   subject: "CooperativeOwner", functions: [] as { functionCode: string; action: string }[],
-  repo: { list: vi.fn(), create: vi.fn(), update: vi.fn(), setDefault: vi.fn(), deactivate: vi.fn(), activate: vi.fn() },
+  repo: { list: vi.fn(), create: vi.fn(), update: vi.fn(), setDefault: vi.fn(), setSalesDefault: vi.fn(), deactivate: vi.fn(), activate: vi.fn() },
 }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => ({ identity: { subjectType: state.subject }, permissions: { functionPermissions: state.functions } }) }));
 vi.mock("./repository", async (original) => ({ ...(await original<typeof import("./repository")>()), vatRateRepository: state.repo }));
@@ -13,7 +13,7 @@ import { VatRateSettingsPanel } from "./vat-rate-settings";
 import { ToastProvider } from "@/components/ui/toast-provider";
 
 const ok = <T,>(data: T) => ({ status: "success" as const, data });
-const rate = (id: string, name: string, percent: number | null, patch: object = {}) => ({ id, name, percent, isExempt: percent === null, isSystem: percent === null, isDefault: false, active: true, sortOrder: 0, itemCount: 0, rowVersion: `v-${id}`, ...patch });
+const rate = (id: string, name: string, percent: number | null, patch: object = {}) => ({ id, name, percent, isExempt: percent === null, isSystem: percent === null, isDefault: false, isSalesDefault: percent === null, active: true, sortOrder: 0, itemCount: 0, productCount: 0, rowVersion: `v-${id}`, ...patch });
 const rows = () => [rate("kct", "KCT", null, { itemCount: 4 }), rate("r5", "5%", 5, { itemCount: 3 }), rate("r8", "8%", 8), rate("r10", "10%", 10, { isDefault: true, itemCount: 9 }), rate("r7", "7%", 7, { active: false })];
 const view = () => render(<ToastProvider><VatRateSettingsPanel /></ToastProvider>);
 
@@ -26,7 +26,8 @@ beforeEach(() => {
   state.repo.update.mockResolvedValue(ok(rate("r5", "5%", 6)));
   state.repo.setDefault.mockResolvedValue(ok(rate("r8", "8%", 8, { isDefault: true })));
   state.repo.activate.mockResolvedValue(ok(rate("r7", "7%", 7)));
-  state.repo.deactivate.mockResolvedValue(ok({ rate: rate("r5", "5%", 5, { active: false }), movedItems: 3 }));
+  state.repo.setSalesDefault.mockResolvedValue(ok(rate("r8", "8%", 8, { isSalesDefault: true })));
+  state.repo.deactivate.mockResolvedValue(ok({ rate: rate("r5", "5%", 5, { active: false }), movedItems: 3, movedProducts: 0 }));
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
@@ -38,8 +39,8 @@ it("lists the rates with KCT marked as a system rate that can be neither edited 
   const kct = rowOf("KCT");
   expect(within(kct).getByText("Hệ thống")).toBeTruthy();
   expect(within(kct).queryByRole("switch")).toBeNull();
-  expect(within(kct).queryByRole("button")).toBeNull();
-  expect(screen.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Tên", "Thuế suất", "Mặc định cho vật tư mới", "Số mặt hàng", "Đang dùng", "Thao tác"]);
+  expect(within(kct).queryByRole("button", { name: /Sửa/ })).toBeNull();
+  expect(screen.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Tên", "Thuế suất", "Mặc định cho vật tư mới", "Mặc định bán ra", "Số mặt hàng", "Số sản phẩm", "Đang dùng", "Thao tác"]);
   expect(within(rowOf("10%")).getByText("Mặc định")).toBeTruthy();
   expect(within(rowOf("5%")).getByText("3")).toBeTruthy();
   expect((screen.getByRole("switch", { name: "Đang dùng 7%" }) as HTMLInputElement).checked).toBe(false);
@@ -102,7 +103,7 @@ it("makes a rate the default for new items and offers that only on an active rat
   const user = userEvent.setup();
   view();
   await screen.findByText("KCT");
-  expect(within(rowOf("10%")).queryByRole("button", { name: /làm mặc định/ })).toBeNull();
+  expect(within(rowOf("10%")).queryByRole("button", { name: /làm mặc định$/ })).toBeNull();
   expect(within(rowOf("7%")).queryByRole("button", { name: /làm mặc định/ })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Đặt 8% làm mặc định" }));
   await waitFor(() => expect(state.repo.setDefault).toHaveBeenCalledWith("r8"));
@@ -128,7 +129,7 @@ it("asks for the rate the items move to before it switches off a rate they still
 });
 
 it("switches off an unused rate after a confirmation, without a replacement", async () => {
-  state.repo.deactivate.mockResolvedValue(ok({ rate: rate("r8", "8%", 8, { active: false }), movedItems: 0 }));
+  state.repo.deactivate.mockResolvedValue(ok({ rate: rate("r8", "8%", 8, { active: false }), movedItems: 0, movedProducts: 0 }));
   const user = userEvent.setup();
   view();
   await user.click(await screen.findByRole("switch", { name: "Đang dùng 8%" }));
@@ -186,4 +187,39 @@ it("offers a retry when the list cannot be read", async () => {
   view();
   await user.click(await screen.findByRole("button", { name: /Thử lại|Tải lại/ }));
   expect(await screen.findByText("KCT")).toBeTruthy();
+});
+
+it("marks the sales default rate, and KCT can be it", async () => {
+  state.repo.list.mockResolvedValue(ok([rate("kct", "KCT", null, { isSalesDefault: false }), rate("r8", "8%", 8, { isSalesDefault: true, productCount: 4 }), rate("r10", "10%", 10, { isDefault: true })]));
+  const user = userEvent.setup();
+  view();
+  await screen.findByRole("switch", { name: "Đang dùng 8%" });
+  expect(within(rowOf("8%")).getByText("Mặc định")).toBeTruthy();
+  expect(within(rowOf("8%")).getByText("4")).toBeTruthy();
+  expect(within(rowOf("8%")).queryByRole("button", { name: "Đặt 8% làm mặc định bán ra" })).toBeNull();
+  await user.click(within(rowOf("KCT")).getByRole("button", { name: "Đặt KCT làm mặc định bán ra" }));
+  await waitFor(() => expect(state.repo.setSalesDefault).toHaveBeenCalledWith("kct"));
+  expect(await screen.findByText("Đã đặt KCT làm mức bán ra mặc định.")).toBeTruthy();
+});
+
+it("will not switch off the sales default rate", async () => {
+  state.repo.list.mockResolvedValue(ok([rate("kct", "KCT", null), rate("r8", "8%", 8, { isSalesDefault: true, productCount: 4 })]));
+  const user = userEvent.setup();
+  view();
+  await user.click(await screen.findByRole("switch", { name: "Đang dùng 8%" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("đang là mức bán ra mặc định");
+  expect(state.repo.deactivate).not.toHaveBeenCalled();
+});
+
+it("moves the products of a rate with its items and tells how many moved", async () => {
+  state.repo.list.mockResolvedValue(ok([rate("kct", "KCT", null), rate("r5", "5%", 5, { itemCount: 0, productCount: 2 }), rate("r8", "8%", 8)]));
+  state.repo.deactivate.mockResolvedValue(ok({ rate: rate("r5", "5%", 5, { active: false }), movedItems: 0, movedProducts: 2 }));
+  const user = userEvent.setup();
+  view();
+  await user.click(await screen.findByRole("switch", { name: "Đang dùng 5%" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText(/Chuyển 2 sản phẩm sang mức:/)).toBeTruthy();
+  await user.selectOptions(within(dialog).getByLabelText("Mức thuế mới"), "r8");
+  await user.click(within(dialog).getByRole("button", { name: "Ngừng dùng" }));
+  expect(await screen.findByText("Đã chuyển 2 sản phẩm sang 8%.")).toBeTruthy();
 });
