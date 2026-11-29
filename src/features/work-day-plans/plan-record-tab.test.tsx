@@ -4,6 +4,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 
 const kht = vi.hoisted(() => ({ detail: vi.fn(), confirm: vi.fn(), access: { edit: true } }));
 
+const mocks = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => ({ identity: { subjectType: "CooperativeOwner" }, permissions: { functionPermissions: [] } }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("@/features/cultivation-api/records-shared", () => ({ useAllowed: () => () => true }));
 vi.mock("@/features/cultivation-api/seeding-record-dialog", () => ({ SeedingRecordDialog: ({ recordId, cycleId }: { recordId: string; cycleId: string }) => <div role="dialog" aria-label="Lần thả giống">{recordId} / {cycleId}</div> }));
 vi.mock("@/features/cultivation-api/seeding-plan-entry", () => ({ SeedingRecordEntry: () => <div role="dialog" aria-label="Ghi nhận thả giống" /> }));
@@ -76,6 +79,12 @@ describe("Ghi nhận of a plan", () => {
     view({ ...base, kind: "Seeding", status: "Ready", raft: { id: "r", code: "B01" }, allowed: { canComplete: true } });
     expect(screen.queryByRole("button", { name: "Hoàn thành" })).toBeNull();
     expect(screen.getByRole("button", { name: "Ghi nhận thả giống" })).toBeTruthy();
+  });
+  it("a harvest plan whose lot is recorded offers Cân lô ngay, which opens the Cân tab of that lot in the lot list", async () => {
+    kht.detail.mockResolvedValue({ status: "success", data: { id: "k", code: "KHT000001", statusId: 0, allowedActions: [], lines: [{ id: "line", lot: { id: "lot", lotCode: "LTH000007" } }] } });
+    view({ ...base, kind: "Harvest", status: "Completed", harvestPlan: { harvestPlanId: "k", lineId: "line" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Cân lô ngay" }));
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/farming/harvest-lots?code=LTH000007&weigh=1"));
   });
   describe("a harvest plan whose KHT is still Phiếu tạm", () => {
     const harvest = { ...base, kind: "Harvest", status: "Ready", raft: { id: "r", code: "B01" }, harvestPlan: { harvestPlanId: "kht-1", lineId: "line-1" } };

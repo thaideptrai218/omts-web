@@ -3,6 +3,7 @@ import {afterEach,expect,it,vi} from "vitest";
 import {cleanup,render,screen} from "@testing-library/react";
 const {read,write}=vi.hoisted(()=>({read:vi.fn(),write:vi.fn()}));
 vi.mock("@/features/operations/repository",()=>({createOperationsRepository:()=>({read,write})}));
+vi.mock("next/navigation",()=>({useRouter:()=>({push:vi.fn()})}));
 // The preview checks edit permission through the workspace context; a staff account without grants keeps it read-only.
 vi.mock("@/features/api-workspace/api-workspace-shell",()=>({useApiWorkspace:()=>({identity:{subjectType:"Staff"},permissions:{functionPermissions:[]}})}));
 import {HarvestLotPreview} from "./harvest-lot-preview";
