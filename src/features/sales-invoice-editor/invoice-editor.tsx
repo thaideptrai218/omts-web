@@ -1,5 +1,7 @@
 "use client";
-import { KctVatRow } from "@/features/purchase-documents/kct-vat-row";
+import { SalesVatRow } from "@/features/sales-pos/line-vat-field";
+import { productLineRate } from "@/features/sales-pos/sales-vat";
+import { useVatCatalogue } from "@/features/vat-rates/use-vat-catalogue";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -105,12 +107,14 @@ function initialLines(start: Start, products: readonly ProductRow[]): EditorLine
       unitId: unit?.id ?? null, unitName: unit?.name ?? "kg", factor: unit?.factor ?? 1, quantity: String(line.quantity ?? line.kg), kg: String(line.kg), lotId: line.harvestLotId, lotCode: line.lotCode,
       // A price already on the invoice is not asked about again; only a price typed now is compared with it.
       unitPrice: line.unitPrice, referencePrice: line.unitPrice, ordered: orderLine?.quantity ?? null, delivered: orderLine ? Math.max(0, orderLine.deliveredQuantity - ownQuantity(orderLine.id)) : null,
+      // The line keeps the rate it took when it was made.
+      vatRateId: line.vatRateId ?? null, vatName: line.vatRateName ?? null, vatPercent: line.vatPercent,
     };
   });
 }
 
 function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
-  const router = useRouter(), { notify } = useToast(), confirmation = useActionDialog(), { identity } = useApiWorkspace();
+  const router = useRouter(), { notify } = useToast(), confirmation = useActionDialog(), { identity } = useApiWorkspace(), { catalogue } = useVatCatalogue();
   const { kgPerCage } = useKgPerCage(identity.subjectType === "CooperativeOwner" ? identity.accountId : undefined); // Owner-only read: undefined for others, so kg is shown alone.
   const submitter = useInvoiceSubmit();
   const invoice = start.kind === "edit" ? start.invoice : undefined, draft = start.kind === "new" ? start.draft : undefined;
@@ -171,7 +175,7 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
     if (!product || !unit) return;
     const price = defaultPrice(unit, product.unitPrice);
     setLines((current) => [...current, { key: crypto.randomUUID(), lineId: null, orderLineId: null, productId: product.id, productCode: product.code, productName: product.name, units: unitsOf(product), unitId: unit.unitId, unitName: unit.name, factor: unit.factor,
-      quantity: "", kg: "", lotId: "", lotCode: "", unitPrice: price, referencePrice: price, ordered: null, delivered: null }]);
+      quantity: "", kg: "", lotId: "", lotCode: "", unitPrice: price, referencePrice: price, ordered: null, delivered: null, ...productLineRate(product, catalogue) }]);
     setError(undefined);
   }
 
@@ -218,7 +222,7 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
     <div className={purchaseStyles.editorBody}>
       <div className={purchaseStyles.linesPanel}>
         {!invoice && !pending && <VietQrResumeNotice sales={pendingList.data ?? []} onResume={setPending} />}
-        {lines.length > 0 && <InvoiceEditorLines lines={lines} lots={start.lots} saved={savedLotTakes} notWholeLots={notWholeLots} kgPerCage={kgPerCage} onChange={change} onPickUnit={pickUnit} onAddLot={addLot}
+        {lines.length > 0 && <InvoiceEditorLines lines={lines} catalogue={catalogue} lots={start.lots} saved={savedLotTakes} notWholeLots={notWholeLots} kgPerCage={kgPerCage} onChange={change} onPickUnit={pickUnit} onAddLot={addLot}
           onRemove={(key) => setLines((current) => current.filter((line) => line.key !== key))}
           onWholeLot={(lotId, checked) => setNotWholeLots((current) => { const next = new Set(current); if (checked) next.delete(lotId); else next.add(lotId); return next; })} />}
         {!lines.length && <div className={purchaseStyles.emptyLines}><InterfaceIcon name="product" /><strong>Chưa có hàng trong hóa đơn</strong><span>Tìm hàng theo mã hoặc tên ở ô phía trên để thêm dòng.</span></div>}
@@ -235,10 +239,10 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
           {invoice && <SideRow label="Trạng thái">Hoàn thành</SideRow>}
           <div className={purchaseStyles.divider} />
           <SideRow label={`Tổng tiền hàng (${groupLines(lines.filter((line) => line.quantity.trim() || line.kg.trim())).length})`}>{fmt(totals.subtotal)}</SideRow>
-          <SideRow label="Giảm giá"><DiscountInput label="Giảm giá hóa đơn" base={totals.subtotal} value={discount} invalid={discount > totals.subtotal + otherCharges}
+          <SalesVatRow layout="side" vatTotal={totals.vatTotal} lines={lines.filter((line) => line.quantity.trim() || line.kg.trim())} />
+          <SideRow label="Giảm giá"><DiscountInput label="Giảm giá hóa đơn" base={totals.subtotal + totals.vatTotal} value={discount} invalid={discount > totals.subtotal + totals.vatTotal + otherCharges}
             onChange={(value) => { setDiscountValue(value); setDiscountTouched(true); setError(undefined); }} /></SideRow>
           <SideRow label="Chi phí khác"><MoneyInput label="Chi phí khác" value={otherCharges || null} onChange={(value) => { setOtherCharges(value); setError(undefined); }} /></SideRow>
-          <KctVatRow layout="side" />
           <SideRow label="Khách cần trả" strong>{fmt(totals.total)}</SideRow>
           {invoice ? <>
             <SideRow label="Đã thanh toán">{fmt(paid)}</SideRow>

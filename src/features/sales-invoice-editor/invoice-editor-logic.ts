@@ -1,6 +1,7 @@
 import type { CreateInvoice, LotForSale, UpdateInvoice } from "@/features/sales-invoices/contracts";
 import { toKg } from "@/features/sales-invoices/invoice-draft";
 import { lineAmount, parseQuantity } from "@/features/sales-orders/order-logic";
+import { rateWire, salesLineVat, type LineRate } from "@/features/sales-pos/sales-vat";
 import type { DraftLine, InvoiceDraft } from "./contracts";
 
 /** Pure rules of the invoice editor: money per unit, totals with the advance, the discount share, the lots to offer, validation and the request bodies. */
@@ -10,7 +11,7 @@ export type EditorUnit = { id: string; name: string; factor: number; salePrice: 
  * One line of the form. `unitId` is null for a line of an old invoice made before units existed (counted in kg). `referencePrice` is what a typed price is compared
  * with: the price of the order line, or the list price of a line added outside the order. `kg` is the weighed kg (always required); for a line counted in kg it equals the quantity.
  */
-export type EditorLine = {
+export type EditorLine = LineRate & {
   key: string; lineId: string | null; orderLineId: string | null; productId: string; productCode: string; productName: string; sizeMinCm?: number | null; sizeMaxCm?: number | null;
   units: EditorUnit[]; unitId: string | null; unitName: string; factor: number;
   quantity: string; kg: string; lotId: string; lotCode: string; unitPrice: number | null; referencePrice: number | null;
@@ -27,8 +28,10 @@ export function lineQuantity(line: EditorLine): number | null {
   const kg = toKg(line.kg);
   return kg > 0 && Number.isFinite(kg) ? kg : null;
 }
-/** Amount of a line: quantity in its unit × price per that unit, rounded half up to the dong (kg × price per kg for a kg line). */
+/** Amount of a line: quantity in its unit × price per that unit, rounded half up to the dong (kg × price per kg for a kg line). Without VAT. */
 export const lineMoney = (line: EditorLine) => lineAmount(lineQuantity(line), line.unitPrice);
+/** The output VAT of a line: its amount × the percent of its rate, rounded half up to the dong. */
+export const lineVatMoney = (line: EditorLine) => salesLineVat(lineMoney(line), line.vatPercent);
 /** A line with a quantity typed takes part in the invoice; a line of the order with nothing typed (nothing left to deliver) is simply left out. */
 export const isActive = (line: EditorLine) => (countsInKg(line) ? line.kg.trim() : line.quantity.trim()) !== "";
 
@@ -125,6 +128,7 @@ export function lineFromDraft(source: DraftLine, key: string, productUnits: read
     units: productUnits.some((row) => row.id === unit.id) ? [...productUnits] : [unit, ...productUnits], unitId: unit.id, unitName: unit.name, factor: unit.factor,
     quantity: remaining ? kgText(remaining) : "", kg: source.factor === 1 && remaining ? kgText(remaining) : "", lotId: source.suggestedLotId ?? "", lotCode: source.suggestedLotCode ?? "",
     unitPrice: source.unitPrice, referencePrice: source.unitPrice, ordered: source.orderedQuantity, delivered: source.deliveredQuantity,
+    vatRateId: source.vatRateId ?? null, vatName: source.vatRateName ?? null, vatPercent: source.vatPercent,
   };
 }
 
@@ -159,16 +163,18 @@ export function discountShare(draft: Pick<InvoiceDraft, "orderDiscount" | "disco
   return Math.min(draft.orderDiscount, ratio(draft.discountShare, invoiceSubtotal, draft.subtotal));
 }
 
-export type Totals = { subtotal: number; discount: number; otherCharges: number; total: number; advance: number; due: number; cash: number; rest: number; extra: number };
+export type Totals = { subtotal: number; vatTotal: number; discount: number; otherCharges: number; total: number; advance: number; due: number; cash: number; rest: number; extra: number };
 /**
- * Money of the invoice. The advance held for the order is set against it automatically (up to the total); cash is what the customer hands over for the rest;
+ * Money of the invoice: the goods (without VAT), the output VAT (the sum of the rounded VAT of each line), and the total = goods + VAT - discount + other charges. The discount
+ * and the other charges apply to the total with VAT and never change the VAT. The advance held for the order is set against it automatically (up to the total); cash is what the customer hands over for the rest;
  * what is neither is the rest (Trả sau or VietQR), what is more than the rest is extra.
  */
 export function invoiceTotals(input: { lines: readonly EditorLine[]; discount: number; otherCharges: number; advanceLeft: number; cash: number }): Totals {
-  const subtotal = input.lines.filter(isActive).reduce((sum, line) => sum + lineMoney(line), 0);
-  const total = Math.max(0, subtotal - input.discount + input.otherCharges);
+  const active = input.lines.filter(isActive);
+  const subtotal = active.reduce((sum, line) => sum + lineMoney(line), 0), vatTotal = active.reduce((sum, line) => sum + lineVatMoney(line), 0);
+  const total = Math.max(0, subtotal + vatTotal - input.discount + input.otherCharges);
   const advance = Math.min(Math.max(0, input.advanceLeft), total), due = total - advance;
-  return { subtotal, discount: input.discount, otherCharges: input.otherCharges, total, advance, due, cash: input.cash, rest: Math.max(0, due - input.cash), extra: Math.max(0, input.cash - due) };
+  return { subtotal, vatTotal, discount: input.discount, otherCharges: input.otherCharges, total, advance, due, cash: input.cash, rest: Math.max(0, due - input.cash), extra: Math.max(0, input.cash - due) };
 }
 
 /** The answers of the user to the questions of the API in the current save. */
@@ -202,7 +208,7 @@ export function firstProblem(form: Form, totals: Totals, options: { payment: boo
   const trimmed = form.code.trim();
   if (trimmed && !codePattern.test(trimmed)) return "Mã hóa đơn gồm chữ, số, dấu chấm, gạch ngang hoặc gạch dưới, tối đa 30 ký tự.";
   if ((options.mode === "vietQr" || options.mode === "transfer") && trimmed.length > vietQrCodeLength) return `Mã hóa đơn dùng làm nội dung chuyển khoản VietQR nên tối đa ${vietQrCodeLength} ký tự.`;
-  if (totals.discount > totals.subtotal + totals.otherCharges) return "Giảm giá không được lớn hơn tổng tiền hàng.";
+  if (totals.discount > totals.subtotal + totals.vatTotal + totals.otherCharges) return "Giảm giá không được lớn hơn tổng tiền hàng và thuế.";
   if (!options.payment) return undefined;
   if (options.mode === "vietQr") return totals.rest > 0 ? undefined : "Không còn số tiền cần thu qua VietQR: tiền mặt và tiền ứng đã đủ.";
   if (options.mode === "transfer") return trimmed ? undefined : "Chưa có mã hóa đơn cho nội dung chuyển khoản: chờ mã VietQR hiện ra.";
@@ -219,7 +225,7 @@ function bodyLines(form: Form, answers: Answers, keepUnit: (line: EditorLine) =>
   return form.lines.filter(isActive).map((line, index) => ({
     productId: line.productId, harvestLotId: line.lotId, kg: toKg(line.kg), ...(line.orderLineId ? { salesOrderLineId: line.orderLineId } : {}),
     ...(keepUnit(line) && line.unitId ? { unitId: line.unitId } : {}), ...(!countsInKg(line) ? { quantity: lineQuantity(line)! } : {}),
-    unitPrice: line.unitPrice,
+    unitPrice: line.unitPrice, ...rateWire(line),
     ...(line.referencePrice !== null && line.unitPrice !== line.referencePrice ? { priceDecidedByOwner: answers.priceLines.has(index) } : {}),
   }));
 }

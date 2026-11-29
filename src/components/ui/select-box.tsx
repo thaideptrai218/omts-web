@@ -33,6 +33,26 @@ const fold = (value: string) => value.normalize("NFD").replace(/[̀-ͯ]/g, "").r
 /** A list with more choices than this gets a search box unless the box says otherwise. */
 const SEARCH_FROM = 5;
 
+/**
+ * A click on the text of a <label> that points at a SelectBox. The browser would pass that click on to the hidden native select, and Chrome
+ * then opens its own plain dropdown next to the screen corner the select is pinned to. Instead the label click is cancelled and goes to the box
+ * the person sees: the native select keeps the focus (so the keys work) and the designed list opens or closes. Listening once on the document
+ * covers wrapping labels and `htmlFor` labels alike, wherever they sit.
+ */
+let labelRouting = false;
+function routeLabelClick(event: MouseEvent) {
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  const label = target.closest("label"), control = label?.control;
+  if (!label || !(control instanceof HTMLSelectElement) || !control.classList.contains("omts-select-native") || control.disabled) return;
+  // A real control inside the label (the box itself, a link) keeps its own click.
+  const inner = target.closest("button, a, input, select, textarea, summary");
+  if (inner && label.contains(inner)) return;
+  event.preventDefault();
+  control.focus();
+  control.parentElement?.querySelector<HTMLButtonElement>(".omts-select-trigger")?.click();
+}
+
 const setNativeValue = Object.getOwnPropertyDescriptor(typeof HTMLSelectElement === "undefined" ? Object : HTMLSelectElement.prototype, "value")?.set;
 
 /**
@@ -75,8 +95,15 @@ export function SelectBox({ className = "", children, style, ref, onChange, onIn
     return () => { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
   }, [open]);
   useEffect(() => {
+    if (labelRouting || typeof document === "undefined") return;
+    document.addEventListener("click", routeLabelClick, true);
+    labelRouting = true;
+  }, []);
+  useEffect(() => {
     if (!open) return;
-    const close = (event: PointerEvent) => { if (!list.current?.contains(event.target as Node) && !trigger.current?.contains(event.target as Node)) setOpen(false); };
+    // A press on the label text is not "outside": its click toggles the list, so closing here would reopen it.
+    const onLabel = (node: Node) => Array.from(native.current?.labels ?? []).some((label) => label.contains(node));
+    const close = (event: PointerEvent) => { const node = event.target as Node; if (!list.current?.contains(node) && !trigger.current?.contains(node) && !onLabel(node)) setOpen(false); };
     const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { setOpen(false); native.current?.focus(); } };
     document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", escape);

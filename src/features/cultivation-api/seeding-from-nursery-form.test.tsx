@@ -74,11 +74,11 @@ describe("seeding from a nursery cycle takes a free daily quantity from the batc
 
   it("greys a lane already at 100% with the reason but keeps the partly seeded and untouched ones pickable", async () => {
     open();
-    expect((await screen.findByRole("checkbox", { name: /^Làn 2:/ })).getAttribute("aria-disabled")).toBeNull();
-    expect(screen.getByRole("checkbox", { name: /^Làn 3:/ }).getAttribute("aria-disabled")).toBeNull();
-    const full = screen.getByRole("checkbox", { name: /^Làn 1:/ });
-    expect(full.getAttribute("aria-disabled")).toBe("true");
-    expect(full.getAttribute("title")).toContain("đủ 100%");
+    expect(((await screen.findByRole("checkbox", { name: /^Làn 2:/ })) as HTMLInputElement).disabled).toBe(false);
+    expect((screen.getByRole("checkbox", { name: /^Làn 3:/ }) as HTMLInputElement).disabled).toBe(false);
+    const full = screen.getByRole("checkbox", { name: /^Làn 1:/ }) as HTMLInputElement;
+    expect(full.disabled).toBe(true);
+    expect(full.closest("label")?.getAttribute("title")).toContain("đủ 100%");
   });
 
   it("defaults the lane percent to what is left of the lane and refuses more than that", async () => {

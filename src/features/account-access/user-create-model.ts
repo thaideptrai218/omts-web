@@ -7,6 +7,13 @@ import type { UserZone } from "./use-user-accounts";
 /** One "Phân quyền" row of the create form: a role and, for Quản lý vùng, the zones it covers. The Accountant is always the whole cooperative. */
 export type GrantRow = { key: number; role: "" | typeof ZONE_MANAGER_ROLE | typeof ACCOUNTANT_ROLE; allZones: boolean; zoneIds: string[] };
 export const newGrantRow = (key: number, role: GrantRow["role"] = ""): GrantRow => ({ key, role, allZones: false, zoneIds: [] });
+/** Grants (for example copied from another account) back to form rows: one row for all zones or the chosen zones of Quản lý vùng, one for Kế toán. */
+export function grantsToRows(grants: readonly CreateUserGrant[]): GrantRow[] {
+  const rows: GrantRow[] = [], managers = grants.filter((grant) => grant.role === ZONE_MANAGER_ROLE);
+  if (managers.length) rows.push({ ...newGrantRow(rows.length + 1, ZONE_MANAGER_ROLE), allZones: managers.some((grant) => grant.zoneId === null), zoneIds: managers.some((grant) => grant.zoneId === null) ? [] : managers.flatMap((grant) => grant.zoneId ? [grant.zoneId] : []) });
+  if (grants.some((grant) => grant.role === ACCOUNTANT_ROLE)) rows.push(newGrantRow(rows.length + 1, ACCOUNTANT_ROLE));
+  return rows.length ? rows : [newGrantRow(1)];
+}
 const isBlank = (row: GrantRow) => !row.role && !row.allZones && !row.zoneIds.length;
 
 /** Zones another row already holds are not offered again: a zone appears once. */

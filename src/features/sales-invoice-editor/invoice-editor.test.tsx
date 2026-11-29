@@ -90,8 +90,9 @@ it("opens the order with its remaining lines, the lot of the plan chosen, the di
   expect(lotOptionsOfLine1[2].textContent).toMatch(/^B02-1/);
   expect((screen.getByLabelText("Đơn giá dòng 2") as HTMLInputElement).value).toBe("1.200.000");
   // The receipt-style table: one row per product with delivered/ordered (40 delivered before + 60 now = 100/100; the cages 2/2), the lot on its own row under it.
-  expect(screen.getByText("100/100")).toBeTruthy(); expect(screen.getByText("2/2")).toBeTruthy();
-  expect(screen.getByRole("columnheader", { name: "Giao" })).toBeTruthy();
+  expect(screen.getByText("100/100")).toBeTruthy(); // With no earlier delivery the quantity is typed in the product row: − 2/2 lồng +.
+  expect(screen.getByText("/2")).toBeTruthy();
+  expect(screen.getByRole("columnheader", { name: "Giao / Đặt" })).toBeTruthy(); expect(screen.queryByRole("columnheader", { name: "Đặt" })).toBeNull();
   // What is left on the lot shows under the lot, like the batch of the KiotViet sale screen.
   expect(screen.getAllByText(/^Còn [0-9]/).length).toBeGreaterThan(0);
   const unitOfLine2 = screen.getByLabelText("Đơn vị tính dòng 2") as HTMLSelectElement;
@@ -99,9 +100,9 @@ it("opens the order with its remaining lines, the lot of the plan chosen, the di
   expect(screen.getByText("Thương lái An", { exact: false })).toBeTruthy();
   // 60 kg × 50.000 + 2 Lồng × 1.200.000 = 5.400.000; share of the 100.000 discount = 72.973; advance 500.000.
   expect(screen.getByText("Khách cần trả").nextElementSibling?.textContent).toBe("5.327.027");
-  // Sales carry no VAT: one fixed row Thuế GTGT: KCT right before the total, no money changed.
+  // Lines of the order without an output VAT rate are untaxed: the Thuế GTGT row right under the goods reads KCT, no money changed.
   expect(screen.getByText("Thuế GTGT").nextElementSibling?.textContent).toBe("KCT");
-  expect(screen.getByText("Thuế GTGT").parentElement!.nextElementSibling).toBe(screen.getByText("Khách cần trả").parentElement);
+  expect(screen.getByText("Thuế GTGT").parentElement!.previousElementSibling).toBe(screen.getByText(/^Tổng tiền hàng/).parentElement);
   // The deposit is read-only; what the customer pays now starts as the balance.
   expect(screen.getByText("Khách đã trả").nextElementSibling?.textContent).toBe("500.000");
   expect((screen.getByLabelText("Khách thanh toán") as HTMLInputElement).value).toBe("4.827.027");
@@ -115,7 +116,7 @@ it("marks the delivery red when it is short and offers another lot for the rest,
   await screen.findByText("Hóa đơn bán · đơn DH000001");
   // The suggested lot holds 30 kg only: 40 delivered before + 30 = 70 of 100.
   expect((screen.getByLabelText("số lượng dòng 1") as HTMLInputElement).value).toBe("30");
-  expect(screen.getByText("70/100").getAttribute("title")).toBe("Giao chưa đủ số lượng đặt");
+  expect(screen.getByText("70/100").closest("[title]")?.getAttribute("title")).toBe("Giao chưa đủ số lượng đặt");
   // The lot already used is not offered again; the other lot takes the 30 kg the order still asks.
   await user.click(screen.getAllByRole("button", { name: "Thêm lô" })[0]);
   const next = screen.getByLabelText("Lô thu hoạch dòng 3") as HTMLSelectElement;
@@ -123,6 +124,18 @@ it("marks the delivery red when it is short and offers another lot for the rest,
   await user.selectOptions(next, ids.lotB);
   expect((screen.getByLabelText("số lượng dòng 3") as HTMLInputElement).value).toBe("30");
   expect(screen.getByText("100/100").getAttribute("title")).toBeNull();
+});
+
+it("adds the output VAT of each line to the goods: 8% on 3.000.000 and 2.400.000 makes 432.000, and the discount does not change it", async () => {
+  const vat = { vatRateId: "0f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d0b21", vatRateName: "8%", vatPercent: 8, vatAmount: 0 };
+  state.draft.mockResolvedValue({ status: "success", data: { ...draft, lines: draft.lines.map((line) => ({ ...line, ...vat })) } });
+  mount({ orderId: ids.order });
+  await screen.findByText("Hóa đơn bán · đơn DH000001");
+  expect((screen.getByLabelText("Thuế GTGT dòng 1") as HTMLSelectElement).value).toBe(vat.vatRateId);
+  const aside = screen.getByRole("complementary", { name: "Thông tin hóa đơn bán" });
+  expect(within(aside).getByText("Thuế GTGT").nextElementSibling?.textContent).toBe("432.000");
+  // 5.400.000 + 432.000 - 72.973 (share of the order discount) = 5.759.027, less the advance in the amount to pay.
+  expect(within(aside).getByText("Khách cần trả").nextElementSibling?.textContent).toBe("5.759.027");
 });
 
 it("sends the invoice of the order with the unit quantity and the weighed kg, the balance as cash, and never asks to end the order", async () => {

@@ -24,7 +24,7 @@ export function useReceivingAccounts() {
 export function OrderAdvanceFields({ value, total, disabled, onChange }: { value: Advance; total: number; disabled?: boolean; onChange(value: Advance): void }) {
   const accounts = useReceivingAccounts();
   const shown = methods.filter(([key]) => key !== "VietQr" || accounts.length > 0);
-  const pick = (next: Advance["method"]) => onChange({ ...value, method: next, cashAccountId: value.cashAccountId || (next === "Cash" ? "" : accounts.find((row) => row.isVietQr)?.id ?? accounts[0]?.id ?? "") });
+  const pick = (next: Advance["method"]) => onChange({ ...value, method: next, cashAccountId: value.cashAccountId || (next === "Cash" ? "" : accounts.find((row) => row.isReceivingAccount)?.id ?? accounts[0]?.id ?? "") });
   return <>
     <SideRow label="Khách thanh toán"><MoneyInput label="Khách thanh toán" disabled={disabled} value={value.amount || null} invalid={value.amount > total} onChange={(amount) => onChange({ ...value, amount })} /></SideRow>
     <PayMethods name="order-advance-method" label="Phương thức thanh toán" options={shown} value={value.method} disabled={disabled} onChange={pick} />

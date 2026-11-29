@@ -84,6 +84,15 @@ it("opens the row of a linked code with the five tabs and the price history", as
   expect(within(detail).getByRole("button", { name: /Ngừng bán/ })).toBeTruthy();
 });
 
+it("shows the sales VAT rate of the product in its detail", async () => {
+  state.linked = "SP000001";
+  state.detail.mockResolvedValue({ status: "success", data: { ...view, salesVatRateId: id(9), salesVatRateName: "8%", salesVatPercent: 8 } });
+  render(<ToastProvider><ProductScreen /></ToastProvider>);
+  const detail = await screen.findByRole("region", { name: "Chi tiết SP000001" });
+  const label = await within(detail).findByText("Thuế GTGT bán ra");
+  expect(label.parentElement?.textContent).toContain("8%");
+});
+
 it("shows no screen to an account that may not see the catalogue", async () => {
   state.context.identity.subjectType = "Staff";
   render(<ToastProvider><ProductScreen /></ToastProvider>);

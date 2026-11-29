@@ -39,13 +39,6 @@ export function missingWorkingZones(pairs: readonly UserPair[], workingZoneIds: 
   return pairs.filter((pair) => pair.role === ZONE_MANAGER_ROLE && !pair.allZones && pair.zoneId && !workingZoneIds.includes(pair.zoneId));
 }
 
-/** Number of accounts holding each role (one count per account even when it has the role in several zones). */
-export function countRoleHolders(accounts: readonly UserAccount[]): Record<string, number> {
-  const counts: Record<string, number> = { [ZONE_MANAGER_ROLE]: 0, [ACCOUNTANT_ROLE]: 0 };
-  for (const account of accounts) for (const code of new Set(account.pairs.map((pair) => pair.role))) counts[code] = (counts[code] ?? 0) + 1;
-  return counts;
-}
-
 /**
  * "Sao chép người dùng": the new account takes the Effective pairs of the template. Duplicates collapse, and the Accountant is
  * always whole-cooperative (AC-03) so it is copied as "all zones" whatever the template stored.

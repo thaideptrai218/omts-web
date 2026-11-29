@@ -88,3 +88,55 @@ it("moves through the matches with the arrow keys and picks the highlighted one 
   await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
   expect(picked).toHaveBeenCalledWith("3");
 });
+
+const menu = () => document.querySelector<HTMLElement>(".omts-select-menu");
+
+it("opens the designed list when the text of a wrapping label is clicked, and never hands the click to the native select", async () => {
+  const nativeClick = vi.fn();
+  const { container } = render(<label>Nhóm hàng<SelectBox value="" onChange={() => undefined} onClick={nativeClick}><option value="">Chọn nhóm</option><option value="a">Nhóm A</option></SelectBox></label>);
+  const notCancelled = fireEvent.click(screen.getByText("Nhóm hàng"));
+  // The label's own click is cancelled, so the browser has no click to pass on to the hidden select (the path that opened Chrome's plain dropdown).
+  expect(notCancelled).toBe(false);
+  expect(nativeClick).not.toHaveBeenCalled();
+  expect(within(menu()!).getByText("Nhóm A")).toBeTruthy();
+  expect(container.querySelector(".omts-select-trigger")?.getAttribute("data-open")).toBe("true");
+  // The native select keeps the focus, so the arrow keys and the screen reader still work.
+  expect(document.activeElement).toBe(container.querySelector("select"));
+});
+
+it("opens the designed list for a label that points at the box with htmlFor, and closes it on a second click", () => {
+  render(<><label htmlFor="group">Nhóm hàng</label><SelectBox id="group" value="" onChange={() => undefined}><option value="">Chọn nhóm</option><option value="a">Nhóm A</option></SelectBox></>);
+  fireEvent.click(screen.getByText("Nhóm hàng"));
+  expect(menu()).toBeTruthy();
+  fireEvent.pointerDown(screen.getByText("Nhóm hàng"));
+  fireEvent.click(screen.getByText("Nhóm hàng"));
+  expect(menu()).toBeNull();
+});
+
+it("picks from the list opened by the label with the same change event as a click on the box", () => {
+  const picked = vi.fn();
+  render(<label>Nhóm hàng<SelectBox value="" onChange={(event) => picked(event.target.value)}><option value="">Chọn nhóm</option><option value="a">Nhóm A</option></SelectBox></label>);
+  fireEvent.click(screen.getByText("Nhóm hàng"));
+  fireEvent.click(within(menu()!).getByText("Nhóm A"));
+  expect(picked).toHaveBeenCalledWith("a");
+  expect(menu()).toBeNull();
+});
+
+it("does nothing for the label of a disabled box, and leaves a label of an ordinary input alone", () => {
+  render(<>
+    <label>Khóa<SelectBox disabled value="" onChange={() => undefined}><option value="">Chọn</option><option value="a">A</option></SelectBox></label>
+    <label>Tên<input /></label>
+  </>);
+  fireEvent.click(screen.getByText("Khóa"));
+  expect(menu()).toBeNull();
+  expect(fireEvent.click(screen.getByText("Tên"))).toBe(true);
+});
+
+it("still opens and closes from a click on the box itself inside a label", async () => {
+  const { container } = render(<label>Nhóm hàng<SelectBox value="" onChange={() => undefined}><option value="">Chọn nhóm</option><option value="a">Nhóm A</option></SelectBox></label>);
+  const user = userEvent.setup(), trigger = container.querySelector<HTMLElement>(".omts-select-trigger")!;
+  await user.click(trigger);
+  expect(menu()).toBeTruthy();
+  await user.click(trigger);
+  expect(menu()).toBeNull();
+});

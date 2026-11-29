@@ -3,12 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
 const mocks = vi.hoisted(() => ({ update: vi.fn(), cancel: vi.fn(), complete: vi.fn(), seedingOptions: vi.fn(), responsibles: vi.fn(), zones: vi.fn() }));
+vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => ({ identity: { subjectType: "CooperativeOwner" }, permissions: { functionPermissions: [] } }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/features/cultivation-api/records-shared", () => ({ useAllowed: () => () => true }));
 vi.mock("@/features/cultivation-api/seeding-record-dialog", () => ({ SeedingRecordDialog: () => null }));
 vi.mock("@/features/cultivation-api/seeding-plan-entry", () => ({ SeedingRecordEntry: () => <div role="dialog" aria-label="Ghi nhận thả giống" /> }));
 vi.mock("@/features/cultivation-api/harvest-plan-entry", () => ({ HarvestWithPlan: () => null }));
 vi.mock("@/features/nursery-api/nursery-batch-dialog", () => ({ NurseryBatchDialog: () => null }));
 vi.mock("@/features/nursery-api/nursery-start-dialog", () => ({ NurseryStartDialog: () => null }));
+vi.mock("@/features/harvest-plans/plan-access", () => ({ usePlanAccess: () => ({ edit: true, create: true }) }));
 vi.mock("@/features/zones-api/in-use-zones", () => ({ loadInUseZones: mocks.zones }));
 vi.mock("./repository", async (original) => ({ ...(await original<typeof import("./repository")>()), planRepository: { update: mocks.update, cancel: mocks.cancel, complete: mocks.complete, seedingOptions: mocks.seedingOptions, responsibles: mocks.responsibles } }));
 import { ToastProvider } from "@/components/ui/toast-provider";

@@ -12,7 +12,7 @@ import { sameEmployeeSession } from "../employees/employee-session";
 
 /**
  * The browser's door to the VAT rate catalogue of the backend (api/vat-rates): the list for everyone who reads items or receipts, and the Owner's writes
- * (create, edit, make default, deactivate with a replacement, activate). Each action names the backend call and the shape the answer must have.
+ * (create, edit, make default for purchases or for sales, deactivate with a replacement, activate). Each action names the backend call and the shape the answer must have.
  */
 const id = z.guid(), rowVersion = z.string().min(1).max(200);
 const name = z.string().trim().min(1).max(50);
@@ -26,7 +26,7 @@ const R = "/api/vat-rates";
 const write = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("create"), body: rateBody }),
   z.strictObject({ action: z.literal("update"), id, body: rateBody.extend({ rowVersion }) }),
-  z.strictObject({ action: z.enum(["default", "activate"]), id }),
+  z.strictObject({ action: z.enum(["default", "sales-default", "activate"]), id }),
   z.strictObject({ action: z.literal("deactivate"), id, body: z.strictObject({ replacementId: id.optional(), rowVersion }) }),
 ]);
 type Plan = { path: string; method: "GET" | "POST" | "PUT"; owner: boolean; schema: z.ZodType; body?: unknown; expectedId?: string };
@@ -35,6 +35,7 @@ function planWrite(p: z.infer<typeof write>): Plan {
     case "create": return { path: R, method: "POST", owner: true, schema: vatRateRow, body: p.body };
     case "update": return { path: `${R}/${p.id}`, method: "PUT", owner: true, schema: vatRateRow, body: p.body, expectedId: p.id };
     case "default": return { path: `${R}/${p.id}/default`, method: "POST", owner: true, schema: vatRateRow, expectedId: p.id };
+    case "sales-default": return { path: `${R}/${p.id}/sales-default`, method: "POST", owner: true, schema: vatRateRow, expectedId: p.id };
     case "activate": return { path: `${R}/${p.id}/activate`, method: "POST", owner: true, schema: vatRateRow, expectedId: p.id };
     case "deactivate": return { path: `${R}/${p.id}/deactivate`, method: "POST", owner: true, schema: vatRateDeactivated, body: p.body };
   }

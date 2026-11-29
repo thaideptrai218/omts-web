@@ -59,7 +59,7 @@ const reads: Record<string, Read> = {
 /** The reads that need the id of a record. */
 const needsId = new Set(["order", "order-request-draft", "order-print"]);
 
-const lineBody = z.strictObject({ productId: id, unitId: id, quantity: z.number().positive().max(1e9), unitPrice: money.nullable().optional(), priceDecidedByOwner: z.boolean().optional(), note: text(500) });
+const lineBody = z.strictObject({ productId: id, unitId: id, quantity: z.number().positive().max(1e9), unitPrice: money.nullable().optional(), priceDecidedByOwner: z.boolean().optional(), vatRateId: id.optional(), note: text(500) });
 const advanceBody = z.strictObject({
   amount: z.number().int().positive().max(1e12), method: z.enum(c.advanceMethods), cashAccountId: id.nullable().optional(), bankReference: text(100),
   collectedById: id.nullable().optional(), paidAt: instant, note: text(500), confirmDuplicateBankReference: z.boolean().optional(),

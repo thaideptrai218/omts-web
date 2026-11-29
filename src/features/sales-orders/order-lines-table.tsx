@@ -7,11 +7,14 @@ import { UnitCell } from "@/features/purchase-documents/unit-cell";
 import { productHref } from "@/features/products/product-helpers";
 import { ProductSizeChip } from "@/features/products/product-size";
 import styles from "./order-lines.module.css";
+import { LineVatField } from "@/features/sales-pos/line-vat-field";
+import { salesLineVat, type LineRate } from "@/features/sales-pos/sales-vat";
+import type { VatCatalogue } from "@/features/input-items/vat-rate";
 import { lineAmount, parseQuantity } from "./order-logic";
 
 export type LineUnit = { id: string; name: string; factor: number; salePrice: number | null };
-/** One line of the form: a product counted in one of its units, with the quantity typed and the price per that unit. */
-export type EditorLine = {
+/** One line of the form: a product counted in one of its units, with the quantity typed and the price per that unit; `vatRateId`, `vatName` and `vatPercent` are its output VAT rate. */
+export type EditorLine = LineRate & {
   key: string; productId: string; productCode: string; productName: string; units: LineUnit[]; unitId: string;
   quantity: string; unitPrice: number | null; listPrice: number | null; note: string;
   /** What tells the buyer which oyster this is: the group and the description of the product. */
@@ -35,19 +38,20 @@ const unitCellLine = (line: EditorLine) => {
  * The lines of the order form in the table of the receipt editor: Mã hàng, Tên hàng (with the group and size of the oyster and a note of the line), ĐVT, Số lượng, Đơn giá and Thành tiền.
  * A line that already gave goods away keeps its unit and cannot be removed, and its quantity does not go below what was delivered.
  */
-export function OrderLinesTable({ lines, onChange, onRemove }: { lines: readonly EditorLine[]; onChange(key: string, patch: Partial<EditorLine>): void; onRemove(key: string): void }) {
+export function OrderLinesTable({ lines, catalogue, onChange, onRemove }: { lines: readonly EditorLine[]; catalogue: VatCatalogue; onChange(key: string, patch: Partial<EditorLine>): void; onRemove(key: string): void }) {
   return <table className={purchaseStyles.lines}><thead><tr>
     <th className={purchaseStyles.narrow} /><th className={purchaseStyles.narrow}>STT</th><th>Mã hàng</th><th>Tên hàng</th><th>ĐVT</th>
     <th className={purchaseStyles.num}>Số lượng</th><th className={purchaseStyles.num}>Đơn giá</th><th className={purchaseStyles.num}>Thành tiền</th>
   </tr></thead><tbody>{lines.map((line, index) => {
-    const position = index + 1;
+    const position = index + 1, amount = lineAmount(parseQuantity(line.quantity), line.unitPrice);
     return <tr key={line.key}>
       <td className={purchaseStyles.narrow}>{line.delivered > 0 ? null : <button type="button" className={purchaseStyles.remove} aria-label={`Bỏ dòng ${position}`} title="Bỏ dòng" onClick={() => onRemove(line.key)}><InterfaceIcon name="trash" /></button>}</td>
       <td className={purchaseStyles.narrow}>{position}</td>
       <td><Link className={purchaseStyles.code} href={productHref(line.productCode)} target="_blank">{line.productCode}</Link></td>
       <td>{line.productName}
         {(line.group || line.sizeMinCm != null) && <span className={styles.chips}>{line.group && <span className={styles.chip}>{line.group}</span>}<ProductSizeChip size={line} /></span>}
-        <input className={styles.note} aria-label={`Ghi chú dòng ${position}`} placeholder="Ghi chú dòng..." maxLength={500} value={line.note} onChange={(event) => onChange(line.key, { note: event.target.value })} /></td>
+        <input className={styles.note} aria-label={`Ghi chú dòng ${position}`} placeholder="Ghi chú dòng..." maxLength={500} value={line.note} onChange={(event) => onChange(line.key, { note: event.target.value })} />
+        <LineVatField position={position} rate={line} catalogue={catalogue} vatAmount={salesLineVat(amount, line.vatPercent)} onPick={(rate) => onChange(line.key, rate)} /></td>
       <td><UnitCell line={unitCellLine(line)} index={index} onPick={(unitId) => {
         const next = line.units.find((row) => row.id === unitId);
         if (next) onChange(line.key, { unitId: next.id, unitPrice: next.salePrice, listPrice: next.salePrice });
@@ -56,7 +60,7 @@ export function OrderLinesTable({ lines, onChange, onRemove }: { lines: readonly
         {line.delivered > 0 && <span className={purchaseStyles.cap}>đã giao {fmt(line.delivered)}</span>}</td>
       <td><MoneyInput label={`Đơn giá dòng ${position}`} className={purchaseStyles.cellInput} value={line.unitPrice} onChange={(unitPrice) => onChange(line.key, { unitPrice })} />
         {line.listPrice != null && line.unitPrice !== line.listPrice && <span className={purchaseStyles.cap}>niêm yết {fmt(line.listPrice)}</span>}</td>
-      <td className={purchaseStyles.amount}>{fmt(lineAmount(parseQuantity(line.quantity), line.unitPrice))}</td>
+      <td className={purchaseStyles.amount}>{fmt(amount)}</td>
     </tr>;
   })}</tbody></table>;
 }

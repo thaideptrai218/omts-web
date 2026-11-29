@@ -69,6 +69,20 @@ export function invoiceBody(info: InvoiceInfoValue) {
   };
 }
 
+/**
+ * True when nothing of the e-invoice info is typed: the buyer type and "same as contact" are choices, not entries, and the contact address is not an invoice entry.
+ * A supplier may leave its invoice info empty (the info is optional); a customer may not, so only the supplier form asks this.
+ */
+export function invoiceInfoIsEmpty(info: InvoiceInfoValue): boolean {
+  const own = info.sameAsContact ? [] : [info.address.provinceName, info.address.wardName, info.address.street];
+  const ownCodes = info.sameAsContact ? [] : [info.address.provinceCode, info.address.wardCode];
+  return ![info.name, info.taxCode, info.personalTaxId, info.email, ...own].some((text) => text.trim()) && !ownCodes.some(Boolean);
+}
+/** The problem of optional invoice info (a supplier): none while it is empty, otherwise the same rules as a customer. */
+export const optionalInvoiceInfoProblem = (info: InvoiceInfoValue, contact: AddressValue) => invoiceInfoIsEmpty(info) ? undefined : invoiceInfoProblem(info, contact);
+/** The invoice info of a supplier as the save takes it: an empty section sends the cleared info (a save replaces every field), never a half-filled one. */
+export const optionalInvoiceBody = (info: InvoiceInfoValue) => invoiceBody(invoiceInfoIsEmpty(info) ? emptyInvoiceInfo("Individual") : info);
+
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const personalTaxIdPattern = /^\d{10,12}(-\d{3})?$/;
 /**

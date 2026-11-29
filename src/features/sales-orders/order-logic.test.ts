@@ -15,8 +15,11 @@ describe("order money", () => {
     expect(lineAmount(null, 1000)).toBe(0);
   });
   it("adds the lines and takes the discount off without going below zero", () => {
-    expect(orderTotals([{ quantity: 2, unitPrice: 60000 }, { quantity: 3, unitPrice: 50000 }], 20000)).toEqual({ subtotal: 270000, discount: 20000, total: 250000 });
+    expect(orderTotals([{ quantity: 2, unitPrice: 60000 }, { quantity: 3, unitPrice: 50000 }], 20000)).toEqual({ subtotal: 270000, vatTotal: 0, discount: 20000, total: 250000 });
     expect(orderTotals([{ quantity: 1, unitPrice: 1000 }], 5000).total).toBe(0);
+    // Output VAT: per line, half up; goods + VAT - discount; the discount is capped by the goods, not by the VAT.
+    expect(orderTotals([{ quantity: 60, unitPrice: 100_000, vatPercent: 8 }, { quantity: 1, unitPrice: 5, vatPercent: 10 }], 20_000)).toEqual({ subtotal: 6_000_005, vatTotal: 480_001, discount: 20_000, total: 6_460_006 });
+    expect(orderTotals([{ quantity: 2, unitPrice: 1000, vatPercent: null }], 0).vatTotal).toBe(0);
   });
   it("starts a line at the list price of its unit, or the per-kg price times the factor", () => {
     expect(defaultPrice({ salePrice: 900000, factor: 15 }, 60000)).toBe(900000);
@@ -64,6 +67,12 @@ describe("order form", () => {
     expect(updated).toMatchObject({ customerId: null, walkInCustomer: true, rowVersion: "v1" });
     expect(updated).toMatchObject({ advance: { amount: 1, method: "Cash" } });
     expect(updated).not.toHaveProperty("deduplicationKey");
+  });
+  it("sends the output VAT rate picked for a line, and none for a line without one", () => {
+    const decisions = { lines: new Set<number>(), discount: false };
+    const body = buildOrderBody(form({ lines: [{ ...form().lines[0], vatRateId: ids.unit }, form().lines[0]] }), decisions);
+    expect(body.lines[0]).toMatchObject({ vatRateId: ids.unit });
+    expect(body.lines[1]).not.toHaveProperty("vatRateId");
   });
   it("turns the Owner's answers into flags on the next send", () => {
     const first = withAnswer({ lines: new Set(), discount: false }, "lines[1].priceDecidedByOwner");

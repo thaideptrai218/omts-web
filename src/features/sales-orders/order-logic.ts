@@ -1,3 +1,4 @@
+import { salesLineVat } from "@/features/sales-pos/sales-vat";
 import type { OrderProgress, OrderSource } from "./contracts";
 
 /** Pure rules of the order form: line money, totals, quantities, the "x/y" progress and the body sent to the API. */
@@ -8,9 +9,15 @@ export const formatNumber = (value: number) => number.format(value);
 export const lineAmount = (quantity: number | null | undefined, unitPrice: number | null | undefined) =>
   Math.round((Math.round((quantity ?? 0) * 1000) * (unitPrice ?? 0)) / 1000);
 
-export function orderTotals(lines: readonly { quantity: number | null; unitPrice: number | null }[], discount: number) {
-  const subtotal = lines.reduce((sum, line) => sum + lineAmount(line.quantity, line.unitPrice), 0);
-  return { subtotal, discount, total: Math.max(0, subtotal - discount) };
+/**
+ * Money of an order: the goods (without VAT), the output VAT (each line's amount x its percent, rounded per line) and the total the customer pays: goods + VAT - discount.
+ * The order discount is capped by the goods, not by the VAT.
+ */
+export function orderTotals(lines: readonly { quantity: number | null; unitPrice: number | null; vatPercent?: number | null }[], discount: number) {
+  const amounts = lines.map((line) => lineAmount(line.quantity, line.unitPrice));
+  const subtotal = amounts.reduce((sum, amount) => sum + amount, 0);
+  const vatTotal = lines.reduce((sum, line, index) => sum + salesLineVat(amounts[index], line.vatPercent), 0);
+  return { subtotal, vatTotal, discount, total: Math.max(0, subtotal + vatTotal - discount) };
 }
 
 /** A quantity typed with a comma or a point: above 0 with at most 3 decimals, otherwise null. */
@@ -41,7 +48,8 @@ export const waitingText = (days: number | null) => days === null ? "—" : days
 /** The wall time of the picker (`yyyy-mm-ddTHH:mm`) as an instant at +07:00. */
 export const toInstant = (local: string) => `${local.slice(0, 16)}:00+07:00`;
 
-export type DraftLine = { productId: string; unitId: string; quantity: string; unitPrice: number | null; listPrice: number | null; note: string };
+/** `vatRateId` is the output VAT rate picked for the line; empty leaves it to the API (the rate the saved line has, else the product's). */
+export type DraftLine = { productId: string; unitId: string; quantity: string; unitPrice: number | null; listPrice: number | null; note: string; vatRateId?: string | null };
 export type Advance = { amount: number; method: "Cash" | "OtherTransfer" | "VietQr"; bankReference: string; cashAccountId: string };
 export type OrderForm = {
   code: string; customerId: string; walkIn: boolean; purchaseRequestId?: string; source: OrderSource; receivedById: string; orderedAt: string; pickupAt: string;
@@ -88,7 +96,7 @@ export function buildOrderBody(form: OrderForm, decisions: Decisions) {
     orderedAt: form.orderedAt ? toInstant(form.orderedAt) : null, pickupAt: form.pickupAt ? toInstant(form.pickupAt) : null, note: form.note.trim() || null,
     discount: form.discount, discountDecidedByOwner: decisions.discount,
     lines: form.lines.map((line, index) => ({
-      productId: line.productId, unitId: line.unitId, quantity: parseQuantity(line.quantity), unitPrice: line.unitPrice, priceDecidedByOwner: decisions.lines.has(index), note: line.note.trim() || null,
+      productId: line.productId, unitId: line.unitId, quantity: parseQuantity(line.quantity), unitPrice: line.unitPrice, priceDecidedByOwner: decisions.lines.has(index), note: line.note.trim() || null, ...(line.vatRateId ? { vatRateId: line.vatRateId } : {}),
     })),
     ...(advance ? { advance } : {}), ...(form.deduplicationKey && !form.rowVersion ? { deduplicationKey: form.deduplicationKey } : {}),
     ...(form.rowVersion ? { rowVersion: form.rowVersion } : {}),

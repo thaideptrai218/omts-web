@@ -102,11 +102,35 @@ describe("harvest plans BFF", () => {
     expect(String(fetcher.mock.calls[1][0])).toContain("/unskip-lanes");
   });
 
-  it("no longer has the steps that gave a plan to a zone manager, received it, handed it over or finished it by hand", async () => {
-    setup([["HARVEST_PLANS", "Edit"], ["HARVESTS", "Create"]], "CooperativeOwner");
+  it("confirms a plan with HARVEST_PLANS Edit, sends the row version and refuses it without the permission", async () => {
+    setup([["HARVEST_PLANS", "Edit"]]);
+    const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ plan: view, message: "ok", messageCode: "MSG-GEN-05" }));
+    expect((await handleHarvestPlans(post({ action: "plan-confirm", id, body: {} }))).status).toBe(200);
+    expect(String(fetcher.mock.calls[0][0])).toContain(`/api/harvest-plans/${id}/confirm`);
+    expect(fetcher.mock.calls[0][1]).toMatchObject({ method: "POST", body: "{}" });
+    expect((await handleHarvestPlans(post({ action: "plan-confirm", id, body: { rowVersion: "v1" } }))).status).toBe(200);
+    expect(fetcher.mock.calls[1][1]).toMatchObject({ body: JSON.stringify({ rowVersion: "v1" }) });
+    expect((await handleHarvestPlans(post({ action: "plan-confirm", id, body: { extra: 1 } }))).status).toBe(400);
+    expect((await handleHarvestPlans(post({ action: "plan-confirm", id: "nope", body: {} }))).status).toBe(400);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    setup([["HARVESTS", "Create"]]);
+    expect((await handleHarvestPlans(post({ action: "plan-confirm", id, body: {} }))).status).toBe(403);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("refuses the removed assign, receive, hand over and finish actions before the API, as the status of a plan is automatic now", async () => {
+    setup([["HARVEST_PLANS", "Edit"], ["HARVEST_PLANS", "Create"], ["HARVESTS", "Create"]]);
     const fetcher = vi.spyOn(globalThis, "fetch");
     for (const action of ["plan-assign", "plan-receive", "plan-hand-over", "plan-finish"]) expect((await handleHarvestPlans(post({ action, id, body: {} }))).status).toBe(400);
     expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("passes a wrong-status 409 of the confirm on with its code", async () => {
+    setup([["HARVEST_PLANS", "Edit"]]);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ code: "MSG-GEN-09", message: "Kế hoạch không ở trạng thái phù hợp." }, { status: 409 }));
+    const rejected = await handleHarvestPlans(post({ action: "plan-confirm", id, body: {} }));
+    expect(rejected.status).toBe(409);
+    expect(await rejected.json()).toMatchObject({ status: "rejected", code: "MSG-GEN-09" });
   });
 
   it("accepts the new status ids in the list filter", async () => {

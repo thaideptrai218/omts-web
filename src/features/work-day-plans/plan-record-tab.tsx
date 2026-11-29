@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useCallback, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast-provider";
@@ -9,6 +10,7 @@ import { useAllowed } from "@/features/cultivation-api/records-shared";
 import { SeedingRecordDialog } from "@/features/cultivation-api/seeding-record-dialog";
 import { SeedingRecordEntry } from "@/features/cultivation-api/seeding-plan-entry";
 import { announceFarmingRecordSaved } from "@/features/farming-management/farming-records-changed";
+import { lotWeighHref } from "@/features/harvest-lots/lot-labels";
 import { PLAN } from "@/features/harvest-plans/contracts";
 import { usePlanAccess } from "@/features/harvest-plans/plan-access";
 import { harvestPlanFor, lineCanHarvest, shortRaftsText } from "@/features/harvest-plans/plan-logic";
@@ -42,14 +44,14 @@ export function notRunning(plan: WorkDayPlan) {
 /**
  * What a plan has recorded and what it can record next, for the "Ghi nhận" tab and the footer of "Thông tin". The record is made only here: Thả giống the seeding form of the plan, Ươm giống the
  * nursery start form (Bắt đầu mẻ ươm mới) or the survivor form of its batch (Hoàn tất ươm), Thu hoạch the harvest form of the plan's KHT line (with the lanes and the crew of the plan), a harvested lot is weighed
- * from its popup. Every form opens locked to the plan: its day, source, person in charge and crew are the plan's. A nursery care day makes no record: it links to its batch and is finished with the manual
+ * in the Cân tab of its row in the lot list. Every form opens locked to the plan: its day, source, person in charge and crew are the plan's. A nursery care day makes no record: it links to its batch and is finished with the manual
  * "Hoàn thành", the one plan that has it. A harvest plan whose KHT is still Phiếu tạm cannot record: it offers "Chốt kế hoạch thu hoạch" (`confirm`) to those who may confirm the KHT. `popups` must be rendered by
  * the caller; after a record is saved the plan is read again (a record completes its plan).
  */
 export function usePlanRecord(plan: WorkDayPlan, onPlan: (plan: WorkDayPlan) => void) {
   const [popup, setPopup] = useState<"record" | "view">();
   const [confirming, setConfirming] = useState(false), [confirmError, setConfirmError] = useState<string>();
-  const { notify } = useToast(), planAccess = usePlanAccess();
+  const { notify } = useToast(), planAccess = usePlanAccess(), router = useRouter();
   const canSeed = useAllowed("seeding", plan.zone.id)("Create"), canNursery = useAllowed("cultivation-cycles", plan.zone.id)("Create"), canHarvest = useAllowed("harvest", plan.zone.id)("Create");
   const link = plan.harvestPlan, harvestPlanId = link?.harvestPlanId;
   const kht = useRemote(useCallback((signal: AbortSignal) => plan.kind === "Harvest" && harvestPlanId ? harvestPlanRepository.detail(harvestPlanId, signal) : Promise.resolve({ status: "success" as const, data: undefined }), [plan.kind, harvestPlanId]));
@@ -96,7 +98,7 @@ export function usePlanRecord(plan: WorkDayPlan, onPlan: (plan: WorkDayPlan) => 
     if (!isClosed(plan.status)) blocked = "Việc này không có ghi nhận. Xong việc thì bấm Hoàn thành.";
   } else if (plan.kind === "Harvest") {
     if (!link) blocked = "Kế hoạch thu hoạch đi theo một dòng của kế hoạch KHT.";
-    else if (lot) { if (canHarvest) action = { label: "Cân lô", run: () => setPopup("view") }; }
+    else if (lot) { if (canHarvest) action = { label: "Cân lô ngay", run: () => router.push(lotWeighHref(lot.lotCode)) }; }
     else if (draftKht) blocked = `${draftKht.code} chưa chốt. Chốt kế hoạch thu hoạch để ghi nhận.`;
     else if (!running) blocked = notRunning(plan);
     else if (!canHarvest || !line || !view || !lineCanHarvest(line) || !view.allowedActions.includes("Harvest")) blocked = "Chưa ghi nhận được thu hoạch ở dòng này: bạn chưa có quyền thu hoạch ở vùng này, hoặc dòng này đã xong.";
@@ -121,7 +123,7 @@ export function usePlanRecord(plan: WorkDayPlan, onPlan: (plan: WorkDayPlan) => 
 
 /**
  * The "Ghi nhận" tab: what the plan recorded as the rows of a table that open in a popup (or a line saying why there is none yet), and in the footer the one record action of the kind: Ghi nhận thả giống,
- * Ghi nhận thu hoạch, Bắt đầu mẻ ươm, Hoàn tất ươm, Cân lô, or the manual Hoàn thành on a care day (the only plan that has it: the others complete when their record is saved).
+ * Ghi nhận thu hoạch, Bắt đầu mẻ ươm, Hoàn tất ươm, Cân lô ngay (opens the Cân tab of the lot in the lot list), or the manual Hoàn thành on a care day (the only plan that has it: the others complete when their record is saved).
  */
 export function PlanRecordPanel({ plan, onPlan }: { plan: WorkDayPlan; onPlan(plan: WorkDayPlan): void }) {
   const record = usePlanRecord(plan, onPlan), lifecycle = usePlanLifecycle(plan, onPlan);
