@@ -25,7 +25,8 @@ export function PersonPicker({ label, people, value, placeholder = "Chọn ngư�
     <button type="button" className={styles.personTrigger} aria-label={`${label}: ${chosen?.name ?? "chưa chọn"}`} aria-haspopup="listbox" aria-expanded={open} disabled={disabled} onClick={() => { setOpen((current) => !current); setActive(0); }}>
       <InterfaceIcon name="user" /><span>{chosen?.name ?? placeholder}</span><InterfaceIcon name="chevron-down" />
     </button>
-    {open && <div className={styles.personPanel} onKeyDown={(event) => {
+    {/* A click inside the panel is never a click on a surrounding <label>: without this the label would pass it to the trigger and reopen the list that was just closed. */}
+    {open && <div className={styles.personPanel} onClick={(event) => event.preventDefault()} onKeyDown={(event) => {
       if (event.key === "Escape") { setOpen(false); return; }
       if (event.key === "ArrowDown") { event.preventDefault(); setActive((index) => Math.min(matches.length - 1, index + 1)); }
       if (event.key === "ArrowUp") { event.preventDefault(); setActive((index) => Math.max(0, index - 1)); }

@@ -72,9 +72,9 @@ describe("settings hub search and selection", () => {
   });
   it("finds items by meaning: synonyms with and without accents", () => {
     const find = (query: string) => filterSettingsGroups(groups, query).flatMap((group) => group.items.map((item) => item.label));
-    expect(find("phan quyen")).toEqual(["Tài khoản người dùng", "Vai trò và quyền"]);
-    expect(find("mật khẩu")).toContain("Tài khoản người dùng");
-    expect(find("nhan vien dang nhap")).toEqual(["Tài khoản người dùng"]);
+    expect(find("phan quyen")).toEqual(["Quản lý người dùng"]);
+    expect(find("mật khẩu")).toContain("Quản lý người dùng");
+    expect(find("nhan vien dang nhap")).toEqual(["Quản lý người dùng"]);
     expect(find("đơn giá")).toContain("Loại công việc và đơn giá");
     expect(find("thu chi")).toEqual(["Sổ quỹ"]);
     expect(find("ví")).toContain("Sổ quỹ");
