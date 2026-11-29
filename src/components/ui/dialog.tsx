@@ -22,6 +22,8 @@ type DialogProps = Readonly<{
   mobileLayout?: "fullscreen" | "compact";
   size?: "md" | "lg" | "xl";
   title: string;
+  /** Beside the title in the header row (a status pill, a code chip). */
+  titleAside?: ReactNode;
 }>;
 
 const dialogWidthStyles = {
@@ -70,6 +72,7 @@ export function Dialog({
   mobileLayout = "fullscreen",
   size = "md",
   title,
+  titleAside,
 }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -130,10 +133,11 @@ export function Dialog({
     >
       <div className="p-5 sm:p-6">
         <div className="sticky top-0 z-10 flex items-start justify-between gap-4 bg-surface pb-3">
-          <div>
+          <div className={titleAside ? "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5" : undefined}>
             <h2 className="text-xl font-semibold tracking-tight" id={titleId}>
               {title}
             </h2>
+            {titleAside}
             {description && (
               <p className="mt-2 leading-6 text-text-muted" id={descriptionId}>
                 {description}
