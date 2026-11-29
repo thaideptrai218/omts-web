@@ -60,7 +60,7 @@ div.planFacts > div { grid-template-columns:118px minmax(0,1fr); }
 .warnText { color:#9a6700; font-size:13px; }
 /* A row of the rafts table keeps one height: nothing wraps, a warning is only the icon with its tooltip. */
 .raftPanel { overflow:auto; }
-.raftCol { width:200px; }
+.raftCol { width:400px; }
 .numCol { width:140px; }
 .respCol { width:190px; }
 .oneLine { max-width:220px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
