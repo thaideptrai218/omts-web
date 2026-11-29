@@ -38,6 +38,8 @@ export const workDayPlan = z.object({
   id, code: text, kind: z.enum(planKinds), status: z.enum(planStatuses), workDate: z.iso.date(), startsAt: instant.nullish(), expectedEndAt: instant.nullish(),
   zone: z.object({ id, code: text, name: text }),
   raft: ref.nullish(), nurseryBatch: ref.nullish(),
+  /** A Thả giống plan: the nursery batch it takes seed from and the pieces it expects to hang (null on an older plan and on other kinds). */
+  sourceNurseryBatch: ref.nullish(), expectedQuantity: z.number().nullish(),
   harvestPlan: z.object({ harvestPlanId: id, harvestPlanCode: text, lineId: id, lineNumber: count }).nullish(),
   responsible: z.object({ id, name: text }).nullish(), createdBy: opt, requiredPeople: count, staffing: planStaffing,
   note: opt, completedAt: instant.nullish(), cancelledAt: instant.nullish(), cancelReason: opt, allowed: planAllowed, createdAt: instant.nullish(), rowVersion: text,
@@ -51,11 +53,17 @@ export const outsiderHire = z.object({
 });
 export const outsiderHireList = z.array(outsiderHire);
 export const responsibles = z.array(z.object({ accountId: id, name: text, isCaller: z.boolean() }));
-/** The rafts of a zone a Thả giống plan can be made for (`canSeed`, else the `reasonCode` NO_SEED_LOT or NO_FREE_LANE with the sentence) and whether the zone has seed lots at all. */
+/**
+ * What a Thả giống plan can be made from in a zone: the ready nursery batches with pieces left (`available` = pieces left less what the other open plans expect) and the rafts (`canSeed`, else the
+ * `reasonCode` NO_SEED_LOT or NO_FREE_LANE with the sentence). A raft whose open cycle draws from a nursery batch names it (`cycleBatchId`, `cycleBatchCode`): only that batch fits it.
+ */
+export const seedingBatch = z.object({ id, code: text, readyOn: z.iso.date().nullish(), piecesLeft: z.number(), reservedByPlans: z.number(), available: z.number() });
 export const seedingOptions = z.object({
   zoneId: id, hasSeedLots: z.boolean(),
-  rafts: z.array(z.object({ id, code: text, canSeed: z.boolean(), reasonCode: z.enum(["NO_SEED_LOT", "NO_FREE_LANE"]).nullish(), reason: opt })),
+  rafts: z.array(z.object({ id, code: text, canSeed: z.boolean(), reasonCode: z.enum(["NO_SEED_LOT", "NO_FREE_LANE"]).nullish(), reason: opt, cycleBatchId: id.nullish(), cycleBatchCode: opt })),
+  batches: z.array(seedingBatch).nullish().transform((list) => list ?? []),
 });
+export type SeedingBatch = z.infer<typeof seedingBatch>;
 export const availability = z.array(z.object({ employeeId: id, onLeave: z.boolean(), checkedIn: z.boolean(), planId: id.nullish(), place: opt }));
 /** A job type, raft or batch choice of a plan form is read through the workspace repositories; only the nursery batches of a zone come from the nursery door. */
 export const nurseryBatchChoices = z.object({ items: z.array(z.object({ id, code: text, itemName: opt })) });

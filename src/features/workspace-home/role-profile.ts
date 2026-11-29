@@ -22,8 +22,8 @@ export function roleProfile(identity: Readonly<{ subjectType: string }>, permiss
 const FIRST_GROUPS: Readonly<Record<RoleProfile, readonly string[]>> = {
   owner: [],
   general: [],
-  field: ["Nuôi trồng", "Nhân sự", "Vật tư & Giống", "Mua hàng"],
-  finance: ["Mua hàng", "Kinh doanh", "Báo cáo"],
+  field: ["Nuôi trồng", "Kế hoạch", "Nhân viên", "Hàng hóa", "Giao dịch"],
+  finance: ["Giao dịch", "Đối tác", "Báo cáo"],
 };
 
 /** Sắp lại nhóm menu theo vai trò; chỉ đổi thứ tự, không thêm hay bớt nhóm (quyền vẫn do từng mục quyết định). */

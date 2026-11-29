@@ -18,36 +18,37 @@ function setup(subjectType: "CooperativeOwner" | "Staff", grants: { functionCode
   const view = render(<ApiWorkspaceShell context={context}><h1>Nội dung</h1></ApiWorkspaceShell>);
   return within(view.container).getByRole("navigation", { name: "Chức năng" });
 }
-const open = (nav: HTMLElement, group: string) => { const details = within(nav).getByText(group, { exact: true }).closest("details")!; fireEvent.click(details.querySelector("summary")!); return details; };
+const open = (nav: HTMLElement, group: string) => { const details = [...nav.querySelectorAll("summary")].find((item) => item.textContent?.trim() === group)!.closest("details")!; fireEvent.click(details.querySelector("summary")!); return details; };
 const hrefs = (scope: HTMLElement) => [...scope.querySelectorAll("a")].map((link) => [link.textContent, link.getAttribute("href")]);
 
 it("splits the catalogue and the purchase documents into Giống and Vật tư entries, with Lô giống next to Giống", () => {
   const nav = setup("CooperativeOwner");
-  const inputs = open(nav, "Vật tư & Giống");
-  expect(hrefs(inputs).slice(0, 3)).toEqual([["Giống", "/inputs/seeds"], ["Lô giống", "/farming/seed-lots"], ["Vật tư", "/inputs/supplies"]]);
-  expect(inputs.querySelector('a[href="/inputs/items"]')).toBeNull();
-  const buying = open(nav, "Mua hàng");
-  expect(hrefs(buying)).toEqual(expect.arrayContaining([
+  const goods = open(nav, "Hàng hóa");
+  expect(hrefs(goods)).toEqual(expect.arrayContaining([["Giống", "/inputs/seeds"], ["Lô giống", "/farming/seed-lots"], ["Vật tư", "/inputs/supplies"]]));
+  const columns = [...goods.querySelectorAll("section")].map((section) => [section.querySelector("h3")!.textContent, hrefs(section).map(([label]) => label)]);
+  expect(columns).toEqual([["Sản phẩm", ["Sản phẩm", "Xuất hủy hàu"]], ["Giống", ["Giống", "Lô giống"]], ["Vật tư", ["Vật tư", "Xuất dùng", "Xuất hủy"]]]);
+  expect(goods.querySelector('a[href="/inputs/items"]')).toBeNull();
+  const trade = open(nav, "Giao dịch");
+  expect(hrefs(trade)).toEqual(expect.arrayContaining([
     ["Nhập giống", "/operations/seed-receipts"], ["Nhập vật tư", "/operations/supply-receipts"], ["Trả giống nhập", "/operations/seed-returns"], ["Trả vật tư nhập", "/operations/supply-returns"],
   ]));
-  expect(buying.querySelector('a[href="/operations/purchase-receipts"]')).toBeNull();
+  expect(trade.querySelector('a[href="/operations/purchase-receipts"]')).toBeNull();
   // 27/11: supplier payments are made from the supplier record (the Accountant holds Suppliers in full since 26/11), so the old screen has no menu entry.
-  expect(buying.querySelector('a[href="/operations/supplier-payments"]')).toBeNull();
+  expect(nav.querySelector('a[href="/operations/supplier-payments"]')).toBeNull();
 });
 
-it("groups Nuôi trồng into four titled columns and moves the report and tracing links out", () => {
+it("groups Nuôi trồng into three titled columns and moves the report, tracing and plan links out", () => {
   const nav = setup("CooperativeOwner");
   const farming = open(nav, "Nuôi trồng");
   const columns = [...farming.querySelectorAll("section")].map((section) => [section.querySelector("h3")!.textContent, hrefs(section).map(([label]) => label)]);
   expect(columns).toEqual([
     ["Cơ sở", ["Vùng nuôi", "Bè nuôi"]],
-    ["Ươm và chu kỳ nuôi", ["Ươm giống"]],
+    ["Ươm và thu hoạch", ["Ươm giống", "Lô thu hoạch"]],
     ["Theo dõi", ["Chất lượng nước", "Nhật ký"]],
-    ["Thu hoạch", ["Kế hoạch thu hoạch", "Lô thu hoạch"]],
   ]);
-  for (const href of ["/operations/harvest", "/operations/material-usages", "/farming/seed-lots", "/operations/harvest-yield", "/operations/lot-tracing"]) expect(farming.querySelector(`a[href="${href}"]`)).toBeNull();
-  expect(hrefs(open(nav, "Báo cáo"))).toContainEqual(["Sản lượng nuôi", "/operations/harvest-yield"]);
-  expect(hrefs(open(nav, "Kinh doanh"))).toContainEqual(["Truy xuất lô hàng", "/operations/lot-tracing"]);
+  for (const href of ["/operations/seeding", "/operations/harvest", "/operations/material-usages", "/farming/seed-lots", "/operations/harvest-yield", "/operations/lot-tracing", "/farming/harvest-plans"]) expect(farming.querySelector(`a[href="${href}"]`)).toBeNull();
+  expect(hrefs(open(nav, "Kế hoạch"))).toContainEqual(["Kế hoạch thu hoạch", "/farming/harvest-plans"]);
+  expect(hrefs(open(nav, "Báo cáo"))).toEqual(expect.arrayContaining([["Sản lượng nuôi", "/operations/harvest-yield"], ["Truy xuất lô hàng", "/operations/lot-tracing"]]));
 });
 
 it("shows Lô giống only to an account that reads the receipts", () => {
@@ -58,16 +59,16 @@ it("shows Lô giống only to an account that reads the receipts", () => {
   expect(receipts.querySelector('a[href="/farming/seed-lots"]')).not.toBeNull();
 });
 
-it("gives a zone manager Mua hàng with receipts, returns and the supplier list, but no supplier payments, customers or sales", () => {
+it("gives a zone manager the purchase documents and the supplier list, but no supplier payments, customers or sales", () => {
   const codes = (fn: string, actions: string[]) => actions.map((action) => ({ functionCode: fn, action }));
   const nav = setup("Staff", [
     ...codes("PURCHASE_RECEIPTS", ["View", "Create", "Edit", "Delete", "Export"]), ...codes("SUPPLIERS", ["View"]),
     ...codes("CULTIVATION_CYCLES", ["View", "Create"]), ...codes("WORK_ASSIGNMENTS", ["View", "Create"]), ...codes("HARVESTS", ["View", "Create"]),
   ]);
-  const buying = open(nav, "Mua hàng");
-  expect(hrefs(buying)).toEqual(expect.arrayContaining([
-    ["Nhập giống", "/operations/seed-receipts"], ["Nhập vật tư", "/operations/supply-receipts"], ["Trả giống nhập", "/operations/seed-returns"], ["Trả vật tư nhập", "/operations/supply-returns"], ["Nhà cung cấp", "/workspace/suppliers"],
+  expect(hrefs(open(nav, "Giao dịch"))).toEqual(expect.arrayContaining([
+    ["Nhập giống", "/operations/seed-receipts"], ["Nhập vật tư", "/operations/supply-receipts"], ["Trả giống nhập", "/operations/seed-returns"], ["Trả vật tư nhập", "/operations/supply-returns"],
   ]));
-  expect(buying.querySelector('a[href="/operations/supplier-payments"]')).toBeNull();
+  expect(hrefs(open(nav, "Đối tác"))).toContainEqual(["Nhà cung cấp", "/workspace/suppliers"]);
+  expect(nav.querySelector('a[href="/operations/supplier-payments"]')).toBeNull();
   for (const href of ["/workspace/customers", "/sales/orders", "/operations/sales-invoice-list", "/operations/customer-payments", "/operations/sales-returns"]) expect(nav.querySelector(`a[href="${href}"]`)).toBeNull();
 });
