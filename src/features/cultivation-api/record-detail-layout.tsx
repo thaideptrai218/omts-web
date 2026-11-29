@@ -89,9 +89,9 @@ export function RecordCrewTable({ crew }: { crew: readonly Crew[] | undefined })
  * Người làm (n): the crew table. Lịch sử: the history table of the record, mounted only when opened. One footer for all tabs: `footerLeft` (secondary actions), then `footerRight`, "Đóng" and the
  * primary "Chỉnh sửa" (only when `onEdit` is given).
  */
-export function RecordDetailBody({ label, tiles, map, source, sourceTitle = "Nguồn", facts, extra, notices, photos, onAddPhoto, crew, history, footerLeft, footerRight, onEdit, editLabel = "Chỉnh sửa", onClose }: {
+export function RecordDetailBody({ label, tiles, map, source, sourceTitle = "Nguồn", facts, extra, notices, photos, crew, history, footerLeft, footerRight, onEdit, editLabel = "Chỉnh sửa", onClose }: {
   label: string; tiles: readonly RecordTile[]; map?: ReactNode; source: readonly RecordFact[]; sourceTitle?: string; facts: readonly RecordFact[]; extra?: ReactNode; notices?: ReactNode;
-  photos: readonly RecordPhotoGroup[]; onAddPhoto?(): void; crew: readonly Crew[] | undefined; history: ReactNode;
+  photos: readonly RecordPhotoGroup[]; crew: readonly Crew[] | undefined; history: ReactNode;
   footerLeft?: ReactNode; footerRight?: ReactNode; onEdit?(): void; editLabel?: string; onClose(): void;
 }) {
   const [tab, setTab] = useState<Tab>("info");
@@ -109,7 +109,7 @@ export function RecordDetailBody({ label, tiles, map, source, sourceTitle = "Ngu
           <Facts title="Ghi nhận" items={facts} />
           {extra}
         </div>
-        <PhotoColumn groups={photos} onAdd={onEdit ? onAddPhoto : undefined} />
+        <PhotoColumn groups={photos} onAdd={onEdit} />
       </div>}
       {tab === "crew" && <RecordCrewTable crew={crew} />}
       {tab === "history" && history}
