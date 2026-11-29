@@ -57,6 +57,17 @@ export const fromLocalValue = (value: string) => value ? toApiTime(value) : null
 /** A clock time (HH:mm) on the plan day as a picker value; an empty time clears it. */
 export const atTime = (day: string, time: string) => time && day ? `${day}T${time}` : "";
 export const onDay = (local: string, day: string) => local && day ? `${day}${local.slice(10)}` : local;
+/** The day after a "yyyy-MM-dd" day. */
+export function nextDay(day: string) { const date = new Date(`${day}T12:00:00Z`); date.setUTCDate(date.getUTCDate() + 1); return date.toISOString().slice(0, 10); }
+/** The start and end of a work shift on the plan day as picker values; the end is on the next day when the shift runs overnight. Both stay editable. */
+export function shiftTimes(shift: { start: string; end: string; endsNextDay: boolean }, day: string) {
+  return { startsAt: atTime(day, shift.start.slice(0, 5)), expectedEndAt: atTime(shift.endsNextDay ? nextDay(day) : day, shift.end.slice(0, 5)) };
+}
+/** The plan moved to another day keeps its hours, and the end keeps its distance in days from the start (an overnight end stays on the next day). */
+export function moveToDay(values: { startsAt: string; expectedEndAt: string }, day: string) {
+  const offset = values.startsAt && values.expectedEndAt && values.expectedEndAt.slice(0, 10) > values.startsAt.slice(0, 10) ? 1 : 0;
+  return { startsAt: onDay(values.startsAt, day), expectedEndAt: onDay(values.expectedEndAt, offset ? nextDay(day) : day) };
+}
 
 /** Plans of a day, in the order a card list shows them: earliest start first, then by code. */
 export function sortPlans(plans: readonly WorkDayPlan[]) {

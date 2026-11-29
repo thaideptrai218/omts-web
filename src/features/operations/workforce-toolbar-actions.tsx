@@ -10,7 +10,7 @@ import type { WorkforceBoard, WorkforceForm } from "./workforce-board-state";
 import { workforceColumns } from "./workforce-columns";
 import styles from "./workforce-screen.module.css";
 
-/** Only the rare setup items live in the "..." menu: "Thiết lập chấm công" (Owner-only), "Thêm loại công việc" and the job-type link. Daily work ("Đổi việc trong ngày", "Duyệt yêu cầu") has its own visible buttons. */
+/** Only the rare setup items live in the "..." menu: the link to the "Thiết lập nhân viên" page (Owner-only), "Thêm loại công việc" and the job-type link. Daily work ("Đổi việc trong ngày", "Duyệt yêu cầu") has its own visible buttons. */
 function MoreMenu({ board }: { board: WorkforceBoard }) {
   const { context, editor } = board;
   const [open, setOpen] = useState(false);
@@ -23,16 +23,17 @@ function MoreMenu({ board }: { board: WorkforceBoard }) {
     return () => document.removeEventListener("mousedown", close);
   }, [open]);
   const isOwner = context.identity.subjectType === "CooperativeOwner";
-  const dialogs: [WorkforceForm, string][] = isOwner ? [["settings", "Thiết lập chấm công"]] : [];
+  const dialogs: [WorkforceForm, string][] = [];
   const jobTypes = operationAllowed("job-types", context.identity, context.permissions.functionPermissions);
   if (operationAllowed("job-types", context.identity, context.permissions.functionPermissions, "Create")) dialogs.push(["job", "Thêm loại công việc"]);
-  if (!dialogs.length && !jobTypes) return null;
+  if (!dialogs.length && !jobTypes && !isOwner) return null;
   return <div ref={root} className={managementStyles.picker} onKeyDown={(event) => { if (event.key === "Escape") setOpen(false); }}>
     <button type="button" className={managementStyles.iconButton} aria-label="Thao tác khác" title="Thao tác khác" aria-haspopup="true" aria-expanded={open} aria-controls={panel} onClick={() => setOpen((value) => !value)}>
       <span aria-hidden="true" className={styles.dots}>⋯</span>
     </button>
     {open && <div id={panel} className={managementStyles.pickerPanel}>
       {dialogs.map(([key, label]) => <button key={key} type="button" className={styles.menuItem} disabled={editor.disabled} onClick={() => { setOpen(false); board.setForm(key); }}>{label}</button>)}
+      {isOwner && <Link className={styles.menuItem} href="/settings/staff">Thiết lập nhân viên</Link>}
       {jobTypes && <Link className={styles.menuItem} href="/operations/job-types">Loại công việc &amp; đơn giá</Link>}
     </div>}
   </div>;

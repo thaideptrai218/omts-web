@@ -10,7 +10,7 @@ export type PickerPerson = { id: string; name: string; kind?: string | null; /**
 
 const groups = [
   { kind: "Staff", title: "Nội bộ", hint: "Lương tháng, có vùng cố định", empty: "Chưa có nhân viên nội bộ." },
-  { kind: "SeasonalWorker", title: "Thời vụ", hint: "Trả theo giờ hoặc theo ca, gọi khi có việc", empty: "Chưa có nhân viên thời vụ." },
+  { kind: "SeasonalWorker", title: "Thời vụ", hint: "Trả theo giờ hoặc theo công, gọi khi có việc", empty: "Chưa có nhân viên thời vụ." },
 ] as const;
 
 /**

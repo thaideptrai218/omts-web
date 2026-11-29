@@ -1,13 +1,25 @@
 import type { z } from "zod";
-import { addJob, jobType, rateValues, shiftRateValues } from "./contracts";
+import { addJob, jobType, planKindSchema, rateValues, shiftRateValues } from "./contracts";
 
 export type Job = z.infer<typeof jobType>;
 export type Rate = Job["otherRates"][number];
 export const IN_USE = 101, DISCONTINUED = 102;
 export const statusLabel = (statusId: number) => statusId === IN_USE ? "Đang dùng" : "Ngừng dùng";
 export const NO_RATE = "Chưa có đơn giá hiệu lực";
-export const NO_SHIFT_RATE = "Chưa có đơn giá ca";
+export const NO_SHIFT_RATE = "Chưa có đơn giá công";
 export type ShiftRate = NonNullable<Job["currentShiftRate"]>;
+export type PlanKind = z.infer<typeof planKindSchema>;
+/** What the job type is for in the work-day plans; the kind of plan finds its job type by this, never by the name. */
+export const planKindLabel: Record<PlanKind, string> = { Harvest: "Thu hoạch", Nursery: "Ươm giống", Seeding: "Thả giống" };
+export const NO_PLAN_KIND = "Việc khác (không dùng cho kế hoạch thu hoạch, ươm hay thả giống)";
+export const planKindOptions = planKindSchema.options;
+export const PLAN_KIND_TAKEN = "Đã có loại công việc khác đang dùng cho kế hoạch này. Mỗi loại kế hoạch chỉ có một loại công việc đang dùng: hãy ngừng dùng loại kia trước, hoặc chọn \"Việc khác\".";
+/** The warning before a job type that holds a plan kind is discontinued. */
+export const discontinueWarning = (job: Pick<Job, "name" | "planKind">) => job.planKind
+  ? `Ngừng dùng loại công việc ${job.name}? Đây là loại công việc của kế hoạch ${planKindLabel[job.planKind].toLowerCase()}: khi không còn loại nào đang dùng cho kế hoạch này thì không tạo được kế hoạch ngày làm ${planKindLabel[job.planKind].toLowerCase()} và chưa chọn được nhân công cho kế hoạch đã có, cho đến khi dùng lại hoặc thêm loại công việc khác cho kế hoạch này.`
+  : `Ngừng dùng loại công việc ${job.name}?`;
+/** Who is paid by which rate, as the payroll counts it (BR-LABOR-12). */
+export const RATE_NOTE = "Đơn giá / công dùng cho người tính lương theo công (nhân viên thời vụ) và cho công đi làm ngoài hiện trường của nhân viên lương cố định. Đơn giá / giờ chỉ dùng cho nhân viên tính lương theo giờ, là trường hợp đặc biệt.";
 /** Which rate of a job a screen changes: the hourly one or the pay of a shift (3 hours of work). */
 export type RateKind = "hourly" | "shift";
 
@@ -27,7 +39,7 @@ export function allShiftRates(job: Job): ShiftRate[] {
 
 export type RateFieldErrors = { hourlyRate?: string; shiftRate?: string; effectiveFrom?: string; name?: string };
 const RATE_MESSAGE = "Đơn giá phải là số nguyên dương, tối đa 999.999.999 đồng/giờ.";
-const SHIFT_RATE_MESSAGE = "Đơn giá ca phải là số nguyên dương, tối đa 999.999.999 đồng/ca.";
+const SHIFT_RATE_MESSAGE = "Đơn giá công phải là số nguyên dương, tối đa 999.999.999 đồng/công.";
 const DATE_MESSAGE = "Chọn ngày hiệu lực hợp lệ.";
 const NAME_MESSAGE = "Nhập tên loại công việc, tối đa 100 ký tự.";
 

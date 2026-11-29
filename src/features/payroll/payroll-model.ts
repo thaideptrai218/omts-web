@@ -65,10 +65,10 @@ export function formatHours(hours: number): string {
   return `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, "0")}`;
 }
 
-/** Shifts as the payslip shows them: "3 ca", "3,5 ca" (the count is in halves). */
-export const formatShifts = (shifts: number) => `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 }).format(shifts)} ca`;
+/** Shifts as the payslip shows them: "3 công", "3,5 công" (the count is in halves). */
+export const formatShifts = (shifts: number) => `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 }).format(shifts)} công`;
 
-export const lineKindLabel: Record<PayLineKind, string> = { Hourly: "Theo giờ", Shift: "Theo ca", FieldShift: "Ca ngoài hiện trường" };
+export const lineKindLabel: Record<PayLineKind, string> = { Hourly: "Theo giờ", Shift: "Theo công", FieldShift: "Công ngoài hiện trường" };
 
 /** The most one slip can take off: deductions may not pass the income they come out of (the backend answers 400 "Adjustments" otherwise). */
 export const adjustmentTotals = (lines: readonly Pick<SlipAdjustment, "kind" | "amount">[]) =>

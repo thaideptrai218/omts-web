@@ -122,7 +122,8 @@ describe("new real modules read contracts", () => {
     expect(planOperation("workforce", "GET", q("action=settings"))).toMatchObject({ permission: "Owner" });
   });
   it("uses the real attendance overview and save envelope, with versioned TimeOnly input", () => {
-    const version = { effectiveFrom: "2026-10-31", breakStart: "12:00:00", breakEnd: "13:00:00", roundingUnit: "Minutes15", shiftMinutes: 180, shiftToleranceMinutes: 15 };
+    const tiers = [{ fromMinutes: 75, toMinutes: 165, shifts: 0.5 }, { fromMinutes: 165, toMinutes: null, shifts: 1 }];
+    const version = { effectiveFrom: "2026-10-31", breakStart: "12:00:00", breakEnd: "13:00:00", roundingUnit: "Minutes15", hoursCounted: "Actual", tiers };
     const overview = { current: version, versions: [version], rowVersion: "AAAA" };
     const read = planOperation("workforce", "GET", q("action=settings"))!;
     expect(read).toMatchObject({ method: "GET", path: "/api/attendance-settings", permission: "Owner" });
@@ -134,13 +135,28 @@ describe("new real modules read contracts", () => {
     expect(write.schema.safeParse(overview).success).toBe(false);
   });
   it("rejects invalid attendance bounds, rounding and missing concurrency versions", () => {
-    const body = { effectiveFrom: "2026-10-31", breakStart: "12:00", breakEnd: "13:00", roundingUnit: "Minutes15", shiftMinutes: 180, shiftToleranceMinutes: 15, rowVersion: "AAAA" };
-    for (const invalid of [{ breakStart: "25:00" }, { breakEnd: null }, { breakEnd: "12:00" }, { breakEnd: "11:00" }, { roundingUnit: 15 }, { rowVersion: "" }, { roundingMinutes: 15 }]) {
+    const body = { effectiveFrom: "2026-10-31", breakStart: "12:00", breakEnd: "13:00", roundingUnit: "Minutes15", hoursCounted: "InsideShift", tiers: [{ fromMinutes: 0, toMinutes: null, shifts: 0.5 }], rowVersion: "AAAA" };
+    for (const invalid of [{ breakStart: "25:00" }, { breakEnd: null }, { breakEnd: "12:00" }, { breakEnd: "11:00" }, { roundingUnit: 15 }, { rowVersion: "" }, { roundingMinutes: 15 }, { hoursCounted: "Other" }, { tiers: [] }, { shiftMinutes: 180 }]) {
       expect(planOperation("workforce", "POST", q(), { action: "settings", body: { ...body, ...invalid } })).toBeUndefined();
     }
     for (const roundingUnit of ["None", "Minutes15", "Minutes30", "Hour1"]) {
       expect(planOperation("workforce", "POST", q(), { action: "settings", body: { ...body, breakStart: null, breakEnd: null, roundingUnit } })).toMatchObject({ body: { breakStart: null, breakEnd: null, roundingUnit } });
     }
+  });
+  it("reads the work shifts and the plan setting, and sends the Owner's shift writes to the backend verbs", () => {
+    const shift = { id: ids.zone, name: "Sáng", start: "06:00:00", end: "12:00:00", endsNextDay: false, durationMinutes: 360, breakMinutes: 30, checkInFrom: "05:00:00", checkInTo: "07:00:00", zones: [], isActive: true, inUse: false, rowVersion: "AAAA" };
+    const list = planOperation("workforce", "GET", q("action=work-shifts"))!;
+    expect(list).toMatchObject({ method: "GET", path: "/api/work-shifts", permission: "View" });
+    expect(list.schema.parse([shift])).toEqual([shift]);
+    expect(planOperation("workforce", "GET", q("action=work-plan-settings"))).toMatchObject({ method: "GET", path: "/api/work-plan-settings", permission: "Owner" });
+    expect(planOperation("workforce", "GET", q(`action=work-shifts&day=2026-11-19`))).toBeUndefined();
+    const body = { name: "Sáng", start: "06:00", end: "12:00", breakMinutes: 30, checkInFrom: "05:00", checkInTo: "07:00", zoneIds: [], isActive: true };
+    expect(planOperation("workforce", "POST", q(), { action: "shift-create", body })).toMatchObject({ method: "POST", path: "/api/work-shifts", permission: "Owner", body });
+    expect(planOperation("workforce", "POST", q(), { action: "shift-create", body: { ...body, rowVersion: "AAAA" } })).toBeUndefined();
+    expect(planOperation("workforce", "POST", q(), { action: "shift-change", id: ids.zone, body: { ...body, rowVersion: "AAAA" } })).toMatchObject({ method: "PUT", path: `/api/work-shifts/${ids.zone}`, permission: "Owner" });
+    expect(planOperation("workforce", "POST", q(), { action: "shift-change", id: ids.zone, body })).toBeUndefined();
+    expect(planOperation("workforce", "POST", q(), { action: "shift-delete", id: ids.zone, body: {} })).toMatchObject({ method: "DELETE", path: `/api/work-shifts/${ids.zone}`, noContent: true });
+    for (const invalid of [{ breakMinutes: 481 }, { start: "6:00" }, { name: "  " }, { zoneIds: ["x"] }]) expect(planOperation("workforce", "POST", q(), { action: "shift-create", body: { ...body, ...invalid } })).toBeUndefined();
   });
   it("never infers personal or Owner access from a staff role label", () => {
     expect(operationAllowed("purchase-requests", { subjectType: "Trader" }, [], "Mine")).toBe(true);

@@ -7,8 +7,8 @@ import { ErrorNotice, Field, Note, Select, businessToday, useRemote } from "@/fe
 import { nurseryRepository } from "@/features/nursery-api/repository";
 import { loadInUseZones } from "@/features/zones-api/in-use-zones";
 import { nurseryBatchChoices, type PlanKind, type WorkDayPlan } from "./contracts";
-import { batchText, batchesForRaft, choiceOf, choicePatch, kindChoices, nurseryActionHint, raftBlock, seedLotText, type KindChoiceValue, type PlanValues } from "./plan-form-model";
-import { atTime, onDay } from "./plan-model";
+import { batchText, batchesForRaft, choiceOf, choicePatch, kindChoices, nurseryActionHint, raftBlock, seedLotText, shiftFits, type KindChoiceValue, type PlanValues } from "./plan-form-model";
+import { atTime, moveToDay, shiftTimes } from "./plan-model";
 import { planRepository } from "./repository";
 import type { PlanRights } from "./use-plan-rights";
 
@@ -18,15 +18,24 @@ type Patch = (patch: Partial<PlanValues>) => void;
  * "Công việc": the kind, code, day and times. One select names the kind and, for Ươm giống, what the plan does (the lines of `kindChoices`); a new plan offers the lines of `kinds`, an existing plan keeps its own
  * and cannot change it. A Việc khác plan also picks its job type (searchable), which sets the shift rate of its people.
  */
-export function PlanJobFields({ values, set, kinds, creating, fixed, kindOnly = false, jobTypes, plan }: {
+export function PlanJobFields({ values, set, kinds, creating, fixed, kindOnly = false, jobTypes, shifts, plan }: {
   values: PlanValues; set: Patch; kinds: readonly PlanKind[]; creating: boolean; /** A Thu hoạch plan follows its KHT line: day and start are not changed here. */ fixed: boolean;
   /** Only the kind: a Thu hoạch plan is not made from this form. */ kindOnly?: boolean;
   /** The job types a Việc khác plan can use (from `usePlaceChoices`) and the plan being edited, whose own job type stays chosen even when it is no longer offered. */
   jobTypes?: PlaceChoices["jobTypes"]; plan?: WorkDayPlan;
+  /** The work shifts to choose from (from `usePlaceChoices`); without them the shift field is not shown. */
+  shifts?: PlaceChoices["shifts"];
 }) {
   const current = kindChoices.find((choice) => choice.value === choiceOf(values));
   const options = creating ? kindChoices.filter((choice) => kinds.includes(choice.kind)) : current ? [current] : [];
   const jobList = jobTypes?.data ?? [], action = values.kind === "Nursery" ? values.nurseryAction || undefined : undefined;
+  const shiftList = (shifts?.data ?? []).filter((shift) => shiftFits(shift, values.zoneId, plan?.workShift?.id));
+  const chosenShift = shiftList.find((shift) => shift.id === values.workShiftId);
+  // A shift fills the start and the end of the day; both stay editable afterwards.
+  const pickShift = (shiftId: string) => {
+    const shift = shiftList.find((item) => item.id === shiftId);
+    set({ workShiftId: shiftId, ...(shift ? shiftTimes(shift, values.workDate) : {}) });
+  };
   return <CollapsibleSection title="Công việc" description={kindOnly ? "Loại việc." : "Loại việc, ngày và giờ làm."}>
     <Select label="Loại kế hoạch" value={choiceOf(values)} disabled={options.length < 2}
       onChange={(event) => set({ ...choicePatch(event.target.value as KindChoiceValue), raftId: "", nurseryBatchId: "", sourceSeedLotId: "", sourceBatchId: "", expectedQuantity: "", jobTypeId: "" })}>
@@ -43,7 +52,13 @@ export function PlanJobFields({ values, set, kinds, creating, fixed, kindOnly = 
     {!kindOnly && <>
     <Field label="Mã kế hoạch" maxLength={30} placeholder="Mã tự động" title="Để trống để hệ thống tự cấp mã KNL…" value={values.code} onChange={(event) => set({ code: event.target.value.replace(/\s/g, "") })} />
     <Field label="Ngày làm *" type="date" required disabled={fixed} min={creating ? businessToday() : undefined} value={values.workDate}
-      onChange={(event) => set({ workDate: event.target.value, startsAt: onDay(values.startsAt, event.target.value), expectedEndAt: onDay(values.expectedEndAt, event.target.value) })} />
+      onChange={(event) => set({ workDate: event.target.value, ...moveToDay(values, event.target.value) })} />
+    {shifts && <Select label="Ca làm việc (không bắt buộc)" value={values.workShiftId} disabled={fixed} onChange={(event) => pickShift(event.target.value)}>
+      <option value="">{shifts.loading ? "Đang tải ca làm việc…" : "Không chọn ca"}</option>
+      {plan?.workShift && !shiftList.some((shift) => shift.id === plan.workShift?.id) && <option value={plan.workShift.id}>{plan.workShift.name}</option>}
+      {shiftList.map((shift) => <option key={shift.id} value={shift.id}>{`${shift.name} · ${shift.start.slice(0, 5)} - ${shift.end.slice(0, 5)}${shift.endsNextDay ? " (hôm sau)" : ""}`}</option>)}
+    </Select>}
+    {chosenShift && <p className="text-xs text-text-muted sm:col-span-2">Giờ làm lấy từ ca {chosenShift.name}, bạn vẫn sửa được. {chosenShift.breakMinutes ? `Trừ ${chosenShift.breakMinutes} phút nghỉ giữa ca khi tính công. ` : ""}Chấm công bằng mã của kế hoạch chỉ nhận trong giờ cho phép của ca.</p>}
     <div className="block text-xs font-medium text-text-muted">Giờ làm (HH:mm)
       <div className="mt-1 grid grid-cols-2 gap-2">
         <TimePickerField prefix="Từ" label="Giờ bắt đầu" placeholder="07:00" disabled={fixed} allowClear value={values.startsAt.slice(11, 16)} onChange={(time) => set({ startsAt: atTime(values.workDate, time) })} />
@@ -68,7 +83,10 @@ export function usePlaceChoices(values: PlanValues, rights: PlanRights, plan?: W
   const lots = useRemote(useCallback((signal: AbortSignal) => zoneId && kind === "Nursery" && nurseryAction === "Start"
     ? planRepository.seedLotOptions(zoneId, signal, plan?.id) : Promise.resolve({ status: "success" as const, data: [] }), [zoneId, kind, nurseryAction, plan?.id]));
   const people = useRemote(useCallback((signal: AbortSignal) => zoneId ? planRepository.responsibles(zoneId, signal) : Promise.resolve({ status: "success" as const, data: [] }), [zoneId]));
-  return { zones, zoneOptions, options, rafts, batches, lots, jobTypes, people };
+  // A caller who may not read work shifts still makes plans: the shift field is then simply empty.
+  const shifts = useRemote(useCallback((signal: AbortSignal) => kind === "Harvest" && !plan ? Promise.resolve({ status: "success" as const, data: [] }) : planRepository.workShifts(signal), [kind, plan]));
+  const fieldJobs = useRemote(useCallback((signal: AbortSignal) => kind === "Other" || kind === "Harvest" && !plan ? Promise.resolve({ status: "success" as const, data: [] }) : planRepository.fieldJobOptions(signal), [kind, plan]));
+  return { zones, zoneOptions, options, rafts, batches, lots, jobTypes, people, shifts, fieldJobs };
 }
 export type PlaceChoices = ReturnType<typeof usePlaceChoices>;
 
@@ -104,7 +122,10 @@ export function PlanPlaceFields({ values, set, plan, fixed, choices }: { values:
 
   return <>
     <CollapsibleSection title="Địa điểm và nhân sự" description="Vùng, bè hoặc đợt ươm, người phụ trách và số người cần.">
-      <Select label="Vùng *" value={zoneId} disabled={fixed} onChange={(event) => set({ zoneId: event.target.value, raftId: "", nurseryBatchId: "", sourceBatchId: "", sourceSeedLotId: "", expectedQuantity: "", responsibleId: "" })}>
+      <Select label="Vùng *" value={zoneId} disabled={fixed} onChange={(event) => {
+        const keep = choices.shifts.data?.find((shift) => shift.id === values.workShiftId);
+        set({ zoneId: event.target.value, raftId: "", nurseryBatchId: "", sourceBatchId: "", sourceSeedLotId: "", expectedQuantity: "", responsibleId: "", ...(keep && !shiftFits(keep, event.target.value, plan?.workShift?.id) ? { workShiftId: "" } : {}) });
+      }}>
         <option value="">{zones.loading ? "Đang tải vùng…" : "Chọn vùng"}</option>
         {zoneOptions.map((zone) => <option key={zone.id} value={zone.id}>{`${zone.code ? `${zone.code} · ` : ""}${String(zone.name)}`}</option>)}
       </Select>

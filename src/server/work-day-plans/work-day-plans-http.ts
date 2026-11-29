@@ -56,6 +56,8 @@ const reads: Record<string, Read> = {
   "seeding-options": (q) => ({ path: `${P}/seeding-options${forward(q, ["zoneId", "date", "planId"])}`, method: "GET", access: assignments("Create"), schema: c.seedingOptions }),
   "seed-lot-options": (q) => ({ path: `${P}/seed-lot-options${forward(q, ["zoneId", "planId"])}`, method: "GET", access: assignments("Create"), schema: c.seedLotOptions }),
   "other-job-options": () => ({ path: `${P}/other-job-options`, method: "GET", access: assignments("Create"), schema: c.otherJobOptions }),
+  "field-job-options": () => ({ path: `${P}/field-job-options`, method: "GET", access: assignments("Create"), schema: c.fieldJobOptions }),
+  "work-shifts": () => ({ path: "/api/work-shifts", method: "GET", access: assignments("Create"), schema: c.workShiftOptions }),
   availability: (q) => ({ path: `${P}/availability${forward(q, ["date", "employeeIds"])}`, method: "GET", access: assignments("Create"), schema: c.availability }),
 };
 const readNames = new Set(["action", "id", "planId", "from", "to", "zoneIds", "zoneId", "kind", "status", "date", "employeeIds", "paid"]);
@@ -65,7 +67,7 @@ const planBody = z.strictObject({
   zoneId: id.nullable().optional(), raftId: id.nullable().optional(), nurseryBatchId: id.nullable().optional(), responsibleAccountId: id.nullable().optional(),
   requiredPeople: people, note: text(1000), clientOperationId: id.optional(),
   sourceNurseryBatchId: id.nullable().optional(), expectedQuantity: z.number().positive().max(1_000_000_000).nullable().optional(),
-  nurseryAction: z.enum(c.nurseryActions).nullable().optional(), sourceSeedLotId: id.nullable().optional(), jobTypeId: id.nullable().optional(),
+  nurseryAction: z.enum(c.nurseryActions).nullable().optional(), sourceSeedLotId: id.nullable().optional(), jobTypeId: id.nullable().optional(), workShiftId: id.nullable().optional(),
 });
 /** A Harvest plan is saved with the same body; the API reads only the end time, the person in charge, the people needed and the note of it. */
 const updateBody = planBody.extend({ kind: z.enum(c.planKinds), rowVersion }).omit({ clientOperationId: true });

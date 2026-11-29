@@ -65,11 +65,11 @@ it("sorts on the server: default order untouched, header click sends sortBy and 
   render(<JobTypesScreen />);
   await screen.findByText("Công việc 1");
   expect(lastList()).not.toHaveProperty("sortBy", expect.anything());
-  await user.click(screen.getByRole("button", { name: "Đơn giá hiện tại / giờ" }));
+  await user.click(screen.getByRole("button", { name: "Đơn giá / giờ (trường hợp đặc biệt)" }));
   await waitFor(() => expect(lastList()).toMatchObject({ sortBy: "rate", sortDir: "asc", page: "1" }));
-  await user.click(screen.getByRole("button", { name: "Đơn giá hiện tại / giờ" }));
+  await user.click(screen.getByRole("button", { name: "Đơn giá / giờ (trường hợp đặc biệt)" }));
   await waitFor(() => expect(lastList()).toMatchObject({ sortBy: "rate", sortDir: "desc" }));
-  await user.click(screen.getByRole("button", { name: "Hiệu lực từ" }));
+  await user.click(screen.getByRole("button", { name: "Áp dụng từ" }));
   await waitFor(() => expect(lastList()).toMatchObject({ sortBy: "effectiveFrom", sortDir: "asc" }));
 });
 
@@ -189,7 +189,7 @@ it("creates a job type from the dialog after confirmation", async () => {
   await user.click(screen.getByRole("button", { name: "Lưu" }));
   expect(state.write).not.toHaveBeenCalled();
   await user.type(screen.getByLabelText("Tên loại công việc *"), "Phân loại hàu");
-  await user.type(screen.getByLabelText("Đơn giá mỗi giờ *"), "27000");
+  await user.type(screen.getByLabelText("Đơn giá mỗi giờ (trường hợp đặc biệt) *"), "27000");
   await user.click(screen.getByRole("button", { name: "Lưu" }));
   await user.click(await screen.findByRole("button", { name: "Đồng ý" }));
   await waitFor(() => expect(state.write).toHaveBeenCalledWith("create", { name: "Phân loại hàu", hourlyRate: 27000, effectiveFrom: businessToday() }, expect.anything()));
@@ -200,13 +200,13 @@ it("shows the shift rate next to the hourly rate and saves a new shift rate with
   const user = userEvent.setup();
   state.read.mockImplementation(async (action: string) => action === "list" ? page([job(1, { currentShiftRate: { shiftRate: 300000, effectiveFrom: "2026-10-01" }, otherShiftRates: [] })]) : failure("x"));
   await open(user);
-  expect(screen.getByText("Đơn giá ca hiện tại")).toBeTruthy();
+  expect(screen.getByText("Đơn giá công hiện tại")).toBeTruthy();
   expect(screen.getAllByText(/300\.000/).length).toBeGreaterThan(0);
-  await user.click(screen.getByRole("button", { name: "Đổi đơn giá ca" }));
+  await user.click(screen.getByRole("button", { name: "Đổi đơn giá công" }));
   await user.click(screen.getByRole("button", { name: "Lưu" }));
-  expect((await screen.findAllByRole("alert"))[0].textContent).toContain("đồng/ca");
+  expect((await screen.findAllByRole("alert"))[0].textContent).toContain("đồng/công");
   expect(state.write).not.toHaveBeenCalled();
-  await user.type(screen.getByLabelText("Đơn giá mới (đồng/ca)"), "320000");
+  await user.type(screen.getByLabelText("Đơn giá mới (đồng/công)"), "320000");
   await user.click(screen.getByRole("button", { name: "Lưu" }));
   await waitFor(() => expect(state.write).toHaveBeenCalledWith("shift-rate", { shiftRate: 320000, effectiveFrom: businessToday(), rowVersion: "v1" }, expect.anything(), job(1).id));
 });

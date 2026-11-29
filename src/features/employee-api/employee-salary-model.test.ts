@@ -10,10 +10,10 @@ describe("employee salary model", () => {
     expect(salaryNotSet({ current: setup, currentType: "FixedMonthly" })).toBe(false);
   });
   it("names the types and shows the rule instead of an amount for a per-shift or hourly salary", () => {
-    expect(salaryTypeLabel("FixedMonthly")).toBe("Cố định tháng"); expect(salaryTypeLabel("PerShift")).toBe("Theo ca"); expect(salaryTypeLabel("Hourly")).toBe("Theo giờ"); expect(salaryTypeLabel(null)).toBe("Chưa thiết lập");
+    expect(salaryTypeLabel("FixedMonthly")).toBe("Cố định tháng"); expect(salaryTypeLabel("PerShift")).toBe("Theo công"); expect(salaryTypeLabel("Hourly")).toBe("Theo giờ"); expect(salaryTypeLabel(null)).toBe("Chưa thiết lập");
     expect(salaryAmountText(setup, "FixedMonthly")).toBe("9.000.000 ₫");
     expect(salaryAmountText(null, "Hourly")).toBe("Theo đơn giá giờ của loại công việc");
-    expect(salaryAmountText(null, "PerShift")).toBe("Theo đơn giá ca của loại công việc");
+    expect(salaryAmountText(null, "PerShift")).toBe("Theo đơn giá công của loại công việc");
   });
   it("opens the form on what applies now, dated today, paying field shifts unless set otherwise", () => {
     expect(salaryFormOf({ current: setup, currentType: "FixedMonthly" }, "2026-11-27")).toEqual({ type: "FixedMonthly", amount: 9_000_000, payFieldShifts: true, effectiveFrom: "2026-11-27" });

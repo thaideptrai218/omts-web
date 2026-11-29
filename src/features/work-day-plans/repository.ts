@@ -17,6 +17,8 @@ export type PlanBody = {
   nurseryAction: c.NurseryAction | null; sourceSeedLotId: string | null;
   /** Việc khác only: the job type of the plan. */
   jobTypeId: string | null;
+  /** The work shift of the plan (optional): the start and end default from it. */
+  workShiftId: string | null;
 };
 export type OutsiderBody = { people: number; ratePerSession: number; payeeName: string | null; note: string | null };
 export type OutsiderPayBody = { method: "Cash" | "BankTransfer"; paidAt?: string; cashAccountId?: string; paidById?: string; note?: string };
@@ -39,6 +41,8 @@ export const planRepository = {
   seedLotOptions: (zoneId: string, signal?: AbortSignal, planId?: string) => read("seed-lot-options", { zoneId, planId }, c.seedLotOptions, signal),
   /** The job types a Việc khác plan can use. */
   otherJobOptions: (signal?: AbortSignal) => read("other-job-options", {}, c.otherJobOptions, signal),
+  fieldJobOptions: (signal?: AbortSignal) => read("field-job-options", {}, c.fieldJobOptions, signal),
+  workShifts: (signal?: AbortSignal) => read("work-shifts", {}, c.workShiftOptions, signal),
   availability: (date: string, employeeIds: readonly string[], signal?: AbortSignal) => read("availability", { date, employeeIds: ids(employeeIds) }, c.availability, signal),
   create: (body: PlanBody & { clientOperationId: string }) => json("create", { body }, c.workDayPlan),
   update: (id: string, body: PlanBody, rowVersion: string) => json("update", { id, body: { ...body, rowVersion } }, c.workDayPlan),

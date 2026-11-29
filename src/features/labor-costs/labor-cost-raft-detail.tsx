@@ -14,28 +14,28 @@ const cycleColumns: ReportColumn<CycleLaborCost>[] = [
   { key: "start", header: "Chu kỳ nuôi", cell: (row) => `${formatVietnameseDate(row.startDate)} - ${row.closeDate ? formatVietnameseDate(row.closeDate) : "đang nuôi"}` },
   { key: "days", header: "Số ngày có công", numeric: true, cell: (row) => String(row.days.length) },
   { key: "hours", header: "Giờ công", numeric: true, cell: (row) => formatHours(row.hours ?? 0) },
-  { key: "shifts", header: "Số ca", numeric: true, cell: (row) => row.shifts ? formatShifts(row.shifts) : "—" },
+  { key: "shifts", header: "Số công", numeric: true, cell: (row) => row.shifts ? formatShifts(row.shifts) : "—" },
   { key: "amount", header: "Chi phí cả chu kỳ", numeric: true, cell: (row) => vnd(row.amount) },
 ];
 const jobColumns = (jobs: readonly JobLaborCost[]): ReportColumn<JobLaborCost>[] => [
   { key: "job", header: "Loại việc", cell: (row) => row.jobName, total: "Tổng" },
   { key: "hours", header: "Giờ công", numeric: true, cell: (row) => formatHours(row.hours), total: formatHours(jobs.reduce((sum, job) => sum + job.hours, 0)) },
-  { key: "shifts", header: "Số ca", numeric: true, cell: (row) => row.shifts ? formatShifts(row.shifts) : "—", total: formatShifts(jobs.reduce((sum, job) => sum + (job.shifts ?? 0), 0)) },
+  { key: "shifts", header: "Số công", numeric: true, cell: (row) => row.shifts ? formatShifts(row.shifts) : "—", total: formatShifts(jobs.reduce((sum, job) => sum + (job.shifts ?? 0), 0)) },
   { key: "amount", header: "Chi phí", numeric: true, cell: (row) => vnd(row.amount), total: vnd(jobs.reduce((sum, job) => sum + job.amount, 0)) },
 ];
-const kindLabels = { Hourly: "Trả theo giờ", Shift: "Trả theo ca", FieldShift: "Ca ngoài đồng của lương cố định" } as const;
+const kindLabels = { Hourly: "Trả theo giờ", Shift: "Trả theo công", FieldShift: "Công ngoài đồng của lương cố định" } as const;
 /** The same cost split by employee type or by the way it was paid; `label` names the first column. */
 const splitColumns = <T extends TypeLaborCost | KindLaborCost>(header: string, label: (row: T) => string, rows: readonly T[]): ReportColumn<T>[] => [
   { key: "label", header, cell: label, total: "Tổng" },
   { key: "hours", header: "Giờ công", numeric: true, cell: (row) => formatHours(row.hours), total: formatHours(rows.reduce((sum, row) => sum + row.hours, 0)) },
-  { key: "shifts", header: "Số ca", numeric: true, cell: (row) => row.shifts ? formatShifts(row.shifts) : "—", total: formatShifts(rows.reduce((sum, row) => sum + row.shifts, 0)) },
+  { key: "shifts", header: "Số công", numeric: true, cell: (row) => row.shifts ? formatShifts(row.shifts) : "—", total: formatShifts(rows.reduce((sum, row) => sum + row.shifts, 0)) },
   { key: "amount", header: "Chi phí", numeric: true, cell: (row) => vnd(row.amount), total: vnd(rows.reduce((sum, row) => sum + row.amount, 0)) },
 ];
 const employeeColumns: ReportColumn<EmployeeLaborCost>[] = [
   { key: "employee", header: "Nhân viên", cell: (row) => row.employeeCode ? `${row.employeeName} (${row.employeeCode})` : row.employeeName },
   { key: "jobs", header: "Loại việc", cell: (row) => row.byJob.map((job) => job.jobName).join(", ") || "—" },
   { key: "hours", header: "Giờ công", numeric: true, cell: (row) => formatHours(row.hours) },
-  { key: "shifts", header: "Số ca", numeric: true, cell: (row) => row.shifts ? formatShifts(row.shifts) : "—" },
+  { key: "shifts", header: "Số công", numeric: true, cell: (row) => row.shifts ? formatShifts(row.shifts) : "—" },
   { key: "amount", header: "Chi phí", numeric: true, cell: (row) => vnd(row.amount) },
 ];
 

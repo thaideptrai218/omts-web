@@ -1,6 +1,6 @@
 import { businessToday } from "@/features/operations/ui";
 import type { NurseryAction, PlanKind, SeedLotOption, SeedingBatch, SeedingOptions, WorkDayPlan } from "./contracts";
-import { fromLocalValue, toLocalValue } from "./plan-model";
+import { fromLocalValue, nextDay, toLocalValue } from "./plan-model";
 import type { PlanBody } from "./repository";
 
 /** What a new plan starts from: the day, the zone, and the kind (a Thu hoạch plan comes from "Kế hoạch thu hoạch", so a new one is never started as such). */
@@ -13,6 +13,8 @@ export type PlanValues = {
   nurseryAction: NurseryAction | ""; sourceSeedLotId: string;
   /** Việc khác: the job type of the plan (its shift rate pays the people on it). */
   jobTypeId: string;
+  /** The work shift of the plan ("" for none): its hours fill the start and end, which stay editable. */
+  workShiftId: string;
 };
 
 /** The three jobs of an Ươm giống plan, with the words of the radio group "Công việc ươm". */
@@ -49,11 +51,15 @@ export function initialValues(plan: WorkDayPlan | undefined, defaults: PlanDraft
     kind: plan.kind, code: plan.code, workDate: plan.workDate, startsAt: toLocalValue(plan.startsAt), expectedEndAt: toLocalValue(plan.expectedEndAt), zoneId: plan.zone.id, raftId: plan.raft?.id ?? "",
     nurseryBatchId: plan.nurseryBatch?.id ?? "", responsibleId: plan.responsible?.id ?? "", requiredPeople: String(plan.requiredPeople), note: plan.note ?? "",
     sourceBatchId: plan.sourceNurseryBatch?.id ?? "", expectedQuantity: plan.expectedQuantity == null ? "" : String(plan.expectedQuantity),
-    nurseryAction: plan.nurseryAction ?? "", sourceSeedLotId: plan.sourceSeedLot?.id ?? "", jobTypeId: plan.jobType?.id ?? "",
+    nurseryAction: plan.nurseryAction ?? "", sourceSeedLotId: plan.sourceSeedLot?.id ?? "", jobTypeId: plan.jobType?.id ?? "", workShiftId: plan.workShift?.id ?? "",
   };
   const workDate = defaults.date ?? businessToday();
-  return { kind: defaults.kind ?? "Seeding", code: "", workDate, startsAt: `${workDate}T07:00`, expectedEndAt: "", zoneId: defaults.zoneId ?? headerZone, raftId: defaults.raftId ?? "", nurseryBatchId: "", responsibleId: "", requiredPeople: "1", note: "", sourceBatchId: "", expectedQuantity: "", nurseryAction: "Start", sourceSeedLotId: "", jobTypeId: "" };
+  return { kind: defaults.kind ?? "Seeding", code: "", workDate, startsAt: `${workDate}T07:00`, expectedEndAt: "", zoneId: defaults.zoneId ?? headerZone, raftId: defaults.raftId ?? "", nurseryBatchId: "", responsibleId: "", requiredPeople: "1", note: "", sourceBatchId: "", expectedQuantity: "", nurseryAction: "Start", sourceSeedLotId: "", jobTypeId: "", workShiftId: "" };
 }
+
+/** A work shift can be chosen for a plan of this zone: it is active (or the plan already has it) and names no zone or this zone. With no zone chosen yet every active shift is offered. */
+export const shiftFits = (shift: { id: string; isActive: boolean; zones: readonly { id: string }[] }, zoneId: string, keepId?: string) =>
+  shift.id === keepId || shift.isActive && (!zoneId || !shift.zones.length || shift.zones.some((zone) => zone.id === zoneId));
 
 /** The pieces typed in the quantity field: a positive number with at most 3 decimals, else undefined. */
 export function quantityOf(text: string): number | undefined {
@@ -93,6 +99,7 @@ export function toBody(values: PlanValues): PlanBody {
     expectedQuantity: seeding && values.sourceBatchId || start && values.sourceSeedLotId ? quantityOf(values.expectedQuantity) ?? null : null,
     nurseryAction: nursery ? values.nurseryAction || null : null, sourceSeedLotId: start ? values.sourceSeedLotId || null : null,
     jobTypeId: values.kind === "Other" ? values.jobTypeId || null : null,
+    workShiftId: values.workShiftId || null,
   };
 }
 
@@ -102,7 +109,9 @@ export function jobProblem(values: PlanValues, creating: boolean): string | unde
   if (!values.workDate) return "Chọn ngày làm.";
   if (creating && values.workDate < businessToday()) return "Ngày làm phải là hôm nay hoặc sau đó.";
   if (values.startsAt && values.startsAt.slice(0, 10) !== values.workDate) return "Giờ bắt đầu phải nằm trong ngày làm.";
-  if (values.expectedEndAt && values.expectedEndAt.slice(0, 10) !== values.workDate) return "Giờ kết thúc dự kiến phải nằm trong ngày làm.";
+  // A plan with a work shift that runs overnight ends on the day after its work date.
+  const endDay = values.expectedEndAt.slice(0, 10);
+  if (values.expectedEndAt && endDay !== values.workDate && !(values.workShiftId && endDay === nextDay(values.workDate))) return "Giờ kết thúc dự kiến phải nằm trong ngày làm.";
   if (values.startsAt && values.expectedEndAt && values.expectedEndAt <= values.startsAt) return "Giờ kết thúc dự kiến phải sau giờ bắt đầu.";
   return undefined;
 }

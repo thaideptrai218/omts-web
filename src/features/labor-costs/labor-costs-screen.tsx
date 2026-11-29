@@ -52,7 +52,7 @@ function LaborCostsWorkspace() {
     { key: "raft", header: "Bè", cell: (row) => <RowLinkButton pressed={openKey === rowKey(row)} onClick={() => setOpenKey(openKey === rowKey(row) ? undefined : rowKey(row))}>{row.raftCode ?? "Công ươm cấp vùng"}</RowLinkButton>, total: "Tổng" },
     { key: "zone", header: "Vùng nuôi", cell: (row) => row.zoneName },
     { key: "hours", header: "Giờ công", numeric: true, cell: (row) => formatHours(row.hours ?? 0), total: formatHours(totalHours) },
-    { key: "shifts", header: "Số ca", numeric: true, cell: (row) => row.shifts ? formatShifts(row.shifts) : "—", total: totalShifts ? formatShifts(totalShifts) : "—" },
+    { key: "shifts", header: "Số công", numeric: true, cell: (row) => row.shifts ? formatShifts(row.shifts) : "—", total: totalShifts ? formatShifts(totalShifts) : "—" },
     { key: "amount", header: "Chi phí nhân công", numeric: true, cell: (row) => vnd(row.amount), total: vnd(total) },
     { key: "share", header: "Tỷ trọng", numeric: true, cell: (row) => total ? `${percent.format(row.amount / total * 100)}%` : "—", total: total ? "100%" : "—" },
   ];
@@ -77,14 +77,14 @@ function LaborCostsWorkspace() {
         <ReportTiles label="Tổng hợp chi phí nhân công" tiles={[
           { label: "Tổng chi phí nhân công", value: vnd(total), hint: `${rows.length} dòng` },
           { label: "Giờ công trả lương", value: formatHours(totalHours) },
-          { label: "Số ca trả lương", value: formatShifts(totalShifts) },
+          { label: "Số công trả lương", value: formatShifts(totalShifts) },
           { label: employeeTypeLabel("SeasonalWorker"), value: vnd(typeAmount("SeasonalWorker")) },
           { label: employeeTypeLabel("Staff"), value: vnd(typeAmount("Staff")) },
           { label: "Bè có chi phí", value: String(rows.filter((row) => row.raftId).length) },
         ]} />
         <ReportTable caption="Chi phí nhân công theo bè" columns={columns} rows={rows} rowKey={rowKey} selectedKey={openKey} />
         {open && <LaborCostRaftDetail key={rowKey(open)} row={open} from={data.from} to={data.to} />}
-        <p className={styles.footnote}>Công ươm cấp vùng không tính vào chu kỳ nuôi của bè. Chi phí là tiền công của người lao động thời vụ và nhân viên nội bộ tính như bảng lương: theo ca nhân với đơn giá ca, theo giờ nhân với đơn giá giờ, hoặc ca ngoài đồng của người hưởng lương cố định; chia cho các bè theo thời gian làm. Lương cố định hằng tháng không tính vào bè nào.</p>
+        <p className={styles.footnote}>Công ươm cấp vùng không tính vào chu kỳ nuôi của bè. Chi phí là tiền công của người lao động thời vụ và nhân viên nội bộ tính như bảng lương: theo công nhân với đơn giá công, theo giờ nhân với đơn giá giờ, hoặc công ngoài đồng của người hưởng lương cố định; chia cho các bè theo thời gian làm. Lương cố định hằng tháng không tính vào bè nào.</p>
       </div>}
     </ReportPage>
   );
