@@ -47,6 +47,8 @@ export const seedingRecord = z.object({
   canCorrect: z.boolean().default(false), rowVersion: z.string(),
   issueId: z.guid().nullish(), issueCode: z.string().nullish(),
   responsibleAccountId: z.guid().nullish(), responsibleName: z.string().nullish(),
+  /** The work-day plan (KNL) the session was recorded from; null for a session made before plans. */
+  workDayPlanId: z.guid().nullish(), workDayPlanCode: z.string().nullish(),
 });
 
 const seedingListRead = z.object({

@@ -21,6 +21,7 @@ import { ErrorNotice, Skeleton } from "@/features/operations/ui";
 import { formatVietnameseDate } from "@/shared/format/date-only";
 import { nurseryStatusText, nurseryStatusTone, quantityText, type NurseryDetail } from "./contracts";
 import { NurseryEditForm, type NurseryEditGuard } from "./nursery-edit-form";
+import { NurseryBatchView } from "./nursery-batch-view";
 import { NurseryHistoryTab } from "./nursery-history-tab";
 import { nurseryDisplayText } from "./nursery-display-text";
 import { crewReleaseNotice } from "@/features/cultivation-api/record-crew-contracts";
@@ -35,8 +36,12 @@ import { useNurseryMutation } from "./use-nursery-mutation";
 
 type Tab = "info" | "photos" | "history";
 const tabs: { key: Tab; label: string }[] = [{ key: "info", label: "Thông tin" }, { key: "photos", label: "Ảnh hiện trường" }, { key: "history", label: "Lịch sử" }];
-export function NurseryDetailPanel({ id, zoneId, onChanged, onComplete, onCorrect, guard }: {
-  id: string; zoneId: string; guard: UnsavedGuard; onChanged(batch: NurseryDetail): void; onComplete(batch: NurseryDetail): void;
+/**
+ * `popup` shows the batch in the shared record layout of a dialog (Thông tin, Người làm, Lịch sử; "Chỉnh sửa" and "Đóng" in the footer) instead of the tabs of an opened row; `onBatch` tells the dialog
+ * which batch was read so its header can name the status and the plan. Every button and flow is the same as in the row.
+ */
+export function NurseryDetailPanel({ id, zoneId, onChanged, onComplete, onCorrect, guard, popup }: {
+  id: string; zoneId: string; guard: UnsavedGuard; popup?: { onClose(): void; onBatch?(batch: NurseryDetail): void }; onChanged(batch: NurseryDetail): void; onComplete(batch: NurseryDetail): void;
   onCorrect(batch: NurseryDetail): void;
 }) {
   const detail = useStickyRemote(useCallback((signal: AbortSignal) => nurseryService.detail(id, zoneId, signal), [id, zoneId]));
@@ -51,6 +56,8 @@ export function NurseryDetailPanel({ id, zoneId, onChanged, onComplete, onCorrec
     return () => { pendingRef.current = false; };
   }, [mutation.pending, pendingRef]);
   const batch = detail.data, prefix = `nursery-${id}`;
+  const reportBatch = popup?.onBatch;
+  useEffect(() => { if (batch) reportBatch?.(batch); }, [batch, reportBatch]);
   const can = (action: string) => !!batch && !blocked(action) && operationAllowed("cultivation-cycles", identity, permissions.functionPermissions, action, batch.zoneId);
   const edit = batch?.statusId === 4001 && batch.canEdit && can("Edit"), complete = batch?.statusId === 4001 && batch.canComplete && can("Create");
   const correct = batch?.statusId === 4002 && can("Edit");
@@ -73,6 +80,24 @@ export function NurseryDetailPanel({ id, zoneId, onChanged, onComplete, onCorrec
     const result = await mutation.run(() => nurseryService.save("cancel", batch.zoneId, { reason, rowVersion: batch.rowVersion }, batch.id));
     if (result) { saved(result); setReleaseNotice(crewReleaseNotice(result.crewRelease)); }
   }
+  const popupDelete = batch && edit ? <Button key="cancel-nursery" type="button" variant="ghost" className="w-auto text-danger" disabled={busy} onClick={() => void cancel()}><InterfaceIcon name="trash" className="size-4" />Xóa đợt ươm</Button> : undefined;
+  const popupActions = batch && <>
+    {close && <Button key="close-nursery" type="button" variant="secondary" className="w-auto" disabled={busy} onClick={() => setClosing(true)}>Đóng đợt ươm</Button>}
+    {seed && !busy && <Link key="seed-from-nursery" className={buttonClassName("secondary", "w-auto")} href={cycleFromBatchHref(batch.id)}>Thả giống</Link>}
+    {complete && <Button key="complete-nursery" type="button" variant="secondary" className="w-auto" disabled={busy || !!crewOpen && !isOwner} title={crewOpen && !isOwner ? `Còn ${crewOpen.length} nhân viên chưa điểm danh ra về` : undefined} onClick={() => onComplete(batch)}>Hoàn tất ươm</Button>}
+  </>;
+  const canChange = edit || correct;
+  if (popup) return <section aria-label="Chi tiết đợt ươm giống">{confirmation.dialog}
+    {releaseNotice && <p role="status" className="text-sm">{releaseNotice}</p>}
+    {detail.loading && !batch && <Skeleton />}
+    <ErrorNotice error={nurseryDisplayText(detail.error || mutation.error)} />
+    {(detail.error || mutation.blocked) && <Button key="reload-nursery-detail" type="button" variant="secondary" className="w-auto" disabled={detail.loading || mutation.pending} onClick={() => void leaveEditor(() => { detail.reload(); setReviewRequested(true); })}>Tải lại đợt ươm để đối chiếu</Button>}
+    {mutation.blocked && reviewRequested && !detail.loading && !detail.error && <Button key="reviewed-nursery-detail" type="button" variant="secondary" className="w-auto" onClick={() => { mutation.reviewed(); setReviewRequested(false); }}>Đã đối chiếu, tiếp tục</Button>}
+    {batch && (editing && edit ? <NurseryEditForm key={batch.rowVersion} batch={batch} leaveRef={editGuard} guard={guard} onClose={() => setEditing(false)} onSaved={saved} onReload={() => { setEditing(false); detail.reload(); }} />
+      : <NurseryBatchView batch={batch} onClose={popup.onClose} footerLeft={popupDelete} footerRight={popupActions} onEdit={canChange && !busy ? () => edit ? setEditing(true) : onCorrect(batch) : undefined}
+        notices={complete && crewOpen ? <p role="status" className="m-0 text-xs text-warning">Còn {crewOpen.length} nhân viên chưa ra về.{isOwner ? " Bạn vẫn có thể hoàn tất kèm lý do." : " Hãy chấm công ra về trước khi hoàn tất."}</p> : undefined} />)}
+    {batch && closing && <NurseryCloseDialog key={`${batch.id}-${batch.rowVersion}`} batch={batch} guard={guard} onClose={() => setClosing(false)} onSaved={saved} />}
+  </section>;
   return <section className={styles.detail} aria-label="Chi tiết đợt ươm giống">{confirmation.dialog}
     {releaseNotice && <p role="status" className="text-sm">{releaseNotice}</p>}
     {detail.loading && !batch && <Skeleton />}

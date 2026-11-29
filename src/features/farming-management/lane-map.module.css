@@ -1,0 +1,25 @@
+/* Compact lane map of a record dialog: one chip per lane, coloured by the same --omts-lane-* tokens as the lane columns of the raft "Làn" tab. */
+.map { display: grid; gap: 8px; min-width: 0; padding: 10px 12px; border: 1px solid var(--omts-color-border); border-radius: 10px; background: var(--omts-color-surface); }
+.head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; font-size: 12px; color: var(--omts-color-text-muted); }
+.head strong { font-size: 13px; font-weight: 650; color: var(--omts-color-text); }
+.cells { display: flex; flex-wrap: wrap; gap: 4px; max-height: 128px; margin: 0; padding: 2px; overflow-y: auto; list-style: none; scrollbar-width: thin; }
+.cell { --lane-color: var(--omts-lane-empty); display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 32px; height: 26px; padding: 0 6px; border: 1px solid color-mix(in srgb, var(--lane-color) 45%, var(--omts-color-surface)); border-radius: 7px; background: color-mix(in srgb, var(--lane-color) 14%, var(--omts-color-surface)); color: var(--lane-color); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cell[data-kind="NotSeeded"] { --lane-color: var(--omts-lane-empty); color: var(--omts-color-text-muted); }
+.cell[data-kind="Growing"] { --lane-color: var(--omts-lane-growing); }
+.cell[data-kind="BeingHarvested"] { --lane-color: var(--omts-lane-harvesting); }
+.cell[data-kind="Harvested"], .cell[data-kind="finished"] { --lane-color: var(--omts-lane-harvested); }
+.cell[data-kind="Damaged"] { --lane-color: var(--omts-lane-damaged); }
+.cell[data-kind="OutOfService"] { --lane-color: var(--omts-lane-inactive); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--omts-lane-inactive) 22%, var(--omts-color-surface)) 0 5px, var(--omts-lane-track) 5px 9px); }
+.cell[data-kind="this"], .cell[data-kind="finished"] { box-shadow: 0 0 0 2px var(--omts-brand, var(--omts-color-primary)); }
+.cell[data-kind="this"] { --lane-color: var(--omts-brand, var(--omts-color-primary)); border-color: var(--lane-color); background: var(--lane-color); color: var(--omts-lane-ink); }
+.cell[data-kind="finished"] { border-color: var(--lane-color); background: var(--lane-color); color: var(--omts-lane-ink); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; font-size: 11px; line-height: 1.5; color: var(--omts-color-text-muted); }
+.legend li { --lane-color: var(--omts-lane-empty); display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 10px; flex: none; border-radius: 3px; background: var(--lane-color); }
+.legend [data-kind="Growing"] { --lane-color: var(--omts-lane-growing); }
+.legend [data-kind="BeingHarvested"] { --lane-color: var(--omts-lane-harvesting); }
+.legend [data-kind="Harvested"], .legend [data-kind="finished"] { --lane-color: var(--omts-lane-harvested); }
+.legend [data-kind="Damaged"] { --lane-color: var(--omts-lane-damaged); }
+.legend [data-kind="this"] { --lane-color: var(--omts-brand, var(--omts-color-primary)); }
+.legend [data-kind="OutOfService"] i { background: repeating-linear-gradient(135deg, var(--omts-lane-inactive) 0 5px, var(--omts-lane-track) 5px 9px); }
+.note { margin: 0; font-size: 12px; color: var(--omts-color-text-muted); }

@@ -12,20 +12,15 @@ import { NurseryPhotoField, type NurseryPhotoDraft } from "./nursery-photo-field
 import { useNurseryMutation } from "./use-nursery-mutation";
 import { nurseryDisplayText } from "./nursery-display-text";
 import { nurseryQuantityValue } from "./nursery-quantity-value";
-import { useToast } from "@/components/ui/toast-provider";
-import { RecordCrewPicker } from "@/features/cultivation-api/record-crew-picker";
-import { ResponsiblePersonField, useResponsiblePeople } from "@/features/cultivation-api/responsible-person-field";
-import { crewAssignmentNotice } from "@/features/cultivation-api/record-crew-assignment-notice";
+import { RecordCrewReadOnly } from "@/features/cultivation-api/record-crew-readonly";
 
 export type NurseryEditGuard = { canLeave(): Promise<boolean> };
 export function NurseryEditForm({ batch, onClose, onSaved, onReload, leaveRef, guard }: { batch: NurseryDetail; onClose(): void; onSaved(batch: NurseryDetail): void; onReload(): void; leaveRef: Ref<NurseryEditGuard>; guard: UnsavedGuard }) {
   const [quantity, setQuantity] = useState(String(batch.quantityIn)), [date, setDate] = useState(batch.startDate), [note, setNote] = useState(batch.note ?? "");
   const [kept, setKept] = useState(batch.startPhotos), [photos, setPhotos] = useState<NurseryPhotoDraft[]>([]), [photoBusy, setPhotoBusy] = useState(false), [error, setError] = useState<string>();
-  const [crew, setCrew] = useState<string[]>(() => batch.crew?.map(member => member.id) ?? []);
-  const people = useResponsiblePeople(batch.zoneId), [responsible, setResponsible] = useState(batch.responsibleAccountId ?? "");
-  const { notify } = useToast(), mutation = useNurseryMutation(), confirmation = useActionDialog();
+  const mutation = useNurseryMutation(), confirmation = useActionDialog();
   const photosChanged = kept.length !== batch.startPhotos.length || photos.length > 0;
-  const dirty = responsible !== (batch.responsibleAccountId ?? "") || quantity !== String(batch.quantityIn) || date !== batch.startDate || note !== (batch.note ?? "") || photosChanged || JSON.stringify(crew) !== JSON.stringify(batch.crew?.map(member => member.id) ?? []);
+  const dirty = quantity !== String(batch.quantityIn) || date !== batch.startDate || note !== (batch.note ?? "") || photosChanged;
   const { dirty: dirtyRef, pending: pendingRef } = guard;
   useEffect(() => {
     dirtyRef.current = dirty; pendingRef.current = mutation.pending || photoBusy;
@@ -44,14 +39,10 @@ export function NurseryEditForm({ batch, onClose, onSaved, onReload, leaveRef, g
     if (!date || date > businessToday()) { setError("Ngày bắt đầu ươm phải không sau hôm nay."); return; }
     if (photosChanged && (kept.length + photos.length < 1 || kept.length + photos.length > 3)) { setError("Ảnh: cần giữ hoặc chọn từ 1 đến 3 ảnh hiện trường."); return; }
     setError(undefined);
-    const form = nurseryMultipart({ quantity: nurseryQuantityValue(quantity), startDate: date, note, rowVersion: batch.rowVersion, replaceCrew: true, ...(crew.length ? { crew } : {}), ...(responsible ? { responsibleAccountId: responsible } : {}),
+    const form = nurseryMultipart({ quantity: nurseryQuantityValue(quantity), startDate: date, note, rowVersion: batch.rowVersion, ...(batch.responsibleAccountId ? { responsibleAccountId: batch.responsibleAccountId } : {}),
       ...(photosChanged ? { keepPhotoIds: kept.map(photo => photo.id) } : {}) }, photos.map(photo => photo.file));
     const result = await mutation.run(() => nurseryService.save("update", batch.zoneId, form, batch.id));
-    if (result) {
-      const crewNotice = crewAssignmentNotice(result.crewAssignment);
-      if (crewNotice) notify({ tone: result.crewAssignment?.skipped.length ? "warning" : "info", title: crewNotice });
-      onSaved(result);
-    }
+    if (result) onSaved(result);
   }
   return <form noValidate aria-label={`Chỉnh sửa ${batch.code}`} onSubmit={event => { event.preventDefault(); void save(); }}>{confirmation.dialog}
       <dl className="mb-3 grid gap-2 text-sm sm:grid-cols-2"><div><dt className="text-xs text-text-muted">Vùng ươm</dt><dd>{batch.zoneCode} · {batch.zoneName}</dd></div><div><dt className="text-xs text-text-muted">Lô giống</dt><dd>{batch.seedLot.code}</dd></div></dl>
@@ -59,8 +50,7 @@ export function NurseryEditForm({ batch, onClose, onSaved, onReload, leaveRef, g
         <div className="grid gap-3 sm:grid-cols-2"><UnitField label="Số mảnh vào ươm" unit="mảnh" decimals={2} min={0} value={quantity} onChange={setQuantity} required hint={mostAllowed === undefined ? undefined : `Tối đa theo kho: ${quantityText(mostAllowed, batch.seedLot.unit)}`} error={overStock} />
           <Field label="Ngày bắt đầu ươm *" type="date" value={date} onChange={event => setDate(event.target.value)} max={businessToday()} required /></div>
         <Note label="Ghi chú" value={note} onChange={event => setNote(event.target.value)} maxLength={1000} />
-        <ResponsiblePersonField people={people} value={responsible} onChange={setResponsible} saved={{ id: batch.responsibleAccountId, name: batch.responsibleName }} />
-        <RecordCrewPicker label="Nhân viên ươm" zoneId={batch.zoneId} values={crew} onChange={setCrew} />
+        <RecordCrewReadOnly plan={batch.workDayPlanId && batch.workDayPlanCode ? { id: batch.workDayPlanId, code: batch.workDayPlanCode } : undefined} responsible={batch.responsibleName} crew={batch.crew} />
       </div>
         <NurseryPhotoField photos={photos} onChange={setPhotos} kept={kept} onRemoveKept={id => setKept(current => current.filter(photo => photo.id !== id))} onBusy={setPhotoBusy} />
       </fieldset>

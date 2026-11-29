@@ -6,7 +6,6 @@ vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams()
 vi.mock("@/features/operations/repository", () => ({ createOperationsRepository: () => ({ read, write: vi.fn(), upload: vi.fn() }) }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => ({ identity: { subjectType: "CooperativeOwner" }, permissions: { functionPermissions: [] } }) }));
 vi.mock("@/features/products/repository", () => ({ productRepository: { all: vi.fn(async () => ({ status: "success", data: [] })) } }));
-vi.mock("./record-crew-picker", () => ({ RecordCrewPicker: () => null }));
 import { ToastProvider } from "@/components/ui/toast-provider";
 import { HarvestLotDetail } from "./harvest-detail";
 

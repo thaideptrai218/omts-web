@@ -1,9 +1,8 @@
 "use client";
 import { useCallback, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
 import { ListStateMessage } from "@/components/ui/management-screen/management-table";
-import { HarvestLotPreview } from "@/features/cultivation-api/harvest-lot-preview";
+import { HarvestLotDialog } from "@/features/cultivation-api/harvest-lot-dialog";
 import { HarvestWithPlan } from "@/features/cultivation-api/harvest-plan-entry";
 import { useAllowed } from "@/features/cultivation-api/records-shared";
 import { SeedingRecordDialog } from "@/features/cultivation-api/seeding-record-dialog";
@@ -77,8 +76,7 @@ export function usePlanRecord(plan: WorkDayPlan, onPlan: (plan: WorkDayPlan) => 
     {popup === "record" && plan.kind === "Harvest" && line && view && <HarvestWithPlan workPlanId={plan.id} zoneId={line.zone.id} raftId={line.raftId} plan={harvestPlanFor(view, line)} onClose={close} onSaved={() => { close(); kht.refresh(); void reload(); }} />}
     {popup === "view" && seeding?.cycleId && plan.raft && <SeedingRecordDialog recordId={seeding.id} zoneId={plan.zone.id} raftId={plan.raft.id} cycleId={seeding.cycleId} onClose={close} onChanged={() => void reload()} />}
     {popup === "view" && (batch || plan.nurseryBatch) && <NurseryBatchDialog batchId={batch?.id ?? plan.nurseryBatch!.id} zoneId={plan.zone.id} title={`Mẻ ươm ${batch?.code ?? plan.nurseryBatch?.code ?? ""}`.trim()} onChanged={() => void reload()} onClose={close} />}
-    {popup === "view" && lot && <Dialog open size="xl" title={`Lô thu hoạch ${lot.lotCode}`} onOpenChange={(next) => { if (!next) close(); }}>
-      <HarvestLotPreview id={lot.id} zoneId={plan.zone.id} onClose={close} onSaved={() => { kht.refresh(); void reload(); }} /></Dialog>}
+    {popup === "view" && lot && <HarvestLotDialog id={lot.id} zoneId={plan.zone.id} onClose={close} onSaved={() => { kht.refresh(); void reload(); }} />}
   </>;
   return { rows, action, blocked, popups, loading: kht.loading, error: kht.error, reload: kht.reload };
 }

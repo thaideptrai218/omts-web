@@ -1,9 +1,8 @@
 "use client";
 import { useCallback, useMemo, useState } from "react";
-import { Dialog } from "@/components/ui/dialog";
 import { ListStateMessage, ManagementPagination, SortableHeader, type SortState } from "@/components/ui/management-screen/management-table";
 import { OpenableTableRow } from "@/components/ui/openable-table-row";
-import { HarvestLotPreview } from "@/features/cultivation-api/harvest-lot-preview";
+import { HarvestLotDialog } from "@/features/cultivation-api/harvest-lot-dialog";
 import styles from "@/features/farming-management/farming-management.module.css";
 import type { WorkspaceResult } from "@/features/api-workspace/workspace-repository";
 import type { LotPage, LotRow } from "@/features/harvest-lots/contracts";
@@ -67,8 +66,7 @@ export function RaftHistoryHarvest({ raftId, cycle, range, canReadPlans }: { raf
         </OpenableTableRow>;
       })}</tbody></table></div>
         <ManagementPagination page={lots.data?.page ?? page} pageSize={pageSize} total={total} unit="lô thu hoạch" disabled={lots.loading} onPage={setPage} onPageSize={size => { setPageSize(size); setPage(1); }} /></>}
-    {viewing && <Dialog open size="xl" title={`Lô thu hoạch ${viewing.lotCode}`} onOpenChange={next => { if (!next) setViewing(undefined); }}>
-      <HarvestLotPreview id={viewing.id} zoneId={viewing.zoneId} onClose={() => setViewing(undefined)} onSaved={lots.reload} /></Dialog>}
+    {viewing && <HarvestLotDialog id={viewing.id} zoneId={viewing.zoneId} onClose={() => setViewing(undefined)} onSaved={lots.reload} />}
     {planId && <WorkDayPlanDialog planId={planId} onClose={() => setPlanId(undefined)} onChanged={plans.refresh} />}
   </>;
 }

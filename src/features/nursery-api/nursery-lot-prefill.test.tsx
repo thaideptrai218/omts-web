@@ -5,7 +5,6 @@ import { ToastProvider } from "@/components/ui/toast-provider";
 
 const state = vi.hoisted(() => ({ lots: vi.fn() }));
 vi.mock("./service", async (original) => ({ ...(await original<typeof import("./service")>()), nurseryService: { lots: state.lots, save: vi.fn() } }));
-vi.mock("@/features/cultivation-api/record-crew-picker", () => ({ RecordCrewPicker: () => null }));
 vi.mock("@/components/ui/dialog", () => ({ Dialog: ({ title, children }: { title: string; children: import("react").ReactNode }) => <div role="dialog" aria-label={title}>{children}</div> }));
 import { NurseryStartDialog } from "./nursery-start-dialog";
 
