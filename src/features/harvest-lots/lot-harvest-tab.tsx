@@ -26,9 +26,9 @@ export function LotHarvestTab({ lot }: { lot: Lot }) {
       <div><span>KHT:</span>{lot.harvestPlan ? <PlanRefLink className={styles.link} code={lot.harvestPlan.code} /> : <strong>—</strong>}</div>
       {lot.overPlanReason && <div><span>Thu vượt KH:</span><span>{lot.overPlanReason}</span></div>}
     </div>
-    {!lot.harvestPlan && <div className={styles.innerScroll}><table className={styles.inner} aria-label="Làn thu hoạch"><thead><tr><th>Làn</th><th>Tình trạng</th><th className={styles.num}>Tỷ lệ thu</th></tr></thead>
+    <div className={styles.innerScroll}><table className={styles.inner} aria-label="Làn thu hoạch"><thead><tr><th>Làn</th><th>Tình trạng</th><th className={styles.num}>Tỷ lệ thu</th></tr></thead>
       <tbody>{lot.laneNumbers.map((lane) => <tr key={lane}><td>Làn {lane}</td><td>{finished.has(lane) ? "Đã thu hết" : "Đang thu"}</td><td className={styles.num}>{percents[String(lane)] == null ? "—" : `${percents[String(lane)].toLocaleString("vi-VN")}%`}</td></tr>)}
-        {!lot.laneNumbers.length && <tr><td colSpan={3} className={styles.empty}>Chuyến thu hoạch không ghi làn nào.</td></tr>}</tbody></table></div>}
+        {!lot.laneNumbers.length && <tr><td colSpan={3} className={styles.empty}>Chuyến thu hoạch không ghi làn nào.</td></tr>}</tbody></table></div>
     {lot.photos.length > 0 && <div className="mt-4"><EvidenceGallery title="Ảnh chuyến thu hoạch" images={lot.photos.map((photo, index) => ({ id: photo.key, url: photo.url, label: `Ảnh thu hoạch ${index + 1} · ${lot.lotCode}` }))} /></div>}
     <RecordCrewDetail label="Nhân viên cùng thu" crew={lot.crew} />
   </>;
