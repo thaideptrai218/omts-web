@@ -36,7 +36,7 @@ export function suggestUnitCode(productCode: string, unitName: string) {
 /** `salePrice` is the price typed for the unit; null means "factor × the kg price", which a new unit follows until a price is typed. */
 export type UnitDraft = { key: string; id: string | null; unitId: string; factor: string; code: string; salePrice: number | null };
 export type FormValues = {
-  code: string; name: string; categoryId: string; unitPrice: number; minKg: string; maxKg: string; sizeMinCm: string; sizeMaxCm: string; description: string; note: string; units: UnitDraft[];
+  code: string; name: string; categoryId: string; salesVatRateId: string; unitPrice: number; minKg: string; maxKg: string; sizeMinCm: string; sizeMaxCm: string; description: string; note: string; units: UnitDraft[];
 };
 export const MAX_PHOTOS = 5;
 
@@ -53,7 +53,7 @@ export function defaultUnitPrice(factor: number | null, unitPrice: number) {
 export function initialValues(record: ProductView | null, copy: boolean): FormValues {
   const units: UnitDraft[] = (record?.units ?? []).filter((unit) => !unit.isBase).map((unit) => ({ key: newKey(), id: copy ? null : unit.id, unitId: unit.unitId, factor: String(unit.factor), code: copy ? "" : unit.code, salePrice: unit.salePrice ?? null }));
   return {
-    code: record && !copy ? record.code : "", name: record ? (copy ? `${record.name} (bản sao)` : record.name) : "", categoryId: record?.categoryId ?? "", unitPrice: record?.unitPrice ?? 0,
+    code: record && !copy ? record.code : "", name: record ? (copy ? `${record.name} (bản sao)` : record.name) : "", categoryId: record?.categoryId ?? "", salesVatRateId: record?.salesVatRateId ?? "", unitPrice: record?.unitPrice ?? 0,
     minKg: text(record?.minKg), maxKg: text(record?.maxKg), sizeMinCm: text(record?.sizeMinCm), sizeMaxCm: text(record?.sizeMaxCm), description: record?.description ?? "", note: record?.note ?? "", units,
   };
 }
@@ -98,7 +98,7 @@ export function validateForm(values: FormValues): string | undefined {
 export function buildSaveBody(values: FormValues, record: ProductView | null): Record<string, unknown> {
   const blank = (value: string) => value.trim() || null;
   return {
-    code: blank(values.code), name: values.name.trim(), unitPrice: values.unitPrice, categoryId: values.categoryId || null, description: blank(values.description), note: blank(values.note),
+    code: blank(values.code), name: values.name.trim(), unitPrice: values.unitPrice, categoryId: values.categoryId || null, ...(values.salesVatRateId ? { salesVatRateId: values.salesVatRateId } : {}), description: blank(values.description), note: blank(values.note),
     minKg: parseNumber(values.minKg), maxKg: parseNumber(values.maxKg), sizeMinCm: parseNumber(values.sizeMinCm), sizeMaxCm: parseNumber(values.sizeMaxCm),
     units: values.units.map((unit) => ({ id: unit.id, unitId: unit.unitId, factor: parseNumber(unit.factor), code: blank(unit.code), salePrice: unit.salePrice ?? defaultUnitPrice(parseNumber(unit.factor), values.unitPrice) })),
     ...(record ? { rowVersion: record.rowVersion } : {}),

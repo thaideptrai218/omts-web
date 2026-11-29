@@ -28,3 +28,7 @@ it("loads a licence by the verified ID using the existing licence repository", a
   api.read.mockResolvedValue({ status: "success", data: { id, zones: [] } }); render(<NotificationRecordDialog opened={{ ...opened, recordType: "ZoneComplianceDocument", zoneId: null }} onClose={vi.fn()} />);
   await screen.findByText(`Giấy tờ ${id}`);
 });
+it("opens a licence notice by its ZoneLicense record type too", async () => {
+  api.read.mockResolvedValue({ status: "success", data: { id, zones: [] } }); render(<NotificationRecordDialog opened={{ ...opened, recordType: "ZoneLicense", zoneId: null }} onClose={vi.fn()} />);
+  await screen.findByText(`Giấy tờ ${id}`);
+});

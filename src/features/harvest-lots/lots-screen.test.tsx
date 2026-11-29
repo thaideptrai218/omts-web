@@ -107,11 +107,11 @@ it("opens a linked lot by its code among every status and date", async () => {
   expect(state.detail).toHaveBeenCalledWith(lot, zone, expect.anything());
 });
 
-it("opens the row into four subtabs, with the sales history and only the buttons the API allows", async () => {
+it("opens the row into five subtabs, with the sales history and only the buttons the API allows", async () => {
   owner(); mount();
   fireEvent.click(await screen.findByRole("button", { name: "Mở LTH000007" }));
   const panel = await screen.findByRole("region", { name: "Chi tiết LTH000007" });
-  expect(within(panel).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Thông tin", "Thu hoạch", "Bán hàng", "Lịch sử"]);
+  expect(within(panel).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Thông tin", "Thu hoạch", "Cân", "Bán hàng", "Lịch sử"]);
   expect(within(panel).getByRole("button", { name: /^Cân lại/ })).toBeTruthy();
   expect(within(panel).getByRole("button", { name: /Đóng lô/ })).toBeTruthy();
   expect(within(panel).queryByRole("button", { name: /Mở lại/ })).toBeNull();

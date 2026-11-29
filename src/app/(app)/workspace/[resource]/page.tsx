@@ -13,5 +13,7 @@ export default async function WorkspaceResourcePage({ params }: { params: Promis
   if (getSessionGateway().mode !== "api" || !resourceKeys.includes(resource as ResourceKey)) notFound();
   // The input catalogue has its own screen under Vật tư & Giống.
   if (resource === "input-items") redirect("/inputs/items");
+  // Vai trò is a tab of Quản lý người dùng.
+  if (resource === "roles") redirect("/workspace/accounts?tab=roles");
   return <ApiResourceScreen key={resource} resource={resource as ResourceKey} />;
 }

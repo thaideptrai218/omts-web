@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from
 import { Button } from "@/components/ui/button";
 import { DataGrid, type DataGridSort } from "@/components/ui/data-grid";
 import { DateInputField } from "@/components/ui/management-screen/date-input-field";
+import { TimeInputField } from "@/components/ui/management-screen/time-input-field";
 import { ManagementHeading } from "@/components/ui/management-page";
 import type { InterfaceIconName } from "@/components/ui/interface-icon";
 import type { WorkspaceResult } from "@/features/api-workspace/workspace-repository";
@@ -46,6 +47,8 @@ export function Field({ label, ref, ...props }: ComponentProps<"input"> & { labe
   if (props.type === "date" || props.type === "datetime-local") {
     return <DateInputField {...props} label={label} ref={ref} />;
   }
+  // The browser's own time input is a native picker too; use the shared clock field.
+  if (props.type === "time") return <TimeInputField {...props} label={label} />;
   return <label className="block text-xs font-medium text-text-muted">{label}<input {...props} ref={ref} className={control} /></label>;
 }
 export function Select({ label, children, ...props }: ComponentProps<typeof SelectBox> & { label: string }) {

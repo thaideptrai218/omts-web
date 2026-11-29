@@ -6,7 +6,7 @@ const repo = vi.hoisted(() => ({ cages: vi.fn(), addCage: vi.fn(), updateCage: v
 vi.mock("./repository", () => ({ lotRepository: repo }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => ({ identity: { subjectType: "CooperativeOwner" }, permissions: { functionPermissions: [] } }) }));
 import { ToastProvider } from "@/components/ui/toast-provider";
-import { LotWeighForm, weighComparison } from "./lot-weigh-form";
+import { LotWeighTab, weighComparison } from "./lot-weigh-tab";
 
 const p1 = "0f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d0b01", p2 = "0f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d0b02", lotId = "122bb318-a72e-49aa-a8d7-a6169f889007";
 const cageId = (n: number) => `0f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d1b0${n}`;
@@ -16,7 +16,7 @@ const sheet = (patch: object = {}) => ({ lotId, lotCode: "LTH000007", statusId: 
   cagesKg: 0, weighedKg: null, weighedAt: null, needsCompleting: false, canEdit: true, orderCodes: [], traderName: null, traderCages: [], traderCagesKg: null, agreement: null, needsAgreement: false, canAgree: false, ...patch });
 const ok = (data: unknown) => ({ status: "success", data });
 const lot = { id: lotId, lotCode: "LTH000007", raftCode: "B1", harvestedAt: "2026-11-17T08:00:00+07:00", cageCount: 4, estimatedKg: 200, rowVersion: "v1", productLines: [{ productId: p1, productName: "Hàu sữa" }] } as never;
-const mount = (onSaved = vi.fn()) => render(<ToastProvider><LotWeighForm lot={lot} zoneId="z" onClose={vi.fn()} onSaved={onSaved} /></ToastProvider>);
+const mount = (onSaved = vi.fn()) => render(<ToastProvider><LotWeighTab lot={lot} zoneId="z" onSaved={onSaved} /></ToastProvider>);
 
 beforeAll(() => {
   // jsdom has no <dialog> modal API; the confirmation dialog only needs it to open and close.
@@ -28,7 +28,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 const next = () => screen.findByLabelText(/Kg của lồng tiếp theo/) as Promise<HTMLInputElement>;
 const type = (input: HTMLInputElement, value: string) => { fireEvent.change(input, { target: { value } }); fireEvent.submit(input.closest("form")!); };
 
-it("says no cage is weighed yet, with the big next-cage field ready", async () => {
+it("says no cage is weighed yet, with the quick-entry field ready", async () => {
   mount();
   expect(await screen.findByText("Chưa cân lồng nào")).toBeTruthy();
   expect((await next()).inputMode).toBe("decimal");
@@ -165,6 +165,16 @@ it("shows when the trader agreed", async () => {
   repo.cages.mockResolvedValue(ok(sheet({ cages: [cage(1, 12)], traderName: "Anh Bảy", traderCages: [{ id: cageId(5), number: 1, kg: 12 }], traderCagesKg: 12, agreement: { agreedAt: "2026-11-17T10:00:00+07:00", agreedKg: 12 }, weighedKg: 12, weighedAt: "2026-11-17T09:30:00+07:00" })));
   mount();
   expect((await screen.findByText(/Thương lái đã đồng ý lúc 17\/11\/2026 10:00/)).textContent).toContain("12 kg");
+});
+
+it("lists the cages in the inner table with the footer on the right and the totals beside it", async () => {
+  repo.cages.mockResolvedValue(ok(sheet({ cages: [cage(1, 12), cage(2, 13)], needsCompleting: true })));
+  mount();
+  const table = within(await screen.findByRole("table"));
+  expect(table.getAllByRole("columnheader").map((head) => head.textContent)).toEqual(["Lồng", "Kg", "Giờ cân", "Thao tác"]);
+  expect(table.getAllByRole("row")).toHaveLength(3);
+  expect(screen.getByLabelText("Tổng đã cân 25 kg")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Hoàn tất · 25 kg" })).toBeTruthy();
 });
 
 it("offers a way to retry when the sheet cannot be loaded", async () => {

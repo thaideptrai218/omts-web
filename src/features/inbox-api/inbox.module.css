@@ -1,0 +1,83 @@
+/* One tone per category: a soft tile and its ink. Status colours elsewhere do not follow the theme, and neither do these. */
+.sales { --tone-bg: #e1f2ef; --tone-ink: #0b6b63; }
+.purchasing { --tone-bg: #e6ebfa; --tone-ink: #3a58a6; }
+.farming { --tone-bg: #e3f3e4; --tone-ink: #2b7a37; }
+.water { --tone-bg: #dff0fa; --tone-ink: #0a6ea3; }
+.hr { --tone-bg: #efe7f8; --tone-ink: #7447a3; }
+.system { --tone-bg: #ebeff1; --tone-ink: #4b5f6c; }
+
+.tile { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--tone-bg); color: var(--tone-ink); }
+.tile svg { width: 18px; height: 18px; }
+.tileSmall { width: 30px; height: 30px; border-radius: 8px; }
+.tileSmall svg { width: 16px; height: 16px; }
+.tileLarge { width: 44px; height: 44px; border-radius: 12px; }
+.tileLarge svg { width: 22px; height: 22px; }
+
+.dot { flex: none; width: 8px; height: 8px; border-radius: 999px; background: var(--omts-brand, #086f78); }
+
+.dayHead { display: flex; align-items: baseline; gap: 8px; margin: 18px 2px 8px; font-size: 12px; font-weight: 650; letter-spacing: .02em; text-transform: uppercase; color: var(--omts-color-text-muted); }
+.dayHead:first-child { margin-top: 4px; }
+.dayCount { font-weight: 500; text-transform: none; letter-spacing: 0; }
+
+.list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.item { overflow: hidden; border: 1px solid var(--omts-color-border); border-radius: var(--omts-radius-card); background: var(--omts-color-surface); }
+.itemUnread { border-color: color-mix(in srgb, var(--omts-brand, #086f78) 35%, var(--omts-color-border)); background: color-mix(in srgb, var(--omts-brand, #086f78) 4%, var(--omts-color-surface)); }
+.itemOpen { box-shadow: var(--omts-shadow-card); }
+
+.row { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 12px 14px; text-align: left; }
+.row:hover { background: var(--omts-color-surface-subtle); }
+.row:focus-visible { outline: 2px solid var(--omts-color-focus-ring); outline-offset: -2px; }
+.main { display: grid; flex: 1; gap: 3px; min-width: 0; }
+.titleLine { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.title { font-size: 14px; line-height: 20px; color: var(--omts-color-text); overflow-wrap: anywhere; }
+.titleUnread { font-weight: 650; }
+.preview { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 13px; line-height: 20px; color: var(--omts-color-text-muted); overflow-wrap: anywhere; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12px; color: var(--omts-color-text-muted); }
+.aside { display: flex; flex: none; align-items: center; gap: 10px; padding-top: 6px; color: var(--omts-color-text-muted); }
+.chevron { width: 14px; height: 14px; transition: transform 150ms ease; }
+.chevronOpen { transform: rotate(180deg); }
+.badge { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 999px; background: var(--omts-color-warning-soft); color: var(--omts-color-warning); font-size: 11px; font-weight: 600; }
+
+.detail { display: grid; gap: 14px; padding: 14px 14px 14px 62px; border-top: 1px solid var(--omts-color-border); background: var(--omts-color-surface); }
+.detailBody { max-width: 56rem; font-size: 14px; line-height: 24px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.code { font-weight: 600; color: var(--omts-brand, #086f78); text-decoration: underline; text-underline-offset: 2px; }
+.code:hover { color: var(--omts-brand-hover, #075961); }
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chipLabel { font-size: 12px; color: var(--omts-color-text-muted); }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 0 10px; border: 1px solid var(--omts-color-border); border-radius: 999px; background: var(--omts-color-surface-subtle); font-size: 12px; color: var(--omts-color-text); }
+.chip:hover { border-color: var(--omts-brand, #086f78); color: var(--omts-brand, #086f78); }
+.chip svg { width: 13px; height: 13px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid var(--omts-color-border); }
+.actionsEnd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+
+.empty { display: grid; justify-items: center; gap: 10px; padding: 48px 16px; text-align: center; color: var(--omts-color-text-muted); }
+.emptyIcon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; background: var(--omts-color-surface-subtle); color: var(--omts-color-text-muted); }
+.emptyIcon svg { width: 26px; height: 26px; }
+.emptyTitle { font-size: 15px; font-weight: 600; color: var(--omts-color-text); }
+
+.page { display: grid; gap: 14px; max-width: 56rem; }
+.card { display: grid; gap: 14px; padding: 18px; border: 1px solid var(--omts-color-border); border-radius: var(--omts-radius-card); background: var(--omts-color-surface); }
+.cardHead { display: flex; align-items: flex-start; gap: 14px; }
+.cardTitle { font-size: 17px; font-weight: 650; line-height: 24px; overflow-wrap: anywhere; }
+
+.pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill { min-height: 28px; padding: 0 12px; border: 1px solid var(--omts-color-border); border-radius: 999px; background: var(--omts-color-surface); font-size: 13px; color: var(--omts-color-text); }
+.pill:hover { border-color: var(--omts-brand, #086f78); }
+.pillOn { border-color: var(--omts-brand, #086f78); background: var(--omts-brand, #086f78); color: #fff; }
+.pillOn:hover { border-color: var(--omts-brand-hover, #075961); background: var(--omts-brand-hover, #075961); }
+
+/* The header bell. */
+.popover { display: grid; gap: 0; }
+.popHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--omts-color-border); }
+.popItem { display: flex; align-items: flex-start; gap: 10px; padding: 10px 6px; border-radius: 8px; }
+.popItem:hover { background: var(--omts-color-surface-subtle); }
+.popList { padding: 4px 0; max-height: 26rem; overflow-y: auto; }
+.popDay { margin: 8px 6px 2px; font-size: 11px; font-weight: 650; letter-spacing: .02em; text-transform: uppercase; color: var(--omts-color-text-muted); }
+.popFoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--omts-color-border); }
+.linkButton { font-size: 13px; font-weight: 600; color: var(--omts-brand, #086f78); }
+.linkButton:hover { text-decoration: underline; }
+.linkButton:disabled { color: var(--omts-color-text-muted); text-decoration: none; cursor: default; }
+
+@media (max-width: 640px) {
+  .detail { padding-left: 14px; }
+}

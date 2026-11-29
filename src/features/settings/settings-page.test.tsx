@@ -14,7 +14,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/features/cash-book/cash-settings", () => ({ CashBookSettings: () => <p>Nội dung sổ quỹ</p> }));
 vi.mock("@/features/input-items/inventory-settings", () => ({ InputInventorySettings: () => <p>Nội dung vật tư</p> }));
-afterEach(() => { cleanup(); nav.section = null; });
+afterEach(() => { cleanup(); nav.section = null; window.localStorage.clear(); });
 
 const sections: SettingsSection[] = [
   { label: "Quản lý", items: [{ href: "/settings?section=cash-book", panel: "cash-book", label: "Sổ quỹ", icon: "payment", description: "Tài khoản và loại thu chi." }] },
@@ -35,6 +35,12 @@ describe("settings page", () => {
     expect(sidebar().getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["Quản lý", "Hệ thống", "Hợp tác xã"]);
     expect(sidebar().getByRole("button", { name: "Sổ quỹ" }).getAttribute("aria-current")).toBe("true");
     expect(screen.getByText("Nội dung sổ quỹ")).toBeTruthy();
+  });
+  it("has the collapse button of the shared frame beside the list and remembers the choice", () => {
+    inShell(sections);
+    fireEvent.click(sidebar().getByRole("button", { name: "Thu gọn danh sách cài đặt" }));
+    expect(sidebar().getByRole("button", { name: "Mở rộng danh sách cài đặt" })).toBeTruthy();
+    expect(window.localStorage.getItem("omts.settings-sidebar.collapsed")).toBe("1");
   });
   it("opens a settings panel on the right without leaving the page, and a page item at once with no extra step", () => {
     const view = inShell(sections);

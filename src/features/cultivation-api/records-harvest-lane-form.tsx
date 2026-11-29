@@ -126,11 +126,11 @@ export function HarvestLaneForm({ zoneId, raftId, data, target, workPlan, onClos
 
   if (savedLot) return <EditorFrame size="xl" title={`Đã thu hoạch bè ${target.raftCode}`} editor={editor}>
     <div className="space-y-4">
-      <p role="status" className="text-sm">Lô <strong>{savedLot.code}</strong> đang chờ cân. Bước tiếp theo là cân từng lồng tại cảng.</p>
+      <p role="status" className="text-sm">Lô <strong>{savedLot.code}</strong> đang chờ cân. Bước tiếp theo là cân từng lồng tại cảng, ở tab Cân của lô.</p>
       {mayInvoice && orders.length > 0 && <p className="text-sm text-text-muted">Cân xong, mở lô này và bấm Lập hóa đơn giao khách.</p>}
       <div className={flowStyles.harvestFormFooter}>
         <Button key="close-harvest" type="button" variant="secondary" onClick={() => void editor.close()}>Để sau</Button>
-        <Button key="weigh-harvest" type="button" onClick={() => router.push(lotWeighHref(savedLot.code))}>Cân từng lồng ngay</Button>
+        <Button key="weigh-harvest" type="button" onClick={() => router.push(lotWeighHref(savedLot.code))}>Cân lô ngay</Button>
       </div>
     </div>
   </EditorFrame>;

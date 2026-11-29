@@ -128,4 +128,5 @@ export const fieldNames: Record<string, string> = {
   "Product lines": "Sản phẩm thu hoạch", Product: "Loại hàu bán ra", Kind: "Loại phiếu", "Seed lot": "Lô giống",
   Advance: "Khách thanh toán", "Advance amount": "Số tiền khách thanh toán", "Advance method": "Phương thức thanh toán", "Cash account": "Tài khoản nhận", "Bank reference": "Mã giao dịch ngân hàng",
   "Purchase request": "Yêu cầu mua", "Received by": "Người nhận đặt", Customer: "Khách hàng", Source: "Nguồn đặt", "Pickup at": "Hẹn lấy hàng", "Ordered at": "Thời gian", Discount: "Giảm giá",
+  "VAT rate": "Thuế GTGT bán ra", "Account number": "Số tài khoản", replacementId: "Mức thuế mới",
 };

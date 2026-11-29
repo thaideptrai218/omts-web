@@ -48,12 +48,12 @@ export function RateDialog({ rate, onClose, onSaved }: { rate?: VatRateRow; onCl
   </div></Dialog>;
 }
 
-/** Ngừng dùng a rate that items still use: those items must move to another active rate, which the user picks. */
-export function DeactivateDialog({ rate, others, onClose, onDone }: { rate: VatRateRow; others: readonly VatRateRow[]; onClose(): void; onDone(result: { rate: VatRateRow; movedItems: number; replacement: VatRateRow }): void }) {
+/** Ngừng dùng a rate that items or products still use: those must move to another active rate, which the user picks. */
+export function DeactivateDialog({ rate, others, onClose, onDone }: { rate: VatRateRow; others: readonly VatRateRow[]; onClose(): void; onDone(result: { rate: VatRateRow; movedItems: number; movedProducts: number; replacement: VatRateRow }): void }) {
   const [replacementId, setReplacementId] = useState(""), [pending, setPending] = useState(false), [error, setError] = useState<string>();
   async function submit() {
     const replacement = others.find((other) => other.id === replacementId);
-    if (!replacement) { setError("Chọn mức thuế mới cho các mặt hàng."); return; }
+    if (!replacement) { setError("Chọn mức thuế mới cho các mặt hàng và sản phẩm."); return; }
     setPending(true); setError(undefined);
     const result = await vatRateRepository.deactivate(rate.id, { replacementId, rowVersion: rate.rowVersion });
     setPending(false);
@@ -61,10 +61,10 @@ export function DeactivateDialog({ rate, others, onClose, onDone }: { rate: VatR
   }
   return <Dialog open size="md" dismissible={!pending} title={`Ngừng dùng mức thuế ${rate.name}`} onOpenChange={(open) => { if (!open) onClose(); }}><div className={managementStyles.theme}>
     <form onSubmit={(event) => { event.preventDefault(); if (!pending) void submit(); }}>
-      <label className="block text-xs font-medium text-text-muted">Chuyển {rate.itemCount} mặt hàng sang mức:
+      <label className="block text-xs font-medium text-text-muted">Chuyển {[rate.itemCount ? `${rate.itemCount} mặt hàng` : "", rate.productCount ? `${rate.productCount} sản phẩm` : ""].filter(Boolean).join(" và ")} sang mức:
         <SelectBox aria-label="Mức thuế mới" className="omts-control mt-1" value={replacementId} onChange={(event) => setReplacementId(event.target.value)}>
           <option value="" disabled>Chọn mức thuế</option>{others.map((other) => <option key={other.id} value={other.id}>{other.name}</option>)}</SelectBox></label>
-      <p className={styles.note}>Phiếu nhập đã lập giữ mức cũ của từng dòng.</p>
+      <p className={styles.note}>Phiếu nhập, đơn đặt hàng và hóa đơn đã lập giữ mức cũ của từng dòng.</p>
       <ErrorNotice error={error} />
       <footer className={cashStyles.foot}><div /><div><Button className="w-auto" variant="secondary" disabled={pending} onClick={onClose}>Bỏ qua</Button><Button className="w-auto" type="submit" isPending={pending}>Ngừng dùng</Button></div></footer>
     </form>

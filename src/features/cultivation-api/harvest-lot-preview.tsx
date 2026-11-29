@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { farmingReferenceHref } from "@/features/farming-management/farming-reference-href";
 import { cycleJourneyLink, yieldLink } from "@/features/farming-management/entity-links";
 import { useMemo, useState } from "react";
@@ -11,8 +12,7 @@ import { ErrorNotice, Skeleton, displayTime, useRemote } from "@/features/operat
 import { RecordHistory } from "@/features/history/record-history";
 import { PlanRefLink } from "@/features/harvest-plans/plan-ref-link";
 import { LOT } from "@/features/harvest-lots/contracts";
-import { LotStatus, closeReasonLabel } from "@/features/harvest-lots/lot-labels";
-import { LotWeighForm } from "@/features/harvest-lots/lot-weigh-form";
+import { LotStatus, closeReasonLabel, lotWeighHref } from "@/features/harvest-lots/lot-labels";
 import { harvestDetail } from "./records-contracts";
 import { RecordCrewDetail } from "./record-crew-detail";
 import { HarvestLotDetail } from "./harvest-detail";
@@ -54,11 +54,10 @@ export function HarvestLotInfo({ record }: { record: Lot }) {
 }
 
 export function HarvestLotPreview({ id, zoneId, onSaved, onClose }: { id: string; zoneId: string; onSaved(): void; onClose(): void }) {
-  const [editing, setEditing] = useState(false), [weighing, setWeighing] = useState(false);
+  const router = useRouter(), [editing, setEditing] = useState(false);
   const allowed = useAllowed("harvest", zoneId);
   const remote = useRemote(useMemo(() => (signal: AbortSignal) => repository.read("detail", { id, zoneId }, harvestDetail, signal), [id, zoneId])), record = remote.data;
   if (editing) return <HarvestLotDetail id={id} zoneId={zoneId} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); onSaved(); }} />;
-  if (weighing && record) return <section className={styles.recordDetail} aria-label="Cân lô thu hoạch"><LotWeighForm lot={record} zoneId={zoneId} onClose={() => setWeighing(false)} onSaved={() => { setWeighing(false); onSaved(); }} /></section>;
   return <section className={styles.recordDetail} aria-label="Chi tiết lô thu hoạch"><ErrorNotice error={remote.error} />{remote.loading ? <Skeleton /> : record && <>
     <h4>{record.lotCode} · {record.raftCode}</h4>
     <HarvestLotInfo record={record} />
@@ -68,7 +67,7 @@ export function HarvestLotPreview({ id, zoneId, onSaved, onClose }: { id: string
       <Link href={farmingReferenceHref("lot", { recordId: record.id, search: record.lotCode })}>Truy xuất lô</Link>
       <Link href={cycleJourneyLink({ zoneId: record.zoneId, raftId: record.raftId, cycleId: record.cycleId }) ?? "#"}>Hành trình chu kỳ</Link>
       <Link href={yieldLink({ zoneId: record.zoneId, raftId: record.raftId, cycleId: record.cycleId })}>Sản lượng nuôi</Link>
-      {record.canWeigh && allowed("Edit") && <Button key="weigh-lot" type="button" className="w-auto" onClick={() => setWeighing(true)}>{record.weighedKg == null ? "Cân" : "Cân lại"}</Button>}
+      {record.canWeigh && allowed("Edit") && <Button key="weigh-lot" type="button" className="w-auto" onClick={() => router.push(lotWeighHref(record.lotCode))}>{record.weighedKg == null ? "Cân" : "Cân lại"}</Button>}
       {record.canCorrect && allowed("Edit") && <Button key="edit-lot" type="button" className="w-auto" variant={record.canWeigh ? "secondary" : "primary"} onClick={() => setEditing(true)}>Chỉnh sửa</Button>}
       <Button type="button" className="w-auto" variant="secondary" onClick={onClose}>Thu gọn</Button>
     </footer>

@@ -47,7 +47,7 @@ function Voucher({ payment, onClose }: { payment: PaymentDetail; onClose(changed
   const people = payment.paidById && payment.paidBy && !listed.some((row) => row.id === payment.paidById) ? [{ id: payment.paidById, name: payment.paidBy }, ...listed] : listed;
   // A bank account the voucher already names stays choosable even when it is no longer active.
   const accountChoices = payment.cashAccountId && !bank.some((row) => row.id === payment.cashAccountId)
-    ? [...bank, { id: payment.cashAccountId, kind: "Bank" as const, bankBin: undefined, providerName: payment.cashAccountName ?? "", accountNumber: "", holderName: "", note: undefined, isActive: false, isVietQr: false, rowVersion: "" }] : bank;
+    ? [...bank, { id: payment.cashAccountId, kind: "Bank" as const, bankBin: undefined, providerName: payment.cashAccountName ?? "", accountNumber: "", holderName: "", note: undefined, isActive: false, isReceivingAccount: false, rowVersion: "" }] : bank;
   const account = values.cashAccountId || bank[0]?.id || "";
   const slipAt = (row: PaymentDetail["allocations"][number]) => row.finalizedAt ? viDateTime(row.finalizedAt) : "—";
   const allocated = payment.allocations.reduce((sum, row) => sum + row.amount, 0);

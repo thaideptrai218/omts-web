@@ -58,7 +58,10 @@ it("sends the lanes picked, the lanes finished, the percent of each lane, the pr
   open();
   await selectLane(1);
   await selectLane(2);
-  await user.click(screen.getByRole("checkbox", { name: "Làn 2 thu hết" }));
+  // A picked lane is harvested to its end by default; lane 1 is taken out of the finished ones.
+  expect((screen.getByRole("checkbox", { name: "Làn 1 thu hết" }) as HTMLInputElement).checked).toBe(true);
+  expect((screen.getByRole("checkbox", { name: "Làn 2 thu hết" }) as HTMLInputElement).checked).toBe(true);
+  await user.click(screen.getByRole("checkbox", { name: "Làn 1 thu hết" }));
   await attachPhoto();
   await save(user);
   await waitFor(() => expect(state.upload).toHaveBeenCalledTimes(1));
@@ -68,24 +71,28 @@ it("sends the lanes picked, the lanes finished, the percent of each lane, the pr
   expect(harvestValues.safeParse(body).success).toBe(true);
 });
 
-it("a lane picked carries its own thu hết tick, and the tick goes when the lane is unpicked", async () => {
+it("a lane picked is ticked thu hết by default, the tick can be taken off, and it goes when the lane is unpicked", async () => {
+  const user = userEvent.setup();
   open();
   expect(screen.queryByRole("checkbox", { name: "Làn 1 thu hết" })).toBeNull();
   await selectLane(1);
-  const tick = screen.getByRole("checkbox", { name: "Làn 1 thu hết" }) as HTMLInputElement;
-  fireEvent.click(tick);
   expect((screen.getByRole("checkbox", { name: "Làn 1 thu hết" }) as HTMLInputElement).checked).toBe(true);
-  expect(document.querySelector('[data-lane="1"]')?.getAttribute("data-kind")).toBe("finished");
+  expect(document.querySelector('[data-lane="1"]')?.getAttribute("data-active")).toBe("true");
+  await user.click(screen.getByRole("checkbox", { name: "Làn 1 thu hết" }));
+  expect((screen.getByRole("checkbox", { name: "Làn 1 thu hết" }) as HTMLInputElement).checked).toBe(false);
   await selectLane(1);
   expect(screen.queryByRole("checkbox", { name: "Làn 1 thu hết" })).toBeNull();
   expect(screen.getByText("Đã chọn 0 làn")).toBeTruthy();
+  await selectLane(1);
+  expect((screen.getByRole("checkbox", { name: "Làn 1 thu hết" }) as HTMLInputElement).checked).toBe(true);
 });
 
 it("greys the lanes that cannot be harvested with the reason, and a click on one picks nothing", async () => {
   open();
-  const blocked = screen.getByRole("checkbox", { name: /^Làn 3:/ });
-  expect(blocked.getAttribute("aria-disabled")).toBe("true");
-  expect(blocked.getAttribute("title")).toMatch(/chưa thả giống/);
+  const blocked = screen.getByRole("checkbox", { name: /^Làn 3:/ }) as HTMLInputElement;
+  expect(blocked.disabled).toBe(true);
+  expect(blocked.closest("label")?.hasAttribute("data-blocked")).toBe(true);
+  expect(blocked.closest("label")?.getAttribute("title")).toMatch(/chưa thả giống/);
   fireEvent.click(blocked);
   expect(screen.getByText("Đã chọn 0 làn")).toBeTruthy();
 });
@@ -106,7 +113,7 @@ it("after the save the next step is weighing, and Để sau closes the window an
   expect(await screen.findByText(/đang chờ cân/)).toBeTruthy();
   expect(screen.getByText(/Lập hóa đơn giao khách/)).toBeTruthy();
   expect(onSaved).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "Cân từng lồng ngay" }));
+  await user.click(screen.getByRole("button", { name: "Cân lô ngay" }));
   expect(state.push).toHaveBeenCalledWith("/farming/harvest-lots?code=B1-LOT1&weigh=1");
   await user.click(screen.getByRole("button", { name: "Để sau" }));
   await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allZonesTakenByOthers, checkCreateAccount, createAccountError, grantRowsError, newGrantRow, rowsToGrants, zonesTakenByOthers, type GrantRow } from "./user-create-model";
+import { allZonesTakenByOthers, checkCreateAccount, createAccountError, grantRowsError, grantsToRows, newGrantRow, rowsToGrants, zonesTakenByOthers, type GrantRow } from "./user-create-model";
 
 const zoneA = "11111111-1111-4111-8111-111111111111", zoneB = "22222222-2222-4222-8222-222222222222";
 const zones = [{ id: zoneA, name: "Ngọc Vừng" }, { id: zoneB, name: "Minh Châu" }];
@@ -12,6 +12,13 @@ describe("grant rows", () => {
     expect(rowsToGrants([manager(1, [zoneA, zoneB]), accountant(2)])).toEqual([{ zoneId: zoneA, role: "ZONE_MANAGER" }, { zoneId: zoneB, role: "ZONE_MANAGER" }, { zoneId: null, role: "ACCOUNTANT" }]);
     expect(rowsToGrants([manager(1, [zoneA], true)])).toEqual([{ zoneId: null, role: "ZONE_MANAGER" }]);
     expect(rowsToGrants([newGrantRow(1)])).toEqual([]);
+  });
+  it("turns copied grants back into rows and gives one blank row when there is nothing to copy", () => {
+    expect(grantsToRows([{ zoneId: zoneA, role: "ZONE_MANAGER" }, { zoneId: zoneB, role: "ZONE_MANAGER" }, { zoneId: null, role: "ACCOUNTANT" }])).toEqual([manager(1, [zoneA, zoneB]), accountant(2)]);
+    expect(grantsToRows([{ zoneId: null, role: "ZONE_MANAGER" }])).toEqual([manager(1, [], true)]);
+    expect(grantsToRows([])).toEqual([newGrantRow(1)]);
+    const grants = [{ zoneId: zoneB, role: "ZONE_MANAGER" as const }, { zoneId: null, role: "ACCOUNTANT" as const }];
+    expect(rowsToGrants(grantsToRows(grants))).toEqual(grants);
   });
   it("lets a zone appear once: another row's zones and all-zones are taken", () => {
     const rows = [manager(1, [zoneA]), manager(2, [])];

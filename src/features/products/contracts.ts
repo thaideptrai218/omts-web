@@ -13,6 +13,8 @@ export const productRow = z.object({
   id, code: text, name: text, unitPrice: numOpt, statusId: count, status: text, rowVersion: text,
   categoryId: id.nullish(), categoryName: opt, unit: text, units: z.array(productUnit), description: opt, note: opt, photoUrl: opt,
   minKg: numOpt, maxKg: numOpt, sizeMinCm: numOpt, sizeMaxCm: numOpt, onHandKg: numOpt, isUsed: z.boolean().nullish(), createdAt: text, createdBy: opt,
+  /** The VAT rate a sales line of this product starts with; `salesVatPercent` null is KCT. An API without output VAT sends none. */
+  salesVatRateId: id.nullish(), salesVatRateName: opt, salesVatPercent: numOpt,
 });
 export const productPage = z.object({ items: z.array(productRow), page: count, pageSize: count, total: count, summary: z.object({ totalOnHandKg: num }).nullish() });
 /** `sourceSeeds`: the seed items whose "Loại hàu bán ra" is this product (one in practice); the product never edits them. */
