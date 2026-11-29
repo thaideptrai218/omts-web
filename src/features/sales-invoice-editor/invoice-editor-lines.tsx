@@ -4,14 +4,14 @@ import type { ReactNode } from "react";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { MoneyInput, QuantityStepper, fmt } from "@/features/purchase-documents/document-parts";
 import purchaseStyles from "@/features/purchase-documents/purchases.module.css";
-import { LineVatField } from "@/features/sales-pos/line-vat-field";
+import { LineVatCell, showsLineVat } from "@/features/sales-pos/line-vat-field";
 import type { VatCatalogue } from "@/features/input-items/vat-rate";
 import { UnitCell } from "@/features/purchase-documents/unit-cell";
 import { productHref } from "@/features/products/product-helpers";
 import { ProductSizeChip } from "@/features/products/product-size";
 import type { LotForSale } from "@/features/sales-invoices/contracts";
 import { InvoiceLotSelect } from "./invoice-lot-select";
-import { countsInKg, fillFromLot, groupDelivery, groupLines, isActive, kgLeftForLine, lineMoney, lineVatMoney, lotOptions, quantityForKg, stillNeeded, withQuantity, type EditorLine, type LineGroup } from "./invoice-editor-logic";
+import { countsInKg, fillFromLot, groupDelivery, groupLines, isActive, kgLeftForLine, lineMoney, lotOptions, quantityForKg, stillNeeded, withQuantity, type EditorLine, type LineGroup } from "./invoice-editor-logic";
 import styles from "./invoice-lines.module.css";
 
 type Props = {
@@ -45,9 +45,10 @@ export function InvoiceEditorLines({ lines, catalogue, lots, saved, notWholeLots
   const capped = (value: string, left: number | null) => left !== null && (Number(value.replace(",", ".")) || 0) > left ? String(left) : value;
   const eachLine = (group: LineGroup, next: (line: EditorLine) => EditorLine) => group.lines.forEach((line) => onChange(line.key, next));
 
+  const vat = showsLineVat(catalogue, lines);
   return <table className={purchaseStyles.lines}><thead><tr>
     <th className={purchaseStyles.narrow} /><th className={purchaseStyles.narrow}>STT</th><th>Mã hàng</th><th>Tên hàng</th><th>ĐVT</th>
-    <th className={purchaseStyles.num} title="Giao / Đặt">Giao / Đặt</th><th className={purchaseStyles.num}>Đơn giá</th><th className={purchaseStyles.num}>Thành tiền</th>
+    <th className={purchaseStyles.num} title="Giao / Đặt">Giao / Đặt</th><th className={purchaseStyles.num}>Đơn giá</th>{vat && <th className={purchaseStyles.num}>VAT (%)</th>}<th className={purchaseStyles.num}>Thành tiền</th>
   </tr></thead>{groupLines(lines).map((group, order) => {
     const first = group.lines[0], firstPosition = position(first), kg = countsInKg(first), outside = first.orderLineId === null && first.lineId === null;
     const { ordered, delivered, short } = groupDelivery(group);
@@ -77,6 +78,7 @@ export function InvoiceEditorLines({ lines, catalogue, lots, saved, notWholeLots
         </div></td>
         <td><MoneyInput label={`Đơn giá dòng ${firstPosition}`} className={purchaseStyles.cellInput} value={first.unitPrice} onChange={(unitPrice) => eachLine(group, (current) => ({ ...current, unitPrice: unitPrice || null }))} />
           {first.referencePrice !== null && first.unitPrice !== first.referencePrice && <span className={purchaseStyles.cap}>giá đã định {fmt(first.referencePrice)}</span>}</td>
+        {vat && <td><LineVatCell position={firstPosition} rate={first} catalogue={catalogue} onPick={(rate) => eachLine(group, (current) => ({ ...current, ...rate }))} /></td>}
         <td className={purchaseStyles.amount}>{amount > 0 ? fmt(amount) : "—"}</td>
       </tr>
       {group.lines.map((line, index) => {
@@ -96,15 +98,14 @@ export function InvoiceEditorLines({ lines, catalogue, lots, saved, notWholeLots
                 onWholeLot(line.lotId, event.target.checked);
                 if (event.target.checked) onChange(line.key, (current) => withQuantity(current, String(left)));
               }} />Bán hết lô</label>}
-              <LineVatField position={pos} rate={line} catalogue={catalogue} vatAmount={lineVatMoney(line)} onPick={(rate) => onChange(line.key, (current) => ({ ...current, ...rate }))} />
             </div>
           </td>
           <td className={purchaseStyles.num}>{(!single || deliveredBefore) && <div className={styles.qtyCell}>{stepperOf(line)}</div>}</td>
-          <td />
+          <td />{vat && <td />}
           <td className={styles.subAmount}>{isActive(line) ? fmt(lineMoney(line)) : "—"}</td>
         </tr>;
       })}
-      {canAdd && <tr className={`${styles.lotRow} ${styles.last}`}><td colSpan={2} /><td colSpan={6}>
+      {canAdd && <tr className={`${styles.lotRow} ${styles.last}`}><td colSpan={2} /><td colSpan={vat ? 7 : 6}>
         <button type="button" className={styles.addLot} onClick={() => onAddLot(first.key)}><InterfaceIcon name="add" />Thêm lô</button></td></tr>}
     </tbody>;
   })}</table>;

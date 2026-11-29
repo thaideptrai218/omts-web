@@ -7,8 +7,8 @@ import { UnitCell } from "@/features/purchase-documents/unit-cell";
 import { productHref } from "@/features/products/product-helpers";
 import { ProductSizeChip } from "@/features/products/product-size";
 import styles from "./order-lines.module.css";
-import { LineVatField } from "@/features/sales-pos/line-vat-field";
-import { salesLineVat, type LineRate } from "@/features/sales-pos/sales-vat";
+import { LineVatCell, showsLineVat } from "@/features/sales-pos/line-vat-field";
+import type { LineRate } from "@/features/sales-pos/sales-vat";
 import type { VatCatalogue } from "@/features/input-items/vat-rate";
 import { lineAmount, parseQuantity } from "./order-logic";
 
@@ -39,9 +39,10 @@ const unitCellLine = (line: EditorLine) => {
  * A line that already gave goods away keeps its unit and cannot be removed, and its quantity does not go below what was delivered.
  */
 export function OrderLinesTable({ lines, catalogue, onChange, onRemove }: { lines: readonly EditorLine[]; catalogue: VatCatalogue; onChange(key: string, patch: Partial<EditorLine>): void; onRemove(key: string): void }) {
+  const vat = showsLineVat(catalogue, lines);
   return <table className={purchaseStyles.lines}><thead><tr>
     <th className={purchaseStyles.narrow} /><th className={purchaseStyles.narrow}>STT</th><th>Mã hàng</th><th>Tên hàng</th><th>ĐVT</th>
-    <th className={purchaseStyles.num}>Số lượng</th><th className={purchaseStyles.num}>Đơn giá</th><th className={purchaseStyles.num}>Thành tiền</th>
+    <th className={purchaseStyles.num}>Số lượng</th><th className={purchaseStyles.num}>Đơn giá</th>{vat && <th className={purchaseStyles.num}>VAT (%)</th>}<th className={purchaseStyles.num}>Thành tiền</th>
   </tr></thead><tbody>{lines.map((line, index) => {
     const position = index + 1, amount = lineAmount(parseQuantity(line.quantity), line.unitPrice);
     return <tr key={line.key}>
@@ -50,8 +51,7 @@ export function OrderLinesTable({ lines, catalogue, onChange, onRemove }: { line
       <td><Link className={purchaseStyles.code} href={productHref(line.productCode)} target="_blank">{line.productCode}</Link></td>
       <td>{line.productName}
         {(line.group || line.sizeMinCm != null) && <span className={styles.chips}>{line.group && <span className={styles.chip}>{line.group}</span>}<ProductSizeChip size={line} /></span>}
-        <input className={styles.note} aria-label={`Ghi chú dòng ${position}`} placeholder="Ghi chú dòng..." maxLength={500} value={line.note} onChange={(event) => onChange(line.key, { note: event.target.value })} />
-        <LineVatField position={position} rate={line} catalogue={catalogue} vatAmount={salesLineVat(amount, line.vatPercent)} onPick={(rate) => onChange(line.key, rate)} /></td>
+        <input className={styles.note} aria-label={`Ghi chú dòng ${position}`} placeholder="Ghi chú dòng..." maxLength={500} value={line.note} onChange={(event) => onChange(line.key, { note: event.target.value })} /></td>
       <td><UnitCell line={unitCellLine(line)} index={index} onPick={(unitId) => {
         const next = line.units.find((row) => row.id === unitId);
         if (next) onChange(line.key, { unitId: next.id, unitPrice: next.salePrice, listPrice: next.salePrice });
@@ -60,6 +60,7 @@ export function OrderLinesTable({ lines, catalogue, onChange, onRemove }: { line
         {line.delivered > 0 && <span className={purchaseStyles.cap}>đã giao {fmt(line.delivered)}</span>}</td>
       <td><MoneyInput label={`Đơn giá dòng ${position}`} className={purchaseStyles.cellInput} value={line.unitPrice} onChange={(unitPrice) => onChange(line.key, { unitPrice })} />
         {line.listPrice != null && line.unitPrice !== line.listPrice && <span className={purchaseStyles.cap}>niêm yết {fmt(line.listPrice)}</span>}</td>
+      {vat && <td><LineVatCell position={position} rate={line} catalogue={catalogue} onPick={(rate) => onChange(line.key, rate)} /></td>}
       <td className={purchaseStyles.amount}>{fmt(amount)}</td>
     </tr>;
   })}</tbody></table>;

@@ -4,23 +4,19 @@ import { vatChoices, type VatCatalogue } from "@/features/input-items/vat-rate";
 import { SideRow, fmt } from "@/features/purchase-documents/document-parts";
 import { KctVatRow } from "@/features/purchase-documents/kct-vat-row";
 import { allExempt, lineRateOf, type LineRate } from "./sales-vat";
-import styles from "./line-vat-field.module.css";
+import purchaseStyles from "@/features/purchase-documents/purchases.module.css";
 
-/**
- * "Thuế GTGT" of one line of a sales editor: the rate of the line (the product's rate to start with) and the VAT it makes. Nothing shows for an API without the rate catalogue
- * or for a line the API gave no rate for, so such a document reads as before.
- */
-export function LineVatField({ position, rate, catalogue, vatAmount, disabled, onPick }: { position: number; rate: LineRate; catalogue: VatCatalogue; vatAmount: number; disabled?: boolean; onPick(next: LineRate): void }) {
-  if (catalogue.legacy || !rate.vatRateId && !catalogue.rates.length) return null;
+/** Whether a sales editor shows the "VAT (%)" column: not for an API without the rate catalogue (so such a document reads as before), and only when there is a rate to show or pick. */
+export const showsLineVat = (catalogue: VatCatalogue, lines: readonly { vatRateId: string | null }[]) => !catalogue.legacy && (catalogue.rates.length > 0 || lines.some((line) => !!line.vatRateId));
+
+/** The "VAT (%)" cell of a sales line, the same select as the purchase receipt column; the VAT amount is in the totals. */
+export function LineVatCell({ position, rate, catalogue, disabled, onPick }: { position: number; rate: LineRate; catalogue: VatCatalogue; disabled?: boolean; onPick(next: LineRate): void }) {
   const choices = vatChoices(catalogue, { id: rate.vatRateId, name: rate.vatName });
-  return <span className={styles.vat}><span>Thuế GTGT</span>
-    <SelectBox aria-label={`Thuế GTGT dòng ${position}`} className={`omts-control ${styles.select}`} searchable={false} disabled={disabled || !choices.length} value={rate.vatRateId ?? ""}
-      onChange={(event) => { const next = lineRateOf(catalogue, event.target.value); if (next) onPick(next); }}>
-      {!rate.vatRateId && <option value="" disabled>—</option>}
-      {choices.map((choice) => <option key={choice.id} value={choice.id}>{choice.name}</option>)}
-    </SelectBox>
-    {vatAmount > 0 && <span className={styles.amount}>{fmt(vatAmount)}</span>}
-  </span>;
+  return <SelectBox aria-label={`Thuế GTGT dòng ${position}`} className={purchaseStyles.cellSelect} searchable={false} disabled={disabled || !choices.length} value={rate.vatRateId ?? ""}
+    onChange={(event) => { const next = lineRateOf(catalogue, event.target.value); if (next) onPick(next); }}>
+    {!rate.vatRateId && <option value="" disabled>—</option>}
+    {choices.map((choice) => <option key={choice.id} value={choice.id}>{choice.name}</option>)}
+  </SelectBox>;
 }
 
 /**
