@@ -49,7 +49,7 @@ it("lists the Owner every group in the chosen order, with the cash book before t
   expect(group("Nuôi trồng").links).toEqual(["Vùng nuôi", "Bè nuôi", "Ươm giống", "Lô thu hoạch", "Chất lượng nước", "Nhật ký"]);
   expect(group("Hàng hóa").links).toEqual(["Sản phẩm", "Xuất hủy hàu", "Giống", "Lô giống", "Vật tư", "Xuất dùng", "Xuất hủy"]);
   expect(group("Giao dịch").columns).toEqual([
-    { column: "Bán hàng", links: ["Đặt hàng", "Hóa đơn bán", "Trả hàng bán", "Yêu cầu mua hàu"] },
+    { column: "Bán hàng", links: ["Đặt hàng", "Hóa đơn bán", "Trả hàng bán"] },
     { column: "Mua hàng", links: ["Nhập giống", "Nhập vật tư", "Trả giống nhập", "Trả vật tư nhập"] },
   ]);
   // Thanh toán của khách is made from the customer record, so it has no entry anywhere in the bar.

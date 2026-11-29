@@ -14,7 +14,12 @@ import { SelectBox } from "@/components/ui/select-box";
 import { customerHref, invoiceHref } from "@/features/customers/customer-links";
 import issueStyles from "@/features/input-issues/input-issues.module.css";
 import type { ListQuery } from "@/features/input-items/repository";
+import { useApiWorkspace } from "@/features/api-workspace/api-workspace-shell";
+import { operationAllowed } from "@/features/operations/permissions";
 import { ErrorNotice, useMutation, useRemote } from "@/features/operations/ui";
+import { PurchaseRequestsDialog } from "@/features/purchase-requests/requests-dialog";
+import { useWaitingRequestCount } from "@/features/purchase-requests/use-waiting-request-count";
+import requestStyles from "@/features/purchase-requests/purchase-requests.module.css";
 import { fmt, viDateTime } from "@/features/purchase-documents/document-parts";
 import { listReceivers } from "@/features/purchase-documents/repository";
 import purchaseStyles from "@/features/purchase-documents/purchases.module.css";
@@ -58,12 +63,20 @@ const sameStatuses = (a: readonly number[], b: readonly number[]) => a.length ==
  * starts it again: the search box shows the code, every status is shown and the row with exactly that code opens.
  */
 export function OrdersScreen(props: { helpHref?: string }) {
-  const linkedCode = useSearchParams().get("code") ?? "";
-  return <OrdersList key={linkedCode} linkedCode={linkedCode} {...props} />;
+  const params = useSearchParams(), linkedCode = params.get("code") ?? "";
+  // `?requests=open` opens the purchase-request dialog, on one request when `request=<code or id>` names it.
+  return <OrdersList key={linkedCode} linkedCode={linkedCode} requestsLink={params.get("requests") === "open" ? { reference: params.get("request") ?? undefined } : undefined} {...props} />;
 }
 
-function OrdersList({ helpHref, linkedCode }: { helpHref?: string; linkedCode: string }) {
+function OrdersList({ helpHref, linkedCode, requestsLink }: { helpHref?: string; linkedCode: string; requestsLink?: { reference?: string } }) {
   const access = useOrderAccess(), router = useRouter(), exportFile = useMutation();
+  const { identity, permissions } = useApiWorkspace();
+  const canReview = operationAllowed("purchase-requests", identity, permissions.functionPermissions, "View");
+  const waiting = useWaitingRequestCount(access.view && canReview);
+  const [requestsOpen, setRequestsOpen] = useState(!!requestsLink), [requestRef, setRequestRef] = useState(requestsLink?.reference);
+  // A link followed while the list is already open opens the dialog too (state adjusted while rendering, once per link).
+  const linkKey = requestsLink ? `open:${requestsLink.reference ?? ""}` : "", [handledLink, setHandledLink] = useState(linkKey);
+  if (linkKey !== handledLink) { setHandledLink(linkKey); if (requestsLink) { setRequestsOpen(true); setRequestRef(requestsLink.reference); } }
   const linkPending = useRef(linkedCode);
   const [search, setSearch] = useState(linkedCode), [filters, setFilters] = useState<Filters>(emptyFilters), [statuses, setStatuses] = useState<number[]>(linkedCode ? [] : defaultStatuses);
   const [time, setTime] = useState<TimeRangeValue>(() => linkedCode ? allTime : presetValue("thisMonth")), [pickup, setPickup] = useState<TimeRangeValue>(allTime);
@@ -103,7 +116,13 @@ function OrdersList({ helpHref, linkedCode }: { helpHref?: string; linkedCode: s
   function changed<T>(apply: (value: T) => void) { return (value: T) => { apply(value); setPage(1); setExpanded(undefined); }; }
   const setFilter = (key: keyof Filters) => changed<string>((value) => setFilters((current) => ({ ...current, [key]: value })));
   const toggleStatus = changed<number>((value) => setStatuses((current) => current.includes(value) ? current.filter((status) => status !== value) : [...current, value]));
-  const reload = () => setRefresh((value) => value + 1);
+  const reload = useCallback(() => setRefresh((value) => value + 1), []);
+  // After anything done in the request dialog the badge and the orders behind it are read again.
+  const requestsChanged = useCallback(() => { reload(); waiting.refresh(); }, [reload, waiting.refresh]); // eslint-disable-line react-hooks/exhaustive-deps
+  const closeRequests = useCallback(() => {
+    setRequestsOpen(false); setRequestRef(undefined);
+    if (requestsLink) router.replace(linkedCode ? `${ORDERS_PATH}?code=${encodeURIComponent(linkedCode)}` : ORDERS_PATH);
+  }, [requestsLink, router, linkedCode]);
   const defaultTime = linkedCode ? allTime : presetValue("thisMonth");
   const sameRange = (a: TimeRangeValue, b: TimeRangeValue) => a.kind === b.kind && a.from === b.from && a.to === b.to;
   const hasFilter = Object.values(filters).some((value) => value !== "") || !sameRange(time, defaultTime) || !sameRange(pickup, allTime) || !sameStatuses(statuses, linkedCode ? [] : defaultStatuses);
@@ -132,10 +151,12 @@ function OrdersList({ helpHref, linkedCode }: { helpHref?: string; linkedCode: s
     actions={<>
       {access.create && <Button className="w-auto" onClick={() => router.push(`${ORDERS_PATH}/new`)}><InterfaceIcon name="add" className="mr-1 size-4" />Đặt hàng</Button>}
       {access.exportFile && <Button className="w-auto" variant="secondary" isPending={exportFile.pending} onClick={() => void exportFile.run(() => orderRepository.exportList(query), true)}><InterfaceIcon name="download" className="mr-1 size-4" />Xuất file</Button>}
+      {canReview && <Button className="w-auto" variant="secondary" onClick={() => setRequestsOpen(true)}><InterfaceIcon name="request" className="mr-1 size-4" />Yêu cầu mua{waiting.count > 0 && <span className={requestStyles.badge} role="status" aria-label={`${waiting.count} yêu cầu mua chờ phản hồi`}>{waiting.count}</span>}</Button>}
       <ColumnPicker columns={columns} visible={visible.map((column) => column.key)} onChange={(keys) => store(keys.join(","))} />
       <HelpLink helpHref={helpHref} />
     </>}>
     {exportFile.error && <div className={listStyles.feedback}><ErrorNotice error={exportFile.error} /></div>}
+    {requestsOpen && canReview && <PurchaseRequestsDialog key={requestRef ?? ""} reference={requestRef} onClose={closeRequests} onChanged={requestsChanged} />}
     <ManagementScroller busy={loading}>
       {error ? <ListStateMessage error={error} onRetry={reload} retryLabel="Tải lại" />
         : !data ? <div role="status" aria-label="Đang tải danh sách" className={listStyles.skeleton}>{[1, 2, 3, 4, 5].map((key) => <div key={key} />)}</div>

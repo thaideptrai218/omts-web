@@ -14,8 +14,8 @@ const text = (value: unknown) => typeof value === "string" ? value : "";
  * Search-as-you-type customer box. The first option is "Khách lẻ" (a buyer with no profile); "+ Tạo khách hàng mới" is the last one and opens the profile form.
  * A chosen customer shows as a chip that can be cleared unless the order is locked to it.
  */
-export function OrderCustomerPicker({ customer, walkIn, locked, canAdd, onPick, onWalkIn }: {
-  customer: OrderCustomer | null; walkIn: boolean; locked?: boolean; canAdd?: boolean; onPick(customer: OrderCustomer | null): void; onWalkIn(): void;
+export function OrderCustomerPicker({ customer, walkIn, locked, canAdd, noWalkIn, onPick, onWalkIn }: {
+  customer: OrderCustomer | null; walkIn: boolean; locked?: boolean; canAdd?: boolean; /** A buyer with no profile cannot be chosen (a purchase request needs the customer's profile). */ noWalkIn?: boolean; onPick(customer: OrderCustomer | null): void; onWalkIn(): void;
 }) {
   const [term, setTerm] = useState(""), [query, setQuery] = useState(""), [open, setOpen] = useState(false), [creating, setCreating] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -35,7 +35,7 @@ export function OrderCustomerPicker({ customer, walkIn, locked, canAdd, onPick, 
     <InterfaceIcon name="search" />
     <input type="search" aria-label="Tìm khách hàng" placeholder="Tìm khách hàng theo tên, mã hoặc số điện thoại" value={term} onFocus={() => setOpen(true)} onChange={(event) => { setTerm(event.target.value); setOpen(true); }} />
     {open && <div className={purchaseStyles.finderList}>
-      <button type="button" onClick={() => { onWalkIn(); setOpen(false); }}><span>Khách lẻ</span><small>Không có hồ sơ khách hàng</small></button>
+      {!noWalkIn && <button type="button" onClick={() => { onWalkIn(); setOpen(false); }}><span>Khách lẻ</span><small>Không có hồ sơ khách hàng</small></button>}
       <Results query={query} onPick={pick} />
       {canAdd && <button type="button" onClick={() => { setOpen(false); setCreating(true); }}><span>+ Tạo khách hàng mới</span></button>}
     </div>}

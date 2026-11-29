@@ -51,7 +51,7 @@ it("goes to the purchase request by id after the backend checked access", async 
   api.openInboxRecord.mockResolvedValue({ status: "success", data: { notificationId: request.id, recordType: "PurchaseRequest", recordId: "11111111-1111-4111-8111-111111111111", recordCode: null, zoneId: null } });
   render(<InboxListScreen />);
   fireEvent.click(await screen.findByRole("button", { name: /Bình muốn mua/ })); fireEvent.click(screen.getByRole("button", { name: "Trả lời yêu cầu mua" }));
-  await waitFor(() => expect(api.push).toHaveBeenCalledWith("/operations/purchase-requests/11111111-1111-4111-8111-111111111111"));
+  await waitFor(() => expect(api.push).toHaveBeenCalledWith("/sales/orders?requests=open&request=11111111-1111-4111-8111-111111111111"));
 });
 
 it("keeps the list and the unread state after a refused open", async () => {

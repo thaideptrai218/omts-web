@@ -48,7 +48,7 @@ describe("new real modules read contracts", () => {
     expect(plan.schema.safeParse({ items: [], page: 1, pageSize: 20, total: 0 }).success).toBe(false);
     expect(plan.schema.safeParse({ requests: [{ ...request, requestedCages: "500" }], page: 1, pageSize: 20, total: 1, message: null, messageCode: null }).success).toBe(false);
   });
-  it.each(["accountId=x", "action=mine&customerId=x", "action=mine&status=Draft", "action=mine&status=3202", `action=mine-detail&id=${ids.receipt}&page=2`, "action=mine-detail", "action=list&id=not-guid", "action=list&status=ACCEPTED", "action=list&status=3205", "action=list&status=3202&status=3203", "action=list&customerId=x", "action=mine&page=0", "action=mine&page=1&page=2", `action=detail&id=${ids.receipt}&page=2`, "action=detail"])("rejects unsupported request query %s", (query) => {
+  it.each(["accountId=x", "action=mine&customerId=x", "action=mine&status=Draft", "action=mine&status=3202", `action=mine-detail&id=${ids.receipt}&page=2`, "action=mine-detail", "action=list&id=not-guid", "action=list&status=ACCEPTED", "action=list&status=3299", "action=list&status=3202&status=3203", "action=list&customerId=x", "action=mine&page=0", "action=mine&page=1&page=2", `action=detail&id=${ids.receipt}&page=2`, "action=detail"])("rejects unsupported request query %s", (query) => {
     expect(planOperation("purchase-requests", "GET", q(query))).toBeUndefined();
   });
   it("keeps product availability and workforce date explicit", () => {
@@ -149,6 +149,26 @@ describe("new real modules read contracts", () => {
     const p: FunctionPermission = { functionCode: "PURCHASE_REQUESTS", action: "View", dataScope: "OwnRecords", scope: { kind: "zones", zoneIds: [ids.zone] } };
     expect(operationAllowed("purchase-requests", { subjectType: "Staff" }, [p], "Review")).toBe(false);
     expect(operationAllowed("purchase-requests", { subjectType: "Staff" }, [{ ...p, dataScope: "AssignedZone" }], "Review")).toBe(true);
+  });
+  it("plans the Owner's propose, cancel and place-for-customer writes with fixed endpoints and strict bodies", () => {
+    const propose = { cages: 8, pricePerKg: 48000, pickupDate: "2026-12-03", note: "Chỉ đủ người thu 8 lồng", rowVersion: "AAAA" };
+    expect(planOperation("purchase-requests", "POST", q(), { action: "propose", id: ids.receipt, body: propose })).toMatchObject({ method: "POST", path: `/api/purchase-requests/${ids.receipt}/propose`, permission: "Respond", expectedId: ids.receipt, body: propose });
+    expect(planOperation("purchase-requests", "POST", q(), { action: "propose", id: ids.receipt, body: { ...propose, pickupDate: null, note: null } })).toMatchObject({ path: `/api/purchase-requests/${ids.receipt}/propose` });
+    for (const patch of [{ cages: 0 }, { pricePerKg: 0 }, { pricePerKg: 48000.5 }, { pickupDate: "03/12/2026" }, { rowVersion: "" }, { note: "x".repeat(1001) }, { extra: 1 }]) expect(planOperation("purchase-requests", "POST", q(), { action: "propose", id: ids.receipt, body: { ...propose, ...patch } })).toBeUndefined();
+    expect(planOperation("purchase-requests", "POST", q(), { action: "propose", body: propose })).toBeUndefined();
+    // The Owner cancels a request the Owner placed through the cooperative endpoint, not the trader's own /api/me one.
+    expect(planOperation("purchase-requests", "POST", q(), { action: "owner-cancel", id: ids.receipt, body: { reason: "Khách báo không mua", rowVersion: "AAAA" } })).toMatchObject({ method: "POST", path: `/api/purchase-requests/${ids.receipt}/cancel`, permission: "Respond", expectedId: ids.receipt });
+    for (const reason of ["", " ", null, "x".repeat(1001)]) expect(planOperation("purchase-requests", "POST", q(), { action: "owner-cancel", id: ids.receipt, body: { reason, rowVersion: "AAAA" } })).toBeUndefined();
+    const place = { customerId: ids.supplier, productId: ids.item, requestedCages: 10, pickupDate: "2026-12-02", pricePerKg: 50000, note: null, clientOperationId: "6f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d0b05" };
+    expect(planOperation("purchase-requests", "POST", q(), { action: "place", body: place })).toMatchObject({ method: "POST", path: "/api/purchase-requests", permission: "Respond", body: place });
+    expect(planOperation("purchase-requests", "POST", q(), { action: "place", body: { ...place, pricePerKg: null } })).toMatchObject({ path: "/api/purchase-requests" });
+    for (const patch of [{ customerId: "x" }, { requestedCages: 0 }, { pickupDate: "tomorrow" }, { clientOperationId: "1" }, { pricePerKg: -1 }]) expect(planOperation("purchase-requests", "POST", q(), { action: "place", body: { ...place, ...patch } })).toBeUndefined();
+    expect(planOperation("purchase-requests", "POST", q(), { action: "place", id: ids.receipt, body: place })).toBeUndefined();
+    expect(operationAllowed("purchase-requests", { subjectType: "Staff" }, [], "Respond")).toBe(false);
+  });
+  it("reads the waiting and trader statuses with the backend status id", () => {
+    for (const status of ["3201", "3205", "3207"]) expect(planOperation("purchase-requests", "GET", q(`action=list&status=${status}&page=1&pageSize=50`))).toMatchObject({ path: `/api/purchase-requests?page=1&pageSize=50&statusId=${status}`, permission: "Review" });
+    expect(planOperation("purchase-requests", "GET", q("action=list&status=3299"))).toBeUndefined();
   });
   it("unions the granted work and attendance view zones without broadening own-record grants", () => {
     const p: FunctionPermission = { functionCode: "ATTENDANCE", action: "View", dataScope: "AssignedZone", scope: { kind: "zones", zoneIds: [ids.zone] } };
