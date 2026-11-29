@@ -24,7 +24,6 @@ const panelHref = (panel: string) => `/settings?section=${panel}`;
 const OWNER = "Chỉ chủ hợp tác xã sửa được";
 const GRANTED = "Người được cấp quyền cũng sửa được";
 const OWNER_VIEW = "Chủ hợp tác xã xem được";
-const VIEW_ONLY = "Chỉ xem";
 const PRICE_EDITORS = "Chủ hợp tác xã và người được cấp quyền đơn giá sửa được";
 
 /** Purchase/crop readers that make the input catalogue settings relevant (same rule the gear menu used before the hub). */
@@ -49,8 +48,7 @@ export function buildSettingsGroups(gate: SettingsGate): SettingsSection[] {
       [isOwner, { href: "/cooperative/certifications", label: "Chứng nhận HTX", icon: "document", editor: OWNER, description: "Hồ sơ chứng nhận, thời hạn hiệu lực và tệp đính kèm của hợp tác xã.", hint: "Thêm chứng nhận mới hoặc theo dõi ngày hết hạn.", keywords: ["chứng chỉ", "giấy phép", "vietgap", "hết hạn", "hiệu lực", "chung chi", "giay phep", "het han"] }],
     ]) },
     { key: "users", label: "Người dùng", items: keep([
-      [isOwner, { href: "/workspace/accounts", label: "Tài khoản người dùng", icon: "id-card", editor: OWNER, description: "Tài khoản đăng nhập, trạng thái truy cập và vai trò được phân công theo vùng.", hint: "Tạo tài khoản, khóa hoặc mở khóa, đặt lại mật khẩu, xóa người dùng, cấp vai trò theo vùng.", keywords: ["tài khoản", "người dùng", "nhân viên đăng nhập", "mật khẩu", "phân quyền", "vai trò", "đăng nhập", "khóa tài khoản", "xóa người dùng", "tai khoan", "nguoi dung", "mat khau", "phan quyen", "vai tro", "dang nhap", "nhan vien dang nhap", "zone manager"] }],
-      [isOwner, { href: "/workspace/roles", label: "Vai trò và quyền", icon: "roles", editor: VIEW_ONLY, description: "Hai vai trò cố định và quyền của từng vai trò.", hint: "Xem mỗi vai trò làm được gì trước khi phân quyền.", keywords: ["phân quyền", "quyền hạn", "chức năng", "kế toán", "quản lý vùng", "zone manager", "phan quyen", "quyen han", "ke toan", "quan ly vung"] }],
+      [isOwner, { href: "/workspace/accounts", label: "Quản lý người dùng", icon: "id-card", editor: OWNER, description: "Tài khoản đăng nhập, vai trò được phân công theo vùng và quyền của từng vai trò.", hint: "Tạo tài khoản, đổi mật khẩu, ngừng hoạt động hoặc mở khóa, cấp vai trò theo vùng, xem quyền của từng vai trò.", keywords: ["tài khoản", "người dùng", "nhân viên đăng nhập", "mật khẩu", "phân quyền", "vai trò", "quyền hạn", "chức năng", "đăng nhập", "khóa tài khoản", "xóa người dùng", "kế toán", "quản lý vùng", "tai khoan", "nguoi dung", "mat khau", "phan quyen", "vai tro", "quyen han", "dang nhap", "nhan vien dang nhap", "ke toan", "quan ly vung", "zone manager"] }],
     ]) },
     { key: "farming", label: "Nuôi trồng", items: keep([
       [isOwner, { href: panelHref("harvest"), panel: "harvest", label: "Thiết lập thu hoạch", icon: "work", editor: OWNER, description: "Khối lượng trung bình mỗi lồng và số ngày tự động đóng lô.", keywords: ["thu hoạch", "đóng lô", "khối lượng", "sản lượng", "thu hoach", "dong lo", "khoi luong"] }],

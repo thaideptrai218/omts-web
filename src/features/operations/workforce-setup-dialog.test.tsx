@@ -38,7 +38,7 @@ describe("attendance settings against the backend contract", () => {
   it("sends both absent break bounds as null", async () => {
     render(<WorkforceSetupDialog onClose={vi.fn()} />);
     await waitFor(() => expect((screen.getByLabelText("Nghỉ từ") as HTMLInputElement).value).toBe("11:30"));
-    for (const label of ["Nghỉ từ", "Nghỉ đến"]) fireEvent.change(screen.getByLabelText(label), { target: { value: "" } });
+    for (const label of ["Nghỉ từ", "Nghỉ đến"]) { fireEvent.change(screen.getByLabelText(label), { target: { value: "" } }); fireEvent.blur(screen.getByLabelText(label)); }
     fireEvent.click(screen.getByRole("button", { name: "Lưu thiết lập" }));
     fireEvent.click(await screen.findByRole("button", { name: "Đồng ý" }));
     await screen.findByText("Đã lưu thiết lập chấm công.");
@@ -47,7 +47,8 @@ describe("attendance settings against the backend contract", () => {
   it("keeps backend second precision when saving the current break", async () => {
     mocks.read.mockResolvedValue({ status: "success", data: { ...overview, current: { ...version, breakStart: "11:30:45" } } });
     render(<WorkforceSetupDialog onClose={vi.fn()} />);
-    await waitFor(() => expect((screen.getByLabelText("Nghỉ từ") as HTMLInputElement).value).toBe("11:30:45"));
+    // The clock box shows hours and minutes; the seconds the server sent stay on the value until a different time is chosen.
+    await waitFor(() => expect((screen.getByLabelText("Nghỉ từ") as HTMLInputElement).value).toBe("11:30"));
     fireEvent.click(screen.getByRole("button", { name: "Lưu thiết lập" }));
     fireEvent.click(await screen.findByRole("button", { name: "Đồng ý" }));
     await screen.findByText("Đã lưu thiết lập chấm công.");
@@ -57,6 +58,7 @@ describe("attendance settings against the backend contract", () => {
     render(<WorkforceSetupDialog onClose={vi.fn()} />);
     await waitFor(() => expect((screen.getByLabelText("Nghỉ từ") as HTMLInputElement).value).toBe("11:30"));
     fireEvent.change(screen.getByLabelText("Nghỉ đến"), { target: { value: "" } });
+    fireEvent.blur(screen.getByLabelText("Nghỉ đến"));
     fireEvent.click(screen.getByRole("button", { name: "Lưu thiết lập" }));
     await screen.findByRole("alert");
     expect(mocks.write).not.toHaveBeenCalled();
