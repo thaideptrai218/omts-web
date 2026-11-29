@@ -32,10 +32,10 @@ export function AttendanceBlock() {
     }} />;
 }
 
-/** Kế hoạch thu hoạch Chủ HTX đã giao cho vùng của mình: cần nhận, đang thu, chờ bàn giao. */
+/** Kế hoạch thu hoạch Chủ HTX đã chốt có bè trong vùng của mình: còn bè để thu. */
 export function AssignedPlansBlock() {
   const remote = useRemote(useCallback((signal: AbortSignal) => planRepository.assigned(signal), []));
-  return <HomeBlock title="Kế hoạch thu hoạch được giao" remote={remote} moreHref="/farming/harvest-plans" empty="Chưa có kế hoạch nào được giao."
+  return <HomeBlock title="Kế hoạch thu hoạch đã chốt" remote={remote} moreHref="/farming/harvest-plans" empty="Chưa có kế hoạch thu hoạch nào đã chốt."
     rows={(plans) => plansToHandle(plans).slice(0, 4).map((plan) => ({ key: plan.id, title: `${plan.code} · ${planHomeStep(plan)}`, detail: `Dự kiến ${viDateTime(plan.plannedAt)} · ${plan.lines.length} bè`, href: planHref(plan.code) }))} />;
 }
 

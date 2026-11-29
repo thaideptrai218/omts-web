@@ -11,7 +11,7 @@ import styles from "./plans.module.css";
 import { planRepository } from "./repository";
 
 /**
- * "Kế hoạch được giao" above the harvest records of a raft: the plans Đã chốt or Đang thu that still have a line in the zone for this raft to harvest, each line with its
+ * "Kế hoạch thu hoạch đã chốt" above the harvest records of a raft: the plans Đã chốt or Đang thu that still have a line in the zone for this raft to harvest, each line with its
  * expected cages and the button. Nothing is shown when the zone has no such line; a failed read is left out of the way of the screen.
  */
 export function AssignedPlansBanner({ zoneId, raftId, onChanged }: { zoneId: string; raftId: string; onChanged(): void }) {
@@ -19,7 +19,7 @@ export function AssignedPlansBanner({ zoneId, raftId, onChanged }: { zoneId: str
   const remote = useRemote(useCallback((signal: AbortSignal) => access.viewHarvests ? planRepository.assigned(signal) : Promise.resolve({ status: "success" as const, data: [] }), [access.viewHarvests]));
   const rows = (remote.data ?? []).flatMap((plan) => plan.lines.filter((line) => line.zone.id === zoneId && line.raftId === raftId && lineCanHarvest(line)).map((line) => ({ plan, line })));
   if (!rows.length) return null;
-  return <section className={styles.banner} aria-label="Kế hoạch được giao">
+  return <section className={styles.banner} aria-label="Kế hoạch thu hoạch đã chốt">
     <h3>Kế hoạch thu hoạch đã chốt</h3>
     <div>{rows.map(({ plan, line }) => <div key={line.id} className={styles.bannerLine}>
       <span>

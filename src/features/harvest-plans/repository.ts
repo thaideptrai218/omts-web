@@ -21,7 +21,7 @@ export const planRepository = {
   orderDraft: (orderId: string, signal?: AbortSignal) => read("plan-order-draft", { id: orderId }, c.planDraft, signal),
   /** The rafts a plan can use, with the product each farms and the state of each lane; one zone, or every zone without `zoneId` (Owner). */
   eligibleRafts: (zoneId?: string, signal?: AbortSignal) => read("plan-eligible-rafts", zoneId ? { zoneId } : {}, c.eligibleRafts, signal),
-  /** The plans given out to the zone manager's zones that are still to receive or being harvested. */
+  /** The plans Đã chốt or Đang thu that have a line in the zone manager's zones. */
   assigned: (signal?: AbortSignal) => read("plans-assigned", {}, c.planList, signal),
   create: (body: SaveBody) => json("plan-create", { body }, c.planAnswer),
   update: (id: string, body: SaveBody) => json("plan-update", { id, body }, c.planAnswer),

@@ -7,6 +7,12 @@ import { PLAN } from "./contracts";
 /** A line (a raft) can be harvested now when the API says so (the plan is Đã chốt or Đang thu, the raft's work-day plan is Đủ người or Đang làm, the caller may harvest there) and it has no lot yet. */
 export const lineCanHarvest = (line: Pick<PlanLine, "lot" | "canHarvest">) => line.canHarvest && !line.lot;
 
+/** The rafts of a plan that are still short of people ("Bè B01, B02 chưa đủ người"), or undefined when every raft has its people. Such a plan cannot be confirmed ("Chốt kế hoạch"). */
+export function shortRaftsText(plan: Pick<PlanView, "lines">) {
+  const short = plan.lines.filter((line) => line.workPlan && line.workPlan.status === "Staffing").map((line) => line.raftCode);
+  return short.length ? `Bè ${short.join(", ")} chưa đủ người` : undefined;
+}
+
 /** Who reads the plan: the Owner (makes, confirms and cancels it) or the person that works it in the zone (records the harvest). */
 export type PlanViewer = "owner" | "zone";
 /**

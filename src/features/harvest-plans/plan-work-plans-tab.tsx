@@ -9,13 +9,10 @@ import listStyles from "@/features/suppliers-api/suppliers.module.css";
 import { WorkDayPlanDialog } from "@/features/work-day-plans/plan-dialog";
 import { statusLabel, statusTone } from "@/features/work-day-plans/plan-model";
 import { PLAN, type PlanView } from "./contracts";
+import { shortRaftsText } from "./plan-logic";
 import styles from "./plans.module.css";
 
-/** The rafts of a plan that are still short of people ("Bè B01, B02 chưa đủ người"), or undefined when every raft has its people. Such a plan cannot be confirmed ("Chốt kế hoạch"). */
-export function shortRaftsText(plan: Pick<PlanView, "lines">) {
-  const short = plan.lines.filter((line) => line.workPlan && line.workPlan.status === "Staffing").map((line) => line.raftCode);
-  return short.length ? `Bè ${short.join(", ")} chưa đủ người` : undefined;
-}
+export { shortRaftsText };
 
 /**
  * The "Bè và nhân công" subtab of a plan: one row for each raft with the work-day plan that harvests it (people present out of the people needed, and its status). A row opens the plan in its
