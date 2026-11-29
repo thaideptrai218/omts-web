@@ -1,9 +1,5 @@
 "use client";
-import { useCallback } from "react";
-import { useRemote } from "@/features/operations/ui";
 import { raftHarvestProgress, type ProgressLane } from "./harvest-raft-progress";
-import { harvestList } from "./records-contracts";
-import { harvestRepo } from "./records-shared";
 
 /** Read only bar: "Đã thu 60% (15/25 làn)". Nothing is shown for a raft without lanes to harvest. */
 export function HarvestRaftProgressBar({ lanes }: { lanes: readonly ProgressLane[] }) {
@@ -16,10 +12,4 @@ export function HarvestRaftProgressBar({ lanes }: { lanes: readonly ProgressLane
       <div className="h-full rounded-full bg-primary" style={{ width: `${progress.percent}%` }} />
     </div>
   </div>;
-}
-
-/** The same bar for a screen that does not hold the raft's lanes yet: reads them once; a read that fails shows nothing. */
-export function HarvestRaftProgress({ raftId, zoneId }: { raftId: string; zoneId: string }) {
-  const remote = useRemote(useCallback((signal: AbortSignal) => harvestRepo.read("list", { id: raftId, zoneId }, harvestList, signal), [raftId, zoneId]));
-  return remote.data ? <HarvestRaftProgressBar lanes={remote.data.lanes} /> : null;
 }
