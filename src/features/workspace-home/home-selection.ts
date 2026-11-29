@@ -1,6 +1,7 @@
 import { attendanceSummary, todayPeople, todayState, type AttendanceAllowed } from "@/features/attendance-today/attendance-today-model";
 import type { TodaySnapshot } from "@/features/attendance-today/attendance-today-service";
 import { requestsHref } from "@/features/purchase-requests/request-links";
+import { claimsHref } from "@/features/quality-claims/claim-links";
 import { lineCanHarvest } from "@/features/harvest-plans/plan-logic";
 import type { z } from "zod";
 import type { planView } from "@/features/harvest-plans/contracts";
@@ -49,7 +50,7 @@ export function debtSummary(debts: readonly { outstanding: number }[]) {
 /** Việc chờ Chủ duyệt, theo loại việc của backend (PendingTaskKinds) và màn xử lý; loại không biết bị bỏ qua. */
 const APPROVALS: Readonly<Record<string, { title: string; href: string }>> = {
   PurchaseRequest: { title: "Yêu cầu mua chờ phản hồi", href: requestsHref() },
-  QualityClaim: { title: "Khiếu nại chất lượng chờ xử lý", href: "/operations/quality-claims" },
+  QualityClaim: { title: "Khiếu nại chất lượng chờ xử lý", href: claimsHref() },
   EmployeeRequest: { title: "Nghỉ phép và sửa chấm công chờ duyệt", href: "/operations/workforce" },
   Payroll: { title: "Bảng lương chờ xử lý", href: "/operations/payroll" },
 };

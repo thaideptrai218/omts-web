@@ -12,24 +12,27 @@ import type { WorkspaceResult } from "@/features/api-workspace/workspace-reposit
 import { useApiWorkspace } from "@/features/api-workspace/api-workspace-shell";
 import { CustomerSearch, type PickedCustomer } from "@/features/customer-lookup/customer-search";
 import { customerHref, invoiceHref } from "@/features/customers/customer-links";
-import { lotsHref } from "@/features/harvest-lots/lot-labels";
 import { ErrorNotice, Note, Skeleton, operationError, useRemote } from "@/features/operations/ui";
 import { operationAllowed } from "@/features/operations/permissions";
+import { claimsHref, invoiceReturnsHref } from "@/features/quality-claims/claim-links";
 import { EditorFrame, SideRow, fmt, viDateTime } from "@/features/purchase-documents/document-parts";
 import styles from "@/features/purchase-documents/purchases.module.css";
 import { invoiceDetail, searchResult, type InvoiceDetail } from "@/features/sales-invoice-list/invoice-list-contracts";
-import { paymentTerm } from "@/features/sales-invoice-list/invoice-labels";
 import { invoiceRepository } from "@/features/sales-invoice-list/use-invoice-list";
 import { orderHref } from "@/features/sales-orders/order-labels";
-import { MAX_REASON, outcomes, type CreateReturnBody, type Outcome, type PreviewLine, type ReturnPreview, type ThrownAwayAnswer } from "./return-contracts";
-import { RETURNS_PATH, offerText, outcomeLabel, salesReturnHref } from "./return-labels";
+import pos from "@/features/sales-pos/pos.module.css";
+import { MAX_REASON, type CreateReturnBody, type Outcome, type ReturnPreview, type ThrownAwayAnswer } from "./return-contracts";
+import { RefundFields, emptyRefund, refundOf, type RefundForm } from "./refund-fields";
+import { claimToCarryOut, defaultChoices, groupReturnLines } from "./return-logic";
+import { ReturnLines } from "./return-lines";
 import { useLotQuestion } from "./return-lot-question";
 import { returnRepository } from "./repository";
+import s from "./return-lines.module.css";
 
 type Start = { invoiceId: string; preview: ReturnPreview; invoice: InvoiceDetail | null };
 const guid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The invoice the address names: by its code (`?invoice=HD000123`), or by id. A code that matches no invoice is an error, not an empty editor. */
+/** The invoice the address names: by its code (`/sales/invoices/HD000123/return`), or by id. A code that matches no invoice is an error, not an empty editor. */
 async function resolveInvoiceId(reference: string, signal: AbortSignal): Promise<WorkspaceResult<string>> {
   if (guid.test(reference)) return { status: "success", data: reference };
   const found = await invoiceRepository.read("list", { code: reference, page: "1", pageSize: "20" }, searchResult, signal);
@@ -39,16 +42,16 @@ async function resolveInvoiceId(reference: string, signal: AbortSignal): Promise
 }
 
 /**
- * The editor of a new sales return, a page of its own like the purchase return: the whole invoice comes back (no partial return), each line goes back for sale or is thrown away.
- * The preview of the API gives the lines, the value and the debt; the invoice itself (read when the account may) adds its time, zone and order. The save asks what the API asks (MSG-CLAIM-04, MSG-HARVEST-02).
+ * The page of a new sales return, laid out like the invoice editor: the goods of the invoice as cards on the left (quantity locked, the whole invoice comes back; each lot of a card put back for sale
+ * or thrown away), the invoice, its money split and the refund on the right. `claim` (a claim code from the address) is the claim this return carries out. The save asks what the API asks (MSG-CLAIM-04, MSG-HARVEST-02).
  */
-export function ReturnEditorPage({ invoice }: { invoice: string }) {
+export function ReturnEditorPage({ invoice, claim }: { invoice: string; claim?: string }) {
   const { identity, permissions } = useApiWorkspace();
   if (!operationAllowed("sales-returns", identity, permissions.functionPermissions, "Create")) return <p role="alert" className="rounded-card border border-border bg-surface p-6">Bạn không có quyền tạo phiếu trả hàng bán.</p>;
-  return <Loader invoice={invoice} />;
+  return <Loader invoice={invoice} claim={claim} />;
 }
 
-function Loader({ invoice }: { invoice: string }) {
+function Loader({ invoice, claim }: { invoice: string; claim?: string }) {
   const remote = useRemote(useCallback(async (signal: AbortSignal): Promise<WorkspaceResult<Start>> => {
     const resolved = await resolveInvoiceId(invoice, signal);
     if (resolved.status !== "success") return resolved;
@@ -58,27 +61,27 @@ function Loader({ invoice }: { invoice: string }) {
   }, [invoice]));
   if (remote.loading) return <Skeleton />;
   if (remote.error || !remote.data) return <ListStateMessage error={remote.error ?? "Không tải được hóa đơn để trả hàng."} onRetry={remote.reload} retryLabel="Tải lại" />;
-  return <Editor key={remote.data.invoiceId} start={remote.data} />;
+  return <Editor key={remote.data.invoiceId} start={remote.data} claimCode={claim} />;
 }
 
-function Editor({ start }: { start: Start }) {
+function Editor({ start, claimCode }: { start: Start; claimCode?: string }) {
   const { preview, invoice, invoiceId } = start, router = useRouter(), { notify } = useToast(), confirmation = useActionDialog(), lotQuestion = useLotQuestion();
-  const [choices, setChoices] = useState<Record<string, Outcome>>({}), [reason, setReason] = useState(""), [term, setTerm] = useState("");
-  const [buyer, setBuyer] = useState<PickedCustomer | null>(null), [error, setError] = useState<string>(), [pending, setPending] = useState(false);
-  // A walk-in invoice shows the debt only once a customer profile is chosen: the API reads it for that profile.
+  const [choices, setChoices] = useState<Record<string, Outcome>>(() => defaultChoices(preview)), [reason, setReason] = useState(""), [term, setTerm] = useState(""), [refund, setRefund] = useState<RefundForm>(emptyRefund);
+  const [buyer, setBuyer] = useState<PickedCustomer | null>(null), [error, setError] = useState<string>(), [pending, setPending] = useState(false), [openedAt] = useState(() => new Date().toISOString());
+  // A walk-in invoice shows the debt and the split only once a customer profile is chosen: the API reads them for that profile.
   const walkIn = preview.requiresCustomer;
   const chosen = useRemote(useCallback(async (signal: AbortSignal): Promise<WorkspaceResult<ReturnPreview | null>> => {
     if (!walkIn || !buyer) return { status: "success", data: null };
     return returnRepository.preview(invoiceId, buyer.id, signal);
   }, [walkIn, buyer, invoiceId]));
-  const money = chosen.data ?? preview;
-  const customer = preview.customer;
-  const shown = useMemo(() => { const text = term.trim().toLowerCase(); return preview.lines.filter((line) => !text || line.productName.toLowerCase().includes(text) || line.lotCode.toLowerCase().includes(text)); }, [preview.lines, term]);
-  const answered = preview.lines.filter((line) => choices[line.invoiceLineId]).length, owedBack = money.owedBackAfter;
-  const debtNow = money.customerDebt ?? null, debtAfter = money.debtAfter ?? null;
+  const money = chosen.data ?? preview, customer = preview.customer, claim = claimToCarryOut(preview, claimCode);
+  const groups = useMemo(() => groupReturnLines(preview.lines, invoice), [preview.lines, invoice]);
+  const shown = useMemo(() => { const text = term.trim().toLowerCase(); return groups.filter((group) => !text || group.productName.toLowerCase().includes(text) || group.lines.some((line) => line.lotCode.toLowerCase().includes(text))); }, [groups, term]);
+  const debtNow = money.customerDebt ?? null, debtAfter = money.debtAfter ?? null, debtPart = money.debtPart ?? null, refundPart = money.refundPart ?? null, owedBack = money.owedBackAfter;
+  const splitLoading = chosen.loading && walkIn && !!buyer;
 
   const setAll = (outcome: Outcome) => setChoices(Object.fromEntries(preview.lines.map((line) => [line.invoiceLineId, outcome])));
-  const setChoice = (line: PreviewLine, outcome: Outcome) => { setChoices((current) => ({ ...current, [line.invoiceLineId]: outcome })); setError(undefined); };
+  const choose = (lineId: string, outcome: Outcome) => { setChoices((current) => ({ ...current, [lineId]: outcome })); setError(undefined); };
 
   /** Sends the return, answering the questions the API asks one by one and sending the same return again with the answers so far. */
   async function send(body: Omit<CreateReturnBody, "thrownAwayLots" | "ownerAgreed">, ownerAgreed: boolean) {
@@ -86,9 +89,9 @@ function Editor({ start }: { start: Start }) {
     for (let round = 0; round < 60; round += 1) {
       const result = await returnRepository.create(invoiceId, { ...body, ...(ownerAgreed ? { ownerAgreed: true } : {}), ...(answers.length ? { thrownAwayLots: answers } : {}) });
       if (result.status === "success") {
-        const saved = result.data, code = saved.return.code;
-        notify({ tone: "success", title: `Đã tạo phiếu trả hàng ${code}.`, ...(saved.owedBack > 0 ? { description: `Hợp tác xã nợ lại khách ${fmt(saved.owedBack)} đ.` } : {}) });
-        router.push(salesReturnHref(code));
+        const saved = result.data, code = saved.return.code, paidBack = saved.return.refundPart ?? 0;
+        notify({ tone: "success", title: `Đã tạo phiếu trả hàng ${code}.`, ...(paidBack > 0 ? { description: `Đã chi trả lại khách ${fmt(paidBack)} đ${saved.return.voucherCode ? ` (phiếu chi ${saved.return.voucherCode})` : ""}.` } : saved.owedBack > 0 ? { description: `Hợp tác xã nợ lại khách ${fmt(saved.owedBack)} đ.` } : {}) });
+        router.push(invoiceReturnsHref(preview.invoiceCode));
         return;
       }
       const question = result.httpStatus === 409 ? result.invoiceConfirmation : undefined;
@@ -108,62 +111,62 @@ function Editor({ start }: { start: Start }) {
 
   async function complete() {
     const text = reason.trim();
-    if (preview.lines.some((line) => !choices[line.invoiceLineId])) { setError("Chọn Bán lại hoặc Hủy bỏ cho từng dòng hàng."); return; }
     if (!text) { setError("Nhập lý do trả hàng."); return; }
     if (text.length > MAX_REASON) { setError(`Lý do tối đa ${MAX_REASON} ký tự.`); return; }
     if (walkIn && !buyer) { setError("Hóa đơn bán cho khách lẻ: hãy chọn hồ sơ khách hàng nhận lại tiền."); return; }
-    const owe = owedBack > 0 ? ` Hợp tác xã sẽ nợ lại khách ${fmt(owedBack)} đ.` : "";
+    if (splitLoading) { setError("Đang tính phần trừ công nợ và phần trả lại khách, hãy thử lại sau giây lát."); return; }
+    const paid = refundOf(refund, refundPart);
+    if (typeof paid === "string") { setError(paid); return; }
+    const owe = owedBack > 0 ? ` Hợp tác xã sẽ nợ lại khách ${fmt(owedBack)} đ.` : "", back = refundPart && refundPart > 0 ? ` Chi trả lại khách ${fmt(refundPart)} đ bằng phiếu chi.` : "";
     const question = preview.ownerMustAgree
-      ? `Chủ hợp tác xã đã đồng ý nhận lại toàn bộ hàng của hóa đơn ${preview.invoiceCode} (${fmt(preview.value)} đ) và quyết định lô nào bán lại chưa? Khi chủ hợp tác xã chưa đồng ý, phiếu không được lưu.${owe}`
-      : `Hoàn thành phiếu trả hàng ${fmt(preview.value)} đ của hóa đơn ${preview.invoiceCode}? Toàn bộ hàng được trả lại; phiếu không sửa được, chỉ Chủ hợp tác xã được hủy.${owe}`;
+      ? `Chủ hợp tác xã đã đồng ý nhận lại toàn bộ hàng của hóa đơn ${preview.invoiceCode} (${fmt(preview.value)} đ) và quyết định lô nào bán lại chưa? Khi chủ hợp tác xã chưa đồng ý, phiếu không được lưu.${back}${owe}`
+      : `Hoàn thành phiếu trả hàng ${fmt(preview.value)} đ của hóa đơn ${preview.invoiceCode}? Toàn bộ hàng được trả lại; phiếu không sửa được, chỉ Chủ hợp tác xã được hủy.${back}${owe}`;
     if (!(await confirmation.confirm(question))) return;
     setPending(true); setError(undefined);
     try {
-      await send({ reason: text, rowVersion: preview.rowVersion, lines: preview.lines.map((line) => ({ invoiceLineId: line.invoiceLineId, outcome: choices[line.invoiceLineId] })), ...(walkIn && buyer ? { customerId: buyer.id } : {}) }, preview.ownerMustAgree);
+      await send({ reason: text, rowVersion: preview.rowVersion, lines: preview.lines.map((line) => ({ invoiceLineId: line.invoiceLineId, outcome: choices[line.invoiceLineId] ?? preview.defaultOutcome })),
+        ...(walkIn && buyer ? { customerId: buyer.id } : {}), ...(claim ? { qualityClaimId: claim.id } : {}), ...(paid ? { refund: paid } : {}) }, preview.ownerMustAgree);
     } finally { setPending(false); }
   }
 
-  return <EditorFrame title="Tạo phiếu trả hàng" backHref={RETURNS_PATH} source={`Trả toàn bộ hàng của hóa đơn ${preview.invoiceCode}; không trả một phần.`}
+  const thrown = preview.lines.filter((line) => choices[line.invoiceLineId] === "ThrownAway").length;
+  return <EditorFrame title="Tạo phiếu trả hàng" backHref={invoiceHref(preview.invoiceCode)} source={`Trả toàn bộ hàng của hóa đơn ${preview.invoiceCode}; không trả một phần.`}
     tools={<div className={styles.finder}><InterfaceIcon name="search" /><input type="search" aria-label="Tìm dòng hàng" placeholder="Tìm theo tên hàng hoặc mã lô" maxLength={100} value={term} onChange={(event) => setTerm(event.target.value)} /></div>}>
     {confirmation.dialog}{lotQuestion.dialog}
     <div className={styles.editorBody}>
-      <div className={styles.linesPanel}>
-        <table className={styles.lines} aria-label="Dòng hàng của hóa đơn"><thead><tr><th className={styles.narrow}>STT</th><th>Tên hàng</th><th>Lô thu hoạch</th><th className={styles.num}>kg</th><th className={styles.num}>Đơn giá</th><th className={styles.num}>Thành tiền</th>
-          <th><span className="mr-2">Xử lý</span><button type="button" className={styles.link} onClick={() => setAll("BackForSale")}>Tất cả bán lại</button> · <button type="button" className={styles.link} onClick={() => setAll("ThrownAway")}>Tất cả hủy bỏ</button></th></tr></thead>
-          <tbody>{shown.map((line) => <tr key={line.invoiceLineId}>
-            <td className={styles.narrow}>{line.lineNumber}</td><td>{line.productName}</td>
-            <td><Link className={styles.link} href={lotsHref(line.lotCode)}>{line.lotCode}</Link>{line.lotStatus && <span className={styles.sub}>{line.lotStatus}</span>}</td>
-            <td className={styles.num}>{fmt(line.kg)}</td><td className={styles.num}>{fmt(line.unitPrice)}</td><td className={styles.amount}>{fmt(line.amount)}</td>
-            <td><div className={styles.methods} role="radiogroup" aria-label={`Xử lý dòng ${line.lineNumber}`} style={{ margin: 0 }}>{outcomes.map((outcome) => <label key={outcome}>
-              <input type="radio" className="sr-only" name={`outcome-${line.invoiceLineId}`} checked={choices[line.invoiceLineId] === outcome} onChange={() => setChoice(line, outcome)} />{outcomeLabel[outcome]}</label>)}</div></td>
-          </tr>)}
-            {!shown.length && <tr><td colSpan={7} className={styles.empty}>Không có dòng hàng phù hợp.</td></tr>}
-          </tbody></table>
-        <p className={styles.hint}>Chọn theo quyết định của chủ hợp tác xã sau khi kiểm tra hàu trả lại. Hàng Bán lại trở về kho của lô (lô đã đóng được mở lại); hàng Hủy bỏ bị mất, không trở về kho.</p>
+      <div className={pos.panel}>
+        <div className={s.toolbar}><span>Chọn cách xử lý từng lô sau khi kiểm tra hàu trả lại.</span>
+          <span><button type="button" className={styles.link} onClick={() => setAll("BackForSale")}>Tất cả nhập lại để bán</button> · <button type="button" className={styles.link} onClick={() => setAll("ThrownAway")}>Tất cả hủy bỏ</button></span></div>
+        <div className={pos.list}>
+          <ReturnLines groups={shown} zoneCode={invoice?.zone.code} choices={choices} disabled={pending} onChoose={choose} />
+          {!shown.length && <div className={styles.emptyLines}><InterfaceIcon name="product" /><strong>Không có dòng hàng phù hợp</strong></div>}
+          <p className={styles.hint}>Nhập lại để bán: hàng trở về kho của lô (lô đã đóng được mở lại). Hủy bỏ: hàng bị mất, không trở về kho.</p>
+        </div>
       </div>
       <aside className={styles.side} aria-label="Thông tin phiếu trả hàng">
         <div className={styles.sideScroll}>
-          <SideRow label="Hóa đơn"><Link className={styles.link} href={invoiceHref(preview.invoiceCode)}>{preview.invoiceCode}</Link></SideRow>
-          {invoice && <SideRow label="Thời gian hóa đơn">{viDateTime(invoice.invoicedAt)}</SideRow>}
-          {invoice && <SideRow label="Vùng">{invoice.zone.code}</SideRow>}
-          {invoice && <SideRow label="Đơn đặt hàng">{invoice.salesOrder ? <Link className={styles.link} href={orderHref(invoice.salesOrder.code)}>{invoice.salesOrder.code}</Link> : "—"}</SideRow>}
-          {invoice && <SideRow label="Hình thức thanh toán">{paymentTerm(invoice.paymentTerm)}</SideRow>}
-          <SideRow label="Khách hàng">{customer ? customer.code ? <Link className={styles.link} href={customerHref(customer.code)}>{customer.name}</Link> : customer.name : walkIn ? "Khách lẻ" : "—"}</SideRow>
-          {walkIn && <div><p className={styles.hint}>Hóa đơn bán cho khách lẻ: chọn hồ sơ khách hàng để ghi nhận công nợ và tiền hợp tác xã nợ lại.</p><CustomerSearch value={buyer} onSelect={setBuyer} /></div>}
+          <div className={styles.supplierChosen}><InterfaceIcon name="user" /><span><strong>{customer?.name ?? "Khách lẻ"}</strong>
+            {customer && (customer.code || customer.phoneNumber) && <small>{customer.code && <Link className={styles.link} href={customerHref(customer.code)}>{customer.code}</Link>}{customer.code && customer.phoneNumber && " · "}{customer.phoneNumber}</small>}</span></div>
+          {walkIn && <div><p className={styles.hint}>Hóa đơn bán cho khách lẻ: chọn hồ sơ khách hàng để ghi nhận công nợ và tiền trả lại.</p><CustomerSearch value={buyer} onSelect={setBuyer} /></div>}
+          <SideRow label="Nợ hiện tại">{splitLoading ? "…" : debtNow === null ? "—" : fmt(debtNow)}</SideRow>
           <div className={styles.divider} />
-          {preview.qualityClaims.length > 0 ? <div className={styles.sub} aria-label="Khiếu nại của hóa đơn"><strong>Khiếu nại của hóa đơn</strong>
-            {preview.qualityClaims.map((claim) => <p key={claim.id}>{claim.code} · {viDateTime(claim.sentAt)} · {claim.status || "—"} · {offerText(claim.offer)}</p>)}</div>
-            : <p className={styles.sub}>Hóa đơn chưa có khiếu nại chất lượng.</p>}
+          <SideRow label="Hóa đơn gốc"><Link className={styles.link} href={invoiceHref(preview.invoiceCode)}>{preview.invoiceCode}</Link></SideRow>
+          {invoice?.salesOrder && <SideRow label="Đơn đặt hàng"><Link className={styles.link} href={orderHref(invoice.salesOrder.code)}>{invoice.salesOrder.code}</Link></SideRow>}
+          <SideRow label="Khiếu nại">{claim ? <Link className={styles.link} href={claimsHref(claim.code)}>{claim.code}</Link> : "—"}</SideRow>
+          {claimCode && !claim && <p className={styles.warning} role="status">Khiếu nại {claimCode} không còn chờ trả hàng, phiếu này không gắn với khiếu nại nào.</p>}
+          <SideRow label="Mã phiếu trả"><span className="text-text-muted">Tự động</span></SideRow>
+          <SideRow label="Thời gian">{viDateTime(openedAt)}</SideRow>
           <div className={styles.divider} />
           {invoice ? <SalesVatRow layout="side" label="Thuế GTGT hoàn lại" vatTotal={invoice.vatTotal} lines={invoice.lines} /> : <SideRow label="Thuế GTGT">Hoàn cùng hóa đơn</SideRow>}
-          <SideRow label={`Giá trị phiếu trả (${preview.lines.length} dòng)`} strong>{fmt(preview.value)}</SideRow>
-          <SideRow label="Công nợ hiện tại của khách">{chosen.loading && walkIn && buyer ? "…" : debtNow === null ? "—" : fmt(debtNow)}</SideRow>
-          <SideRow label="Công nợ sau phiếu trả">{debtAfter === null ? "—" : fmt(debtAfter)}</SideRow>
-          {owedBack > 0 && <SideRow label="Hợp tác xã nợ lại khách" strong>{fmt(owedBack)}</SideRow>}
-          {owedBack > 0 && <p className={styles.sub}>Tiền khách đã trả vượt phần còn nợ trở thành khoản hợp tác xã nợ lại khách (công nợ âm); kế toán trả lại hoặc trừ vào hóa đơn sau.</p>}
+          <SideRow label={`Tổng tiền hàng trả (${groups.length} mặt hàng)`} strong>{fmt(preview.value)}</SideRow>
+          <SideRow label="Trừ vào công nợ">{splitLoading ? "…" : debtPart === null ? "—" : fmt(debtPart)}</SideRow>
+          <SideRow label="Cần trả lại khách" strong>{splitLoading ? "…" : refundPart === null ? "—" : fmt(refundPart)}</SideRow>
+          {refundPart !== null && refundPart > 0 && <RefundFields name="return-refund" refundPart={refundPart} value={refund} disabled={pending} onChange={(next) => { setRefund(next); setError(undefined); }} />}
+          {debtAfter !== null && <SideRow label="Nợ sau phiếu trả">{fmt(debtAfter)}</SideRow>}
+          {owedBack > 0 && <p className={styles.sub}>Hợp tác xã đang nợ lại khách {fmt(owedBack)} đ từ trước phiếu này (công nợ âm); kế toán trả lại hoặc trừ vào hóa đơn sau.</p>}
           {chosen.error && <ErrorNotice error={chosen.error} />}
-          <Note label="Lý do trả hàng *" required aria-required="true" maxLength={MAX_REASON} value={reason} onChange={(event) => { setReason(event.target.value); setError(undefined); }} />
-          <p className={styles.sub}>{answered}/{preview.lines.length} dòng đã chọn cách xử lý.</p>
+          <Note label="Lý do trả *" required aria-required="true" maxLength={MAX_REASON} value={reason} onChange={(event) => { setReason(event.target.value); setError(undefined); }} />
+          <p className={styles.sub}>{preview.lines.length - thrown} lô nhập lại để bán · {thrown} lô hủy bỏ.</p>
           <ErrorNotice error={error} />
         </div>
         <div className={styles.sideActions} style={{ gridTemplateColumns: "1fr" }}><Button disabled={pending} isPending={pending} onClick={() => void complete()}>Hoàn thành</Button></div>

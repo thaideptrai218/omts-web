@@ -8,8 +8,8 @@ import { PurchaseRequestsScreen } from "./new-module-screens";
 import { CustomerPaymentsScreen } from "@/features/customer-payments/payments-screen";
 import { SalesInvoiceListScreen } from "@/features/sales-invoice-list/invoice-list-screen";
 import { ClaimReportScreen } from "@/features/quality-claims/claim-report-screen";
-import { QualityClaimsScreen } from "@/features/quality-claims/quality-claims-screen";
-import { SalesReturnsScreen } from "@/features/sales-returns/sales-returns-screen";
+import { ClaimsRedirect } from "@/features/quality-claims/claims-redirect";
+import { ReturnsRedirect } from "@/features/sales-returns/returns-redirect";
 import { PayrollScreen } from "@/features/payroll/payroll-screen";
 import { LaborCostsScreen } from "@/features/labor-costs/labor-costs-screen";
 import { SalesPerformanceScreen } from "@/features/sales-reports/sales-performance-screen";
@@ -55,8 +55,9 @@ export function OperationScreen({ area }: { area: OperationArea }) {
   if (area === "lot-tracing") return <Suspense><LotTracingScreen /></Suspense>;
   if (area === "sales-invoice-list") return <SalesInvoiceListScreen />;
   if (area === "claim-reports") return <ClaimReportScreen />;
-  if (area === "quality-claims") return <QualityClaimsScreen />;
-  if (area === "sales-returns") return <Suspense><SalesReturnsScreen /></Suspense>;
+  // The claims of the staff are the dialog of the invoice list and the returns are made on the invoice: the old addresses lead there.
+  if (area === "quality-claims") return <Suspense><ClaimsRedirect /></Suspense>;
+  if (area === "sales-returns") return <Suspense><ReturnsRedirect /></Suspense>;
   if (area === "payroll") return <Suspense><PayrollScreen /></Suspense>;
   // Wages are paid from the sheet, the payslip or the employee's debt tab; the old address opens the sheets.
   if (area === "payroll-payments") return <ScreenRedirect to="/operations/payroll" />;

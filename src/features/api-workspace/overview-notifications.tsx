@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { FunctionPermission } from "@/features/access/domain/function-permission";
 import { operationAllowed, type OperationArea } from "@/features/operations/permissions";
 import { requestsHref } from "@/features/purchase-requests/request-links";
+import { claimsHref } from "@/features/quality-claims/claim-links";
 import { vnd } from "@/features/sales-reports/report-format";
 import { OverviewCard, type RemoteView } from "./overview-card";
 import type { Dashboard } from "./overview-contracts";
@@ -13,7 +14,7 @@ type Notice = Readonly<{ key: string; title: string; detail?: string; href: stri
 // Việc chờ của Chủ hợp tác xã theo loại (backend: PendingTaskKinds) và màn xử lý tương ứng.
 const TASKS: Readonly<Record<string, { title: string; href: string; area: OperationArea }>> = {
   PurchaseRequest: { title: "Yêu cầu mua chờ phản hồi", href: requestsHref(), area: "purchase-requests" },
-  QualityClaim: { title: "Khiếu nại chất lượng chờ xử lý", href: "/operations/quality-claims", area: "quality-claims" },
+  QualityClaim: { title: "Khiếu nại chất lượng chờ xử lý", href: claimsHref(), area: "quality-claims" },
   Payroll: { title: "Bảng lương chờ xử lý", href: "/operations/payroll", area: "payroll" },
   EmployeeRequest: { title: "Yêu cầu nhân sự chờ duyệt", href: "/operations/workforce", area: "workforce" },
 };

@@ -8,12 +8,13 @@ import { useToast } from "@/components/ui/toast-provider";
 import { useApiWorkspace } from "@/features/api-workspace/api-workspace-shell";
 import { operationAllowed } from "@/features/operations/permissions";
 import { ErrorNotice, Skeleton, useRemote } from "@/features/operations/ui";
-import { newReturnHref } from "@/features/sales-returns/return-labels";
+import { returnHref } from "@/features/sales-returns/return-labels";
 import listStyles from "@/features/suppliers-api/suppliers.module.css";
 import { InvoiceCancelDialog } from "./invoice-cancel-dialog";
 import { InvoiceCorrectionDialog } from "./invoice-correction-dialog";
 import { InvoiceInfoTab, safeUrl } from "./invoice-info-tab";
 import { InvoiceOriginQrDialog } from "./invoice-origin-qr-dialog";
+import { InvoiceReturnsTab } from "./invoice-returns-tab";
 import { InvoiceHistoryTab, InvoicePaymentsTab, InvoiceSendingTab } from "./invoice-payments-sending-tabs";
 import { invoiceDetail, type InvoiceAction, type InvoiceDetail } from "./invoice-list-contracts";
 import { allowedSet } from "./invoice-labels";
@@ -21,14 +22,15 @@ import { INVOICE } from "./invoice-status";
 import { useInvoiceActions } from "./use-invoice-actions";
 import { invoiceRepository } from "./use-invoice-list";
 
-type Tab = "info" | "payments" | "sending" | "history";
-type Props = { id: string; canExport: boolean; onChanged(): void };
-const tabs = [{ key: "info" as const, label: "Thông tin" }, { key: "payments" as const, label: "Lịch sử thanh toán" }, { key: "sending" as const, label: "Gửi hóa đơn" }, { key: "history" as const, label: "Lịch sử chỉnh sửa" }];
+export type InvoiceTab = "info" | "payments" | "sending" | "history" | "returns";
+type Tab = InvoiceTab;
+type Props = { id: string; canExport: boolean; onChanged(): void; /** The tab to open on (a link to the returns of the invoice). */ initialTab?: InvoiceTab };
+const tabs = [{ key: "info" as const, label: "Thông tin" }, { key: "payments" as const, label: "Lịch sử thanh toán" }, { key: "sending" as const, label: "Gửi hóa đơn" }, { key: "history" as const, label: "Lịch sử chỉnh sửa" }, { key: "returns" as const, label: "Trả hàng & khiếu nại" }];
 
 /** The row opened under the list, laid out like the purchase receipt row: tabs, then the invoice with its lines and money, then the buttons the API allows on this invoice now. */
-export function InvoiceDetailPanel({ id, canExport, onChanged }: Props) {
+export function InvoiceDetailPanel({ id, canExport, onChanged, initialTab }: Props) {
   const remote = useRemote(useCallback((signal: AbortSignal) => invoiceRepository.read("detail", { id }, invoiceDetail, signal), [id]));
-  const [tab, setTab] = useState<Tab>("info"), [fresh, setFresh] = useState<InvoiceDetail>();
+  const [tab, setTab] = useState<Tab>(initialTab ?? "info"), [fresh, setFresh] = useState<InvoiceDetail>();
   const invoice = fresh ?? remote.data;
   const apply = useCallback((next: InvoiceDetail) => { setFresh(next); onChanged(); }, [onChanged]);
   if (remote.loading && !invoice) return <div className={listStyles.detail}><Skeleton /></div>;
@@ -46,6 +48,7 @@ function Body({ invoice, tab, canExport, onChanged, onReload }: { invoice: Invoi
     {tab === "payments" && <InvoicePaymentsTab invoice={invoice} />}
     {tab === "sending" && <InvoiceSendingTab invoice={invoice} />}
     {tab === "history" && <InvoiceHistoryTab invoice={invoice} />}
+    {tab === "returns" && <InvoiceReturnsTab invoice={invoice} onChanged={onReload} />}
     <Actions invoice={invoice} tab={tab} canExport={canExport} onChanged={onChanged} onReload={onReload} />
   </div>;
 }
@@ -67,7 +70,7 @@ function Actions({ invoice, tab, canExport, onChanged, onReload }: { invoice: In
       {mayChange && <Button className="w-auto" onClick={() => router.push(`/sales/invoices/${invoice.id}/edit`)}><InterfaceIcon name="pencil" className="size-4" />Chỉnh sửa</Button>}
       {can("Resend") && <Button className="w-auto" variant="secondary" isPending={actions.resending} disabled={actions.blocked || actions.resending} onClick={() => void actions.resend()}><InterfaceIcon name="refresh" className="size-4" />Gửi lại</Button>}
       {mayChange && tab === "history" && <Button className="w-auto" variant="secondary" onClick={() => setCutting(true)}><InterfaceIcon name="payment" className="size-4" />Giảm giá sau khiếu nại</Button>}
-      {can("CreateReturn") && completed && mayReturn && <Button className="w-auto" variant="secondary" onClick={() => router.push(newReturnHref(invoice.code))}><InterfaceIcon name="upload" className="size-4" />Tạo phiếu trả hàng bán</Button>}
+      {can("CreateReturn") && completed && mayReturn && <Button className="w-auto" variant="secondary" onClick={() => router.push(returnHref(invoice.code))}><InterfaceIcon name="upload" className="size-4" />Trả hàng</Button>}
     </div>
     {showingQr && originUrl && <InvoiceOriginQrDialog code={invoice.code} url={originUrl} onClose={() => setShowingQr(false)} />}
     {cancelling && <InvoiceCancelDialog invoice={invoice} onClose={() => setCancelling(false)} onDone={(next) => { setCancelling(false); notify({ tone: "success", title: `Đã hủy hóa đơn ${next.code}.` }); onChanged(next); }} onReload={() => { setCancelling(false); onReload(); }} />}
