@@ -18,7 +18,7 @@ import cashStyles from "@/features/cash-book/cash-book.module.css";
 export type QrShown = { payment: Pick<PaymentDetails, "id" | "code">; qr: QrView };
 /** The bank accounts of the payment form as the picker of the cash book wants them. */
 export const asCashAccounts = (rows: readonly { id: string; bankBin?: string | null; providerName: string; accountNumber: string; holderName: string }[]): CashAccount[] =>
-  rows.map((row) => ({ id: row.id, kind: "Bank", bankBin: row.bankBin ?? null, providerName: row.providerName, accountNumber: row.accountNumber, holderName: row.holderName, note: null, isActive: true, isVietQr: false, rowVersion: "" }));
+  rows.map((row) => ({ id: row.id, kind: "Bank", bankBin: row.bankBin ?? null, providerName: row.providerName, accountNumber: row.accountNumber, holderName: row.holderName, note: null, isActive: true, isReceivingAccount: false, rowVersion: "" }));
 
 /** The QR as a PNG: the SVG is drawn on a canvas at a size a banking app reads easily. */
 async function qrBlob(svg: SVGSVGElement): Promise<Blob> {
