@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { LotForSale } from "@/features/sales-invoices/contracts";
 import { invoiceDraft, type DraftLine } from "./contracts";
 import {
-  buildCreateBody, buildUpdateBody, capToLots, discountShare, firstProblem, kgLeftForLine, overdrawnLot, savedTakes, invoiceTotals, lineFromDraft, lineMoney, lotOptions, noAnswers, withAnswer, withQuantity,
+  buildCreateBody, buildUpdateBody, capToLots, discountShare, firstProblem, groupDelivery, groupLines, kgLeftForLine, overdrawnLot, savedTakes, invoiceTotals, lineFromDraft, lineMoney, fillFromLot, lotOptions, noAnswers, stillNeeded, withAnswer, withQuantity,
   type EditorLine, type Form,
 } from "./invoice-editor-logic";
 
@@ -84,6 +84,46 @@ describe("lô thu hoạch được gợi ý", () => {
   });
 });
 
+describe("lô còn kg và lô đã dùng trong cùng hàng", () => {
+  it("chỉ mời lô còn kg của sản phẩm; lô hết kg không hiện, trừ lô đang nằm trên dòng", () => {
+    const lots = [lot(30, { remainingKg: 0 }), lot(31), lot(33, { products: [{ productId: id(1), productCode: "SP1", productName: "y", harvestedKg: 10, remainingKg: 0 }] })];
+    expect(lotOptions(kg({ lotId: "", lotCode: "" }), lots).map((o) => o.id)).toEqual([id(31)]);
+    expect(lotOptions(kg({ lotId: id(30), lotCode: "B03-1" }), lots).map((o) => o.id)).toEqual([id(30), id(31)]);
+  });
+  it("lô mà dòng khác của cùng sản phẩm đã lấy thì không mời lại", () => {
+    expect(lotOptions(kg({ lotId: "", lotCode: "" }), [lot(30), lot(31)], new Set([id(31)])).map((o) => o.id)).toEqual([id(30)]);
+  });
+  it("mỗi lô mời kèm số kg còn lại của sản phẩm", () => {
+    expect(lotOptions(kg({ lotId: "", lotCode: "" }), [lot(30, { remainingKg: 42 })])[0].leftKg).toBe(42);
+  });
+});
+
+describe("bảng dòng: hàng theo dòng đặt, lô là dòng con", () => {
+  const second = kg({ key: "c", lotId: id(30), lotCode: "B00-1", quantity: "10", kg: "10" });
+  it("các dòng của cùng dòng đặt vào một nhóm, hàng ngoài đơn nhóm theo sản phẩm và đơn vị", () => {
+    const outside = (n: string) => ({ ...kg({ key: n }), orderLineId: null });
+    const groups = groupLines([kg(), cage(), second, outside("x"), outside("y")]);
+    expect(groups.map((g) => g.lines.map((l) => l.key))).toEqual([["a", "c"], ["b"], ["x", "y"]]);
+  });
+  it("Giao = đã giao ở hóa đơn khác + các dòng hóa đơn này; đỏ khi thiếu so với số đặt", () => {
+    // ordered 100, 40 delivered before, 60 on lot 31 and 10 on lot 30
+    expect(groupDelivery({ key: "g", lines: [kg(), second] })).toEqual({ ordered: 100, delivered: 110, short: false });
+    expect(groupDelivery({ key: "g", lines: [kg({ quantity: "50", kg: "50" })] })).toEqual({ ordered: 100, delivered: 90, short: true });
+    expect(groupDelivery({ key: "g", lines: [{ ...kg(), ordered: null, delivered: null }] })).toEqual({ ordered: null, delivered: 60, short: false });
+  });
+  it("lô thêm sau chỉ lấy phần đơn còn cần, hàng ngoài đơn không giới hạn", () => {
+    const group = { key: "g", lines: [kg({ quantity: "30", kg: "30" }), { ...kg({ key: "n", lotId: "", lotCode: "", quantity: "", kg: "" }) }] };
+    expect(stillNeeded(group, group.lines[1])).toBe(30);
+    expect(stillNeeded({ key: "g", lines: [{ ...kg(), ordered: null }] }, kg())).toBeUndefined();
+  });
+  it("chọn lô cho dòng thêm điền đúng phần còn cần, không quá số kg của lô", () => {
+    const empty = kg({ lotId: "", lotCode: "", quantity: "", kg: "" });
+    expect(fillFromLot(empty, lot(30), 30)).toMatchObject({ quantity: "30", kg: "30" });
+    expect(fillFromLot(empty, lot(30, { remainingKg: 12 }), 30)).toMatchObject({ quantity: "12" });
+    expect(fillFromLot(empty, lot(30, { remainingKg: 80 }))).toMatchObject({ quantity: "80" });
+  });
+});
+
 describe("kiểm tra nhập liệu", () => {
   const totalsOf = (f: Form, advanceLeft = 0) => invoiceTotals({ lines: f.lines, discount: f.discount, otherCharges: f.otherCharges, advanceLeft, cash: f.cash });
   const problem = (f: Form, mode: "standard" | "vietQr" = "standard", payment = true, advanceLeft = 0) => firstProblem(f, totalsOf(f, advanceLeft), { payment, mode });
@@ -91,8 +131,8 @@ describe("kiểm tra nhập liệu", () => {
   it("hợp lệ khi có đủ lô, kg cân, giá và tiền", () => expect(problem(paid())).toBeUndefined());
   it("cần ít nhất một dòng có số lượng", () => expect(problem(form({ lines: [kg({ kg: "", quantity: "" })] }))).toMatch(/ít nhất một dòng/));
   it("mỗi dòng cần lô, kg cân và đơn giá; dòng Lồng bắt buộc kg cân", () => {
-    expect(problem(paid({ lines: [kg({ lotId: "" })] }))).toMatch(/Dòng 1: chọn lô/);
-    expect(problem(paid({ lines: [cage({ kg: "" })] }))).toMatch(/Dòng 1: nhập số kg cân/);
+    expect(problem(paid({ lines: [kg({ lotId: "" })] }))).toMatch(/Hàu sữa: chọn lô/);
+    expect(problem(paid({ lines: [cage({ kg: "" })] }))).toMatch(/Hàu lồng: nhập số kg cân/);
     expect(problem(paid({ lines: [cage({ kg: "1,2345" })] }))).toMatch(/3 chữ số/);
     expect(problem(paid({ lines: [kg({ unitPrice: null })] }))).toMatch(/đơn giá/);
     expect(problem(paid({ lines: [cage({ quantity: "0" })] }))).toMatch(/số lượng/);
