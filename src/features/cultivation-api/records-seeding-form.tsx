@@ -22,15 +22,13 @@ import { OverPlanConfirm, isOverPlanQuestion } from "./over-plan-confirm";
 import * as c from "./records-contracts";
 import { EditorFrame, RecordFormFooter, seedRepo } from "./records-shared";
 import { useSeedingPlan } from "./use-seeding-plan";
-import { RecordCrewPicker } from "./record-crew-picker";
-import { ResponsiblePersonField, useResponsiblePeople } from "./responsible-person-field";
+import { RecordCrewReadOnly, outsiderCountOf, planCrewOf } from "./record-crew-readonly";
 import { crewAssignmentNotice } from "./record-crew-assignment-notice";
 import { laneIsUnavailable } from "./lane-availability";
 import { seedingLaneChoices } from "./seeding-lane-choices";
 import { lotIsEmpty, lotsWithStockFirst } from "./seeding-lot-order";
 import { nurseryUsedUpMessage } from "./seeding-completion-prompt";
 import type { WorkDayPlan } from "@/features/work-day-plans/contracts";
-import { PlanCrewList } from "@/features/work-day-plans/plan-crew-list";
 import { defaultSeedingPercents, overRemainingPercentProblem, remainingPercentByLane } from "./seeding-lane-remaining-percent";
 
 const labels: Record<string, string> = { seedingDate: "Ngày thả giống phải đúng ngày/tháng/năm", seedLotId: "Chọn lô giống", laneNumbers: "Chọn ít nhất một làn", quantity: "Số lượng giống phải lớn hơn 0" };
@@ -38,7 +36,7 @@ const n = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigi
 
 /**
  * Records a new seeding, or corrects/removes an existing one (a reason is required for both). A new seeding is made from a work-day plan (`fromPlan`, read with its people): the day and the person in charge
- * start from the plan, the crew is the plan's and is not edited here, and the plan id is sent with the record.
+ * start from the plan, the people are the plan's and are not edited here (a saved session shows the people it stored), and the plan id is sent with the record.
  */
 export function SeedingForm({ zoneId, raftId, cycleId, cycleStartDate, data, record, fromPlan, allowed, onClose, onSaved }: {
   zoneId: string; raftId: string; cycleId: string;
@@ -61,15 +59,13 @@ export function SeedingForm({ zoneId, raftId, cycleId, cycleStartDate, data, rec
   const [laneDirty, setLaneDirty] = useState(false), [lanePending, setLanePending] = useState(false);
   const [photos, setPhotos] = useState<File[]>([]), [photoBusy, setPhotoBusy] = useState(false);
   const [kept, setKept] = useState((record?.photos ?? []).map((photo, index) => ({ ...photo, url: `/api/operations/seeding?action=photo&id=${record!.id}&zoneId=${zoneId}&index=${index}` }))), [photoError, setPhotoError] = useState<string>();
-  const [crew, setCrew] = useState<string[]>(() => record?.crew?.map(member => member.id) ?? []);
-  const people = useResponsiblePeople(zoneId), [responsible, setResponsible] = useState(startResponsible);
   const [percents, setPercents] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(record?.lanePercents ?? {}).map(([lane, value]) => [lane, String(value)])));
   const [percentError, setPercentError] = useState<string>();
   const remaining = data.nurseryRemaining ?? null;
   // A correction first releases its own quantity, then takes the replacement from the shared pool.
   const capacityNursery = remaining == null ? null : remaining + (record?.quantity ?? 0);
   const nurseryExhausted = fromNursery && capacityNursery !== null && capacityNursery <= 0;
-  const dirty = responsible !== startResponsible || !!photos.length || kept.length !== (record?.photos?.length ?? 0) || JSON.stringify(percents) !== JSON.stringify(Object.fromEntries(Object.entries(record?.lanePercents ?? {}).map(([lane, value]) => [lane, String(value)]))) || date !== startDate || lot !== (record?.seedLot.id ?? "") || quantity !== startQuantity || JSON.stringify(lanes) !== JSON.stringify(record?.laneNumbers ?? []) || !!reason || JSON.stringify(crew) !== JSON.stringify(record?.crew?.map(member => member.id) ?? []);
+  const dirty = !!photos.length || kept.length !== (record?.photos?.length ?? 0) || JSON.stringify(percents) !== JSON.stringify(Object.fromEntries(Object.entries(record?.lanePercents ?? {}).map(([lane, value]) => [lane, String(value)]))) || date !== startDate || lot !== (record?.seedLot.id ?? "") || quantity !== startQuantity || JSON.stringify(lanes) !== JSON.stringify(record?.laneNumbers ?? []) || !!reason;
   // The unit always comes from the Vật tư & Giống catalogue (the lot's unit), never a fixed word.
   const selectedLot = lots.data?.lots.find(v => v.id === lot);
   const seedUnit = selectedLot?.unit ?? record?.seedLot.unit ?? "mảnh";
@@ -92,8 +88,8 @@ export function SeedingForm({ zoneId, raftId, cycleId, cycleStartDate, data, rec
   const shownPercents = remainingByLane ? { ...defaultSeedingPercents(lanes, remainingByLane), ...percents } : percents;
   const percentsProblem = () => lanePercentsProblem(lanes, shownPercents, record ? undefined : 100) ?? (remainingByLane ? overRemainingPercentProblem(lanes, shownPercents, remainingByLane) : undefined);
 
-  const values = (confirmed: boolean) => c.seedValues.safeParse({ cycleId, seedingDate: date, ...(!fromNursery ? { seedLotId: lot } : {}), lanePercents: selectedLanePercents(lanes, shownPercents, record ? undefined : 100), quantity: Number(quantity), laneNumbers: lanes, ...(crew.length && !fromPlan ? { crew } : {}), ...(fromPlan ? { workDayPlanId: fromPlan.id } : {}), ...(responsible ? { responsibleAccountId: responsible } : {}), ...(confirmed ? { confirmOverPlan: true, overPlanReason: overReason } : {}) });
-  const send = (parsed: z.infer<typeof c.seedValues>) => seedRepo.upload(record ? "seeding-correct" : "seeding-record", photos, { ...parsed, ...(record ? { replaceCrew: true, reason, rowVersion: record.rowVersion, ...(photos.length || kept.length !== (record.photos?.length ?? 0) ? { keepPhotoIds: kept.map(photo => photo.id).filter((id): id is string => !!id) } : {}) } : {}) }, c.seedingSaved, record?.id ?? cycleId, zoneId);
+  const values = (confirmed: boolean) => c.seedValues.safeParse({ cycleId, seedingDate: date, ...(!fromNursery ? { seedLotId: lot } : {}), lanePercents: selectedLanePercents(lanes, shownPercents, record ? undefined : 100), quantity: Number(quantity), laneNumbers: lanes, ...(fromPlan ? { workDayPlanId: fromPlan.id } : {}), ...(startResponsible ? { responsibleAccountId: startResponsible } : {}), ...(confirmed ? { confirmOverPlan: true, overPlanReason: overReason } : {}) });
+  const send = (parsed: z.infer<typeof c.seedValues>) => seedRepo.upload(record ? "seeding-correct" : "seeding-record", photos, { ...parsed, ...(record ? { reason, rowVersion: record.rowVersion, ...(photos.length || kept.length !== (record.photos?.length ?? 0) ? { keepPhotoIds: kept.map(photo => photo.id).filter((id): id is string => !!id) } : {}) } : {}) }, c.seedingSaved, record?.id ?? cycleId, zoneId);
   const done = (saved?: z.infer<typeof c.seedingSaved>) => {
     const crewNotice = crewAssignmentNotice(saved?.crewAssignment);
     if (crewNotice) notify({ tone: saved?.crewAssignment?.skipped.length ? "warning" : "info", title: crewNotice });
@@ -163,8 +159,9 @@ export function SeedingForm({ zoneId, raftId, cycleId, cycleStartDate, data, rec
         <SeedingLanePicker lanes={data.lanes} notSeededLanes={data.notSeededLanes} choices={choices} values={lanes} editing={!!record} onChange={edited(setLanes)}
           onDirty={setLaneDirty} onPending={setLanePending} scope={{ raftId, zoneId, cycleId, cycleRowVersion: data.cycleRowVersion, readOnly: !editable || editor.mutation.pending, onChanged: () => {} }} />
         <RecordLanePercentFields lanes={lanes} values={shownPercents} onChange={value => { edited(setPercents)(value); setPercentError(undefined); }} kind="seeding" defaultValue={record ? undefined : 100} remaining={remainingByLane} error={percentError || farmingFieldError(editor.mutation.failure?.problem, "LanePercent")} />
-        <div className="min-w-0 sm:col-span-2"><ResponsiblePersonField people={people} value={responsible} onChange={edited(setResponsible)} saved={record ? { id: record.responsibleAccountId, name: record.responsibleName } : fromPlan?.responsible ? { id: fromPlan.responsible.id, name: fromPlan.responsible.name } : undefined} /></div>
-        <div className="min-w-0 sm:col-span-2">{fromPlan && !record ? <PlanCrewList plan={fromPlan} label="Nhân viên thả giống" /> : <RecordCrewPicker label="Nhân viên thả giống" raftId={raftId} zoneId={zoneId} values={crew} onChange={edited(setCrew)} />}</div>
+        <div className="min-w-0 sm:col-span-2">{record
+          ? <RecordCrewReadOnly plan={record.workDayPlanId && record.workDayPlanCode ? { id: record.workDayPlanId, code: record.workDayPlanCode } : undefined} responsible={record.responsibleName} crew={record.crew} />
+          : <RecordCrewReadOnly plan={fromPlan} responsible={fromPlan?.responsible?.name} crew={fromPlan ? planCrewOf(fromPlan) : []} outsiders={fromPlan ? outsiderCountOf(fromPlan) : 0} emptyResponsible="Bạn (người ghi nhận)" />}</div>
         {record && <Note label="Lý do điều chỉnh *" required value={reason} onChange={event => setReason(event.target.value)} />}
         </div>
         </div>

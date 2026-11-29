@@ -5,7 +5,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 
 const save = vi.hoisted(() => vi.fn());
 vi.mock("@/components/ui/toast-provider", () => ({ useToast: () => ({ notify: vi.fn() }) }));
-vi.mock("@/features/cultivation-api/record-crew-picker", () => ({ RecordCrewPicker: () => null }));
 vi.mock("./service", async importOriginal => ({ ...await importOriginal<typeof import("./service")>(), nurseryService: { save } }));
 import { nurseryDetailSchema } from "./contracts";
 import { NurseryEditForm, type NurseryEditGuard } from "./nursery-edit-form";
@@ -41,5 +40,22 @@ describe("nursery edit immutable zone and raw quantity", () => {
     expect(action).toBe("update"); expect(zoneId).toBe("z");
     expect(form.get("quantity")).toBe("95000.5");
     expect(form.has("zoneId")).toBe(false);
+  });
+  it("shows the stored crew read-only and leaves the crew and the person in charge as they are when saving", async () => {
+    const withCrew = nurseryDetailSchema.parse({ ...batch, responsibleAccountId: "00000000-0000-4000-8000-000000000009", responsibleName: "Lan",
+      crew: [{ id: "00000000-0000-4000-8000-000000000001", name: "An" }, { id: "00000000-0000-4000-8000-000000000002", name: "Bình" }], workDayPlanId: "plan-1", workDayPlanCode: "KNL000012" });
+    save.mockResolvedValue({ status: "success", data: withCrew });
+    render(<NurseryEditForm batch={withCrew} onClose={vi.fn()} onSaved={vi.fn()} onReload={vi.fn()} leaveRef={createRef<NurseryEditGuard>()} guard={{ dirty: { current: false }, pending: { current: false }, leave: vi.fn(), dialog: undefined }} />);
+    expect(screen.getByText("2 người")).toBeTruthy();
+    expect(screen.getByText(/An, Bình/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Mở kế hoạch KNL000012" })).toBeTruthy();
+    expect(screen.queryByRole("combobox", { name: "Người phụ trách" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Số mảnh vào ươm"), { target: { value: "90000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    const form = (save.mock.calls[0] as [string, string, FormData])[2];
+    expect(form.has("crew")).toBe(false);
+    expect(form.has("replaceCrew")).toBe(false);
+    expect(form.get("responsibleAccountId")).toBe("00000000-0000-4000-8000-000000000009");
   });
 });
