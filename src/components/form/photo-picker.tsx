@@ -35,10 +35,13 @@ export function PhotoPicker({ files, onChange, existing = [], onRemoveExisting, 
     } catch (cause) { setLocalError((cause as Error).message); }
     finally { setBusy(false); onBusyChange?.(false); }
   }
-  const tile = "relative size-16 overflow-hidden rounded-control border border-border";
-  const remove = "absolute right-0.5 top-0.5 grid size-5 place-items-center rounded-full bg-black/65 text-sm leading-none text-white";
+  const tile = "relative size-24 overflow-hidden rounded-control border border-border";
+  const remove = "absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-black/65 text-base leading-none text-white";
+  const title = `${label}${required ? " *" : " (tùy chọn)"} · ${total}/3`;
   return <fieldset className="min-w-0 self-start rounded-control border border-dashed border-border bg-surface-subtle p-3" disabled={disabled || busy} aria-describedby={`${id}-help${error || localError ? ` ${id}-error` : ""}`}>
-    <legend className="px-1 text-sm font-medium">{label}{required ? " *" : " (tùy chọn)"} · {total}/3</legend>
+    {/* The heading sits inside the box (a visible legend would cut the dashed border and push the box down); the legend names the group for assistive technology. */}
+    <legend className="sr-only">{title}</legend>
+    <p className="mb-2 text-sm font-medium" aria-hidden="true">{title}</p>
     <label htmlFor={id} className="sr-only">Chọn {label.toLowerCase()}</label>
     <input id={id} ref={fileInput} type="file" accept="image/jpeg,image/png" multiple className="sr-only" tabIndex={-1} disabled={total >= 3 || disabled || busy} aria-invalid={!!(error || localError)} onChange={event => { const inputs = Array.from(event.target.files ?? []); event.target.value = ""; void add(inputs); }} />
     <div className="flex flex-wrap gap-2">{existing.map((photo, index) => <figure key={photo.id ?? photo.key ?? photo.url} className={tile}>
@@ -49,7 +52,7 @@ export function PhotoPicker({ files, onChange, existing = [], onRemoveExisting, 
       <LocalPreview file={file} index={index} />
       <button type="button" className={remove} aria-label={`Xóa ảnh mới ${index + 1}`} title="Bỏ ảnh" onClick={() => onChange(files.filter((_, at) => at !== index))}>×</button>
     </figure>)}
-      {total < 3 && <button type="button" className="grid size-16 place-items-center rounded-control border border-dashed border-border bg-surface text-xs font-semibold text-primary disabled:opacity-50" disabled={disabled || busy} aria-controls={id} onClick={() => fileInput.current?.click()}>+ Ảnh</button>}
+      {total < 3 && <button type="button" className="grid size-24 place-items-center rounded-control border border-dashed border-border bg-surface text-xs font-semibold text-primary disabled:opacity-50" disabled={disabled || busy} aria-controls={id} onClick={() => fileInput.current?.click()}>+ Ảnh</button>}
     </div>
     <p id={`${id}-help`} className="mt-2 text-xs text-text-muted">{required ? "Chọn từ 1 đến 3" : "Tối đa 3"} ảnh JPEG hoặc PNG, mỗi ảnh 10 MB.</p>
     {busy && <p role="status" className="text-xs">Đang nén ảnh…</p>}

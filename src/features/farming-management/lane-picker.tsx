@@ -1,7 +1,7 @@
 "use client";
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { LaneMap } from "./lane-map";
+import { LanePickStrip } from "./lane-pick-strip";
 import type { LaneProgressFacts } from "./lane-progress-display";
 import { compressLaneNumbers, parseLaneRanges } from "./lane-ranges";
 import { toggleLaneSelection } from "./lane-selection";
@@ -10,8 +10,8 @@ import { toggleLaneSelection } from "./lane-selection";
 export type PickerLane = LaneProgressFacts & { blocked?: string };
 
 /**
- * The one lane picker of the record forms (Thu hoạch, Thả giống): the lane map of the record dialogs in select mode, with the same colours and legend. Click a lane to pick it, Shift+click for a range
- * from the last lane clicked, or type a range ("1-30"). A lane that cannot be picked is greyed and says why on hover. `finished` + `onFinishedChange` (harvest only) add a "thu hết" tick beside each
+ * The one lane picker of the record forms (Thu hoạch, Thả giống): the tall lane columns of the raft "Làn" tab in their select mode (the fill still shows the % farmed or harvested). Click a column to pick
+ * it, Shift+click for a range from the last lane clicked, or type a range ("1-30"). A lane that cannot be picked is hatched and says why on hover. `finished` + `onFinishedChange` (harvest only) add a "thu hết" tick beside each
  * picked lane, so there is no separate list of finished lanes; a lane taken out of the picked ones is taken out of the finished ones too.
  */
 export function LanePicker({ lanes, values, onChange, finished, onFinishedChange, label, selectAllLabel, pickedLabel = "Đã chọn", emptyMessage = "Chưa có làn nào chọn được.", disabled = false }: {
@@ -23,7 +23,7 @@ export function LanePicker({ lanes, values, onChange, finished, onFinishedChange
   const anchor = useRef<number | undefined>(undefined), noteId = useId();
   const sorted = useMemo(() => [...lanes].sort((a, b) => a.laneNumber - b.laneNumber), [lanes]);
   const eligible = useMemo(() => sorted.filter(lane => !lane.blocked).map(lane => lane.laneNumber), [sorted]);
-  const blocked = useMemo(() => new Map(sorted.flatMap(lane => lane.blocked ? [[lane.laneNumber, lane.blocked] as const] : [])), [sorted]);
+  const columns = useMemo(() => sorted.map(({ blocked, ...facts }) => ({ ...facts, disabled: !!blocked, description: blocked })), [sorted]);
   const picked = values.filter(number => eligible.includes(number)), ended = (finished ?? []).filter(number => picked.includes(number));
   const set = (next: readonly number[]) => {
     const clean = [...new Set(next)].filter(number => eligible.includes(number)).sort((a, b) => a - b);
@@ -58,7 +58,7 @@ export function LanePicker({ lanes, values, onChange, finished, onFinishedChange
       </div>
       <p id={noteId} className="text-xs text-text-muted" role="status">{note ?? "Bấm một làn để chọn hoặc bỏ chọn; giữ Shift khi bấm để chọn cả dải."}</p>
     </>}
-    <LaneMap lanes={sorted} highlighted={picked.filter(number => !ended.includes(number))} finished={ended} thisLabel={pickedLabel} label="Sơ đồ làn" select={{ onToggle: toggle, blocked }} />
+    <LanePickStrip lanes={columns} picked={picked} onToggle={toggle} label="Sơ đồ làn" pickedLabel={pickedLabel} disabled={disabled} />
     <p className="text-sm" role="status" aria-live="polite">
       <strong>Đã chọn {picked.length} làn</strong>{picked.length > 0 && <span className="text-text-muted"> · Làn {compressLaneNumbers(picked)}</span>}
     </p>

@@ -68,7 +68,7 @@ function StartForm({ zones, zoneId, initialLotId, fromPlan, onZone, onClose, onS
   return <form noValidate onSubmit={event => { event.preventDefault(); void submit(); }}>{confirmation.dialog}
     <p className="mb-3 text-sm font-medium">Bước {review ? "2/2 · Xem lại và xác nhận" : "1/2 · Thông tin ươm giống"}</p>
     <fieldset disabled={mutation.pending || mutation.blocked || photoBusy} className="min-w-0 space-y-3">
-      {!review ? <div className="grid min-w-0 items-start gap-4 md:grid-cols-[minmax(0,1fr)_220px]"><div className="min-w-0 space-y-3">
+      {!review ? <div className="grid min-w-0 items-start gap-4 md:grid-cols-[minmax(0,1fr)_232px]"><div className="min-w-0 space-y-3">
         {locked && <PlanFactsRow plan={fromPlan} facts={[["Vùng ươm", zone ? `${zone.code} · ${zone.name}` : undefined], ["Ngày bắt đầu ươm", date.split("-").reverse().join("/")],
           ["Lô giống", lot ? `${lot.code} · ${lot.itemName}` : planLot?.code], ["Số mảnh dự kiến", fromPlan.expectedQuantity == null ? undefined : quantityText(fromPlan.expectedQuantity)]]} />}
         {!locked && fromPlan && <p className="text-sm" role="status">Theo kế hoạch <strong>{fromPlan.code}</strong> · ngày {fromPlan.workDate.split("-").reverse().join("/")}</p>}
