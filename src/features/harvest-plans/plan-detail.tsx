@@ -28,11 +28,11 @@ import styles from "./plans.module.css";
 import { errorText, planRepository, type Result } from "./repository";
 
 type Tab = "info" | "staffing";
-const tabs = [{ key: "info" as const, label: "Thông tin" }, { key: "staffing" as const, label: "Nhân công" }];
+const tabs = [{ key: "info" as const, label: "Thông tin" }, { key: "staffing" as const, label: "Bè và nhân công" }];
 const dash = (value: string | null | undefined) => value || "—";
 const zoneCodes = (zones: readonly { code: string }[]) => zones.map((zone) => zone.code).join(", ") || "—";
 
-/** The row opened under the list: the plan with its lines (rafts), and the buttons the API allows now, and under "Nhân công" the work-day plan of each raft with its people. */
+/** The row opened under the list: the plan with its lines (rafts), and the buttons the API allows now, and under "Bè và nhân công" the work-day plan of each raft with its people. */
 export function PlanDetailPanel({ id, access, onChanged }: { id: string; access: PlanAccess; onChanged(): void }) {
   const remote = useRemote(useCallback((signal: AbortSignal) => planRepository.detail(id, signal), [id]));
   const [tab, setTab] = useState<Tab>("info");
@@ -87,7 +87,7 @@ function Body({ plan, access, onChanged }: { plan: PlanView; access: PlanAccess;
     </Dialog>}
     <header className={docStyles.head}><div><h3>{plan.code}</h3><PlanStatus statusId={plan.statusId} />{plan.statusId !== PLAN.draft && <span className={styles.executorTag}>{executorLabel[plan.executor]}</span>}</div></header>
     {hint && <p className="text-sm text-text-muted" data-testid="plan-next-step">{hint}</p>}
-    {shortOfPeople && can("Assign") && <p className="text-sm text-warning" role="status" data-testid="plan-short-of-people">{shortOfPeople}. Chưa giao được; mở tab Nhân công để bổ sung người.</p>}
+    {shortOfPeople && can("Assign") && <p className="text-sm text-warning" role="status" data-testid="plan-short-of-people">{shortOfPeople}. Chưa giao được; mở tab Bè và nhân công để bổ sung người.</p>}
     <div className={`${docStyles.headFacts} ${styles.planFacts}`}>
       <div><span>Thời gian dự kiến:</span><strong>{viDateTime(plan.plannedAt)}</strong></div>
       <div><span>Vùng:</span>{plan.zones.length ? <strong className="flex flex-wrap gap-x-2">{plan.zones.map((zone) => <Link key={zone.id} className={docStyles.link} href={farmingReferenceHref("zone", { recordId: zone.id, search: zone.code })}>{zone.code}</Link>)}</strong> : <strong>—</strong>}</div>

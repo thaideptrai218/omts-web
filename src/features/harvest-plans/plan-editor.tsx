@@ -37,7 +37,7 @@ type Start = { plan?: PlanView; copy?: PlanView; drafts: PlanDraft[] };
  * when it is expected to be ready; with orders linked, the rafts farming a product the orders still need come first and the others are marked, not hidden) and its lanes. The side column sets what the orders still need of each product against the
  * cages the lines expect; a plan that is already given out only lets the lines without a lot change. Lanes are not planned.
  */
-export function PlanEditorPage({ id, copyFrom, orderIds = [] }: { id?: string; copyFrom?: string; orderIds?: readonly string[] }) {
+export function PlanEditorPage({ id, copyFrom, orderIds = [], plannedOn, startRaftId }: { id?: string; copyFrom?: string; orderIds?: readonly string[]; /** A new plan starts on this day (yyyy-MM-dd) when no order sets the time. */ plannedOn?: string; /** A new plan starts with this raft as its first line (when the raft can be harvested). */ startRaftId?: string }) {
   const access = usePlanAccess(), orderKey = orderIds.join(",");
   const remote = useRemote<Start>(useCallback(async (signal: AbortSignal): Promise<WorkspaceResult<Start>> => {
     if (id || copyFrom) {
@@ -59,22 +59,24 @@ export function PlanEditorPage({ id, copyFrom, orderIds = [] }: { id?: string; c
   if (failure || !remote.data || !rafts.data) return <ListStateMessage error={failure ?? "Không tải được dữ liệu."} onRetry={() => { remote.reload(); rafts.reload(); }} retryLabel="Tải lại" />;
   const { plan } = remote.data;
   if (plan && (!plan.allowedActions.includes("Edit") || plan.statusId === PLAN.completed || plan.statusId === PLAN.cancelled)) return <ListStateMessage>Kế hoạch {plan.code} ở trạng thái {planStatusLabel[plan.statusId]} nên không sửa được.</ListStateMessage>;
-  return <Editor access={access} start={remote.data} eligible={rafts.data} />;
+  return <Editor access={access} start={remote.data} eligible={rafts.data} plannedOn={plannedOn} startRaftId={startRaftId} />;
 }
 
-function initialForm(start: Start): PlanForm {
+function initialForm(start: Start, plannedOn?: string, startRaft?: EligibleRaft): PlanForm {
   if (start.plan) return formOf(start.plan, vnLocal(start.plan.plannedAt));
   // A copy keeps the rafts; the code, the orders, the time and everything done on the original start over.
   if (start.copy) return { ...formOf(start.copy, nowLocal()), code: "", orderIds: [], rowVersion: undefined, lines: start.copy.lines.map((line) => ({ ...formLineOf(line, false), id: undefined })) };
   const first = start.drafts[0];
-  return { code: "", plannedAt: first?.plannedAt ? vnLocal(first.plannedAt) : nowLocal(), note: "", orderIds: start.drafts.map((draft) => draft.salesOrder.id), lines: [] };
+  // A day asked for (from the work-day plan form) keeps the clock of now when it is today, else starts at 07:00.
+  const onDay = plannedOn ? (plannedOn === nowLocal().slice(0, 10) ? nowLocal() : `${plannedOn}T07:00`) : nowLocal();
+  return { code: "", plannedAt: first?.plannedAt ? vnLocal(first.plannedAt) : onDay, note: "", orderIds: start.drafts.map((draft) => draft.salesOrder.id), lines: startRaft ? [{ ...blankFormLine(startRaft.zone.id), raftId: startRaft.raftId }] : [] };
 }
 
-function Editor({ access, start, eligible }: { access: PlanAccess; start: Start; eligible: EligibleRaft[] }) {
+function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: PlanAccess; start: Start; eligible: EligibleRaft[]; plannedOn?: string; startRaftId?: string }) {
   const router = useRouter(), { notify } = useToast(), confirmation = useActionDialog(), plan = start.plan, { identity } = useApiWorkspace();
   const { kgPerCage: settingKgPerCage } = useKgPerCage(identity.subjectType === "CooperativeOwner" ? identity.accountId : undefined); // Owner-only read: others use the default kg of a cage.
   const kgPerCage = settingKgPerCage ?? DEFAULT_KG_PER_CAGE;
-  const [form, setForm] = useState<PlanForm>(() => initialForm(start));
+  const [form, setForm] = useState<PlanForm>(() => initialForm(start, plannedOn, startRaftId ? eligible.find((raft) => raft.raftId === startRaftId) : undefined));
   const [error, setError] = useState<string>(), [pending, setPending] = useState(false), [executor, setExecutor] = useState<PlanExecutor>("ZoneManager");
   const givenOut = !!plan && plan.statusId !== PLAN.draft;
   /** The rafts that can be chosen, with the rafts of the lines already on the plan (they may have stopped being eligible, e.g. their lot is recorded). */

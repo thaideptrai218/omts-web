@@ -13,10 +13,10 @@ import { RecordCrewDetail } from "./record-crew-detail";
 import flowStyles from "./cultivation-flow.module.css";
 
 /** Read-only detail of one seeding record; edit/delete are offered only while seeding is not completed. */
-export function SeedingRecordDetails({ record: v, zoneId, nurseryCode, completed, canAct, canEdit, onEdit, onClose }: {
+export function SeedingRecordDetails({ record: v, zoneId, nurseryCode, completed, canAct, canEdit, onEdit, onClose, closeLabel = "Thu gọn" }: {
   record: z.infer<typeof c.seedingRecord>; zoneId: string;
   /** Set for a cycle fed by a nursery batch; the lot of the original purchase is then only context. */
-  nurseryCode?: string | null; completed: boolean; canAct: boolean; canEdit: boolean; onEdit(): void; onClose(): void;
+  nurseryCode?: string | null; completed: boolean; canAct: boolean; canEdit: boolean; onEdit(): void; onClose(): void; /** The word of the close button: "Thu gọn" in a list row, "Đóng" in a dialog. */ closeLabel?: string;
 }) {
   const fromNursery = nurseryCode !== undefined;
   const unit = fromNursery ? "mảnh (ước tính)" : v.seedLot.unit;
@@ -55,7 +55,7 @@ export function SeedingRecordDetails({ record: v, zoneId, nurseryCode, completed
     <RecordHistory kind="seeding" id={v.id} zoneId={zoneId} />
     <footer>
       {!completed && v.canCorrect && canAct && <Button type="button" className="w-auto" onClick={onEdit}>{canEdit ? "Chỉnh sửa lần thả giống" : "Xử lý lần thả giống"}</Button>}
-      <Button type="button" className="w-auto" variant="secondary" onClick={onClose}>Thu gọn</Button>
+      <Button type="button" className="w-auto" variant="secondary" onClick={onClose}>{closeLabel}</Button>
     </footer>
   </section>;
 }

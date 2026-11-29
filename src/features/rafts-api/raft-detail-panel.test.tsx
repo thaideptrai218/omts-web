@@ -4,8 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ToastProvider } from "@/components/ui/toast-provider";
 
-const mocks = vi.hoisted(() => ({ detail: vi.fn(), cycles: vi.fn(), write: vi.fn(), ops: vi.fn(), costs: vi.fn(), log: vi.fn(), params: "" }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(mocks.params) }));
+const mocks = vi.hoisted(() => ({ detail: vi.fn(), cycles: vi.fn(), write: vi.fn(), ops: vi.fn(), costs: vi.fn(), log: vi.fn(), plans: vi.fn(), push: vi.fn(), params: "" }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(mocks.params), useRouter: () => ({ push: mocks.push }) }));
+vi.mock("@/features/work-day-plans/plan-dialog", () => ({ WorkDayPlanDialog: ({ planId, defaults, onClose }: { planId?: string; defaults?: { kind?: string; zoneId?: string; raftId?: string }; onClose(): void }) =>
+  <div role="dialog" aria-label="Kế hoạch ngày làm"><p>{planId ?? "mới"} · {defaults?.kind} · {defaults?.zoneId} · {defaults?.raftId}</p><button type="button" onClick={onClose}>Đóng</button></div> }));
+vi.mock("@/features/work-day-plans/repository", async original => ({ ...(await original<typeof import("@/features/work-day-plans/repository")>()), planRepository: { list: mocks.plans } }));
 vi.mock("./raft-model", async original => ({ ...(await original<typeof import("./raft-model")>()), readRaftDetail: mocks.detail }));
 vi.mock("@/features/cycles-api/repository", () => ({ readCycles: mocks.cycles, writeCycle: mocks.write, readCycleSummary: vi.fn(), readClosePreview: vi.fn(), closeCycle: vi.fn() }));
 vi.mock("@/features/operations/repository", () => ({ createOperationsRepository: () => ({ read: mocks.ops, write: vi.fn(), post: vi.fn(), upload: vi.fn() }) }));
@@ -14,15 +17,18 @@ vi.mock("@/features/cycles-api/log-repository", async original => ({ ...(await o
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => ({ identity: { subjectType: "CooperativeOwner" }, permissions: { functionPermissions: [] } }) }));
 vi.mock("@/components/ui/dialog", () => ({ Dialog: ({ title, children }: { title: string; children: ReactNode }) => <div role="dialog" aria-label={title}>{children}</div> }));
 vi.mock("@/features/history/record-history", () => ({ RecordHistory: () => null, EditedRecordHistory: ({ id }: { id: string }) => <p>Xem lịch sử {id}</p> }));
-vi.mock("@/features/cycles-api/cycle-journey-tab", () => ({ CycleJourneyTab: ({ part, row, onRecord }: { part: string; row: { cycle?: { id: string } | null }; onRecord?(action: unknown): void }) => <section aria-label="Hành trình chu kỳ">{part} {row.cycle?.id}
-  <button type="button" onClick={() => onRecord?.({ key: "journey-seeding-record", label: "Ghi nhận thả giống", screen: "seeding" })}>Ghi nhận thả giống</button></section> }));
-vi.mock("./raft-journey-record", () => ({ JourneyRecordDialog: ({ action, cycleId, zoneId, onDone, onClose }: { action: { key: string }; cycleId: string; zoneId: string; onDone(): void; onClose(): void }) =>
-  <div role="dialog" aria-label="Thả giống tại chỗ"><p>{action.key} · {zoneId} · {cycleId}</p><button type="button" onClick={onDone}>Lưu xong</button><button type="button" onClick={onClose}>Đóng</button></div> }));
+vi.mock("@/features/cycles-api/cycle-journey-tab", () => ({ CycleJourneyTab: ({ part, row, onRecord, openPlans, onOpenPlan }: { part: string; row: { cycle?: { id: string } | null }; onRecord?(action: unknown): void; openPlans?: Record<string, { id: string; label: string }>; onOpenPlan?(id: string): void }) => <section aria-label="Hành trình chu kỳ">{part} {row.cycle?.id}
+  {Object.entries(openPlans ?? {}).map(([step, chip]) => <button key={step} type="button" onClick={() => onOpenPlan?.(chip.id)}>{step}: {chip.label}</button>)}
+  <button type="button" onClick={() => onRecord?.({ key: "journey-seeding-record", label: "Lên kế hoạch thả giống", screen: "seeding" })}>Lên kế hoạch thả giống</button>
+  <button type="button" onClick={() => onRecord?.({ key: "journey-harvest", label: "Lên kế hoạch thu hoạch", screen: "harvest" })}>Lên kế hoạch thu hoạch</button>
+  <button type="button" onClick={() => onRecord?.({ key: "journey-seeding-complete", label: "Hoàn tất thả giống", screen: "seeding" })}>Hoàn tất thả giống</button></section> }));
+vi.mock("./raft-journey-record", () => ({ CompleteSeedingJourneyDialog: ({ cycleId, zoneId, onDone, onClose }: { cycleId: string; zoneId: string; onDone(): void; onClose(): void }) =>
+  <div role="dialog" aria-label="Hoàn tất thả giống"><p>{zoneId} · {cycleId}</p><button type="button" onClick={onDone}>Lưu xong</button><button type="button" onClick={onClose}>Đóng</button></div> }));
 vi.mock("@/features/cycles-api/cycle-plan-tab", () => ({ CyclePlanTab: () => <><p>Kế hoạch: sản lượng dự kiến</p><button type="button">Chỉnh sửa kế hoạch</button></> }));
 vi.mock("./lane-incidents-board", () => ({ LaneIncidentsBoard: ({ liveLanes }: { liveLanes?: unknown[] }) => <section aria-label="Các làn của bè">Sơ đồ làn · {liveLanes?.length ?? 0} làn tiến độ</section> }));
 vi.mock("@/features/cultivation-api/records-material-form", () => ({ MaterialForm: ({ zoneId, raftId, cycleId, record, onSaved, onClose }: { zoneId: string; raftId: string; cycleId?: string; record: unknown; onSaved(): void; onClose(): void }) =>
   <div role="dialog" aria-label="Ghi nhận sử dụng vật tư"><p>vùng {zoneId} · bè {raftId} · chu kỳ {cycleId} · {record === null ? "mới" : "sửa"}</p><button type="button" onClick={onSaved}>Lưu</button><button type="button" onClick={onClose}>Bỏ qua</button></div> }));
-import { RaftDetailPanel, type RaftAccess } from "./raft-detail-panel";
+import { RaftDetailPanel, raftTabOf, type RaftAccess } from "./raft-detail-panel";
 
 const zone = "5a92b32d-2901-4560-9237-350be750cb10", raft = "5a92b32d-2901-4560-9237-350be750cb13", cycle = "5a92b32d-2901-4560-9237-350be750cb20", older = "5a92b32d-2901-4560-9237-350be750cb21";
 const record = (patch: object = {}) => ({ id: raft, code: "QA-RAFT", statusId: 101, status: "In Use", laneCount: 10, latitude: 21, longitude: 107, location: "Cửa sông", size: "20 x 10 m", conditionNotes: null, rowVersion: "AQID",
@@ -50,6 +56,7 @@ const readsOf = (action: string) => mocks.cycles.mock.calls.filter(([query]) => 
 
 beforeEach(() => {
   mocks.params = "";
+  mocks.plans.mockResolvedValue({ status: "success", data: [] });
   mocks.cycles.mockImplementation(async (query: { action: string }) => query.action === "history" ? { status: "success", data: [summary({})] } : { status: "success", data: [] });
   mocks.ops.mockImplementation(async (action: string) => ({ status: "success", data: action === "list" ? materials : { ...record(), zone: { id: zone, code: "QA01", name: "Vùng QA" }, photos: [{ id: "5a92b32d-2901-4560-9237-350be750cb70", sortOrder: 1, url: "/api/operations/raft-details?action=photo&id=x&photoId=y" }] } }));
   mocks.costs.mockResolvedValue({ status: "success", data: { materialCost: 500000, rafts: [costsOf] } });
@@ -67,6 +74,20 @@ describe("raft detail loads lazily", () => {
     await waitFor(() => expect(mocks.ops).toHaveBeenCalledTimes(1));
     expect(mocks.ops).toHaveBeenCalledWith("detail", { id: raft }, expect.anything(), expect.anything());
     expect(screen.getAllByRole("tab").map(item => item.textContent)).toEqual(["Thông tin", "Chu kỳ nuôi", "Nhật ký", "Vật tư", "Làn"]);
+  });
+  it("maps ?tab=history, seeding and harvest to the history tab and keeps the other names", () => {
+    for (const name of ["history", "seeding", "harvest"]) expect(raftTabOf(name)).toBe("history");
+    expect(raftTabOf("journey")).toBe("cycles"); expect(raftTabOf("logs")).toBe("logs"); expect(raftTabOf("unknown")).toBeUndefined();
+  });
+  it("puts Thả giống & Thu hoạch between Chu kỳ nuôi and Nhật ký for an account that reads either, and opens the subtab a link names", async () => {
+    mount({}, { ...access, history: { seeding: true, harvest: true } }, "harvest");
+    await screen.findByRole("tab", { name: "Thu hoạch" });
+    expect(screen.getAllByRole("tab").map(item => item.textContent)).toEqual(["Thông tin", "Chu kỳ nuôi", "Thả giống & Thu hoạch", "Nhật ký", "Vật tư", "Làn", "Thả giống", "Thu hoạch"]);
+    expect(tab("Thu hoạch").getAttribute("aria-selected")).toBe("true");
+    cleanup();
+    mount({}, { ...access, history: { seeding: false, harvest: true } }, "seeding");
+    await screen.findByRole("tab", { name: "Thu hoạch" });
+    expect(screen.queryByRole("tab", { name: "Thả giống" })).toBeNull();
   });
   it("reads each tab's data only when the tab is first opened", async () => {
     mount({ currentCycle });
@@ -169,12 +190,36 @@ describe("Chu kỳ nuôi tab", () => {
     const plan = await screen.findByRole("dialog", { name: "Kế hoạch chu kỳ" });
     expect(within(plan).getByRole("button", { name: "Chỉnh sửa kế hoạch" })).toBeTruthy();
   });
-  it("records seeding in a window on this screen with the zone and open cycle, and reads the tab again once saved without a second toast", async () => {
+  it("plans seeding from the raft: the new plan opens with the zone and raft filled in, and harvest goes to a new KHT with the raft", async () => {
     mount({ currentCycle });
     fireEvent.click(await screen.findByRole("tab", { name: "Chu kỳ nuôi" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Ghi nhận thả giống" }));
-    const form = await screen.findByRole("dialog", { name: "Thả giống tại chỗ" });
-    expect(within(form).getByText(`journey-seeding-record · ${zone} · ${cycle}`)).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Lên kế hoạch thả giống" }));
+    const plan = await screen.findByRole("dialog", { name: "Kế hoạch ngày làm" });
+    expect(within(plan).getByText(`mới · Seeding · ${zone} · ${raft}`)).toBeTruthy();
+    fireEvent.click(within(plan).getByRole("button", { name: "Đóng" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lên kế hoạch thu hoạch" }));
+    expect(mocks.push).toHaveBeenCalledWith(`/farming/harvest-plans/new?raft=${raft}`);
+  });
+  it("shows the open plan of the raft as a chip that opens that plan, and reads plans of this zone only", async () => {
+    mocks.plans.mockResolvedValue({ status: "success", data: [
+      { id: "plan-20", code: "KNL000020", kind: "Seeding", status: "Ready", workDate: "2099-01-01", raft: { id: raft, code: "QA-RAFT" } },
+      { id: "plan-21", code: "KNL000021", kind: "Seeding", status: "Completed", workDate: "2099-01-02", raft: { id: raft, code: "QA-RAFT" } },
+      { id: "plan-22", code: "KNL000022", kind: "Harvest", status: "Staffing", workDate: "2099-01-02", raft: { id: "other", code: "B9" } },
+    ] });
+    mount({ currentCycle });
+    fireEvent.click(await screen.findByRole("tab", { name: "Chu kỳ nuôi" }));
+    fireEvent.click(await screen.findByRole("button", { name: "seeding: KNL000020 · Đủ người" }));
+    const plan = await screen.findByRole("dialog", { name: "Kế hoạch ngày làm" });
+    expect(within(plan).getByText(new RegExp(`^plan-20 · Seeding · ${zone}`))).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^harvest:/ })).toBeNull();
+    expect(mocks.plans).toHaveBeenCalledWith(expect.objectContaining({ zoneIds: [zone] }), expect.anything());
+  });
+  it("completes seeding in a window on this screen with the zone and open cycle, and reads the tab again once saved without a second toast", async () => {
+    mount({ currentCycle });
+    fireEvent.click(await screen.findByRole("tab", { name: "Chu kỳ nuôi" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Hoàn tất thả giống" }));
+    const form = await screen.findByRole("dialog", { name: "Hoàn tất thả giống" });
+    expect(within(form).getByText(`${zone} · ${cycle}`)).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Chu kỳ nuôi" }).getAttribute("aria-selected")).toBe("true");
     fireEvent.click(within(form).getByRole("button", { name: "Lưu xong" }));
     await waitFor(() => expect(readsOf("history")).toHaveLength(2));

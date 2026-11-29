@@ -62,6 +62,21 @@ describe("work-day plans BFF", () => {
     expect((await handleWorkDayPlans(get("action=responsibles"))).status).toBe(400);
   });
 
+  it("reads the seeding options of a zone for who may create, forwarding the zone and the day", async () => {
+    setup([["WORK_ASSIGNMENTS", "View"]]);
+    const options = { zoneId: id, hasSeedLots: true, rafts: [{ id: third, code: "B01", canSeed: false, reasonCode: "NO_FREE_LANE", reason: "Bè B01 không còn làn nào để thả giống." }] };
+    const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json(options));
+    expect((await handleWorkDayPlans(get(`action=seeding-options&zoneId=${id}&date=2026-11-30`))).status).toBe(403);
+    expect(fetcher).not.toHaveBeenCalled();
+    setup([["WORK_ASSIGNMENTS", "Create"]]);
+    const response = await handleWorkDayPlans(get(`action=seeding-options&zoneId=${id}&date=2026-11-30`));
+    expect(response.status).toBe(200);
+    expect((await response.json()).data.rafts[0]).toMatchObject({ canSeed: false, reasonCode: "NO_FREE_LANE" });
+    expect(String(fetcher.mock.calls[0][0])).toContain(`/api/work-day-plans/seeding-options?zoneId=${id}&date=2026-11-30`);
+    expect((await handleWorkDayPlans(get("action=seeding-options&date=2026-11-30"))).status).toBe(400);
+    expect((await handleWorkDayPlans(get(`action=seeding-options&zoneId=${id}`))).status).toBe(400);
+  });
+
   it("lets PAYROLL View read the plans and the unpaid outsider lines, and nothing else", async () => {
     setup([["PAYROLL", "View"]]);
     const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => Response.json(String(input).includes("outsider-hires") ? [] : String(input).endsWith(id) ? plan : [plan]));

@@ -31,7 +31,7 @@ describe("nursery detail V2", () => {
     expect(screen.getByRole("list", { name: "Các bè dùng giống" }).textContent).toContain("Đã thả 400 mảnh");
     expect(screen.getByRole("link", { name: "B1-06" }).getAttribute("href")).toContain("/farming/rafts?");
     expect(screen.getByRole("link", { name: "Hành trình" }).getAttribute("href")).toContain("tab=cycles");
-    expect(screen.getByRole("link", { name: "Lần thả giống" }).getAttribute("href")).toContain("/operations/seeding?");
+    expect(screen.getByRole("link", { name: "Lần thả giống" }).getAttribute("href")).toContain("tab=seeding");
     // The next step of a batch waiting in the pool: start a cycle on a raft with this batch chosen.
     expect(screen.getByRole("link", { name: "Thả giống" }).getAttribute("href")).toBe("/farming/rafts?nurseryBatch=n");
     // The lot opens on the Lô giống screen by its code, and "Còn trong kho" names what is still in stock.

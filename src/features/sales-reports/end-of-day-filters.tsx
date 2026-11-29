@@ -1,7 +1,7 @@
 "use client";
-import { ClockInput } from "@/components/ui/management-screen/clock-input";
 import { DatePickerField } from "@/components/ui/management-screen/date-picker-field";
 import { FilterGroup } from "@/components/ui/management-screen/management-layout";
+import { TimePickerField } from "@/components/ui/management-screen/time-picker-field";
 import { DateRangeField } from "@/components/ui/management-screen/time-range-filter";
 import { customRange } from "@/components/ui/management-screen/time-range-limits";
 import type { EndOfDayConcern, EndOfDayOrientation } from "./end-of-day-contracts";
@@ -27,8 +27,8 @@ function TimeFields({ filters, today, onChange }: TimeProps) {
         <DatePickerField label="Ngày báo cáo" value={filters.day} max={today} onChange={(value) => onChange({ timeMode: "day", day: value })} />
       </div>
       <div className={s.clockRow} data-inactive={!day || undefined} onFocusCapture={() => { if (!day) onChange({ timeMode: "day" }); }}>
-        <ClockInput prefix="Từ" label="Từ giờ" value={filters.startTime} fallback="00:00" onChange={(startTime) => onChange({ timeMode: "day", startTime })} />
-        <ClockInput prefix="Đến" label="Đến giờ" value={filters.endTime} fallback="23:59" onChange={(endTime) => onChange({ timeMode: "day", endTime })} />
+        <TimePickerField compact prefix="Từ" label="Từ giờ" value={filters.startTime} fallback="00:00" onChange={(startTime) => onChange({ timeMode: "day", startTime })} />
+        <TimePickerField compact prefix="Đến" label="Đến giờ" value={filters.endTime} fallback="23:59" onChange={(endTime) => onChange({ timeMode: "day", endTime })} />
       </div>
       <div className={s.timeRow}>
         <input type="radio" name="eod-time-mode" className="omts-check" aria-label="Khoảng ngày tùy chỉnh" checked={!day} onChange={() => onChange({ timeMode: "range" })} />

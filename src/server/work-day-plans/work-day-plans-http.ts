@@ -53,14 +53,16 @@ const reads: Record<string, Read> = {
   "day-options": (q) => ({ path: `${P}/day-options${forward(q, ["date", "zoneIds"])}`, method: "GET", access: assignments("Create"), schema: c.planList }),
   "outsider-hires": (q) => ({ path: `${P}/outsider-hires${forward(q, ["paid", "zoneIds"])}`, method: "GET", access: payrollView, schema: c.outsiderHireList }),
   responsibles: (q) => ({ path: `${P}/responsibles${forward(q, ["zoneId"])}`, method: "GET", access: assignments("Create"), schema: c.responsibles }),
+  "seeding-options": (q) => ({ path: `${P}/seeding-options${forward(q, ["zoneId", "date", "planId"])}`, method: "GET", access: assignments("Create"), schema: c.seedingOptions }),
   availability: (q) => ({ path: `${P}/availability${forward(q, ["date", "employeeIds"])}`, method: "GET", access: assignments("Create"), schema: c.availability }),
 };
-const readNames = new Set(["action", "id", "from", "to", "zoneIds", "zoneId", "kind", "status", "date", "employeeIds", "paid"]);
+const readNames = new Set(["action", "id", "planId", "from", "to", "zoneIds", "zoneId", "kind", "status", "date", "employeeIds", "paid"]);
 
 const planBody = z.strictObject({
   kind: z.enum(["Nursery", "Seeding"]), code, workDate: z.iso.date(), startsAt: instant.nullable().optional(), expectedEndAt: instant.nullable().optional(),
   zoneId: id.nullable().optional(), raftId: id.nullable().optional(), nurseryBatchId: id.nullable().optional(), responsibleAccountId: id.nullable().optional(),
   requiredPeople: people, note: text(1000), clientOperationId: id.optional(),
+  sourceNurseryBatchId: id.nullable().optional(), expectedQuantity: z.number().positive().max(1_000_000_000).nullable().optional(),
 });
 /** A Harvest plan is saved with the same body; the API reads only the end time, the person in charge, the people needed and the note of it. */
 const updateBody = planBody.extend({ kind: z.enum(c.planKinds), rowVersion }).omit({ clientOperationId: true });
@@ -119,7 +121,8 @@ function readPlan(query: URLSearchParams): Plan | undefined {
   for (const name of ["from", "to", "date"]) if (values[name] && !z.iso.date().safeParse(values[name]).success) return;
   if (["plans", "day-options"].includes(action) && (action === "plans" ? !values.from || !values.to : !values.date)) return;
   if (action === "availability" && (!values.date || !values.employeeIds)) return;
-  if (action === "responsibles" && !values.zoneId) return;
+  if ((action === "responsibles" || action === "seeding-options") && !values.zoneId) return;
+  if (action === "seeding-options" && !values.date) return;
   for (const name of ["zoneIds", "employeeIds"]) if (values[name] && !idList.safeParse(values[name]).success) return;
   if (values.paid && !["true", "false"].includes(values.paid)) return;
   if (values.kind && !kindValues.has(values.kind) || values.status && !statusValues.has(values.status)) return;

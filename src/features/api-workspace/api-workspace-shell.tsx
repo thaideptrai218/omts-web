@@ -10,7 +10,6 @@ import { OwnerOverview } from "./owner-overview";
 import { DashboardWaterOverview } from "@/features/water-overview/dashboard-water-overview";
 import { RoleToday } from "@/features/workspace-home/role-today";
 import { cashBookFirst, orderGroups, roleProfile } from "@/features/workspace-home/role-profile";
-import { scheduleAllowed } from "@/features/work-schedule/schedule-model";
 import { canSeeOverview } from "./overview-access";
 import { InboxBell } from "@/features/inbox-api/inbox-bell";
 import { SelectedZonesProvider } from "./selected-zones";
@@ -20,48 +19,19 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { AppShell } from "@/components/layout/app-shell";
 import type { SettingsSection } from "@/components/layout/header-menu";
-import { InterfaceIcon, type InterfaceIconName } from "@/components/ui/interface-icon";
+import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { ManagementHeading } from "@/components/ui/management-page";
 import styles from "@/components/layout/app-shell.module.css";
-import type { ResourceKey } from "./resources";
 import type { OperationArea } from "@/features/operations/permissions";
 import { workspaceRoleLabel } from "@/shared/presentation/actor-label";
 import { createPersonalRepository } from "@/features/personal-api/repository";
 import { canReadProducts } from "@/features/products/product-permissions";
 import { buildSettingsGroups } from "@/features/settings/settings-hub-groups";
-import { SEED_LOTS_PATH, kindText } from "@/features/input-items/stock-kind";
+import { CASH_GROUP, REPORT_GROUP, buildMenuGroups, type MenuGroup, type MenuLink } from "./workspace-menu";
 import { SYSTEM_ADMIN_ACCOUNTS_ENABLED } from "@/features/admin-api/availability";
 
-const resourceIcons: Record<ResourceKey, InterfaceIconName> = {
-  zones: "zone", rafts: "raft", "input-items": "material", suppliers: "supplier",
-  employees: "employee", accounts: "id-card", roles: "roles",
-  customers: "users",
-};
-const operationIcons: Record<OperationArea, InterfaceIconName> = {
-  "job-types": "work",
-  seeding: "product", "material-usages": "material", harvest: "work",
-  "cultivation-cycles": "raft",
-  "purchase-receipts": "receipt", "supplier-payments": "payment", water: "water",
-  "sales-products": "product", "sales-invoices": "receipt", "customer-payments": "payment", "lot-tracing": "search", "harvest-yield": "waves", "claim-reports": "request", "quality-claims": "request", "sales-returns": "receipt", "sales-invoice-list": "receipt", payroll: "payment", "payroll-payments": "payment", "sales-report": "dashboard", "price-trend-report": "grid", "after-sales-report": "list", "end-of-day-report": "calendar", "product-report": "product", "customer-report": "users", "supplier-report": "supplier", "financial-report": "payment", "purchase-requests": "request", workforce: "attendance", "my-work": "work", "seed-lots": "product", "labor-costs": "raft",
-};
-
-/** The group whose links are the input catalogue and the two issue lists; they are built from permissions, not from the generic resource list. */
-const INPUT_GROUP = "Vật tư & Giống";
-const FARMING_GROUP = "Nuôi trồng";
-/** Moved out of Nuôi trồng into Kinh doanh and Báo cáo; they stay hidden from the finance workspace like the group they came from. */
-const farmingReports = ["harvest-yield", "lot-tracing"];
-const workspaceGroups = [
-  // Thả giống, Thu hoạch and Sử dụng vật tư are not menu entries: they open from the cycle and raft screens; their routes stay.
-  { label: FARMING_GROUP, resources: ["zones", "rafts"], operations: ["cultivation-cycles", "water"] },
-  { label: INPUT_GROUP, resources: [], operations: [] },
-  // Supplier payments live in the supplier record (Nợ cần trả tab), so the old Thanh toán nhà cung cấp screen has no menu entry; its route stays for old links.
-  { label: "Mua hàng", resources: ["suppliers"], operations: [] },
-  { label: "Nhân sự", resources: ["employees"], operations: ["workforce", "job-types", "payroll", "my-work"] },
-  { label: "Kinh doanh", resources: ["customers"], operations: ["sales-invoice-list", "sales-returns", "quality-claims", "claim-reports", "sales-products", "purchase-requests", "lot-tracing", "customer-payments"] },
-  { label: "Báo cáo", resources: [], // Thứ tự theo KiotViet (Cuối ngày, Bán hàng, Hàng hóa, Khách hàng, Nhà cung cấp, Tài chính) rồi các báo cáo đặc thù; key chưa xong bị `operationAllowed` ẩn.
-    operations: ["end-of-day-report", "sales-report", "product-report", "customer-report", "supplier-report", "financial-report", "price-trend-report", "after-sales-report", "harvest-yield", "labor-costs"] },
-];
-
+/** Areas without a screen of their own: they open from the raft record (seeding, harvest, cycles) or from the customer record (payments). */
+const HIDDEN_FROM_HOME: readonly OperationArea[] = ["customer-payments", "cultivation-cycles", "seeding", "harvest"];
 type Context = Readonly<{ identity: BrowserIdentityDto; permissions: PermissionProjection }>;
 const WorkspaceContext = createContext<Context | null>(null);
 export function useApiWorkspace() {
@@ -93,25 +63,7 @@ export function ApiWorkspaceShell({ context, children }: { context: Context; chi
   const cashBook = holds("CASH_BOOK", "View");
   // Thứ tự nhóm theo việc hay làm nhất của vai trò (suy từ mã quyền); quyền từng mục vẫn do gate quyết định.
   const profile = roleProfile(context.identity, context.permissions.functionPermissions);
-  const inputLinks: [string, string, InterfaceIconName][] = [
-    // The catalogue is split: Giống (seed items) and Vật tư (the rest) are two screens and two entries.
-    ...(resourceAllowed("input-items", context.identity, context.permissions.functionPermissions) ? [[kindText.Seed.itemsPath, kindText.Seed.catalogue, "product"] as [string, string, InterfaceIconName]] : []),
-    // Lô giống follows its catalogue; it is hidden from the finance workspace as it was in Nuôi trồng.
-    ...(!financeWorkspace && operationAllowed("seed-lots", context.identity, context.permissions.functionPermissions) ? [[SEED_LOTS_PATH, "Lô giống", "product"] as [string, string, InterfaceIconName]] : []),
-    ...(resourceAllowed("input-items", context.identity, context.permissions.functionPermissions) ? [[kindText.Supply.itemsPath, kindText.Supply.catalogue, "material"] as [string, string, InterfaceIconName]] : []),
-    ...(holds("INPUT_ISSUES", "View") ? [["/inputs/uses", "Xuất dùng", "work"] as [string, string, InterfaceIconName]] : []),
-    ...(holds("INPUT_DISPOSALS", "View") ? [["/inputs/disposals", "Xuất hủy", "trash"] as [string, string, InterfaceIconName]] : []),
-  ];
-  const productLinks: [string, string, InterfaceIconName][] = [
-    ...(context.identity.subjectType !== "Trader" && canReadProducts(context.identity, context.permissions.functionPermissions) ? [["/sales/products", "Sản phẩm", "product"] as [string, string, InterfaceIconName]] : []),
-    ...(holds("SALES_ORDERS", "View") ? [["/sales/orders", "Đặt hàng", "request"] as [string, string, InterfaceIconName]] : []),
-    ...(holds("PRODUCT_DISPOSALS", "View") ? [["/sales/disposals", "Xuất hủy hàu", "trash"] as [string, string, InterfaceIconName]] : []),
-  ];
-  /** Kế hoạch thu hoạch opens the THU HOẠCH column of Nuôi trồng. */
-  const harvestPlanLink: [string, string, InterfaceIconName] | undefined = holds("HARVEST_PLANS", "View") ? ["/farming/harvest-plans", "Kế hoạch thu hoạch", "calendar"] : undefined;
-  /** Lô thu hoạch follows Kế hoạch thu hoạch; anyone who may read the harvest records may read it. */
-  const harvestLotLink: [string, string, InterfaceIconName] | undefined = operationAllowed("harvest", context.identity, context.permissions.functionPermissions) ? ["/farming/harvest-lots", "Lô thu hoạch", "product"] : undefined;
-  const harvestLinks = [harvestPlanLink, harvestLotLink].filter((entry): entry is [string, string, InterfaceIconName] => !!entry);
+  const menuGroups = buildMenuGroups({ identity: context.identity, grants: context.permissions.functionPermissions, resourceKeys: visible, financeWorkspace, holds });
   // The Thiết lập hub groups and their gates live in settings-hub-groups.ts; here they only receive the real permission checks.
   const settingsSections: SettingsSection[] = buildSettingsGroups({
     isOwner, holds,
@@ -119,70 +71,20 @@ export function ApiWorkspaceShell({ context, children }: { context: Context; chi
     canReadProducts: canReadProducts(context.identity, context.permissions.functionPermissions),
   });
   const navigation = ({ compact, onNavigate }: { compact: boolean; onNavigate?: () => void }) => {
-    const link = (href: string, label: string, icon: InterfaceIconName) => <Link key={href} className={styles.navigationLink} href={href} aria-current={active(href) ? "page" : undefined} aria-label={label} title={compact ? label : undefined} onClick={onNavigate}><span className={styles.iconSlot}><InterfaceIcon name={icon}/></span><span className={styles.linkLabel}>{label}</span></Link>;
-    const cashGroup = cashBook && <NavigationGroup label="Sổ quỹ" compact={compact}><div className={styles.navigationItems}>{link("/operations/cash-book", "Sổ quỹ", "payment")}</div></NavigationGroup>;
+    const link = ({ href, label, icon }: MenuLink) => <Link key={href} className={styles.navigationLink} href={href} aria-current={active(href) ? "page" : undefined} aria-label={label} title={compact ? label : undefined} onClick={onNavigate}><span className={styles.iconSlot}><InterfaceIcon name={icon}/></span><span className={styles.linkLabel}>{label}</span></Link>;
+    const cashGroup = cashBook && <NavigationGroup key="cash" label={CASH_GROUP} compact={compact}><div className={styles.navigationItems}>{link({ href: "/operations/cash-book", label: CASH_GROUP, icon: "payment" })}</div></NavigationGroup>;
+    // A group of one untitled column is a plain list; titled columns open side by side.
+    const render = (group: MenuGroup) => group.sections.length === 1 && !group.sections[0].title
+      ? <NavigationGroup key={group.label} label={group.label} compact={compact}><div className={styles.navigationItems}>{group.sections[0].links.map(link)}</div></NavigationGroup>
+      : <NavigationGroup key={group.label} label={group.label} compact={compact} columns>{group.sections.map((column) => <NavigationSection key={column.title} title={column.title ?? group.label}>{column.links.map(link)}</NavigationSection>)}</NavigationGroup>;
+    const groups = orderGroups(menuGroups, profile);
+    // The cash book opens the bar for an accountant; for everyone else it sits just before the reports.
+    const beforeReports = groups.findIndex((group) => group.label === REPORT_GROUP);
+    const ordered = cashBookFirst(profile) ? [cashGroup, ...groups.map(render)] : [...groups.slice(0, beforeReports < 0 ? groups.length : beforeReports).map(render), cashGroup, ...groups.slice(beforeReports < 0 ? groups.length : beforeReports).map(render)];
     return <nav aria-label="Chức năng" className={styles.navigation}>
       <NavigationLink href="/dashboard" label="Tổng quan" active={active("/dashboard")} onNavigate={onNavigate} />
-      {SYSTEM_ADMIN_ACCOUNTS_ENABLED && context.identity.subjectType === "SystemAdministrator" && <NavigationGroup label="Quản trị hệ thống" compact={compact}><div className={styles.navigationItems}>{link("/system/accounts", "Tài khoản & nhật ký", "roles")}</div></NavigationGroup>}
-      {cashBookFirst(profile) && cashGroup}
-      {orderGroups(workspaceGroups, profile).map((group) => {
-        if (financeWorkspace && group.label === FARMING_GROUP) return null;
-        const rows = visible.filter((key) => group.resources.includes(key));
-        // The product catalogue has its own screen for everyone but a trader, who keeps the plain list.
-        const modules = operationModules.filter((entry) => group.operations.includes(entry.key) && entry.key !== "cultivation-cycles" && !(entry.key === "sales-products" && context.identity.subjectType !== "Trader") && !(financeWorkspace && farmingReports.includes(entry.key)) && operationAllowed(entry.key, context.identity, context.permissions.functionPermissions)).sort((a, b) => group.operations.indexOf(a.key) - group.operations.indexOf(b.key));
-        const purchasing = operationAllowed("purchase-receipts", context.identity, context.permissions.functionPermissions);
-        const modulePath = (key: string) => `/operations/${key}`;
-        if (group.label === FARMING_GROUP) {
-          const cycles = operationAllowed("cultivation-cycles", context.identity, context.permissions.functionPermissions);
-          const columns = [
-            { title: "Cơ sở", items: rows.map((key) => link(`/workspace/${key}`, resources[key].title, resourceIcons[key])) },
-            { title: "Ươm và chu kỳ nuôi", items: [cycles && link("/farming/nursery", "Ươm giống", "product")].filter(Boolean) },
-            // Cycles start from the raft screen, so there is no "Bắt đầu chu kỳ nuôi" entry; the care logs of every raft have their own screen next to the water quality.
-            { title: "Theo dõi", items: [...modules.map((entry) => link(modulePath(entry.key), entry.key === "water" ? "Chất lượng nước" : entry.title, operationIcons[entry.key])), operationAllowed("cultivation-cycles", context.identity, context.permissions.functionPermissions, "LogsView") && link("/farming/logs", "Nhật ký", "document")].filter(Boolean) },
-            { title: "Thu hoạch", items: harvestLinks.map((item) => link(...item)) },
-          ].filter((column) => column.items.length);
-          return columns.length ? <NavigationGroup key={group.label} label={group.label} compact={compact} columns>{columns.map((column) => <NavigationSection key={column.title} title={column.title}>{column.items}</NavigationSection>)}</NavigationGroup> : null;
-        }
-        // Vật tư & Giống, Mua hàng and Kinh doanh open into titled columns like Nuôi trồng; empty columns are dropped.
-        const pick = (hrefs: readonly string[], links: readonly [string, string, InterfaceIconName][]) => links.filter(([href]) => hrefs.includes(href)).map((item) => link(...item));
-        const ops = (keys: readonly string[]) => modules.filter((entry) => keys.includes(entry.key)).sort((a, b) => keys.indexOf(a.key) - keys.indexOf(b.key)).map((entry) => link(modulePath(entry.key), entry.title, operationIcons[entry.key]));
-        const res = (keys: readonly string[]) => rows.filter((key) => keys.includes(key)).map((key) => link(`/workspace/${key}`, resources[key].title, resourceIcons[key]));
-        const sectioned: { title: string; items: ReactNode[] }[] | undefined =
-          group.label === INPUT_GROUP ? [
-            { title: "Giống", items: pick([kindText.Seed.itemsPath, SEED_LOTS_PATH], inputLinks) },
-            { title: "Vật tư", items: pick([kindText.Supply.itemsPath], inputLinks) },
-            { title: "Xuất kho", items: pick(["/inputs/uses", "/inputs/disposals"], inputLinks) },
-          ] : group.label === "Mua hàng" ? [
-            { title: "Đối tác", items: res(["suppliers"]) },
-            { title: "Nhập hàng", items: purchasing ? [link(kindText.Seed.receiptsPath, kindText.Seed.receipt, "receipt"), link(kindText.Supply.receiptsPath, kindText.Supply.receipt, "receipt")] : [] },
-            { title: "Trả hàng", items: purchasing ? [link(kindText.Seed.returnsPath, kindText.Seed.receiptReturn, "upload"), link(kindText.Supply.returnsPath, kindText.Supply.receiptReturn, "upload")] : [] },
-          ] : group.label === "Nhân sự" ? [
-            { title: "Nhân viên", items: res(["employees"]) },
-            { title: "Phân công và chấm công", items: [
-              ...(scheduleAllowed(context.identity, context.permissions.functionPermissions, "View") ? [link("/work/schedule", "Lịch làm việc vùng", "calendar")] : []),
-              ...(operationAllowed("workforce", context.identity, context.permissions.functionPermissions) ? [link("/work/today", "Chấm công hôm nay", "work")] : []),
-              ...ops(["workforce", "my-work", "job-types"])] },
-            { title: "Tiền lương", items: ops(["payroll"]) },
-          ] : group.label === "Kinh doanh" ? [
-            { title: "Bán hàng", items: [...pick(["/sales/orders"], productLinks), ...ops(["sales-invoice-list", "sales-returns"]), ...pick(["/sales/disposals"], productLinks)] },
-            { title: "Khách hàng", items: [...res(["customers"]), ...ops(["customer-payments", "purchase-requests", "quality-claims", "claim-reports"])] },
-            { title: "Hàng hóa", items: [...pick(["/sales/products"], productLinks), ...ops(["sales-products", "lot-tracing"])] },
-          ] : undefined;
-        if (sectioned) {
-          const columns = sectioned.filter((column) => column.items.length);
-          return columns.length ? <NavigationGroup key={group.label} label={group.label} compact={compact} columns>{columns.map((column) => <NavigationSection key={column.title} title={column.title}>{column.items}</NavigationSection>)}</NavigationGroup> : null;
-        }
-        const inputs = group.label === INPUT_GROUP ? inputLinks : [];
-        const sales: [string, string, InterfaceIconName][] = group.label === "Kinh doanh" ? productLinks : [];
-        return rows.length || modules.length || inputs.length || sales.length || (group.label === "Mua hàng" && purchasing) ? <NavigationGroup key={group.label} label={group.label} compact={compact}><div className={styles.navigationItems}>
-          {rows.map((key) => link(`/workspace/${key}`, resources[key].title, resourceIcons[key]))}
-          {inputs.map(([href, label, icon]) => link(href, label, icon))}
-          {sales.map(([href, label, icon]) => link(href, label, icon))}
-          {modules.map((entry) => link(modulePath(entry.key), entry.title, operationIcons[entry.key]))}
-          {group.label === "Mua hàng" && purchasing && <>{link(kindText.Seed.receiptsPath, kindText.Seed.receipt, "receipt")}{link(kindText.Supply.receiptsPath, kindText.Supply.receipt, "receipt")}{link(kindText.Seed.returnsPath, kindText.Seed.receiptReturn, "upload")}{link(kindText.Supply.returnsPath, kindText.Supply.receiptReturn, "upload")}</>}
-        </div></NavigationGroup> : null;
-      })}
-      {!cashBookFirst(profile) && cashGroup}
+      {SYSTEM_ADMIN_ACCOUNTS_ENABLED && context.identity.subjectType === "SystemAdministrator" && <NavigationGroup label="Quản trị hệ thống" compact={compact}><div className={styles.navigationItems}>{link({ href: "/system/accounts", label: "Tài khoản & nhật ký", icon: "roles" })}</div></NavigationGroup>}
+      {ordered}
     </nav>;
   };
   const accountPhone = useAccountPhone(context.identity.accountId);
@@ -212,8 +114,8 @@ export function ApiWorkspaceHome() {
     <div className="mt-7 empty:hidden"><DashboardWaterOverview /></div>
     <div className="mt-7 grid gap-6 xl:grid-cols-2"><section className="min-w-0"><h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-text-muted">Danh mục quản lý</h2><div className="divide-y divide-border overflow-hidden rounded-card border border-border bg-surface">{visible.map((key) => <a key={key} href={`/workspace/${key}`}
       className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 text-sm font-semibold hover:bg-surface-subtle hover:text-primary">{resources[key].title}<span aria-hidden="true">↗</span></a>)}</div></section>
-    <section className="min-w-0"><h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-text-muted">Công việc</h2><div className="divide-y divide-border overflow-hidden rounded-card border border-border bg-surface">{operationModules.filter((entry) => entry.key !== "customer-payments" && entry.key !== "cultivation-cycles" && operationAllowed(entry.key, context.identity, context.permissions.functionPermissions)).map((entry) => <a key={entry.key} href={`/operations/${entry.key}`} className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 text-sm font-semibold hover:bg-surface-subtle hover:text-primary">{entry.title}<span aria-hidden="true">↗</span></a>)}</div></section></div>
-    {!visible.length && !operationModules.some((entry) => entry.key !== "customer-payments" && entry.key !== "cultivation-cycles" && operationAllowed(entry.key, context.identity, context.permissions.functionPermissions)) && <p className="mt-6 rounded-card border border-border bg-surface p-6">Tài khoản hiện chưa được cấp chức năng nghiệp vụ. Bạn có thể xem hồ sơ cá nhân.</p>}
+    <section className="min-w-0"><h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-text-muted">Công việc</h2><div className="divide-y divide-border overflow-hidden rounded-card border border-border bg-surface">{operationModules.filter((entry) => !HIDDEN_FROM_HOME.includes(entry.key) && operationAllowed(entry.key, context.identity, context.permissions.functionPermissions)).map((entry) => <a key={entry.key} href={`/operations/${entry.key}`} className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 text-sm font-semibold hover:bg-surface-subtle hover:text-primary">{entry.title}<span aria-hidden="true">↗</span></a>)}</div></section></div>
+    {!visible.length && !operationModules.some((entry) => !HIDDEN_FROM_HOME.includes(entry.key) && operationAllowed(entry.key, context.identity, context.permissions.functionPermissions)) && <p className="mt-6 rounded-card border border-border bg-surface p-6">Tài khoản hiện chưa được cấp chức năng nghiệp vụ. Bạn có thể xem hồ sơ cá nhân.</p>}
   </section>;
 }
 

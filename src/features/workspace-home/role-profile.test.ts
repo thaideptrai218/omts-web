@@ -17,7 +17,7 @@ const accountant: FunctionPermission[] = [
   ...["CUSTOMER_PAYMENTS", "SUPPLIER_PAYMENTS", "CASH_BOOK", "SALES_REPORTS"].flatMap((code) => grant(code, full, all)),
   ...grant("PAYROLL", ["View", "Export"], all),
 ];
-const groups = ["Nuôi trồng", "Vật tư & Giống", "Mua hàng", "Nhân sự", "Kinh doanh", "Báo cáo"].map((label) => ({ label }));
+const groups = ["Kế hoạch", "Nuôi trồng", "Hàng hóa", "Giao dịch", "Đối tác", "Nhân viên", "Báo cáo"].map((label) => ({ label }));
 const labels = (profile: Parameters<typeof orderGroups>[1]) => orderGroups(groups, profile).map((group) => group.label);
 
 describe("role profile from permission codes", () => {
@@ -30,8 +30,8 @@ describe("role profile from permission codes", () => {
   });
   it("orders menu groups per role and keeps the Owner order", () => {
     expect(labels("owner")).toEqual(groups.map((group) => group.label));
-    expect(labels("field")).toEqual(["Nuôi trồng", "Nhân sự", "Vật tư & Giống", "Mua hàng", "Kinh doanh", "Báo cáo"]);
-    expect(labels("finance")).toEqual(["Mua hàng", "Kinh doanh", "Báo cáo", "Nuôi trồng", "Vật tư & Giống", "Nhân sự"]);
+    expect(labels("field")).toEqual(["Nuôi trồng", "Kế hoạch", "Nhân viên", "Hàng hóa", "Giao dịch", "Đối tác", "Báo cáo"]);
+    expect(labels("finance")).toEqual(["Giao dịch", "Đối tác", "Báo cáo", "Kế hoạch", "Nuôi trồng", "Hàng hóa", "Nhân viên"]);
     expect(cashBookFirst("finance")).toBe(true);
     expect(cashBookFirst("field")).toBe(false);
   });

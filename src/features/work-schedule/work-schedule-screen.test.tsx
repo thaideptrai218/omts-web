@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { FunctionPermission } from "@/features/access/domain/function-permission";
 
-const mocks = vi.hoisted(() => ({ list: vi.fn(), detail: vi.fn(), dayOptions: vi.fn(), invite: vi.fn(), responsibles: vi.fn(), roster: vi.fn(), outsiderHires: vi.fn(), subjectType: "Staff", grants: [] as FunctionPermission[] }));
-vi.mock("@/features/work-day-plans/repository", async (original) => ({ ...(await original<typeof import("@/features/work-day-plans/repository")>()), planRepository: { list: mocks.list, detail: mocks.detail, dayOptions: mocks.dayOptions, invite: mocks.invite, responsibles: mocks.responsibles, outsiderHires: mocks.outsiderHires } }));
+const mocks = vi.hoisted(() => ({ list: vi.fn(), detail: vi.fn(), dayOptions: vi.fn(), invite: vi.fn(), responsibles: vi.fn(), seedingOptions: vi.fn(), roster: vi.fn(), outsiderHires: vi.fn(), replace: vi.fn(), query: "view=week", subjectType: "Staff", grants: [] as FunctionPermission[] }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: mocks.replace }), usePathname: () => "/work/schedule", useSearchParams: () => new URLSearchParams(mocks.query) }));
+vi.mock("@/features/work-day-plans/repository", async (original) => ({ ...(await original<typeof import("@/features/work-day-plans/repository")>()), planRepository: { list: mocks.list, detail: mocks.detail, dayOptions: mocks.dayOptions, invite: mocks.invite, responsibles: mocks.responsibles, seedingOptions: mocks.seedingOptions, outsiderHires: mocks.outsiderHires } }));
 vi.mock("./schedule-service", () => ({ loadRoster: mocks.roster }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => ({ identity: { subjectType: mocks.subjectType }, permissions: { functionPermissions: mocks.grants } }) }));
 import { ToastProvider } from "@/components/ui/toast-provider";
@@ -25,7 +26,7 @@ const renderScreen = () => render(<ToastProvider><WorkScheduleScreen /></ToastPr
 
 // jsdom has no <dialog> modal methods.
 beforeEach(() => {
-  vi.resetAllMocks(); mocks.subjectType = "CooperativeOwner"; mocks.grants = [];
+  vi.resetAllMocks(); mocks.query = "view=week"; mocks.subjectType = "CooperativeOwner"; mocks.grants = [];
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value(this: HTMLDialogElement) { this.setAttribute("open", ""); } });
   Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value(this: HTMLDialogElement) { this.removeAttribute("open"); } });
   mocks.list.mockResolvedValue({ status: "success", data: [plan()] });
@@ -34,6 +35,7 @@ beforeEach(() => {
   mocks.roster.mockResolvedValue({ status: "success", data: [{ id: ids.lan, name: "Lan", code: "NV01", kind: "Staff", zoneIds: [ids.zone] }, { id: ids.minh, name: "Minh", code: "NV02", kind: "Staff", zoneIds: [ids.zone] }] });
   mocks.invite.mockResolvedValue({ status: "success", data: plan() });
   mocks.responsibles.mockResolvedValue({ status: "success", data: [] });
+  mocks.seedingOptions.mockResolvedValue({ status: "success", data: { zoneId: "z", hasSeedLots: true, rafts: [] } });
   mocks.outsiderHires.mockResolvedValue({ status: "success", data: [] });
 });
 afterEach(cleanup);
@@ -42,6 +44,21 @@ const hire = { id: "60000000-0000-4000-8000-000000000001", planId: ids.plan, pla
   people: 3, ratePerSession: 300000, amount: 900000, payeeName: "Tổ anh Ba", note: null, paid: false, cashVoucherId: null, cashVoucherCode: null, paidAt: null, paidBy: null, rowVersion: "v1" };
 
 describe("Lịch làm việc vùng", () => {
+  it("opens the list by default and keeps the week calendar behind ?view=week, switched by the two icon buttons", async () => {
+    mocks.query = "";
+    renderScreen();
+    expect(await screen.findByRole("heading", { name: "Lịch làm việc vùng" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Danh sách" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Lịch tuần" }));
+    expect(mocks.replace).toHaveBeenCalledWith("/work/schedule?view=week", { scroll: false });
+    cleanup();
+    mocks.query = "view=week";
+    renderScreen();
+    expect(await screen.findByRole("button", { name: /KNL000001, Thả giống/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Danh sách" }));
+    expect(mocks.replace).toHaveBeenLastCalledWith("/work/schedule", { scroll: false });
+  });
+
   it("lets the Accountant (PAYROLL View) read the calendar and the unpaid outsider lines, with no way to add a plan", async () => {
     mocks.subjectType = "Staff";
     mocks.grants = [{ functionCode: "PAYROLL", action: "View", dataScope: "AssignedZone", scope: { kind: "all-zones" } }, { functionCode: "PAYROLL", action: "Create", dataScope: "AssignedZone", scope: { kind: "all-zones" } }] as FunctionPermission[];

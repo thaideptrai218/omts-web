@@ -43,5 +43,3 @@
 .timeRow > :last-child { flex: 1 1 auto; min-width: 0; }
 .clockRow { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding-left: 24px; }
 .clockRow[data-inactive] { opacity: .6; }
-.clockRow label > span { width: 34px; }
-.clockRow input { padding: 0 6px; }

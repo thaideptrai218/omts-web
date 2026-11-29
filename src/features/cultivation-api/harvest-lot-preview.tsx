@@ -38,7 +38,7 @@ export function HarvestLotInfo({ record }: { record: Lot }) {
       <div><dt>Người ghi nhận</dt><dd>{record.recordedByName ?? "—"}</dd></div>
       <div><dt>Vùng / bè nuôi</dt><dd><Link href={farmingReferenceHref("zone", { recordId: record.zoneId, search: record.zoneCode })}>{record.zoneCode}</Link> · <Link href={farmingReferenceHref("raft", { zoneId: record.zoneId, recordId: record.raftId, search: record.raftCode })}>{record.raftCode}</Link></dd></div>
       {record.harvestPlan && <div><dt>Kế hoạch</dt><dd><PlanRefLink code={record.harvestPlan.code} /></dd></div>}
-      {!record.harvestPlan && <div><dt>Làn thu hoạch / đã thu hết</dt><dd>{record.laneNumbers.join(", ")} / {record.finishedLaneNumbers.join(", ") || "Chưa có"}</dd></div>}
+      <div><dt>Làn thu hoạch / đã thu hết</dt><dd>{record.laneNumbers.join(", ")} / {record.finishedLaneNumbers.join(", ") || "Chưa có"}</dd></div>
       <div><dt>Số lồng thu hoạch</dt><dd><CagesWithWeighedKg cages={record.cageCount} weighedKg={record.weighedKg} /></dd></div>
       {weighing && <div><dt>Kg cân thực tế</dt><dd>{record.weighedKg == null ? "Chưa cân" : <>{kgText(record.weighedKg)}{record.weighedAt && <span className="mt-1 block text-xs font-normal text-text-muted">{displayTime(record.weighedAt)}{record.weighedByName ? ` · ${record.weighedByName}` : ""}</span>}</>}</dd></div>}
       {lines.length > 0 && <div><dt>Sản phẩm thu hoạch</dt><dd>{lines.map((line) => <span key={line.productId} className="block">{line.productName}: {line.cageCount.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} lồng{line.weighedKg != null ? ` · cân ${kgText(line.weighedKg)}` : " · chờ cân"}</span>)}</dd></div>}

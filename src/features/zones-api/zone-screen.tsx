@@ -35,7 +35,8 @@ function ZoneDirectory({ helpHref }: { helpHref?: string }) {
   const canView = resourceAllowed("zones", identity, functions), canCreate = resourceAllowed("zones", identity, functions, "Create");
   const accessFor = (zoneId: string): ZoneAccess => ({ edit: resourceAllowed("zones", identity, functions, "Edit"), boundary: owner, rafts: resourceAllowed("rafts", identity, functions),
     licenses: owner, staff: owner, water: operationAllowed("water", identity, functions, "View", zoneId), waterCreate: operationAllowed("water", identity, functions, "Create", zoneId), raftCreate: resourceAllowed("rafts", identity, functions, "Create"),
-    raft: { edit: resourceAllowed("rafts", identity, functions, "Edit"), photoEdit: owner, cycles: operationAllowed("cultivation-cycles", identity, functions, "View", zoneId), costs: operationAllowed("purchase-receipts", identity, functions, "View", zoneId) } });
+    raft: { edit: resourceAllowed("rafts", identity, functions, "Edit"), photoEdit: owner, cycles: operationAllowed("cultivation-cycles", identity, functions, "View", zoneId), costs: operationAllowed("purchase-receipts", identity, functions, "View", zoneId),
+      history: { seeding: operationAllowed("seeding", identity, functions, "View", zoneId), harvest: operationAllowed("harvest", identity, functions, "View", zoneId) } } });
   const params = useSearchParams(), recordId = params.get("recordId") ?? "", linkedId = UUID.test(recordId) ? recordId : undefined;
   const [filters, setFilters] = useState<ZoneFilters>({ ...emptyZoneFilters, search: params.get("search") ?? "" });
   const [sort, setSort] = useState<SortState>({ key: "code", direction: "asc" });

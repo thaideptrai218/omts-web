@@ -1,7 +1,10 @@
 "use client";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
+import { ViewSwitch } from "@/components/ui/management-screen/management-layout";
+import { managementStyles } from "@/components/ui/management-screen/management-table";
 import { ScreenGuide } from "@/components/ui/screen-guide";
 import { useApiWorkspace } from "@/features/api-workspace/api-workspace-shell";
 import { useSelectedZones } from "@/features/api-workspace/selected-zones";
@@ -9,7 +12,8 @@ import { ErrorNotice, Field, Skeleton, businessToday, useRemote } from "@/featur
 import type { WorkDayPlan } from "@/features/work-day-plans/contracts";
 import { WorkDayPlanDialog } from "@/features/work-day-plans/plan-dialog";
 import { planRepository } from "@/features/work-day-plans/repository";
-import type { PlanDraftDefaults } from "@/features/work-day-plans/plan-info-form";
+import type { InvitePerson } from "@/features/work-day-plans/plan-create-stepper";
+import type { PlanDraftDefaults } from "@/features/work-day-plans/plan-form-model";
 import { usePlanRights } from "@/features/work-day-plans/use-plan-rights";
 import { formatVietnameseDate, isDateOnly } from "@/shared/format/date-only";
 import { DayOptionsPopover } from "./day-options-popover";
@@ -19,25 +23,40 @@ import { PersonBoard, cellKey } from "./person-board";
 import { PlanBoard } from "./plan-board";
 import { rosterInZones, scheduleAllowed, schedulePeople, shiftDay, weekDays, weekStart, type ScheduleCell } from "./schedule-model";
 import { loadRoster } from "./schedule-service";
+import { scheduleViews, viewOf, type ScheduleView } from "./schedule-views";
+import { WorkPlanList } from "./work-plan-list";
 import { usePlanMembers, useWeekPlans } from "./use-week-plans";
 import styles from "./work-schedule.module.css";
 
 type View = "plans" | "people";
-type DialogState = { planId?: string; defaults?: PlanDraftDefaults; thenInvite?: readonly string[] };
+type DialogState = { planId?: string; defaults?: PlanDraftDefaults; thenInvite?: readonly InvitePerson[] };
 
 export function WorkScheduleScreen() {
   const context = useApiWorkspace();
   if (!scheduleAllowed(context.identity, context.permissions.functionPermissions, "View")) {
     return <section className={styles.page}><h1>Lịch làm việc vùng</h1><p role="alert">Bạn chưa được cấp quyền xem phân công công việc.</p></section>;
   }
-  return <ScheduleScreenContent />;
+  return <ScheduleViews />;
+}
+
+/** The list is the default view; `?view=week` is the week calendar. The choice lives in the URL so a link, a reload and the back button keep it. */
+function ScheduleViews() {
+  const router = useRouter(), pathname = usePathname(), params = useSearchParams();
+  const view = viewOf(params?.get("view"));
+  const choose = (next: ScheduleView) => {
+    const query = new URLSearchParams(params?.toString() ?? "");
+    if (next === "week") query.set("view", "week"); else query.delete("view");
+    const text = query.toString();
+    router.replace(text ? `${pathname}?${text}` : pathname, { scroll: false });
+  };
+  return view === "week" ? <ScheduleScreenContent onView={choose} /> : <WorkPlanList view={view} onView={choose} />;
 }
 
 /**
  * "Lịch làm việc vùng": the work-day plans of the zones chosen in the header, for one week. "Theo kế hoạch" shows the plans by day; "Theo nhân viên" shows who is on which plan and
  * is where people are invited from the empty cells of a day.
  */
-function ScheduleScreenContent() {
+function ScheduleScreenContent({ onView }: { onView(view: ScheduleView): void }) {
   const rights = usePlanRights(), header = useSelectedZones();
   const zoneKey = header.allSelected ? "" : header.selectedIds.join(",");
   const zoneIds = useMemo(() => zoneKey ? zoneKey.split(",") : [], [zoneKey]);
@@ -70,7 +89,8 @@ function ScheduleScreenContent() {
   return <section className={styles.page}>
     <header className={styles.toolbar}>
       <h1><InterfaceIcon name="calendar" className="size-5" />Lịch làm việc vùng</h1>
-      <div className={styles.views} role="group" aria-label="Cách xem">
+      <span className={managementStyles.theme}><ViewSwitch<ScheduleView> label="Cách xem" value="week" options={scheduleViews} onChange={onView} /></span>
+      <div className={styles.views} role="group" aria-label="Cách hiển thị lịch">
         <button type="button" aria-pressed={view === "plans"} onClick={() => { setView("plans"); clearSelection(); setCell(undefined); }}>Theo kế hoạch</button>
         <button type="button" aria-pressed={view === "people"} onClick={() => setView("people")}>Theo nhân viên</button>
       </div>
@@ -114,7 +134,7 @@ function ScheduleScreenContent() {
 
     {cell && <DayOptionsPopover anchor={anchor} person={cell.person} day={cell.day} zoneIds={zoneIds} canCreate={canCreate} onClose={() => setCell(undefined)}
       onInvited={() => { setCell(undefined); refresh(); }}
-      onCreate={() => { setDialog({ defaults: { date: cell.day }, thenInvite: [cell.person.id] }); setCell(undefined); }} />}
+      onCreate={() => { setDialog({ defaults: { date: cell.day }, thenInvite: [cell.person] }); setCell(undefined); }} />}
     {dialog && <WorkDayPlanDialog key={dialog.planId ?? "new"} planId={dialog.planId} defaults={dialog.defaults} thenInvite={dialog.thenInvite}
       onChanged={refresh} onClose={() => { setDialog(undefined); refresh(); }} />}
     {showHires && <OutsiderHiresDialog hires={hires} canPay={rights.canPay} onClose={() => setShowHires(false)} onPaid={() => { hires.refresh(); }} />}

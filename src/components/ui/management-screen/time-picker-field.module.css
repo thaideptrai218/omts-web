@@ -1,0 +1,16 @@
+/* The field, its popover footer and its error line are the ones of the date picker (date-picker-field.module.css); only the prefix and the two lists are here. */
+.prefix { flex:none; display:grid; place-items:center; align-self:stretch; width:40px; margin:0 6px 0 -8px; border-right:1px solid var(--omts-color-border); border-radius:5px 0 0 5px; background:var(--omts-color-primary-soft); font-size:12px; font-weight:600; color:var(--omts-color-primary); }
+.compact[data-compact] .prefix { width:30px; margin-right:4px; }
+.compact[data-compact] .clockInput { flex:0 1 5ch; width:5ch; min-width:5ch; }
+.panel { display:grid; gap:12px; box-sizing:border-box; }
+.lists { display:grid; grid-template-columns:repeat(2, 72px); gap:12px; }
+.column { display:grid; gap:4px; min-width:0; }
+.heading { text-align:center; font-size:11px; font-weight:600; color:var(--omts-color-text-muted); }
+/* Eight rows are shown; the global scrollbar hiding is undone so the user sees the list goes on. */
+.list { position:relative; display:grid; gap:2px; align-content:start; max-height:240px; overflow-y:auto; padding-right:4px; scrollbar-width:thin; }
+.list::-webkit-scrollbar { display:block; width:6px; }
+.list::-webkit-scrollbar-thumb { border-radius:3px; background:var(--omts-color-border-strong); }
+.option { height:28px; border:1px solid transparent; border-radius:7px; font:inherit; font-size:13px; font-variant-numeric:tabular-nums; color:var(--omts-color-text); }
+.option:hover { background:var(--omts-color-primary-soft); color:var(--omts-color-primary); }
+.option[aria-selected="true"] { border-color:var(--omts-color-primary); background:var(--omts-color-primary); color:white; font-weight:600; }
+.option:focus-visible { outline:2px solid var(--omts-color-primary); outline-offset:1px; }
