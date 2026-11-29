@@ -51,8 +51,14 @@ export type OrderForm = {
 export type Decisions = { lines: ReadonlySet<number>; discount: boolean; duplicateReference?: boolean };
 
 /** The first thing wrong with the form, in the user's words; undefined when it can be sent. */
-export function validateForm(form: OrderForm, total: number): string | undefined {
+/**
+ * `earliestPickup` is the earliest the pickup may be ("yyyy-mm-ddThh:mm", Vietnam time): now for a new order, the order time when an order is changed (a pickup already
+ * agreed and passed may stay as it is). Values of that shape compare as text.
+ */
+export function validateForm(form: OrderForm, total: number, earliestPickup?: string): string | undefined {
   if (!form.customerId && !form.walkIn) return "Chọn khách hàng hoặc Khách lẻ.";
+  if (form.pickupAt && form.orderedAt && form.pickupAt < form.orderedAt) return "Hẹn lấy hàng không được sớm hơn thời gian đặt hàng.";
+  if (form.pickupAt && earliestPickup && form.pickupAt < earliestPickup) return "Hẹn lấy hàng không được ở quá khứ.";
   if (!form.lines.length) return "Thêm ít nhất một dòng hàng.";
   for (const [index, line] of form.lines.entries()) {
     if (!parseQuantity(line.quantity)) return `Dòng ${index + 1}: nhập số lượng lớn hơn 0, tối đa 3 chữ số thập phân.`;
