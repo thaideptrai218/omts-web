@@ -30,7 +30,7 @@ describe("seeding form units and date window", () => {
     // The broken, removed and out-of-service lanes stay on the map, greyed: none of them can be picked.
     const chips = screen.getAllByRole("checkbox", { name: /^Làn \d+:/ });
     expect(chips).toHaveLength(3);
-    for (const chip of chips) expect(chip.getAttribute("aria-disabled")).toBe("true");
+    for (const chip of chips) expect((chip as HTMLInputElement).disabled).toBe(true);
     fireEvent.click(chips[0]);
     expect(screen.getByText("Đã chọn 0 làn")).toBeTruthy();
   });

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+
+const kht = vi.hoisted(() => ({ detail: vi.fn(), confirm: vi.fn(), access: { edit: true } }));
 
 vi.mock("@/features/cultivation-api/records-shared", () => ({ useAllowed: () => () => true }));
 vi.mock("@/features/cultivation-api/seeding-record-dialog", () => ({ SeedingRecordDialog: ({ recordId, cycleId }: { recordId: string; cycleId: string }) => <div role="dialog" aria-label="Lần thả giống">{recordId} / {cycleId}</div> }));
@@ -9,6 +11,8 @@ vi.mock("@/features/cultivation-api/harvest-plan-entry", () => ({ HarvestWithPla
 vi.mock("@/features/nursery-api/nursery-batch-dialog", () => ({ NurseryBatchDialog: ({ batchId }: { batchId: string }) => <div role="dialog" aria-label="Mẻ ươm">{batchId}</div> }));
 vi.mock("@/features/nursery-api/nursery-start-dialog", () => ({ NurseryStartDialog: () => <div role="dialog" aria-label="Bắt đầu ươm" /> }));
 vi.mock("@/features/nursery-api/nursery-complete-from-plan", () => ({ NurseryCompleteFromPlan: () => <div role="dialog" aria-label="Hoàn tất ươm" /> }));
+vi.mock("@/features/harvest-plans/plan-access", () => ({ usePlanAccess: () => kht.access }));
+vi.mock("@/features/harvest-plans/repository", async (original) => ({ ...(await original<typeof import("@/features/harvest-plans/repository")>()), planRepository: { detail: kht.detail, confirm: kht.confirm } }));
 vi.mock("@/components/ui/toast-provider", () => ({ useToast: () => ({ notify: vi.fn() }) }));
 import { PlanRecordPanel } from "./plan-record-tab";
 import type { WorkDayPlan } from "./contracts";
@@ -16,7 +20,7 @@ import type { WorkDayPlan } from "./contracts";
 const zone = { id: "z", code: "KV01", name: "Khu 1" };
 const base = { id: "p", code: "KNL000001", status: "Completed", workDate: "2026-11-30", zone, requiredPeople: 1, staffing: { present: 1, required: 1 }, rowVersion: "v1", allowed: { canComplete: false } };
 const view = (plan: object) => render(<PlanRecordPanel plan={plan as unknown as WorkDayPlan} onPlan={vi.fn()} />);
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.clearAllMocks(); kht.access.edit = true; });
 
 describe("Ghi nhận of a plan", () => {
   it("lists the seeding session of the plan as a row that opens in a popup, not on another page", () => {
@@ -72,5 +76,41 @@ describe("Ghi nhận of a plan", () => {
     view({ ...base, kind: "Seeding", status: "Ready", raft: { id: "r", code: "B01" }, allowed: { canComplete: true } });
     expect(screen.queryByRole("button", { name: "Hoàn thành" })).toBeNull();
     expect(screen.getByRole("button", { name: "Ghi nhận thả giống" })).toBeTruthy();
+  });
+  describe("a harvest plan whose KHT is still Phiếu tạm", () => {
+    const harvest = { ...base, kind: "Harvest", status: "Ready", raft: { id: "r", code: "B01" }, harvestPlan: { harvestPlanId: "kht-1", lineId: "line-1" } };
+    const draft = (patch: object = {}, line: object = {}) => ({ id: "kht-1", code: "KHT000001", statusId: 4201, rowVersion: "k1", allowedActions: ["Edit", "Confirm"], lines: [{ id: "line-1", raftCode: "B01", canHarvest: false, lot: null, ...line }], ...patch });
+    it("cannot record yet and offers Chốt kế hoạch thu hoạch, which confirms the KHT with its row version and reads the plan again", async () => {
+      kht.detail.mockResolvedValue({ status: "success", data: draft() });
+      kht.confirm.mockResolvedValue({ status: "success", data: {} });
+      view(harvest);
+      const button = await screen.findByRole("button", { name: "Chốt kế hoạch thu hoạch" }) as HTMLButtonElement;
+      expect(button.disabled).toBe(false);
+      expect(screen.getByText(/KHT000001 chưa chốt/)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Ghi nhận thu hoạch" })).toBeNull();
+      fireEvent.click(button);
+      await waitFor(() => expect(kht.confirm).toHaveBeenCalledWith("kht-1", "k1"));
+    });
+    it("keeps the confirm disabled with the reason while a raft is short of people", async () => {
+      kht.detail.mockResolvedValue({ status: "success", data: draft({}, { workPlan: { id: "w", code: "KNL000001", status: "Staffing", requiredPeople: 5, present: 3, missing: 2, full: false } }) });
+      view(harvest);
+      const button = await screen.findByRole("button", { name: "Chốt kế hoạch thu hoạch" }) as HTMLButtonElement;
+      expect(button.disabled).toBe(true);
+      expect(button.title).toBe("Bè B01 chưa đủ người");
+    });
+    it("shows the sentence of the API when the confirm is refused", async () => {
+      kht.detail.mockResolvedValue({ status: "success", data: draft() });
+      kht.confirm.mockResolvedValue({ status: "error", httpStatus: 409, code: "MSG-GEN-09", problem: { message: "Bè B01 chưa đủ người." }, uncertain: false });
+      view(harvest);
+      fireEvent.click(await screen.findByRole("button", { name: "Chốt kế hoạch thu hoạch" }));
+      expect(await screen.findByRole("alert")).toBeTruthy();
+    });
+    it("offers no confirm to someone who may not edit KHTs", async () => {
+      kht.access.edit = false;
+      kht.detail.mockResolvedValue({ status: "success", data: draft() });
+      view(harvest);
+      await screen.findByText(/KHT000001 chưa chốt/);
+      expect(screen.queryByRole("button", { name: "Chốt kế hoạch thu hoạch" })).toBeNull();
+    });
   });
 });
