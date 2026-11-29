@@ -11,11 +11,12 @@ const page = (resource: string) => WorkspaceResourcePage({ params: Promise.resol
 beforeEach(() => { redirect.mockClear(); });
 
 describe("user management addresses", () => {
-  it("open Tài khoản người dùng and Vai trò và quyền on their own, with no redirect to the Nhân viên screen", async () => {
-    for (const resource of ["accounts", "roles"]) {
-      expect(await page(resource)).toMatchObject({ props: { resource } });
-    }
+  it("opens Quản lý người dùng on its own, with no redirect to the Nhân viên screen", async () => {
+    expect(await page("accounts")).toMatchObject({ props: { resource: "accounts" } });
     expect(redirect).not.toHaveBeenCalled();
+  });
+  it("sends the old Vai trò và quyền address to the roles tab of the same screen", async () => {
+    await expect(page("roles")).rejects.toThrow("redirect:/workspace/accounts?tab=roles");
   });
   it("still sends the input catalogue to its own screen and opens the other resources", async () => {
     await expect(page("input-items")).rejects.toThrow("redirect:/inputs/items");

@@ -12,9 +12,9 @@ import { loadOptions } from "@/features/operations/lookups";
 import { ErrorNotice, Field, useRemote } from "@/features/operations/ui";
 import { accountantWarningFromServer } from "./accountant-uniqueness-warning";
 import type { AccountCredential } from "./account-credential-contract";
-import { ACCOUNTANT_ROLE, ZONE_MANAGER_ROLE } from "./user-account-model";
+import { ACCOUNTANT_ROLE, ZONE_MANAGER_ROLE, copyUserGrants, type UserAccount } from "./user-account-model";
 import { UserCreateGrantRows } from "./user-create-grant-rows";
-import { checkCreateAccount, createAccountError, newGrantRow, type CreateAccountField, type GrantRow } from "./user-create-model";
+import { checkCreateAccount, createAccountError, grantsToRows, newGrantRow, type CreateAccountField, type GrantRow } from "./user-create-model";
 import { UserCredentialDialog } from "./user-credential-dialog";
 import { createStaffAccount } from "./user-management-repository";
 import { useAccountlessStaff, type PickableEmployee } from "./use-accountless-staff";
@@ -27,10 +27,10 @@ const FOCUS: Record<Exclude<CreateAccountField, "grants">, string> = { displayNa
  * (then `employee` is given: the person is fixed and their name and phone are filled in). There are no password fields: the system makes a
  * temporary password and shows it once after saving. Seasonal workers are never offered. `onCreated` runs once the one-time password is acknowledged.
  */
-export function UserCreateDialog({ employee, onClose, onCreated }: { employee?: PickableEmployee; onClose(): void; onCreated(account: AccountCredential["account"]): void }) {
+export function UserCreateDialog({ employee, copyGrantsFrom, onClose, onCreated }: { employee?: PickableEmployee; /** "Sao chép quyền": the new account starts with the roles and zones of this one. */ copyGrantsFrom?: Pick<UserAccount, "pairs">; onClose(): void; onCreated(account: AccountCredential["account"]): void }) {
   const [values, setValues] = useState({ displayName: employee?.fullName ?? "", username: employee ? suggestUsername(employee.fullName) : "", phoneNumber: employee?.phoneNumber ?? "", email: "", note: "" });
   const [employeeId, setEmployeeId] = useState<string | null>(employee?.id ?? null), [usernameTouched, setUsernameTouched] = useState(false);
-  const [rows, setRows] = useState<GrantRow[]>([newGrantRow(1)]), [error, setError] = useState<string>(), [pending, setPending] = useState(false), [blocked, setBlocked] = useState(false);
+  const [rows, setRows] = useState<GrantRow[]>(() => copyGrantsFrom ? grantsToRows(copyUserGrants(copyGrantsFrom)) : [newGrantRow(1)]), [error, setError] = useState<string>(), [pending, setPending] = useState(false), [blocked, setBlocked] = useState(false);
   const [credential, setCredential] = useState<AccountCredential>();
   const busy = useRef(false), form = useRef<HTMLFormElement>(null), confirmation = useActionDialog();
   const staff = useAccountlessStaff(!employee);
