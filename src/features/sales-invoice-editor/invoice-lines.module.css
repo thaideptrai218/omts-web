@@ -11,6 +11,7 @@
 .kgInput { width:84px; }
 .short { color:var(--omts-color-danger, #b42318); font-weight:650; }
 .over { color:var(--omts-color-warning, #b54708); font-weight:650; }
+.qtyCell { display:flex; align-items:center; justify-content:flex-end; gap:10px; }
 .kgField { display:inline-flex; align-items:center; gap:6px; color:var(--omts-color-text); }
 .kgField input { text-align:right; }
 .delivery { font-variant-numeric:tabular-nums; white-space:nowrap; }

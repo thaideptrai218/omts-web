@@ -49,6 +49,12 @@ export function InvoiceEditorLines({ lines, lots, saved, notWholeLots, onChange,
     const first = group.lines[0], firstPosition = position(first), kg = countsInKg(first), outside = first.orderLineId === null && first.lineId === null;
     const { ordered, delivered, short } = groupDelivery(group);
     const over = ordered !== null && delivered > ordered;
+    // With one lot the quantity is typed on the product row, beside delivered/ordered; with several, each lot row has its own.
+    const single = group.lines.length === 1;
+    const stepperOf = (line: EditorLine) => {
+      const left = lotLeft(line);
+      return <QuantityStepper label={`số lượng dòng ${position(line)}`} max={left ?? undefined} value={kg ? line.kg : line.quantity} onChange={(value) => onChange(line.key, (current) => withQuantity(current, capped(value, left)))} />;
+    };
     const unitShort = kg ? "kg" : first.unitName;
     const amount = group.lines.filter(isActive).reduce((sum, line) => sum + lineMoney(line), 0);
     const takenLots = (line: EditorLine) => new Set(group.lines.filter((other) => other.key !== line.key && other.lotId).map((other) => other.lotId));
@@ -60,9 +66,11 @@ export function InvoiceEditorLines({ lines, lots, saved, notWholeLots, onChange,
         <td>{first.productCode ? <Link className={purchaseStyles.code} href={productHref(first.productCode)} target="_blank">{first.productCode}</Link> : "—"}</td>
         <td>{first.productName}<ProductSizeChip size={first} />{outside && <span className={purchaseStyles.sub}>Thêm ngoài đơn đặt hàng</span>}</td>
         <td><UnitCell line={unitCellLine(first)} index={firstPosition - 1} locked={!outside} onPick={(unitId) => group.lines.forEach((line) => onPickUnit(line.key, unitId))} /></td>
-        <td className={`${purchaseStyles.num} ${styles.delivery}${short ? ` ${styles.short}` : over ? ` ${styles.over}` : ""}`}
-          title={short ? "Giao chưa đủ số lượng đặt" : over ? "Giao nhiều hơn số lượng đặt" : undefined}>
-          {ordered === null ? fmt(delivered) : `${fmt(delivered)}/${fmt(ordered)}`}<span className={styles.unitName}>{unitShort}</span></td>
+        <td className={purchaseStyles.num}><div className={styles.qtyCell}>
+          {single && stepperOf(first)}
+          <span className={`${styles.delivery}${short ? ` ${styles.short}` : over ? ` ${styles.over}` : ""}`} title={short ? "Giao chưa đủ số lượng đặt" : over ? "Giao nhiều hơn số lượng đặt" : undefined}>
+            {ordered === null ? fmt(delivered) : `${fmt(delivered)}/${fmt(ordered)}`}<span className={styles.unitName}>{unitShort}</span></span>
+        </div></td>
         <td><MoneyInput label={`Đơn giá dòng ${firstPosition}`} className={purchaseStyles.cellInput} value={first.unitPrice} onChange={(unitPrice) => eachLine(group, (current) => ({ ...current, unitPrice: unitPrice || null }))} />
           {first.referencePrice !== null && first.unitPrice !== first.referencePrice && <span className={purchaseStyles.cap}>giá đã định {fmt(first.referencePrice)}</span>}</td>
         <td className={purchaseStyles.amount}>{amount > 0 ? fmt(amount) : "—"}</td>
@@ -86,7 +94,7 @@ export function InvoiceEditorLines({ lines, lots, saved, notWholeLots, onChange,
               }} />Bán hết lô</label>
             </div>}
           </td>
-          <td className={purchaseStyles.num}><QuantityStepper label={`số lượng dòng ${pos}`} max={left ?? undefined} value={kg ? line.kg : line.quantity} onChange={(value) => onChange(line.key, (current) => withQuantity(current, capped(value, left)))} /></td>
+          <td className={purchaseStyles.num}>{!single && <div className={styles.qtyCell}>{stepperOf(line)}</div>}</td>
           <td />
           <td className={styles.subAmount}>{isActive(line) ? fmt(lineMoney(line)) : "—"}</td>
         </tr>;
