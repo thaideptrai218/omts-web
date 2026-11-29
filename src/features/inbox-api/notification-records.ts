@@ -4,6 +4,7 @@ import { planHref } from "@/features/harvest-plans/plan-labels";
 import { lotsHref } from "@/features/harvest-lots/lot-labels";
 import { receiptHref } from "@/features/input-items/stock-kind";
 import { orderHref } from "@/features/sales-orders/order-labels";
+import { requestsHref } from "@/features/purchase-requests/request-links";
 import { salesReturnHref } from "@/features/sales-returns/return-labels";
 import type { z } from "zod";
 import type { notificationSchema } from "./contracts";
@@ -31,7 +32,7 @@ const kinds: Readonly<Record<RecordKind, { noun: string; open: string; href?: (c
   cultivationCycle: { noun: "Chu kỳ nuôi", open: "Mở chu kỳ nuôi", href: (code) => farmingReferenceHref("cycle", { search: code }) },
   cultivationLog: { noun: "Nhật ký nuôi", open: "Mở nhật ký chăm sóc", href: (code) => farmingReferenceHref("cycle", { search: code, tab: "logs" }) },
   qualityClaim: { noun: "Khiếu nại", open: "Mở khiếu nại chất lượng", href: (code) => `/operations/quality-claims?code=${encode(code)}` },
-  purchaseRequest: { noun: "Yêu cầu mua", open: "Mở yêu cầu mua", href: (code) => code ? `/operations/purchase-requests?code=${encode(code)}` : "/operations/purchase-requests" },
+  purchaseRequest: { noun: "Yêu cầu mua", open: "Mở yêu cầu mua", href: (code) => requestsHref(code || undefined) },
   workDayPlan: { noun: "Kế hoạch ngày làm", open: "Mở kế hoạch ngày làm", href: (code) => `/work/schedule?code=${encode(code)}` },
   employeeRequest: { noun: "Yêu cầu nhân viên", open: "Mở yêu cầu của nhân viên", href: () => "/operations/workforce" },
   waterMeasurement: { noun: "Phép đo nước", open: "Xem phép đo nước", href: () => "/operations/water" },

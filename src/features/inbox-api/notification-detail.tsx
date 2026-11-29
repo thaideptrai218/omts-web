@@ -6,6 +6,7 @@ import type { z } from "zod";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { ErrorNotice, useMutation } from "@/features/operations/ui";
+import { requestsHref } from "@/features/purchase-requests/request-links";
 import { planHref } from "@/features/harvest-plans/plan-labels";
 import { categoryInfo, categoryOf, exactTime, relativeTime } from "./notification-kinds";
 import { CategoryTile, LinkedText, RecordChips } from "./notification-parts";
@@ -32,7 +33,7 @@ export function NotificationDetailBody({ row, onMarked, withHeader = false }: { 
     const result = await mutation.run(() => openInboxRecord(row.id), true);
     if (!result) return;
     if (result.recordType === "Account") router.push(`/workspace/accounts?accountId=${encodeURIComponent(result.recordId)}`);
-    else if (result.recordType === "PurchaseRequest") router.push(`/operations/purchase-requests/${encodeURIComponent(result.recordId)}`);
+    else if (result.recordType === "PurchaseRequest") router.push(requestsHref(result.recordId));
     else if (result.recordType === "HarvestPlan" && result.recordCode) router.push(planHref(result.recordCode));
     else setOpened(result);
   }

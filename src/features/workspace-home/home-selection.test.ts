@@ -36,7 +36,7 @@ describe("home selection", () => {
   });
   it("keeps known approval kinds with a count and drops the rest", () => {
     const items = approvalItems([{ kind: "PurchaseRequest", count: 2 }, { kind: "QualityClaim", count: 0 }, { kind: "Other", count: 5 }, { kind: "EmployeeRequest", count: 1 }]);
-    expect(items.map((item) => [item.kind, item.href])).toEqual([["PurchaseRequest", "/operations/purchase-requests"], ["EmployeeRequest", "/operations/workforce"]]);
+    expect(items.map((item) => [item.kind, item.href])).toEqual([["PurchaseRequest", "/sales/orders?requests=open"], ["EmployeeRequest", "/operations/workforce"]]);
   });
 });
 
