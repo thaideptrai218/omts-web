@@ -25,6 +25,8 @@ export const nurseryDetailSchema = z.object({ responsibleAccountId: z.string().n
   note: text.nullish(), completedOn: text.nullish(), issueId: text.nullish(), issueCode: text.nullish(), cancelReason: text.nullish(), closeReason: text.nullish(),
   recordedByName: text.nullish(), startPhotos: z.array(photo).default([]), completionPhotos: z.array(photo).default([]),
   usage: z.array(nurseryUsageSchema).nullish().transform(value => value ?? []), crew: z.array(crewMember).optional(), crewAssignment: crewAssignmentResult, crewRelease: crewReleaseResult,
+  /** The work-day plan (KNL) the batch was started from, when the API names it. */
+  workDayPlanId: z.string().nullish(), workDayPlanCode: z.string().nullish(),
   canEdit: z.boolean().default(false), canComplete: z.boolean().default(false), canCorrectSurvivors: z.boolean().default(false) }).transform(normalizeInventory);
 export const nurseryListSchema = z.object({ items: z.array(nurseryRowSchema), page: number, pageSize: number, total: number });
 export const nurseryLotsSchema = z.object({ lots: z.array(seedLotSchema), message: text.nullish() });
