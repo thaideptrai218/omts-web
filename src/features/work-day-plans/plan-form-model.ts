@@ -4,7 +4,7 @@ import { fromLocalValue, toLocalValue } from "./plan-model";
 import type { PlanBody } from "./repository";
 
 /** What a new plan starts from: the day, the zone, and the kind (a Thu hoạch plan comes from "Kế hoạch thu hoạch", so a new one is never started as such). */
-export type PlanDraftDefaults = { date?: string; zoneId?: string; kind?: Exclude<PlanKind, "Harvest"> };
+export type PlanDraftDefaults = { date?: string; zoneId?: string; raftId?: string; kind?: Exclude<PlanKind, "Harvest"> };
 export type PlanValues = {
   kind: PlanKind; code: string; workDate: string; startsAt: string; expectedEndAt: string; zoneId: string; raftId: string; nurseryBatchId: string; responsibleId: string; requiredPeople: string; note: string;
 };
@@ -16,7 +16,7 @@ export function initialValues(plan: WorkDayPlan | undefined, defaults: PlanDraft
     nurseryBatchId: plan.nurseryBatch?.id ?? "", responsibleId: plan.responsible?.id ?? "", requiredPeople: String(plan.requiredPeople), note: plan.note ?? "",
   };
   const workDate = defaults.date ?? businessToday();
-  return { kind: defaults.kind ?? "Seeding", code: "", workDate, startsAt: `${workDate}T07:00`, expectedEndAt: "", zoneId: defaults.zoneId ?? headerZone, raftId: "", nurseryBatchId: "", responsibleId: "", requiredPeople: "1", note: "" };
+  return { kind: defaults.kind ?? "Seeding", code: "", workDate, startsAt: `${workDate}T07:00`, expectedEndAt: "", zoneId: defaults.zoneId ?? headerZone, raftId: defaults.raftId ?? "", nurseryBatchId: "", responsibleId: "", requiredPeople: "1", note: "" };
 }
 
 /** The body the API takes; text fields are trimmed and an empty optional one is sent as null. */

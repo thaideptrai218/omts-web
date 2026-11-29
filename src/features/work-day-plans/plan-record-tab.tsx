@@ -58,7 +58,7 @@ function SeedingRecord({ plan, running, onSaved }: { plan: WorkDayPlan; running:
   if (!running) return <p className={s.muted} role="status">{notRunning(plan)}</p>;
   if (!can) return <p className={s.muted} role="status">Bạn chưa có quyền ghi nhận thả giống ở vùng này.</p>;
   return <><div><Button className="w-auto" onClick={() => setOpen(true)}>Ghi nhận thả giống</Button></div>
-    {open && <SeedingRecordEntry zoneId={plan.zone.id} raftId={plan.raft?.id} plan={plan} onClose={() => setOpen(false)} onSaved={() => { setOpen(false); void onSaved(); }} />}</>;
+    {open && <SeedingRecordEntry plan={plan} onClose={() => setOpen(false)} onSaved={() => { setOpen(false); void onSaved(); }} />}</>;
 }
 
 function NurseryRecord({ plan, running, onSaved }: { plan: WorkDayPlan; running: boolean; onSaved(): void | Promise<void> }) {

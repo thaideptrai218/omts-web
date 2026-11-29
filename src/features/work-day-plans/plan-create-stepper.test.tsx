@@ -97,6 +97,18 @@ describe("making a plan in steps", () => {
     expect(props.onClose).toHaveBeenCalled();
   });
 
+  it("starts on the raft of the raft screen, with the zone and Thả giống chosen, and sends that raft", async () => {
+    mocks.create.mockResolvedValue({ status: "success", data: made });
+    const props = setup({ defaults: { date: "2099-01-01", zoneId: zone, raftId: raftOk, kind: "Seeding" } });
+    next();
+    await waitFor(() => expect(screen.getByLabelText("Bè *").querySelectorAll("option").length).toBe(3));
+    expect((screen.getByLabelText("Bè *") as HTMLSelectElement).value).toBe(raftOk);
+    next(); next();
+    fireEvent.click(screen.getByRole("button", { name: "Tạo kế hoạch" }));
+    await waitFor(() => expect(props.onCreated).toHaveBeenCalledTimes(1));
+    expect(mocks.create.mock.calls[0][0]).toMatchObject({ kind: "Seeding", raftId: raftOk, zoneId: zone });
+  });
+
   it("stays open on the made plan with what failed, and Thử lại never makes a second plan", async () => {
     mocks.create.mockResolvedValue({ status: "success", data: made });
     mocks.invite.mockResolvedValueOnce({ status: "rejected", httpStatus: 409, code: "MSG-GEN-09", problem: { message: "Không mời được ai lúc này." } });

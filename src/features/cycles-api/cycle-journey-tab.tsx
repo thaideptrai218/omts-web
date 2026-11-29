@@ -16,6 +16,9 @@ import type { CycleAccess } from "./cycle-plan-tab";
 import type { CycleRow } from "./cycle-model";
 import { readCycles, readCycleSummary } from "./repository";
 
+/** The open work-day plan of a step (Thả giống or Thu hoạch) as a link chip: `label` is "KNL000020 · Đủ người". */
+export type OpenPlanChip = Readonly<{ id: string; label: string }>;
+const planChip = "inline-flex min-h-[30px] items-center rounded-full border border-primary px-3 py-1 text-[13px] font-medium text-primary underline-offset-2 hover:bg-surface-subtle hover:underline";
 const linkAction = "inline-flex min-h-[30px] items-center rounded-control border border-primary bg-primary px-3 py-1 text-[13px] font-medium text-white hover:bg-primary-hover";
 
 /**
@@ -25,7 +28,11 @@ const linkAction = "inline-flex min-h-[30px] items-center rounded-control border
  * "all": both in one list (the raft's "Chu kỳ nuôi" tab), with the closing step last and without the care and material shortcuts (those have their own tabs).
  * `onRecord` (the raft screen) makes a step that records something (seeding, harvest) call back so the form opens in place; without it the step links to its screen.
  */
-export function CycleJourneyTab({ part, row, zoneId, access, onJump, onChanged, onRecord }: { part: "overview" | "summary" | "all"; row: CycleRow; zoneId: string; access: CycleAccess; onJump(tab: "plan" | "logs"): void; onChanged(notice: string): void; onRecord?(action: JourneyAction): void }) {
+export function CycleJourneyTab({ part, row, zoneId, access, onJump, onChanged, onRecord, openPlans, onOpenPlan }: {
+  part: "overview" | "summary" | "all"; row: CycleRow; zoneId: string; access: CycleAccess; onJump(tab: "plan" | "logs"): void; onChanged(notice: string): void; onRecord?(action: JourneyAction): void;
+  /** The open work-day plan of the raft for the seeding and harvest steps; each shows as a chip that `onOpenPlan` opens. */
+  openPlans?: Partial<Record<"seeding" | "harvest", OpenPlanChip>>; onOpenPlan?(planId: string): void;
+}) {
   const cycleId = row.cycle?.id ?? "";
   const progress = useRemote(useCallback((signal: AbortSignal) => cycleId ? readCycles({ action: "progress", raftId: row.raftId, cycleId }, cycleProgress, signal) : Promise.resolve({ status: "success" as const, data: undefined }), [row.raftId, cycleId]));
   const summary = useRemote(useCallback((signal: AbortSignal) => cycleId ? readCycleSummary(cycleId, signal) : Promise.resolve({ status: "success" as const, data: undefined }), [cycleId]));
@@ -44,6 +51,7 @@ export function CycleJourneyTab({ part, row, zoneId, access, onJump, onChanged, 
   return <>{overview && <CycleProductLine cycle={cycle} />}{overview && <CycleJourneyKpiRow items={buildStripItems({ cycle, lanes: progress.data!.lanes, figures })} />}<ol aria-label={overview ? "Hành trình chu kỳ" : "Tổng kết chu kỳ"} className="grid gap-3">
     {mainSteps.map(step => <StepCard key={step.key} id={`journey-${step.key}-${cycleId}`} step={step} index={allMain.indexOf(step) + 1} current={step.key === current}>
       {step.key === "nursery" && nurseryLink(cycle.nurseryCode, zoneId) && <Link key="view-nursery" className={linkAction} href={nurseryLink(cycle.nurseryCode, zoneId)!}>Xem đợt ươm {cycle.nurseryCode}</Link>}
+      {(step.key === "seeding" || step.key === "harvest") && openPlans?.[step.key] && onOpenPlan && <button key="open-plan" type="button" className={planChip} onClick={() => onOpenPlan(openPlans[step.key as "seeding" | "harvest"]!.id)}>{openPlans[step.key as "seeding" | "harvest"]!.label}</button>}
       {step.action && (step.action.screen && onRecord
         ? <button key={step.action.key} type="button" className={linkAction} onClick={() => onRecord(step.action!)}>{step.action.label}</button>
         : step.action.screen
