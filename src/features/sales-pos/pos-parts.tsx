@@ -1,5 +1,4 @@
 "use client";
-import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { fmt } from "@/features/purchase-documents/document-parts";
 import { cashSuggestions } from "./pos-logic";
 import styles from "./pos.module.css";
@@ -18,9 +17,4 @@ export function CashChips({ due, value, disabled, onPick }: { due: number; value
   if (!amounts.length) return null;
   return <div className={styles.chips} aria-label="Gợi ý tiền khách đưa">{amounts.map((amount) =>
     <button key={amount} type="button" aria-pressed={value === amount} disabled={disabled} onClick={() => onPick(amount)}>{fmt(amount)}</button>)}</div>;
-}
-
-/** "Ghi chú đơn hàng" at the foot of the lines, as on KiotViet. */
-export function OrderNote({ value, onChange, placeholder = "Ghi chú đơn hàng" }: { value: string; onChange(value: string): void; placeholder?: string }) {
-  return <label className={styles.orderNote}><InterfaceIcon name="pencil" /><textarea aria-label="Ghi chú" placeholder={placeholder} maxLength={1000} value={value} onChange={(event) => onChange(event.target.value)} /></label>;
 }

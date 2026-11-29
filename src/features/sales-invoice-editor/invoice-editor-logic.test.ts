@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { LotForSale } from "@/features/sales-invoices/contracts";
 import { invoiceDraft, type DraftLine } from "./contracts";
 import {
-  buildCreateBody, buildUpdateBody, capToLots, discountShare, firstProblem, groupDelivery, groupLines, kgLeftForLine, overdrawnLot, savedTakes, invoiceTotals, lineFromDraft, lineMoney, lineVatMoney, fillFromLot, lotOptions, noAnswers, stillNeeded, withAnswer, withQuantity,
+  buildCreateBody, buildUpdateBody, dropLot, groupLotOptions, groupTake, shortHarvestDate, shortLotLabel, takeLot, capToLots, discountShare, firstProblem, groupDelivery, groupLines, kgLeftForLine, overdrawnLot, savedTakes, invoiceTotals, lineFromDraft, lineMoney, lineVatMoney, fillFromLot, lotOptions, noAnswers, stillNeeded, withAnswer, withQuantity,
   type EditorLine, type Form,
 } from "./invoice-editor-logic";
 
@@ -272,5 +272,37 @@ describe("kg cân là chuẩn: không lấy quá số kg còn của lô", () => 
     expect(kgLeftForLine(savedLine, [savedLine], lots, saved)).toBe(216);
     expect(overdrawnLot([{ ...savedLine, kg: "216", quantity: "216" }], lots, saved)).toBeUndefined();
     expect(overdrawnLot([{ ...savedLine, kg: "217", quantity: "217" }], lots, saved)).toContain("chỉ còn 216 kg");
+  });
+});
+
+describe("chọn lô theo thẻ sản phẩm", () => {
+  const withLot = (n: number, over: Partial<EditorLine> = {}) => kg({ lotId: id(n), lotCode: `B0${n}-1`, ...over });
+  it("nhãn ngắn của lô: bỏ mã vùng ở đầu và ngày thu ở cuối, không có gì để bỏ thì giữ nguyên", () => {
+    expect(shortLotLabel("DEMO-01-B1-03-20261117", "DEMO-01")).toBe("B1-03");
+    expect(shortLotLabel("B01-1", "VP01")).toBe("B01-1");
+    expect(shortLotLabel("VP01-20261117", "VP01")).toBe("VP01");
+    expect(shortHarvestDate("2026-11-29")).toBe("29/11"); expect(shortHarvestDate(undefined)).toBe("");
+  });
+  it("các lô của một sản phẩm: lô của kế hoạch đứng đầu, lô đang dùng vẫn hiện dù đã hết kg", () => {
+    const lots = [lot(2), lot(1, { suggested: true, harvestPlanCode: "KHT000001" }), lot(3, { remainingKg: 0 })];
+    const group = groupLines([withLot(3)])[0];
+    expect(groupLotOptions(group, lots).map((option) => option.id)).toEqual([id(1), id(2), id(3)]);
+    expect(groupLotOptions(groupLines([kg({ lotId: "", lotCode: "" })])[0], lots).map((option) => option.id)).toEqual([id(1), id(2)]);
+  });
+  it("tích lô: dòng chưa có lô nhận lô và số còn cần; đã có lô thì thêm dòng mới chỉ lấy phần đơn còn cần", () => {
+    const lots = [lot(1, { remainingKg: 30 }), lot(2)];
+    const blank = kg({ lotId: "", lotCode: "", quantity: "", kg: "" });
+    const one = takeLot([blank], groupLines([blank])[0].key, lots[0], "n1");
+    expect(one).toHaveLength(1); expect(one[0]).toMatchObject({ lotId: id(1), quantity: "30", kg: "30" });
+    const two = takeLot(one, groupLines(one)[0].key, lots[1], "n2");
+    expect(two).toHaveLength(2); expect(two[1]).toMatchObject({ key: "n2", lineId: null, lotId: id(2), quantity: "30", orderLineId: id(11) });
+    // The same lot again changes nothing.
+    expect(takeLot(two, groupLines(two)[0].key, lots[1], "n3")).toEqual(two);
+    expect(groupTake(groupLines(two)[0])).toEqual({ taken: 60, needed: 60 });
+  });
+  it("bỏ lô: sản phẩm còn lô khác thì mất dòng, lô cuối cùng thì dòng ở lại không có lô và không có số lượng", () => {
+    const rows = [withLot(1, { key: "x" }), withLot(2, { key: "y" })];
+    expect(dropLot(rows, "y").map((line) => line.key)).toEqual(["x"]);
+    expect(dropLot([rows[0]], "x")[0]).toMatchObject({ key: "x", lotId: "", lotCode: "", quantity: "", kg: "" });
   });
 });

@@ -7,6 +7,7 @@ import { UnitCell } from "@/features/purchase-documents/unit-cell";
 import { productHref } from "@/features/products/product-helpers";
 import { ProductSizeChip } from "@/features/products/product-size";
 import styles from "./order-lines.module.css";
+import pos from "@/features/sales-pos/pos.module.css";
 import { LineVatCell, showsLineVat } from "@/features/sales-pos/line-vat-field";
 import type { LineRate } from "@/features/sales-pos/sales-vat";
 import type { VatCatalogue } from "@/features/input-items/vat-rate";
@@ -35,33 +36,32 @@ const unitCellLine = (line: EditorLine) => {
 };
 
 /**
- * The lines of the order form in the table of the receipt editor: Mã hàng, Tên hàng (with the group and size of the oyster and a note of the line), ĐVT, Số lượng, Đơn giá and Thành tiền.
- * A line that already gave goods away keeps its unit and cannot be removed, and its quantity does not go below what was delivered.
+ * The lines of the order form as the cards of the KiotViet sale screen: product (with the group and size of the oyster), unit, quantity, price per that unit, VAT (%) and amount on the first row;
+ * under it the note of the line and what was already delivered. A line that already gave goods away keeps its unit and cannot be removed, and its quantity does not go below what was delivered.
  */
 export function OrderLinesTable({ lines, catalogue, onChange, onRemove }: { lines: readonly EditorLine[]; catalogue: VatCatalogue; onChange(key: string, patch: Partial<EditorLine>): void; onRemove(key: string): void }) {
   const vat = showsLineVat(catalogue, lines);
-  return <table className={purchaseStyles.lines}><thead><tr>
-    <th className={purchaseStyles.narrow} /><th className={purchaseStyles.narrow}>STT</th><th>Mã hàng</th><th>Tên hàng</th><th>ĐVT</th>
-    <th className={purchaseStyles.num}>Số lượng</th><th className={purchaseStyles.num}>Đơn giá</th>{vat && <th className={purchaseStyles.num}>VAT (%)</th>}<th className={purchaseStyles.num}>Thành tiền</th>
-  </tr></thead><tbody>{lines.map((line, index) => {
+  return <>{lines.map((line, index) => {
     const position = index + 1, amount = lineAmount(parseQuantity(line.quantity), line.unitPrice);
-    return <tr key={line.key}>
-      <td className={purchaseStyles.narrow}>{line.delivered > 0 ? null : <button type="button" className={purchaseStyles.remove} aria-label={`Bỏ dòng ${position}`} title="Bỏ dòng" onClick={() => onRemove(line.key)}><InterfaceIcon name="trash" /></button>}</td>
-      <td className={purchaseStyles.narrow}>{position}</td>
-      <td><Link className={purchaseStyles.code} href={productHref(line.productCode)} target="_blank">{line.productCode}</Link></td>
-      <td>{line.productName}
-        {(line.group || line.sizeMinCm != null) && <span className={styles.chips}>{line.group && <span className={styles.chip}>{line.group}</span>}<ProductSizeChip size={line} /></span>}
-        <input className={styles.note} aria-label={`Ghi chú dòng ${position}`} placeholder="Ghi chú dòng..." maxLength={500} value={line.note} onChange={(event) => onChange(line.key, { note: event.target.value })} /></td>
-      <td><UnitCell line={unitCellLine(line)} index={index} onPick={(unitId) => {
+    return <div key={line.key} className={pos.card} data-vat={vat || undefined} role="group" aria-label={`Dòng ${position}: ${line.productName}`}>
+      <span className={pos.index}>{position}</span>
+      {line.delivered > 0 ? <span className={pos.remove} /> : <button type="button" className={`${purchaseStyles.remove} ${pos.remove}`} aria-label={`Bỏ dòng ${position}`} title="Bỏ dòng" onClick={() => onRemove(line.key)}><InterfaceIcon name="trash" /></button>}
+      <span className={pos.name}>
+        <span className={pos.title}><Link className={pos.code} href={productHref(line.productCode)} target="_blank">{line.productCode}</Link><strong>{line.productName}</strong></span>
+        {(line.group || line.sizeMinCm != null) && <span className={styles.chips}>{line.group && <span className={styles.chip}>{line.group}</span>}<ProductSizeChip size={line} /></span>}</span>
+      <span className={pos.unit}><UnitCell line={unitCellLine(line)} index={index} onPick={(unitId) => {
         const next = line.units.find((row) => row.id === unitId);
         if (next) onChange(line.key, { unitId: next.id, unitPrice: next.salePrice, listPrice: next.salePrice });
-      }} /></td>
-      <td className={purchaseStyles.num}><QuantityStepper label={`số lượng dòng ${position}`} value={line.quantity} invalid={(parseQuantity(line.quantity) ?? 0) < line.delivered} onChange={(quantity) => onChange(line.key, { quantity })} />
-        {line.delivered > 0 && <span className={purchaseStyles.cap}>đã giao {fmt(line.delivered)}</span>}</td>
-      <td><MoneyInput label={`Đơn giá dòng ${position}`} className={purchaseStyles.cellInput} value={line.unitPrice} onChange={(unitPrice) => onChange(line.key, { unitPrice })} />
-        {line.listPrice != null && line.unitPrice !== line.listPrice && <span className={purchaseStyles.cap}>niêm yết {fmt(line.listPrice)}</span>}</td>
-      {vat && <td><LineVatCell position={position} rate={line} catalogue={catalogue} onPick={(rate) => onChange(line.key, rate)} /></td>}
-      <td className={purchaseStyles.amount}>{fmt(amount)}</td>
-    </tr>;
-  })}</tbody></table>;
+      }} /></span>
+      <span className={pos.qty}><QuantityStepper label={`số lượng dòng ${position}`} value={line.quantity} invalid={(parseQuantity(line.quantity) ?? 0) < line.delivered} onChange={(quantity) => onChange(line.key, { quantity })} /></span>
+      <span className={pos.price}><MoneyInput label={`Đơn giá dòng ${position}`} value={line.unitPrice} onChange={(unitPrice) => onChange(line.key, { unitPrice })} />
+        {line.listPrice != null && line.unitPrice !== line.listPrice && <span className={pos.changed}>niêm yết {fmt(line.listPrice)}</span>}</span>
+      {vat && <span className={pos.vat}><LineVatCell position={position} rate={line} catalogue={catalogue} onPick={(rate) => onChange(line.key, rate)} /></span>}
+      <span className={pos.amount}>{fmt(amount)}</span>
+      <div className={pos.detail}>
+        <input className={pos.note} aria-label={`Ghi chú dòng ${position}`} placeholder="Ghi chú dòng..." maxLength={500} value={line.note} onChange={(event) => onChange(line.key, { note: event.target.value })} />
+        {line.delivered > 0 && <span className={pos.facts}><span className={pos.left}>Đã giao {fmt(line.delivered)}</span></span>}
+      </div>
+    </div>;
+  })}</>;
 }

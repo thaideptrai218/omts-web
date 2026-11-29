@@ -300,3 +300,60 @@ export function stillNeeded(group: LineGroup, except: EditorLine): number | unde
   const others = group.lines.filter((line) => line.key !== except.key && isActive(line)).reduce((sum, line) => sum + (lineQuantity(line) ?? 0), 0);
   return Math.max(0, Math.round((ordered - (group.lines[0].delivered ?? 0) - others) * 1000) / 1000);
 }
+
+/** "B1-03" out of "DEMO-01-B1-03-20261117": the lot code without the zone it starts with and the harvest date it ends with; the full code stays in a tooltip. */
+export function shortLotLabel(code: string, zoneCode?: string): string {
+  const withoutDate = code.replace(/-\d{8}$/, "");
+  const prefix = zoneCode ? `${zoneCode}-` : "";
+  const short = prefix && withoutDate.startsWith(prefix) && withoutDate.length > prefix.length ? withoutDate.slice(prefix.length) : withoutDate;
+  return short || code;
+}
+
+/** "29/11" out of the harvest date of a lot; empty for a lot the API does not list. */
+export const shortHarvestDate = (date: string | undefined) => (date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date.slice(8, 10)}/${date.slice(5, 7)}` : "");
+
+/**
+ * Every lot the goods of a group may come from: the lots that hold the product (the lots of the harvest plan of the order first) and the lots its lines already name,
+ * even when nothing is left on them (an invoice being changed).
+ */
+export function groupLotOptions(group: LineGroup, lots: readonly LotForSale[]): LotOption[] {
+  const seen = new Map<string, LotOption>();
+  for (const line of [{ ...group.lines[0], lotId: "", lotCode: "" }, ...group.lines.filter((line) => line.lotId)]) {
+    for (const option of lotOptions(line, lots)) if (!seen.has(option.id)) seen.set(option.id, option);
+  }
+  return [...seen.values()].map((row, order) => ({ row, order })).sort((a, b) => Number(b.row.suggested) - Number(a.row.suggested) || a.order - b.order).map(({ row }) => row);
+}
+
+/** What the lines of a group take in all (in the unit of the lines) and what the order still asks of this invoice (null for goods outside the order). */
+export function groupTake(group: LineGroup): { taken: number; needed: number | null } {
+  const taken = Math.round(group.lines.filter(isActive).reduce((sum, line) => sum + (lineQuantity(line) ?? 0), 0) * 1000) / 1000;
+  const { ordered } = groupDelivery(group);
+  return { taken, needed: ordered === null ? null : Math.max(0, Math.round((ordered - (group.lines[0].delivered ?? 0)) * 1000) / 1000) };
+}
+
+/**
+ * Ticks a lot for a group: the first line of the group without a lot takes it, else a new line of the same goods does. The quantity is what the order still asks (or what is typed),
+ * lowered to what the lot has. A lot the group already takes from, or a lot that is not listed, changes nothing.
+ */
+export function takeLot(lines: readonly EditorLine[], groupKey: string, lot: LotForSale | undefined, key: string): EditorLine[] {
+  const group = groupLines(lines).find((row) => row.key === groupKey);
+  if (!group || !lot || group.lines.some((line) => line.lotId === lot.id)) return [...lines];
+  const blank = group.lines.find((line) => !line.lotId);
+  const base = blank ?? { ...group.lines[0], key, lineId: null, quantity: "", kg: "", lotId: "", lotCode: "" };
+  const filled = fillFromLot({ ...base, lotId: lot.id, lotCode: lot.lotCode }, lot, stillNeeded(group, base));
+  return blank ? lines.map((line) => line.key === blank.key ? filled : line) : [...lines, filled];
+}
+
+/** Unticks the lot of a line: a product with other lots loses the line, a product with one lot keeps it with no lot and nothing taken. */
+export function dropLot(lines: readonly EditorLine[], key: string): EditorLine[] {
+  const line = lines.find((row) => row.key === key);
+  if (!line) return [...lines];
+  const siblings = groupLines(lines).find((group) => group.lines.some((row) => row.key === key))?.lines.length ?? 1;
+  return siblings > 1 ? lines.filter((row) => row.key !== key) : lines.map((row) => row.key === key ? { ...row, lotId: "", lotCode: "", quantity: "", kg: "" } : row);
+}
+
+/** What is left for a line in its unit (the kg of its product on its lot that the line may take, in the unit of the line, rounded down); null without a lot the API lists for sale. */
+export function unitLeftForLine(line: EditorLine, lines: readonly EditorLine[], lots: readonly LotForSale[], saved: ReadonlyMap<string, number>): number | null {
+  const kg = kgLeftForLine(line, lines, lots, saved);
+  return kg === null ? null : quantityForKg(kg, line.factor);
+}

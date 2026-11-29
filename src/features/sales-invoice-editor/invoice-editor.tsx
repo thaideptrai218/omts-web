@@ -22,6 +22,7 @@ import { productRepository } from "@/features/products/repository";
 import { EditorFrame, ItemFinder, MoneyInput, SideRow, fmt, viDateTime } from "@/features/purchase-documents/document-parts";
 import purchaseStyles from "@/features/purchase-documents/purchases.module.css";
 import { CashChips, PayMethods } from "@/features/sales-pos/pos-parts";
+import posStyles from "@/features/sales-pos/pos.module.css";
 import type { ItemOption } from "@/features/purchase-documents/types";
 import { ORDER, type OrderView } from "@/features/sales-orders/contracts";
 import { ORDERS_PATH, orderHref } from "@/features/sales-orders/order-labels";
@@ -37,7 +38,7 @@ import type { z } from "zod";
 import type { InvoiceDraft } from "./contracts";
 import { InvoiceEditorLines } from "./invoice-editor-lines";
 import { InvoiceTransferPanel } from "./invoice-transfer-panel";
-import { buildCreateBody, buildUpdateBody, capToLots, discountShare, firstProblem, groupLines, invoiceTotals, lineFromDraft, lotKgLeft, savedTakes, type EditorLine, type EditorUnit, type Form, type PaymentMode } from "./invoice-editor-logic";
+import { buildCreateBody, buildUpdateBody, capToLots, discountShare, firstProblem, groupLines, invoiceTotals, lineFromDraft, dropLot, lotKgLeft, savedTakes, takeLot, type EditorLine, type EditorUnit, type Form, type PaymentMode } from "./invoice-editor-logic";
 import { invoiceEditorRepository as repository } from "./repository";
 import { useInvoiceSubmit } from "./use-invoice-submit";
 
@@ -162,14 +163,12 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
       return unit ? { ...line, unitId: unit.id, unitName: unit.name, factor: unit.factor, unitPrice: unit.salePrice, referencePrice: unit.salePrice, kg: unit.factor === 1 ? line.quantity : line.kg } : line;
     });
   }
-  /** Another lot for the goods of a row: a line of the same product and order line with nothing typed yet. */
-  function addLot(key: string) {
-    setLines((current) => {
-      const base = current.find((line) => line.key === key);
-      return base ? [...current, { ...base, key: crypto.randomUUID(), lineId: null, quantity: "", kg: "", lotId: "", lotCode: "" }] : current;
-    });
+  /** Ticks a lot for the goods of a product: its first line without a lot takes it, else another line of the same goods does. */
+  function takeLotOf(groupKey: string, lotId: string) {
+    setLines((current) => takeLot(current, groupKey, start.lots.find((lot) => lot.id === lotId), crypto.randomUUID()));
     setError(undefined);
   }
+  function dropLotOf(key: string) { setLines((current) => dropLot(current, key)); setError(undefined); }
   function add(option: ItemOption) {
     const product = products.find((row) => row.id === option.id), unit = product && (product.units.find((row) => row.isBase) ?? product.units[0]);
     if (!product || !unit) return;
@@ -220,13 +219,13 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
     {submitter.question && <InvoiceQuestionDialog question={submitter.question} />}
     {pending && <VietQrDialog key={pending.code} sale={pending} ask={submitter.ask} onInvoice={(result) => { setPending(undefined); submitter.renew(); pendingList.reload(); afterSaved(result); }} onLeave={() => { setPending(undefined); submitter.renew(); pendingList.reload(); }} />}
     <div className={purchaseStyles.editorBody}>
-      <div className={purchaseStyles.linesPanel}>
+      <div className={posStyles.panel}><div className={posStyles.list}>
         {!invoice && !pending && <VietQrResumeNotice sales={pendingList.data ?? []} onResume={setPending} />}
-        {lines.length > 0 && <InvoiceEditorLines lines={lines} catalogue={catalogue} lots={start.lots} saved={savedLotTakes} notWholeLots={notWholeLots} kgPerCage={kgPerCage} onChange={change} onPickUnit={pickUnit} onAddLot={addLot}
+        {lines.length > 0 && <InvoiceEditorLines lines={lines} catalogue={catalogue} lots={start.lots} saved={savedLotTakes} notWholeLots={notWholeLots} kgPerCage={kgPerCage} onChange={change} onPickUnit={pickUnit} onTakeLot={takeLotOf} onDropLot={dropLotOf}
           onRemove={(key) => setLines((current) => current.filter((line) => line.key !== key))}
           onWholeLot={(lotId, checked) => setNotWholeLots((current) => { const next = new Set(current); if (checked) next.delete(lotId); else next.add(lotId); return next; })} />}
         {!lines.length && <div className={purchaseStyles.emptyLines}><InterfaceIcon name="product" /><strong>Chưa có hàng trong hóa đơn</strong><span>Tìm hàng theo mã hoặc tên ở ô phía trên để thêm dòng.</span></div>}
-      </div>
+      </div></div>
       <aside className={purchaseStyles.side} aria-label="Thông tin hóa đơn bán">
         <div className={purchaseStyles.sideScroll}>
           <div className={purchaseStyles.supplierChosen}><InterfaceIcon name="user" /><span><strong>{walkIn || !customer ? "Khách lẻ" : customer.name}</strong>

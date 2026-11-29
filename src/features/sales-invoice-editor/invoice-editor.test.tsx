@@ -77,24 +77,28 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 const mount = (props: { orderId?: string; invoiceId?: string }) => render(<ToastProvider><InvoiceEditorPage {...props} /></ToastProvider>);
 
 it("opens the order with its remaining lines, the lot of the plan chosen, the discount share and the advance set against the invoice", async () => {
+  const user = userEvent.setup();
   mount({ orderId: ids.order });
   expect(await screen.findByText("Hóa đơn bán · đơn DH000001")).toBeTruthy();
   expect((screen.getByLabelText("số lượng dòng 1") as HTMLInputElement).value).toBe("60");
-  expect((screen.getByLabelText("Lô thu hoạch dòng 1") as HTMLSelectElement).value).toBe(ids.lotA);
-  expect(screen.getAllByRole("option", { name: /^KHT000001 · / }).length).toBeGreaterThan(0);
-  expect(state.lots).toHaveBeenCalledWith(ids.order, expect.anything());
+  // The lot of the plan is a chip under the product: short label, harvest date, what is taken from it; the full code is its tooltip.
+  const chip = screen.getByRole("button", { name: "Lô B01-1: sửa lô của Hàu sữa" });
+  expect(chip.textContent).toBe("B01-1 · 01/11 · 60 kg"); expect(chip.getAttribute("title")).toBe("Lô B01-1");
+  expect(screen.queryByText("Chưa chọn lô")).toBeNull();
   expect((screen.getByLabelText("Mã hóa đơn") as HTMLInputElement).placeholder).toBe("HD000002 (tự động)");
-  // The lot of the plan that serves the order comes first in the list even though the API listed it second.
-  const lotOptionsOfLine1 = within(screen.getByLabelText("Lô thu hoạch dòng 1")).getAllByRole("option");
-  expect(lotOptionsOfLine1[1].textContent).toMatch(/^KHT000001 · B01-1/);
-  expect(lotOptionsOfLine1[2].textContent).toMatch(/^B02-1/);
+  // "+ Chọn lô" opens the table of the weighed lots with kg left: the lot of the plan that serves the order first (tagged KHT) even though the API listed it second.
+  await user.click(screen.getByRole("button", { name: "Chọn lô cho Hàu sữa" }));
+  const table = within(screen.getByRole("dialog", { name: "Chọn lô cho Hàu sữa" }));
+  expect(table.getAllByRole("checkbox", { name: /^Chọn lô / }).map((box) => box.getAttribute("aria-label"))).toEqual(["Chọn lô B01-1", "Chọn lô B02-1"]);
+  expect(table.getByText("KHT").getAttribute("title")).toBe("Kế hoạch thu hoạch KHT000001");
+  expect(table.getByText("Còn (kg)")).toBeTruthy();
+  expect(table.getByText("Đã lấy", { exact: false }).textContent).toBe("Đã lấy 60 / cần 60 kg");
+  await user.click(table.getByRole("button", { name: "Xong" }));
+  expect(screen.queryByRole("dialog", { name: "Chọn lô cho Hàu sữa" })).toBeNull();
   expect((screen.getByLabelText("Đơn giá dòng 2") as HTMLInputElement).value).toBe("1.200.000");
-  // The receipt-style table: one row per product with delivered/ordered (40 delivered before + 60 now = 100/100; the cages 2/2), the lot on its own row under it.
-  expect(screen.getByText("100/100")).toBeTruthy(); // With no earlier delivery the quantity is typed in the product row: − 2/2 lồng +.
+  // One card per product with the quantity beside delivered/ordered: 40 delivered before + 60 now = 100/100 (told in the facts, as the typed 60 is only this delivery); the cages 2/2 in the stepper − 2/2 Lồng +.
+  expect(screen.getByText("Giao 100/100 kg")).toBeTruthy();
   expect(screen.getByText("/2")).toBeTruthy();
-  expect(screen.getByRole("columnheader", { name: "Giao / Đặt" })).toBeTruthy(); expect(screen.queryByRole("columnheader", { name: "Đặt" })).toBeNull();
-  // What is left on the lot shows under the lot, like the batch of the KiotViet sale screen.
-  expect(screen.getAllByText(/^Còn [0-9]/).length).toBeGreaterThan(0);
   const unitOfLine2 = screen.getByLabelText("Đơn vị tính dòng 2") as HTMLSelectElement;
   expect(unitOfLine2.disabled).toBe(true); expect(unitOfLine2.value).toBe(ids.cageUnit);
   expect(screen.getByText("Thương lái An", { exact: false })).toBeTruthy();
@@ -116,14 +120,39 @@ it("marks the delivery red when it is short and offers another lot for the rest,
   await screen.findByText("Hóa đơn bán · đơn DH000001");
   // The suggested lot holds 30 kg only: 40 delivered before + 30 = 70 of 100.
   expect((screen.getByLabelText("số lượng dòng 1") as HTMLInputElement).value).toBe("30");
-  expect(screen.getByText("70/100").closest("[title]")?.getAttribute("title")).toBe("Giao chưa đủ số lượng đặt");
-  // The lot already used is not offered again; the other lot takes the 30 kg the order still asks.
-  await user.click(screen.getAllByRole("button", { name: "Thêm lô" })[0]);
-  const next = screen.getByLabelText("Lô thu hoạch dòng 3") as HTMLSelectElement;
-  expect(within(next).queryByRole("option", { name: /B01-1/ })).toBeNull();
-  await user.selectOptions(next, ids.lotB);
-  expect((screen.getByLabelText("số lượng dòng 3") as HTMLInputElement).value).toBe("30");
-  expect(screen.getByText("100/100").getAttribute("title")).toBeNull();
+  expect(screen.getByText("Giao 70/100 kg").getAttribute("title")).toBe("Giao chưa đủ số lượng đặt");
+  // The lot already used stays ticked; the other lot, ticked, takes the 30 kg the order still asks.
+  await user.click(screen.getByRole("button", { name: "Chọn lô cho Hàu sữa" }));
+  const table = within(screen.getByRole("dialog", { name: "Chọn lô cho Hàu sữa" }));
+  expect((table.getByRole("checkbox", { name: "Chọn lô B01-1" }) as HTMLInputElement).checked).toBe(true);
+  await user.click(table.getByRole("checkbox", { name: "Chọn lô B02-1" }));
+  expect((table.getByLabelText("Lấy từ lô B02-1") as HTMLInputElement).value).toBe("30");
+  expect(table.getByText("Đã lấy", { exact: false }).textContent).toBe("Đã lấy 60 / cần 60 kg");
+  await user.click(table.getByRole("button", { name: "Xong" }));
+  // With two lots the quantity of the card is their total and cannot be typed; each lot has its own chip.
+  const total = screen.getByLabelText("tổng số lượng dòng 1") as HTMLInputElement;
+  expect(total.value).toBe("60"); expect(total.readOnly).toBe(true);
+  expect(screen.getByRole("button", { name: "Lô B02-1: sửa lô của Hàu sữa" }).textContent).toBe("B02-1 · 01/11 · 30 kg");
+  expect(screen.getByText("Giao 100/100 kg").getAttribute("title")).toBeNull();
+  // Dropping a chip takes the lot off the product; the quantity of the other lot stays.
+  await user.click(screen.getByRole("button", { name: "Bỏ lô B02-1 của Hàu sữa" }));
+  expect((screen.getByLabelText("số lượng dòng 1") as HTMLInputElement).value).toBe("30");
+  expect(screen.getByText("Giao 70/100 kg")).toBeTruthy();
+});
+
+it("starts a product without a lot as 'Chưa chọn lô' and fills the quantity from the lot ticked in the popover; unticking the only lot clears it", async () => {
+  const user = userEvent.setup();
+  state.draft.mockResolvedValue({ status: "success", data: { ...draft, lines: draft.lines.map((line) => ({ ...line, suggestedLotId: null, suggestedLotCode: null })) } });
+  mount({ orderId: ids.order });
+  await screen.findByText("Hóa đơn bán · đơn DH000001");
+  expect(screen.getAllByText("Chưa chọn lô")).toHaveLength(2);
+  await user.click(screen.getByRole("button", { name: "Chọn lô cho Hàu sữa" }));
+  const table = within(screen.getByRole("dialog", { name: "Chọn lô cho Hàu sữa" }));
+  await user.click(table.getByRole("checkbox", { name: "Chọn lô B01-1" }));
+  expect((table.getByLabelText("Lấy từ lô B01-1") as HTMLInputElement).value).toBe("60");
+  await user.click(table.getByRole("checkbox", { name: "Chọn lô B01-1" }));
+  expect((screen.getByLabelText("số lượng dòng 1") as HTMLInputElement).value).toBe("");
+  expect(screen.getAllByText("Chưa chọn lô")).toHaveLength(2);
 });
 
 it("adds the output VAT of each line to the goods: 8% on 3.000.000 and 2.400.000 makes 432.000, and the discount does not change it", async () => {
