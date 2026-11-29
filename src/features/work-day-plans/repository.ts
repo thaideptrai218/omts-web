@@ -15,6 +15,8 @@ export type PlanBody = {
   sourceNurseryBatchId: string | null; expectedQuantity: number | null;
   /** Ươm giống only: what the plan does, and for Start the seed lot it takes from (Care and Complete name `nurseryBatchId` instead). */
   nurseryAction: c.NurseryAction | null; sourceSeedLotId: string | null;
+  /** Việc khác only: the job type of the plan. */
+  jobTypeId: string | null;
 };
 export type OutsiderBody = { people: number; ratePerSession: number; payeeName: string | null; note: string | null };
 export type OutsiderPayBody = { method: "Cash" | "BankTransfer"; paidAt?: string; cashAccountId?: string; paidById?: string; note?: string };
@@ -35,6 +37,8 @@ export const planRepository = {
   seedingOptions: (zoneId: string, date: string, signal?: AbortSignal, planId?: string) => read("seeding-options", { zoneId, date, planId }, c.seedingOptions, signal),
   /** The seed lots of a zone a nursery Start plan can take from, with what is free for it (`planId` is the plan being edited, so its own pieces are not counted against it). */
   seedLotOptions: (zoneId: string, signal?: AbortSignal, planId?: string) => read("seed-lot-options", { zoneId, planId }, c.seedLotOptions, signal),
+  /** The job types a Việc khác plan can use. */
+  otherJobOptions: (signal?: AbortSignal) => read("other-job-options", {}, c.otherJobOptions, signal),
   availability: (date: string, employeeIds: readonly string[], signal?: AbortSignal) => read("availability", { date, employeeIds: ids(employeeIds) }, c.availability, signal),
   create: (body: PlanBody & { clientOperationId: string }) => json("create", { body }, c.workDayPlan),
   update: (id: string, body: PlanBody, rowVersion: string) => json("update", { id, body: { ...body, rowVersion } }, c.workDayPlan),

@@ -7,7 +7,8 @@ import { z } from "zod";
  */
 const id = z.guid(), text = z.string(), opt = text.nullish(), count = z.number().int(), instant = text;
 
-export const planKinds = ["Harvest", "Nursery", "Seeding"] as const;
+/** Việc khác is any job type of the catalogue that is not Thu hoạch, Ươm or Treo giống; the plan names the job type (`jobType`). */
+export const planKinds = ["Harvest", "Nursery", "Seeding", "Other"] as const;
 export type PlanKind = (typeof planKinds)[number];
 /** What an Ươm giống plan does: start a new batch from a seed lot, care for a running batch, or complete a running batch. */
 export const nurseryActions = ["Start", "Care", "Complete"] as const;
@@ -47,8 +48,10 @@ export const workDayPlan = z.object({
   nurseryAction: z.enum(nurseryActions).nullish(), sourceSeedLot: z.object({ id, code: text, name: opt }).nullish(),
   /** The oyster kind of the plan: of the source batch (Thả giống), of the seed lot (Ươm Start) or of the batch (Care, Complete). */
   product: z.object({ id, name: opt }).nullish(),
-  /** The plan may be finished by hand: only a nursery Care day. Every other plan completes when its record is saved (409 PLAN_RECORD_REQUIRED otherwise). */
+  /** The plan may be finished by hand: a nursery Care day and any Việc khác. Every other plan completes when its record is saved (409 PLAN_RECORD_REQUIRED otherwise). */
   allowManualComplete: z.boolean().nullish(),
+  /** Việc khác only: the job type of the plan (its shift rate pays the people on it). */
+  jobType: z.object({ id, name: text }).nullish(),
   harvestPlan: z.object({ harvestPlanId: id, harvestPlanCode: text, lineId: id, lineNumber: count }).nullish(),
   responsible: z.object({ id, name: text }).nullish(), createdBy: opt, requiredPeople: count, staffing: planStaffing,
   note: opt, completedAt: instant.nullish(), cancelledAt: instant.nullish(), cancelReason: opt, allowed: planAllowed, createdAt: instant.nullish(), rowVersion: text,
@@ -61,6 +64,9 @@ export const outsiderHire = z.object({
   people: count, ratePerSession: z.number(), amount: z.number(), payeeName: opt, note: opt, paid: z.boolean(), cashVoucherId: id.nullish(), cashVoucherCode: opt, paidAt: instant.nullish(), paidBy: opt, rowVersion: text.nullish(),
 });
 export const outsiderHireList = z.array(outsiderHire);
+/** The job types a Việc khác plan can use (In Use, not one of the three field jobs). */
+export const otherJobOptions = z.array(z.object({ id, name: text }));
+export type OtherJobOption = z.infer<typeof otherJobOptions>[number];
 export const responsibles = z.array(z.object({ accountId: id, name: text, isCaller: z.boolean() }));
 /**
  * What a Thả giống plan can be made from in a zone: the ready nursery batches with pieces left (`available` = pieces left less what the other open plans expect) and the rafts (`canSeed`, else the
@@ -93,5 +99,5 @@ export type PlanRecord = z.infer<typeof planRecord>;
 export type SeedingOptions = z.infer<typeof seedingOptions>;
 export type PlanAvailability = z.infer<typeof availability>[number];
 
-/** A refusal of "Giao" for the plans still short of people (409 `PLAN_SHORT_OF_PEOPLE`). */
+/** A refusal of "Chốt kế hoạch" for the plans still short of people (409 `PLAN_SHORT_OF_PEOPLE`). */
 export const shortPlans = z.array(z.object({ planId: id, code: text, raftCode: opt, required: count, present: count })).max(100);

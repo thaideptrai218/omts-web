@@ -37,7 +37,7 @@ export function PlanEditForm({ plan, rights, onSaved, onCancel }: { plan: WorkDa
   return <form id="work-day-plan-form" onSubmit={(event) => void submit(event)} noValidate>
     <ErrorNotice error={problem ?? action.error} />
     <fieldset disabled={action.pending} className="min-w-0">
-      <PlanJobFields values={values} set={set} kinds={[values.kind]} creating={false} fixed={harvest} />
+      <PlanJobFields values={values} set={set} kinds={[values.kind]} creating={false} fixed={harvest} jobTypes={choices.jobTypes} plan={plan} />
       <PlanPlaceFields values={values} set={set} plan={plan} fixed={harvest} choices={choices} />
     </fieldset>
     <footer className={listStyles.tabFooter}><div>

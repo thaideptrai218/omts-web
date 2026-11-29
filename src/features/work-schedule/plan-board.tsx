@@ -2,17 +2,17 @@
 import { StatusPill } from "@/components/ui/management-page";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import type { WorkDayPlan } from "@/features/work-day-plans/contracts";
-import { groupByDay, kindLabel, peopleRatio, planPlace, planTimeText, statusLabel, statusTone } from "@/features/work-day-plans/plan-model";
+import { groupByDay, peopleRatio, planKindLabel, planPlace, planTimeText, statusLabel, statusTone } from "@/features/work-day-plans/plan-model";
 import { formatVietnameseDate } from "@/shared/format/date-only";
 import { weekdayLabels } from "./schedule-model";
 import styles from "./work-schedule.module.css";
 
 /** One plan of the week as a card: code, kind, raft or zone, time, people `present/needed`, and the status by colour and by its label. */
 export function PlanCard({ plan, onOpen }: { plan: WorkDayPlan; onOpen(plan: WorkDayPlan): void }) {
-  const label = `${plan.code}, ${kindLabel[plan.kind]}, ${planPlace(plan)}, ${planTimeText(plan)}, ${peopleRatio(plan.staffing)} người, ${statusLabel[plan.status]}`;
+  const label = `${plan.code}, ${planKindLabel(plan)}, ${planPlace(plan)}, ${planTimeText(plan)}, ${peopleRatio(plan.staffing)} người, ${statusLabel[plan.status]}`;
   return <button type="button" className={styles.card} data-status={plan.status} aria-label={label} onClick={() => onOpen(plan)}>
     <span className={styles.cardHead}><strong>{plan.code}</strong><span className={styles.ratio} data-full={plan.staffing.full || undefined}>{peopleRatio(plan.staffing)}</span></span>
-    <span>{kindLabel[plan.kind]} · {planPlace(plan)}</span>
+    <span>{planKindLabel(plan)} · {planPlace(plan)}</span>
     <span className={styles.muted}>{planTimeText(plan)}</span>
     <StatusPill tone={statusTone[plan.status]}>{statusLabel[plan.status]}</StatusPill>
   </button>;

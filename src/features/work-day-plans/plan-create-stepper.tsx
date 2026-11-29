@@ -15,7 +15,7 @@ import type { WorkDayPlan } from "./contracts";
 import { InviteSection } from "./invite-section";
 import { OutsiderDraftDialog } from "./outsider-dialogs";
 import { PlanJobFields, PlanPlaceFields, usePlaceChoices } from "./plan-fields";
-import { batchText, initialValues, jobProblem, nurseryActionLabel, placeProblem, quantityOf, seedLotText, toBody, type PlanDraftDefaults, type PlanValues } from "./plan-form-model";
+import { batchText, choiceOf, initialValues, jobProblem, kindChoices, placeProblem, quantityOf, seedLotText, toBody, type PlanDraftDefaults, type PlanValues } from "./plan-form-model";
 import { draftStaffing, emptyPeople, freshProgress, peopleProblem, sendPlan, type DraftOutsider, type PeopleDraft } from "./plan-draft";
 import { kindLabel, staffingBadge } from "./plan-model";
 import { planRepository } from "./repository";
@@ -25,7 +25,7 @@ import s from "./work-day-plans.module.css";
 /** Someone to invite from the start (the cell of the people board the plan is made from). */
 export type InvitePerson = Readonly<{ id: string; name: string; code?: string }>;
 const steps = ["Công việc", "Địa điểm và phụ trách", "Người tham gia", "Xem lại"] as const;
-const planKinds = ["Harvest", "Nursery", "Seeding"] as const;
+const planKinds = ["Harvest", "Nursery", "Seeding", "Other"] as const;
 const noneTaken: ReadonlySet<string> = new Set();
 
 /**
@@ -96,7 +96,7 @@ export function PlanCreateStepper({ defaults = {}, thenInvite = [], rights, onCl
         </div>
         <ErrorNotice error={problem} />
         <fieldset disabled={pending || locked} className="min-w-0">
-          {step === 0 && <PlanJobFields values={values} set={set} kinds={planKinds} creating fixed={false} />}
+          {step === 0 && <PlanJobFields values={values} set={set} kinds={planKinds} creating fixed={false} jobTypes={choices.jobTypes} />}
           {step === 1 && <PlanPlaceFields values={values} set={set} fixed={false} choices={choices} />}
           {step === 2 && <PeopleStep values={values} people={people} setPeople={setPeople} rights={rights} staffing={staffing} onOutsider={(key) => setOutsider({ key })} />}
           {step === 3 && <Review values={values} choices={choices} people={people} staffing={staffing} />}
@@ -173,16 +173,18 @@ function Review({ values, choices, people, staffing }: { values: PlanValues; cho
   const start = values.kind === "Nursery" && values.nurseryAction === "Start";
   const place = values.kind === "Nursery"
     ? choices.batches.data?.items.find((batch) => batch.id === values.nurseryBatchId)?.code ?? "Không chọn đợt ươm"
-    : choices.options.data?.rafts.find((raft) => raft.id === values.raftId)?.code ?? "—";
+    : values.kind === "Other" ? String(choices.rafts.data?.find((raft) => raft.id === values.raftId)?.code ?? "Không chọn bè")
+      : choices.options.data?.rafts.find((raft) => raft.id === values.raftId)?.code ?? "—";
   const batch = choices.options.data?.batches.find((item) => item.id === values.sourceBatchId), lot = choices.lots.data?.find((item) => item.id === values.sourceSeedLotId);
   const pieces = `${(quantityOf(values.expectedQuantity) ?? 0).toLocaleString("vi-VN", { maximumFractionDigits: 3 })} mảnh`;
   const responsible = choices.people.data?.find((person) => person.accountId === values.responsibleId)?.name ?? "Tôi (người đang đăng nhập)";
   const behalf = [...people.invites.values()].filter((person) => person.behalf);
   const rows: [string, string][] = [
-    ["Loại kế hoạch", kindLabel[values.kind]], ["Mã kế hoạch", values.code.trim() || "Mã tự động"],
+    ["Loại kế hoạch", kindChoices.find((choice) => choice.value === choiceOf(values))?.label ?? kindLabel[values.kind]],
+    ...(values.kind === "Other" ? [["Loại công việc", choices.jobTypes.data?.find((job) => job.id === values.jobTypeId)?.name ?? "—"]] as [string, string][] : []),
+    ["Mã kế hoạch", values.code.trim() || "Mã tự động"],
     ["Ngày làm", `${values.workDate.split("-").reverse().join("/")}${timeOf(values.startsAt) ? `, ${timeOf(values.startsAt)}${timeOf(values.expectedEndAt) ? ` – ${timeOf(values.expectedEndAt)}` : ""}` : ""}`],
     ["Vùng", zone ? `${zone.code ? `${zone.code} · ` : ""}${String(zone.name)}` : "—"],
-    ...(values.kind === "Nursery" && values.nurseryAction ? [["Công việc ươm", nurseryActionLabel[values.nurseryAction]]] as [string, string][] : []),
     ...(values.kind === "Seeding" ? [["Đợt ươm nguồn", batch ? batchText(batch) : "—"], ["Số lượng dự kiến", pieces]] as [string, string][] : []),
     ...(start ? [["Lô giống nguồn", lot ? seedLotText(lot) : "—"], ["Số lượng dự kiến", pieces]] as [string, string][] : []),
     ...(start ? [] : [[values.kind === "Nursery" ? "Đợt ươm" : "Bè", place]] as [string, string][]),

@@ -5,14 +5,14 @@ import { Popover } from "@/components/ui/management-screen/time-range-filter";
 import { useToast } from "@/components/ui/toast-provider";
 import { ErrorNotice, Skeleton, useRemote } from "@/features/operations/ui";
 import type { WorkDayPlan } from "@/features/work-day-plans/contracts";
-import { kindLabel, peopleRatio, planPlace, planTimeText } from "@/features/work-day-plans/plan-model";
+import { peopleRatio, planKindLabel, planPlace, planTimeText } from "@/features/work-day-plans/plan-model";
 import { planError, planRepository } from "@/features/work-day-plans/repository";
 import { formatVietnameseDate } from "@/shared/format/date-only";
 import type { SchedulePerson } from "./schedule-model";
 import styles from "@/features/work-day-plans/work-day-plans.module.css";
 
 /** What a plan of the day says on its button in the picker: code, kind, place, time and the people it has. */
-export const dayOptionText = (plan: WorkDayPlan) => `${plan.code} · ${kindLabel[plan.kind]} · ${planPlace(plan)} · ${planTimeText(plan)} · ${peopleRatio(plan.staffing)} người`;
+export const dayOptionText = (plan: WorkDayPlan) => `${plan.code} · ${planKindLabel(plan)} · ${planPlace(plan)} · ${planTimeText(plan)} · ${peopleRatio(plan.staffing)} người`;
 
 /**
  * The plans of the clicked day (`day-options`) the caller can still staff: a click invites the person into that plan (30 minutes to answer), or "+ Tạo kế hoạch" makes a new

@@ -11,6 +11,8 @@ export type PlanValues = {
   sourceBatchId: string; expectedQuantity: string;
   /** Ươm giống: what the plan does (the batch of Care and Complete is `nurseryBatchId`; Start takes `sourceSeedLotId` and the pieces in `expectedQuantity`). "" only on an older plan that has none. */
   nurseryAction: NurseryAction | ""; sourceSeedLotId: string;
+  /** Việc khác: the job type of the plan (its shift rate pays the people on it). */
+  jobTypeId: string;
 };
 
 /** The three jobs of an Ươm giống plan, with the words of the radio group "Công việc ươm". */
@@ -22,16 +24,35 @@ export const nurseryActionHint: Record<NurseryAction, string> = {
   Complete: "Chọn đợt ươm đang chạy; ghi số mảnh còn sống để hoàn tất đợt ươm.",
 };
 
+/** One line of the "Loại kế hoạch" select. Ươm giống is three lines, one per job of the plan; the list is flat, so each of them carries the group name in its label. */
+export type KindChoiceValue = "Harvest" | "Seeding" | `Nursery:${NurseryAction}` | "Other";
+export const kindChoices: readonly { value: KindChoiceValue; kind: PlanKind; label: string }[] = [
+  { value: "Harvest", kind: "Harvest", label: "Thu hoạch (lập từ KHT)" },
+  { value: "Seeding", kind: "Seeding", label: "Thả giống" },
+  { value: "Nursery:Start", kind: "Nursery", label: `Ươm giống · ${nurseryActionLabel.Start}` },
+  { value: "Nursery:Care", kind: "Nursery", label: `Ươm giống · ${nurseryActionLabel.Care}` },
+  { value: "Nursery:Complete", kind: "Nursery", label: `Ươm giống · ${nurseryActionLabel.Complete}` },
+  { value: "Other", kind: "Other", label: "Việc khác" },
+];
+/** The line of the select a plan stands on; an older nursery plan without a job reads as the API reads it (Start without a batch, Care with one). */
+export const choiceOf = (values: Pick<PlanValues, "kind" | "nurseryAction" | "nurseryBatchId">): KindChoiceValue =>
+  values.kind === "Nursery" ? `Nursery:${values.nurseryAction || (values.nurseryBatchId ? "Care" : "Start")}` : values.kind;
+/** The kind and the job a line of the select stands for. */
+export function choicePatch(value: KindChoiceValue): Pick<PlanValues, "kind" | "nurseryAction"> {
+  const [kind, action] = value.split(":") as [PlanKind, NurseryAction | undefined];
+  return { kind, nurseryAction: kind === "Nursery" ? action ?? "Start" : "Start" };
+}
+
 /** The values of the form of an existing plan, or the first ones of a new plan: the day (today by default) at 07:00 in the chosen or header zone. */
 export function initialValues(plan: WorkDayPlan | undefined, defaults: PlanDraftDefaults, headerZone: string): PlanValues {
   if (plan) return {
     kind: plan.kind, code: plan.code, workDate: plan.workDate, startsAt: toLocalValue(plan.startsAt), expectedEndAt: toLocalValue(plan.expectedEndAt), zoneId: plan.zone.id, raftId: plan.raft?.id ?? "",
     nurseryBatchId: plan.nurseryBatch?.id ?? "", responsibleId: plan.responsible?.id ?? "", requiredPeople: String(plan.requiredPeople), note: plan.note ?? "",
     sourceBatchId: plan.sourceNurseryBatch?.id ?? "", expectedQuantity: plan.expectedQuantity == null ? "" : String(plan.expectedQuantity),
-    nurseryAction: plan.nurseryAction ?? "", sourceSeedLotId: plan.sourceSeedLot?.id ?? "",
+    nurseryAction: plan.nurseryAction ?? "", sourceSeedLotId: plan.sourceSeedLot?.id ?? "", jobTypeId: plan.jobType?.id ?? "",
   };
   const workDate = defaults.date ?? businessToday();
-  return { kind: defaults.kind ?? "Seeding", code: "", workDate, startsAt: `${workDate}T07:00`, expectedEndAt: "", zoneId: defaults.zoneId ?? headerZone, raftId: defaults.raftId ?? "", nurseryBatchId: "", responsibleId: "", requiredPeople: "1", note: "", sourceBatchId: "", expectedQuantity: "", nurseryAction: "Start", sourceSeedLotId: "" };
+  return { kind: defaults.kind ?? "Seeding", code: "", workDate, startsAt: `${workDate}T07:00`, expectedEndAt: "", zoneId: defaults.zoneId ?? headerZone, raftId: defaults.raftId ?? "", nurseryBatchId: "", responsibleId: "", requiredPeople: "1", note: "", sourceBatchId: "", expectedQuantity: "", nurseryAction: "Start", sourceSeedLotId: "", jobTypeId: "" };
 }
 
 /** The pieces typed in the quantity field: a positive number with at most 3 decimals, else undefined. */
@@ -71,11 +92,13 @@ export function toBody(values: PlanValues): PlanBody {
     sourceNurseryBatchId: seeding ? values.sourceBatchId || null : null,
     expectedQuantity: seeding && values.sourceBatchId || start && values.sourceSeedLotId ? quantityOf(values.expectedQuantity) ?? null : null,
     nurseryAction: nursery ? values.nurseryAction || null : null, sourceSeedLotId: start ? values.sourceSeedLotId || null : null,
+    jobTypeId: values.kind === "Other" ? values.jobTypeId || null : null,
   };
 }
 
 /** What is wrong with the day and times, in the order the fields are shown; undefined when they can go. */
 export function jobProblem(values: PlanValues, creating: boolean): string | undefined {
+  if (values.kind === "Other" && !values.jobTypeId) return "Chọn loại công việc.";
   if (!values.workDate) return "Chọn ngày làm.";
   if (creating && values.workDate < businessToday()) return "Ngày làm phải là hôm nay hoặc sau đó.";
   if (values.startsAt && values.startsAt.slice(0, 10) !== values.workDate) return "Giờ bắt đầu phải nằm trong ngày làm.";
