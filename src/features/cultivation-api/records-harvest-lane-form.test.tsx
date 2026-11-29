@@ -106,7 +106,7 @@ it("after the save the next step is weighing, and Để sau closes the window an
   expect(await screen.findByText(/đang chờ cân/)).toBeTruthy();
   expect(screen.getByText(/Lập hóa đơn giao khách/)).toBeTruthy();
   expect(onSaved).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "Cân từng lồng ngay" }));
+  await user.click(screen.getByRole("button", { name: "Cân lô ngay" }));
   expect(state.push).toHaveBeenCalledWith("/farming/harvest-lots?code=B1-LOT1&weigh=1");
   await user.click(screen.getByRole("button", { name: "Để sau" }));
   await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));

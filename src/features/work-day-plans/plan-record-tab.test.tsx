@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
+const mocks = vi.hoisted(() => ({ push: vi.fn(), khtDetail: vi.fn() }));
+vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => ({ identity: { subjectType: "CooperativeOwner" }, permissions: { functionPermissions: [] } }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
+vi.mock("@/features/harvest-plans/repository", async (original) => ({ ...(await original<typeof import("@/features/harvest-plans/repository")>()), planRepository: { detail: mocks.khtDetail } }));
 vi.mock("@/features/cultivation-api/records-shared", () => ({ useAllowed: () => () => true }));
 vi.mock("@/features/cultivation-api/seeding-record-dialog", () => ({ SeedingRecordDialog: ({ recordId, cycleId }: { recordId: string; cycleId: string }) => <div role="dialog" aria-label="Lần thả giống">{recordId} / {cycleId}</div> }));
 vi.mock("@/features/cultivation-api/seeding-plan-entry", () => ({ SeedingRecordEntry: () => <div role="dialog" aria-label="Ghi nhận thả giống" /> }));
@@ -72,5 +76,11 @@ describe("Ghi nhận of a plan", () => {
     view({ ...base, kind: "Seeding", status: "Ready", raft: { id: "r", code: "B01" }, allowed: { canComplete: true } });
     expect(screen.queryByRole("button", { name: "Hoàn thành" })).toBeNull();
     expect(screen.getByRole("button", { name: "Ghi nhận thả giống" })).toBeTruthy();
+  });
+  it("a harvest plan whose lot is recorded offers Cân lô ngay, which opens the Cân tab of that lot in the lot list", async () => {
+    mocks.khtDetail.mockResolvedValue({ status: "success", data: { id: "k", code: "KHT000001", statusId: 0, allowedActions: [], lines: [{ id: "line", lot: { id: "lot", lotCode: "LTH000007" } }] } });
+    view({ ...base, kind: "Harvest", status: "Completed", harvestPlan: { harvestPlanId: "k", lineId: "line" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Cân lô ngay" }));
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/farming/harvest-lots?code=LTH000007&weigh=1"));
   });
 });

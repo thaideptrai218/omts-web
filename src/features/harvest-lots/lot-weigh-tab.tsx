@@ -1,17 +1,17 @@
 "use client";
 import { useCallback, useState } from "react";
 import type { z } from "zod";
-import { ApproxKg } from "@/components/ui/approx-kg";
 import { Button } from "@/components/ui/button";
+import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { ListStateMessage } from "@/components/ui/management-screen/management-table";
 import { useToast } from "@/components/ui/toast-provider";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
 import type { WorkspaceResult } from "@/features/api-workspace/workspace-repository";
 import type { harvestDetail } from "@/features/cultivation-api/records-contracts";
-import { EditorFrame, RecordFormFooter, useAllowed } from "@/features/cultivation-api/records-shared";
+import { useAllowed } from "@/features/cultivation-api/records-shared";
 import { fmt } from "@/features/purchase-documents/document-parts";
 import { ErrorNotice, Skeleton, operationError, useRemote } from "@/features/operations/ui";
-import { useOperationEditor } from "@/features/operations/use-operation-editor";
+import listStyles from "@/features/suppliers-api/suppliers.module.css";
 import type { CageRow, CageSheet } from "./cage-contracts";
 import { CageNextInput } from "./cage-next-input";
 import { CageSheetTable } from "./cage-sheet-table";
@@ -24,14 +24,13 @@ export { weighComparison } from "./cage-weighing-math";
 type Lot = z.infer<typeof harvestDetail>;
 
 /**
- * "Cân thực tế" at the port, inline in the opened row: the weighing sheet of the lot. The kg are typed cage by cage (Enter adds the next one and keeps the focus) and every cage is saved at once;
- * the kg of the lot are the sum of the cages only after "Hoàn tất". A closed lot, or an account without the Edit right in the zone, sees the same sheet read only.
+ * Tab "Cân" of the opened lot row: the weighing sheet of the lot. A quick-entry row on top (type the kg, Enter adds the next cage and keeps the focus), the cages in the inner table, the totals on the
+ * right and the standard footer. Every cage is saved at once; the kg of the lot are the sum of the cages only after "Hoàn tất". A closed lot, or an account without the Edit right in the zone, sees the same sheet read only.
  * An add carries a `clientOperationId`; when its answer is lost, sending the same text again reuses it, so a cage is never weighed twice.
  */
-export function LotWeighForm({ lot, zoneId, onClose, onSaved }: { lot: Lot; zoneId: string; onClose(): void; onSaved(): void }) {
+export function LotWeighTab({ lot, zoneId, onSaved }: { lot: Lot; zoneId: string; onSaved(): void }) {
   const { notify } = useToast(), confirmation = useActionDialog(), allowed = useAllowed("harvest", zoneId);
   const remote = useRemote(useCallback((signal: AbortSignal) => lotRepository.cages(lot.id, zoneId, signal), [lot.id, zoneId]));
-  const editor = useOperationEditor(onClose, false);
   const [fresh, setFresh] = useState<CageSheet>(), [error, setError] = useState<string>(), [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState<{ text: string; operationId: string }>();
   const sheet = fresh ?? remote.data;
@@ -76,33 +75,26 @@ export function LotWeighForm({ lot, zoneId, onClose, onSaved }: { lot: Lot; zone
     onSaved();
   }
 
-  const title = `Cân thực tế lô ${lot.lotCode}`;
-  if (remote.loading) return <EditorFrame inline title={title} editor={editor}><Skeleton /></EditorFrame>;
-  if (!sheet) return <EditorFrame inline title={title} editor={editor}><ListStateMessage error={remote.error ?? "Không tải được phiếu cân."} onRetry={remote.reload} retryLabel="Tải lại phiếu cân" /><RecordFormFooter><Button type="button" variant="secondary" onClick={onClose}>Đóng</Button></RecordFormFooter></EditorFrame>;
+  if (remote.loading) return <Skeleton />;
+  if (!sheet) return <ListStateMessage error={remote.error ?? "Không tải được phiếu cân."} onRetry={remote.reload} retryLabel="Tải lại phiếu cân" />;
 
   const closed = sheet.statusId === LOT.closed, editable = sheet.canEdit && allowed("Edit") && !closed;
-  const total = sumKg(sheet.cages.map((cage) => cage.kg)), lines = lot.productLines ?? [];
-  return <EditorFrame inline title={title} editor={editor}>
+  const total = sumKg(sheet.cages.map((cage) => cage.kg));
+  return <div className="grid gap-3">
     {confirmation.dialog}
-    <div className="space-y-4">
-      <dl className="grid gap-x-6 gap-y-2 rounded-control border border-border bg-surface-subtle p-3 text-sm sm:grid-cols-2 lg:grid-cols-4" aria-label="Lô cần cân">
-        <div><dt className="text-xs text-text-muted">Mã lô</dt><dd className="font-mono">{lot.lotCode}</dd></div>
-        <div><dt className="text-xs text-text-muted">Bè</dt><dd>{lot.raftCode}</dd></div>
-        <div><dt className="text-xs text-text-muted">Sản phẩm</dt><dd>{lines.length ? lines.map((line) => line.productName).join(", ") : "—"}</dd></div>
-        <div><dt className="text-xs text-text-muted">Số lồng mang lên</dt><dd className="tabular-nums">{fmt(sheet.harvestedCages || lot.cageCount)} lồng <ApproxKg className="block" cages={sheet.harvestedCages || lot.cageCount} kgPerCage={(sheet.estimatedKg || lot.estimatedKg) / (sheet.harvestedCages || lot.cageCount)} /></dd></div>
-      </dl>
-      {!editable && <p role="status" className="rounded-control border border-border bg-surface-subtle p-3 text-sm">{closed ? "Lô đã đóng, phiếu cân chỉ để xem." : "Bạn chỉ xem được phiếu cân của lô này."}</p>}
-      {editable && <CageNextInput sheet={sheet} pending={busy} onAdd={add} />}
-      <ErrorNotice error={error} />
-      <CageSheetTable sheet={sheet} editable={editable} pending={busy} onUpdate={update} onRemove={(cage) => void remove(cage)} />
-      <CageSheetTotals sheet={sheet} />
+    {!editable && <p role="status" className="rounded-control border border-border bg-surface-subtle p-3 text-sm">{closed ? "Lô đã đóng, phiếu cân chỉ để xem." : "Bạn chỉ xem được phiếu cân của lô này."}</p>}
+    {editable && <CageNextInput sheet={sheet} pending={busy} onAdd={add} />}
+    <ErrorNotice error={error} />
+    <CageSheetTable sheet={sheet} editable={editable} pending={busy} onUpdate={update} onRemove={(cage) => void remove(cage)} />
+    <div className="flex flex-wrap items-start justify-between gap-4">
       <CageTraderStatus sheet={sheet} />
-      {sheet.weighedAt && !sheet.needsCompleting && sheet.weighedKg != null && <p role="status" className="text-sm text-text-muted">Đã hoàn tất cân: <strong>{fmt(sheet.weighedKg)} kg</strong>.</p>}
-      {sheet.needsCompleting && sheet.weighedKg != null && <p role="status" className="text-sm text-warning">Phiếu cân đã đổi so với lần hoàn tất trước ({fmt(sheet.weighedKg)} kg). Bấm Hoàn tất để cập nhật số kg của lô.</p>}
+      <CageSheetTotals sheet={sheet} />
     </div>
-    <RecordFormFooter>
-      <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>Đóng</Button>
-      {editable && <Button type="button" isPending={busy} disabled={busy || !sheet.needsCompleting || !sheet.cages.length} onClick={() => void complete(sheet)}>Hoàn tất · {fmt(total)} kg</Button>}
-    </RecordFormFooter>
-  </EditorFrame>;
+    {sheet.weighedAt && !sheet.needsCompleting && sheet.weighedKg != null && <p role="status" className="text-sm text-text-muted">Đã hoàn tất cân: <strong>{fmt(sheet.weighedKg)} kg</strong>.</p>}
+    {sheet.needsCompleting && sheet.weighedKg != null && <p role="status" className="text-sm text-warning">Phiếu cân đã đổi so với lần hoàn tất trước ({fmt(sheet.weighedKg)} kg). Bấm Hoàn tất để cập nhật số kg của lô.</p>}
+    <footer className={listStyles.tabFooter}>
+      <div />
+      <div>{editable && <Button type="button" className="w-auto" isPending={busy} disabled={busy || !sheet.needsCompleting || !sheet.cages.length} onClick={() => void complete(sheet)}><InterfaceIcon name="check" className="size-4" />Hoàn tất · {fmt(total)} kg</Button>}</div>
+    </footer>
+  </div>;
 }
