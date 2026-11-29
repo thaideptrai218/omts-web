@@ -60,7 +60,7 @@ const harvestBase = z.strictObject({ lanePercents: lanePercentValues.optional(),
 /** A new trip is recorded from a plan line (KHT) and its work-day plan: the raft is the line's, the lanes harvested and finished are the form's and the crew is the plan's (so none is sent with a plan). */
 export const harvestValues = harvestBase.safeExtend({ harvestPlanLineId: z.guid().optional(), workDayPlanId: z.guid().optional() });
 /** Non-blocking notice saved with the lot (e.g. ESTIMATED_KG_FAR_FROM_CAGES); the web words it by code. */
-export const harvestWarning = z.object({ code: z.string().max(60), message: z.string().max(400).nullish(), details: z.record(z.string(), z.unknown()).nullish(), parameters: z.record(z.string(), z.unknown()).nullish() });
+export const harvestWarning = z.object({ code: z.string().max(60), message: z.string().max(400).nullish(), details: z.record(z.string(), z.unknown()).nullish() });
 /** `orderCagesTotal` / `orderCagesHarvested` / `orderComplete` (backend 13/11/2026): where the request stands with this trip; absent on older backends. */
 export const harvestSaved = z.object({ lot: z.object({ id: z.guid(), lotCode: z.string(), purchaseRequestCode: z.string().nullish() }), everySeededLaneHarvested: z.boolean().nullish(), cycleRowVersion: z.string().nullish(), ...crewAssignmentFields, warnings: z.array(harvestWarning).default([]),
   orderCagesTotal: z.number().nullish().catch(undefined), orderCagesHarvested: z.number().nullish().catch(undefined), orderComplete: z.boolean().nullish().catch(undefined) });

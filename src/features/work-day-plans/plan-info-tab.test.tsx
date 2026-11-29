@@ -50,11 +50,40 @@ describe("Thông tin of an opened plan", () => {
     expect(screen.queryByText(/chỉ xem được/)).toBeNull();
   });
 
-  it("puts Hủy kế hoạch at the left of the footer and Chỉnh sửa, Hoàn thành and the record action at the right", () => {
+  it("puts Hủy kế hoạch at the left of the footer and Chỉnh sửa and the record action at the right: a seeding plan completes with its record, so it has no Hoàn thành", () => {
     view(plan());
     const buttons = [...document.querySelectorAll("footer button")].map((button) => button.textContent);
-    expect(buttons).toEqual(["Hủy kế hoạch", "Chỉnh sửa", "Hoàn thành", "Ghi nhận thả giống"]);
+    expect(buttons).toEqual(["Hủy kế hoạch", "Chỉnh sửa", "Ghi nhận thả giống"]);
     expect(document.querySelectorAll("footer > div")[0].textContent).toBe("Hủy kế hoạch");
+  });
+
+  const nursery = (patch: object = {}) => plan({ kind: "Nursery", raft: null, sourceNurseryBatch: null, expectedQuantity: null, ...patch });
+  const footer = () => [...document.querySelectorAll("footer button")].map((button) => button.textContent);
+
+  it("offers the manual Hoàn thành only on a nursery Care day, and every other plan shows its record action instead", () => {
+    view(nursery({ nurseryAction: "Care", nurseryBatch: { id: "nb", code: "NU000009" }, allowManualComplete: true }));
+    expect(footer()).toEqual(["Hủy kế hoạch", "Chỉnh sửa", "Hoàn thành"]);
+    expect(screen.getByText("Chăm sóc đợt ươm")).toBeTruthy();
+    cleanup();
+    view(nursery({ nurseryAction: "Start", nurseryBatch: null, allowManualComplete: false, sourceSeedLot: { id: "lot", code: "LG000001", name: "Hàu sữa giống" }, expectedQuantity: 500 }));
+    expect(footer()).toEqual(["Hủy kế hoạch", "Chỉnh sửa", "Bắt đầu mẻ ươm"]);
+    expect(screen.getByText("Bắt đầu mẻ ươm mới")).toBeTruthy();
+    expect(screen.getByText("LG000001 · Hàu sữa giống")).toBeTruthy();
+    expect(screen.getByText("500 mảnh")).toBeTruthy();
+    cleanup();
+    view(nursery({ nurseryAction: "Complete", nurseryBatch: { id: "nb", code: "NU000009" }, allowManualComplete: false }));
+    expect(footer()).toEqual(["Hủy kế hoạch", "Chỉnh sửa", "Hoàn tất ươm"]);
+  });
+
+  it("decides the manual Hoàn thành from the kind and the action while the plan does not say, and hides it when the plan says no", () => {
+    view(nursery({ nurseryAction: "Care", nurseryBatch: { id: "nb", code: "NU000009" } }));
+    expect(footer()).toContain("Hoàn thành");
+    cleanup();
+    view(nursery({ nurseryAction: null, nurseryBatch: { id: "nb", code: "NU000009" } }));
+    expect(footer()).toContain("Hoàn thành");
+    cleanup();
+    view(plan({ allowManualComplete: false }));
+    expect(footer()).not.toContain("Hoàn thành");
   });
 
   it("offers no buttons to someone who may only read, and none once the plan is over", () => {

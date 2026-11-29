@@ -10,12 +10,13 @@ import { SeedingRecordEntry } from "@/features/cultivation-api/seeding-plan-entr
 import { harvestPlanFor, lineCanHarvest } from "@/features/harvest-plans/plan-logic";
 import { planRepository as harvestPlanRepository } from "@/features/harvest-plans/repository";
 import { NurseryBatchDialog } from "@/features/nursery-api/nursery-batch-dialog";
+import { NurseryCompleteFromPlan } from "@/features/nursery-api/nursery-complete-from-plan";
 import { NurseryStartDialog } from "@/features/nursery-api/nursery-start-dialog";
 import { ErrorNotice, Skeleton, useRemote } from "@/features/operations/ui";
 import docStyles from "@/features/purchase-documents/purchases.module.css";
 import listStyles from "@/features/suppliers-api/suppliers.module.css";
 import type { WorkDayPlan } from "./contracts";
-import { isClosed, kindLabel } from "./plan-model";
+import { allowsManualComplete, isClosed, kindLabel, nurseryActionOf } from "./plan-model";
 import { planRepository } from "./repository";
 import { usePlanLifecycle } from "./use-plan-lifecycle";
 import s from "./work-day-plans.module.css";
@@ -34,8 +35,9 @@ export function notRunning(plan: WorkDayPlan) {
 
 /**
  * What a plan has recorded and what it can record next, for the "Ghi nhận" tab and the footer of "Thông tin". The record is made only here: Thả giống the seeding form of the plan, Ươm giống the
- * nursery start form, Thu hoạch the harvest form of the plan's KHT line (with the lanes and the crew of the plan), a harvested lot is weighed from its popup. A nursery care day makes no
- * record: it links to its batch and is finished with "Hoàn thành". `popups` must be rendered by the caller; after a record is saved the plan is read again (a record completes its plan).
+ * nursery start form (Bắt đầu mẻ ươm mới) or the survivor form of its batch (Hoàn tất ươm), Thu hoạch the harvest form of the plan's KHT line (with the lanes and the crew of the plan), a harvested lot is weighed
+ * from its popup. Every form opens locked to the plan: its day, source, person in charge and crew are the plan's. A nursery care day makes no record: it links to its batch and is finished with the manual
+ * "Hoàn thành", the one plan that has it. `popups` must be rendered by the caller; after a record is saved the plan is read again (a record completes its plan).
  */
 export function usePlanRecord(plan: WorkDayPlan, onPlan: (plan: WorkDayPlan) => void) {
   const [popup, setPopup] = useState<"record" | "view">();
@@ -50,18 +52,25 @@ export function usePlanRecord(plan: WorkDayPlan, onPlan: (plan: WorkDayPlan) => 
   const close = () => setPopup(undefined);
   const view = kht.data, line = view?.lines.find((item) => item.id === link?.lineId), lot = line?.lot;
   const seeding = plan.record?.kind === "SeedingRecord" ? plan.record : undefined, batch = plan.record?.kind === "NurseryBatch" ? plan.record : undefined;
+  const nurseryAction = nurseryActionOf(plan);
 
   const rows: RecordRow[] = [];
   if (seeding) rows.push({ key: "seeding", type: "Thả giống", text: "Lần thả giống của kế hoạch", openLabel: "Xem lần thả giống", open: () => setPopup("view") });
   if (batch) rows.push({ key: "batch", type: "Ươm giống", text: `Mẻ ươm ${batch.code ?? ""}`.trim(), openLabel: "Xem mẻ ươm", open: () => setPopup("view") });
-  if (plan.kind === "Nursery" && plan.nurseryBatch) rows.push({ key: "care", type: "Chăm sóc", text: `Ngày chăm sóc của mẻ ươm ${plan.nurseryBatch.code}`, openLabel: "Xem mẻ ươm", open: () => setPopup("view") });
+  if (plan.kind === "Nursery" && plan.nurseryBatch && nurseryAction === "Care") rows.push({ key: "care", type: "Chăm sóc", text: `Ngày chăm sóc của mẻ ươm ${plan.nurseryBatch.code}`, openLabel: "Xem mẻ ươm", open: () => setPopup("view") });
+  if (plan.kind === "Nursery" && plan.nurseryBatch && nurseryAction === "Complete") rows.push({ key: "complete", type: "Hoàn tất ươm", text: `Hoàn tất ươm mẻ ${plan.nurseryBatch.code}${plan.status === "Completed" ? "" : " (chưa ghi nhận)"}`, openLabel: "Xem mẻ ươm", open: () => setPopup("view") });
   if (lot) rows.push({ key: "lot", type: "Thu hoạch", text: `Lô ${lot.lotCode}`, openLabel: "Xem lô thu hoạch", open: () => setPopup("view") });
 
   let action: RecordAction | undefined, blocked: string | undefined;
   if (plan.kind === "Seeding" && !seeding) {
     if (!running) blocked = notRunning(plan); else if (!canSeed) blocked = "Bạn chưa có quyền ghi nhận thả giống ở vùng này."; else action = { label: "Ghi nhận thả giống", run: () => setPopup("record") };
-  } else if (plan.kind === "Nursery" && !plan.nurseryBatch && !batch) {
+  } else if (nurseryAction === "Start" && !batch) {
     if (!running) blocked = notRunning(plan); else if (!canNursery) blocked = "Bạn chưa có quyền bắt đầu mẻ ươm ở vùng này."; else action = { label: "Bắt đầu mẻ ươm", run: () => setPopup("record") };
+  } else if (nurseryAction === "Complete" && !isClosed(plan.status)) {
+    if (!plan.nurseryBatch) blocked = "Kế hoạch chưa có đợt ươm để hoàn tất. Hãy sửa kế hoạch và chọn đợt ươm đang chạy.";
+    else if (!running) blocked = notRunning(plan); else if (!canNursery) blocked = "Bạn chưa có quyền hoàn tất ươm ở vùng này."; else action = { label: "Hoàn tất ươm", run: () => setPopup("record") };
+  } else if (nurseryAction === "Care" && !isClosed(plan.status)) {
+    blocked = "Chăm sóc đợt ươm không ghi nhận gì. Xong việc thì bấm Hoàn thành.";
   } else if (plan.kind === "Harvest") {
     if (!link) blocked = "Kế hoạch thu hoạch đi theo một dòng của kế hoạch KHT.";
     else if (lot) { if (canHarvest) action = { label: "Cân lô", run: () => setPopup("view") }; }
@@ -72,7 +81,8 @@ export function usePlanRecord(plan: WorkDayPlan, onPlan: (plan: WorkDayPlan) => 
 
   const popups: ReactNode = <>
     {popup === "record" && plan.kind === "Seeding" && <SeedingRecordEntry plan={plan} onClose={close} onSaved={() => { close(); void reload(); }} />}
-    {popup === "record" && plan.kind === "Nursery" && <NurseryStartDialog zones={[plan.zone]} initialZone={plan.zone.id} fromPlan={plan} onClose={close} onSaved={() => { close(); void reload(); }} />}
+    {popup === "record" && nurseryAction === "Start" && <NurseryStartDialog zones={[plan.zone]} initialZone={plan.zone.id} fromPlan={plan} onClose={close} onSaved={() => { close(); void reload(); }} />}
+    {popup === "record" && nurseryAction === "Complete" && <NurseryCompleteFromPlan plan={plan} onClose={close} onSaved={() => { close(); void reload(); }} />}
     {popup === "record" && plan.kind === "Harvest" && line && view && <HarvestWithPlan workPlanId={plan.id} zoneId={line.zone.id} raftId={line.raftId} plan={harvestPlanFor(view, line)} onClose={close} onSaved={() => { close(); kht.refresh(); void reload(); }} />}
     {popup === "view" && seeding?.cycleId && plan.raft && <SeedingRecordDialog recordId={seeding.id} zoneId={plan.zone.id} raftId={plan.raft.id} cycleId={seeding.cycleId} onClose={close} onChanged={() => void reload()} />}
     {popup === "view" && (batch || plan.nurseryBatch) && <NurseryBatchDialog batchId={batch?.id ?? plan.nurseryBatch!.id} zoneId={plan.zone.id} title={`Mẻ ươm ${batch?.code ?? plan.nurseryBatch?.code ?? ""}`.trim()} onChanged={() => void reload()} onClose={close} />}
@@ -83,11 +93,11 @@ export function usePlanRecord(plan: WorkDayPlan, onPlan: (plan: WorkDayPlan) => 
 
 /**
  * The "Ghi nhận" tab: what the plan recorded as the rows of a table that open in a popup (or a line saying why there is none yet), and in the footer the one record action of the kind: Ghi nhận thả giống,
- * Ghi nhận thu hoạch, Bắt đầu mẻ ươm, Cân lô, or Hoàn thành on a care day.
+ * Ghi nhận thu hoạch, Bắt đầu mẻ ươm, Hoàn tất ươm, Cân lô, or the manual Hoàn thành on a care day (the only plan that has it: the others complete when their record is saved).
  */
 export function PlanRecordPanel({ plan, onPlan }: { plan: WorkDayPlan; onPlan(plan: WorkDayPlan): void }) {
   const record = usePlanRecord(plan, onPlan), lifecycle = usePlanLifecycle(plan, onPlan);
-  const careDay = plan.kind === "Nursery" && !!plan.nurseryBatch && !isClosed(plan.status) && plan.allowed.canComplete;
+  const careDay = allowsManualComplete(plan) && !isClosed(plan.status) && plan.allowed.canComplete;
   return <div className={listStyles.tabBody}>{lifecycle.dialog}
     <ErrorNotice error={lifecycle.error} />
     {plan.kind === "Harvest" && record.loading ? <Skeleton />

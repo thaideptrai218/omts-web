@@ -15,7 +15,7 @@ import type { WorkDayPlan } from "./contracts";
 import { InviteSection } from "./invite-section";
 import { OutsiderDraftDialog } from "./outsider-dialogs";
 import { PlanJobFields, PlanPlaceFields, usePlaceChoices } from "./plan-fields";
-import { batchText, initialValues, jobProblem, placeProblem, quantityOf, toBody, type PlanDraftDefaults, type PlanValues } from "./plan-form-model";
+import { batchText, initialValues, jobProblem, nurseryActionLabel, placeProblem, quantityOf, seedLotText, toBody, type PlanDraftDefaults, type PlanValues } from "./plan-form-model";
 import { draftStaffing, emptyPeople, freshProgress, peopleProblem, sendPlan, type DraftOutsider, type PeopleDraft } from "./plan-draft";
 import { kindLabel, staffingBadge } from "./plan-model";
 import { planRepository } from "./repository";
@@ -51,7 +51,7 @@ export function PlanCreateStepper({ defaults = {}, thenInvite = [], rights, onCl
   const required = Number(values.requiredPeople) || 0, staffing = draftStaffing(required, people);
   const seedingPending = values.kind === "Seeding" && !!values.zoneId && choices.options.loading;
   // The problem of each step, so a step is open once every step before it is fine.
-  const problems = [jobProblem(values, true), placeProblem(values, choices.options.data), peopleProblem(people), undefined];
+  const problems = [jobProblem(values, true), placeProblem(values, choices.options.data, false, undefined, choices.lots.data), peopleProblem(people), undefined];
   const firstBad = problems.findIndex((item) => item !== undefined);
   const reachable = firstBad < 0 ? steps.length - 1 : firstBad;
   const go = (target: number) => { setProblem(undefined); setStep(target); };
@@ -170,18 +170,22 @@ const timeOf = (value: string) => value.slice(11, 16);
 /** "Xem lại": what will be made, before "Tạo kế hoạch". */
 function Review({ values, choices, people, staffing }: { values: PlanValues; choices: ReturnType<typeof usePlaceChoices>; people: PeopleDraft; staffing: ReturnType<typeof draftStaffing> }) {
   const zone = choices.zoneOptions.find((item) => item.id === values.zoneId);
+  const start = values.kind === "Nursery" && values.nurseryAction === "Start";
   const place = values.kind === "Nursery"
     ? choices.batches.data?.items.find((batch) => batch.id === values.nurseryBatchId)?.code ?? "Không chọn đợt ươm"
     : choices.options.data?.rafts.find((raft) => raft.id === values.raftId)?.code ?? "—";
-  const batch = choices.options.data?.batches.find((item) => item.id === values.sourceBatchId);
+  const batch = choices.options.data?.batches.find((item) => item.id === values.sourceBatchId), lot = choices.lots.data?.find((item) => item.id === values.sourceSeedLotId);
+  const pieces = `${(quantityOf(values.expectedQuantity) ?? 0).toLocaleString("vi-VN", { maximumFractionDigits: 3 })} mảnh`;
   const responsible = choices.people.data?.find((person) => person.accountId === values.responsibleId)?.name ?? "Tôi (người đang đăng nhập)";
   const behalf = [...people.invites.values()].filter((person) => person.behalf);
   const rows: [string, string][] = [
     ["Loại kế hoạch", kindLabel[values.kind]], ["Mã kế hoạch", values.code.trim() || "Mã tự động"],
     ["Ngày làm", `${values.workDate.split("-").reverse().join("/")}${timeOf(values.startsAt) ? `, ${timeOf(values.startsAt)}${timeOf(values.expectedEndAt) ? ` – ${timeOf(values.expectedEndAt)}` : ""}` : ""}`],
     ["Vùng", zone ? `${zone.code ? `${zone.code} · ` : ""}${String(zone.name)}` : "—"],
-    ...(values.kind === "Seeding" ? [["Đợt ươm nguồn", batch ? batchText(batch) : "—"], ["Số lượng dự kiến", `${(quantityOf(values.expectedQuantity) ?? 0).toLocaleString("vi-VN", { maximumFractionDigits: 3 })} mảnh`]] as [string, string][] : []),
-    [values.kind === "Nursery" ? "Đợt ươm" : "Bè", place],
+    ...(values.kind === "Nursery" && values.nurseryAction ? [["Công việc ươm", nurseryActionLabel[values.nurseryAction]]] as [string, string][] : []),
+    ...(values.kind === "Seeding" ? [["Đợt ươm nguồn", batch ? batchText(batch) : "—"], ["Số lượng dự kiến", pieces]] as [string, string][] : []),
+    ...(start ? [["Lô giống nguồn", lot ? seedLotText(lot) : "—"], ["Số lượng dự kiến", pieces]] as [string, string][] : []),
+    ...(start ? [] : [[values.kind === "Nursery" ? "Đợt ươm" : "Bè", place]] as [string, string][]),
     ["Người phụ trách", responsible], ["Số người cần", values.requiredPeople], ["Ghi chú", values.note.trim() || "—"],
     ["Mời nhân viên", people.invites.size ? `${people.invites.size} người${behalf.length ? `, ${behalf.length} người đã đồng ý (xác nhận thay: ${people.reason.trim()})` : ""}, hạn trả lời ${people.deadline} phút` : "Chưa mời ai"],
     ["Thuê ngoài", people.outsiders.length ? `${staffing.outsiders} người, ${fmt(people.outsiders.reduce((sum, line) => sum + line.people * line.ratePerSession, 0))} đ` : "Không có"],

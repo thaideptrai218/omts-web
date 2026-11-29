@@ -24,7 +24,7 @@ export function PlanEditForm({ plan, rights, onSaved, onCancel }: { plan: WorkDa
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const issue = planFormProblem(values, false, choices.options.data, !plan.sourceNurseryBatch, plan.raft?.id);
+    const issue = planFormProblem(values, false, choices.options.data, plan.kind === "Nursery" ? !plan.nurseryAction : !plan.sourceNurseryBatch, plan.raft?.id, choices.lots.data);
     setProblem(issue);
     if (issue) return;
     const body = toBody(values);

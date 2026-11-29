@@ -17,11 +17,13 @@ import { useToast } from "@/components/ui/toast-provider";
 import { RecordCrewReadOnly, outsiderCountOf, planCrewOf } from "@/features/cultivation-api/record-crew-readonly";
 import type { WorkDayPlan } from "@/features/work-day-plans/contracts";
 import { PlanChooserDialog } from "@/features/work-day-plans/plan-chooser-dialog";
+import { PlanFactsRow } from "@/features/work-day-plans/plan-facts-row";
 import { crewAssignmentNotice } from "@/features/cultivation-api/record-crew-assignment-notice";
 
 /**
  * `initialLotId` starts the form with that seed lot chosen (a link from the Lô giống screen); a lot the zone does not offer leaves the choice empty and the form asks for it.
- * `fromPlan` (a Ươm giống plan, read with its people) fixes the zone, starts the day and the person in charge from the plan, shows the plan's crew read-only and sends the plan id.
+ * `fromPlan` (a Ươm giống Start plan, read with its people) fixes the zone, the seed lot, the day, the person in charge and the crew: they are shown read-only from the plan and only the plan id and the
+ * pieces taken are sent (the pieces start at what the plan expects). A plan made before plans named a lot keeps the lot and day fields.
  */
 export function NurseryStartDialog({ zones, initialZone, initialLotId = "", fromPlan, onClose, onSaved }: { zones: readonly Pick<ZoneRow, "id" | "code" | "name">[]; initialZone: string; initialLotId?: string; fromPlan?: WorkDayPlan; onClose(): void; onSaved(batch: NurseryDetail): void }) {
   const [zoneId, setZoneId] = useState(zones.some(zone => zone.id === initialZone) ? initialZone : zones[0]?.id ?? "");
@@ -31,20 +33,23 @@ export function NurseryStartDialog({ zones, initialZone, initialLotId = "", from
 }
 function StartForm({ zones, zoneId, initialLotId, fromPlan, onZone, onClose, onSaved }: { zones: readonly Pick<ZoneRow, "id" | "code" | "name">[]; zoneId: string; initialLotId: string; fromPlan?: WorkDayPlan; onZone(id: string): void; onClose(): void; onSaved(batch: NurseryDetail): void }) {
   const lots = useRemote(useCallback((signal: AbortSignal) => nurseryService.lots(zoneId, signal), [zoneId]));
-  const [lotId, setLotId] = useState(initialLotId), [quantity, setQuantity] = useState(""), [date, setDate] = useState(() => fromPlan && fromPlan.workDate < businessToday() ? fromPlan.workDate : businessToday()), [note, setNote] = useState("");
+  const planLot = fromPlan?.sourceSeedLot ?? undefined, locked = !!fromPlan && !!planLot;
+  const startQuantity = locked && fromPlan.expectedQuantity != null ? String(fromPlan.expectedQuantity) : "";
+  const [lotId, setLotId] = useState(planLot?.id ?? initialLotId), [quantity, setQuantity] = useState(startQuantity), [date, setDate] = useState(() => fromPlan && (locked || fromPlan.workDate < businessToday()) ? fromPlan.workDate : businessToday()), [note, setNote] = useState("");
   const [photos, setPhotos] = useState<NurseryPhotoDraft[]>([]), [photoBusy, setPhotoBusy] = useState(false), [review, setReview] = useState(false), [error, setError] = useState<string>();
   const { notify } = useToast(), mutation = useNurseryMutation(), confirmation = useActionDialog(), lot = lots.data?.lots.find(item => item.id === lotId);
   const zone = zones.find(item => item.id === zoneId);
   // The person in charge and the crew come from the plan and are not chosen here; without a plan the API takes the signed-in user.
-  const responsible = fromPlan?.responsible?.id ?? "", responsibleName = fromPlan?.responsible?.name ?? "Bạn (người ghi nhận)";
+  const responsible = locked ? "" : fromPlan?.responsible?.id ?? "", responsibleName = fromPlan?.responsible?.name ?? "Bạn (người ghi nhận)";
   // The pieces leave the lot's stock at the start (no negative stock): above what is on hand is refused here, before the review, as well as by the backend.
   const typed = nurseryQuantityValue(quantity);
   const overStock = lot && lot.onHand != null && Number.isFinite(typed) && typed > lot.onHand ? `Số mảnh: lô ${lot.code} chỉ còn ${quantityText(lot.onHand, lot.unit)} trong kho. Nhập tối đa ${quantityText(lot.onHand, lot.unit)}.` : undefined;
-  async function leave(action: () => void) { if (!mutation.busy() && !photoBusy && (!(quantity || note || photos.length || lotId !== initialLotId) || await confirmation.confirm("Bỏ thông tin ươm giống chưa lưu?"))) action(); }
+  async function leave(action: () => void) { if (!mutation.busy() && !photoBusy && (!(quantity !== startQuantity || note || photos.length || lotId !== (planLot?.id ?? initialLotId)) || await confirmation.confirm("Bỏ thông tin ươm giống chưa lưu?"))) action(); }
   function validate() {
-    if (!lot) return "Lô giống: chọn lô giống trong kho.";
+    if (!lot) return locked ? `Lô giống ${planLot?.code ?? ""} của kế hoạch không còn tồn kho. Hãy sửa kế hoạch.` : "Lô giống: chọn lô giống trong kho.";
     if (!quantity || !Number.isFinite(nurseryQuantityValue(quantity)) || nurseryQuantityValue(quantity) <= 0) return "Số mảnh: nhập số lớn hơn 0, tối đa 2 chữ số thập phân.";
     if (overStock) return overStock;
+    if (locked && date > businessToday()) return "Chưa đến ngày làm của kế hoạch nên chưa bắt đầu ươm được.";
     if (!date || date > businessToday()) return "Ngày bắt đầu: chọn ngày không sau hôm nay.";
     if (photos.length < 1 || photos.length > 3) return "Ảnh: cần từ 1 đến 3 ảnh hiện trường.";
     return undefined;
@@ -53,7 +58,7 @@ function StartForm({ zones, zoneId, initialLotId, fromPlan, onZone, onClose, onS
     if (mutation.busy() || mutation.blocked || photoBusy) return;
     const found = validate(); setError(found); if (found) return;
     if (!review) { setReview(true); return; }
-    const result = await mutation.run(() => nurseryService.save("create", zoneId, nurseryMultipart({ seedLotId: lotId, quantity: nurseryQuantityValue(quantity), startDate: date, note, ...(fromPlan ? { workDayPlanId: fromPlan.id } : {}), ...(responsible ? { responsibleAccountId: responsible } : {}) }, photos.map(photo => photo.file))));
+    const result = await mutation.run(() => nurseryService.save("create", zoneId, nurseryMultipart({ quantity: nurseryQuantityValue(quantity), note, ...(fromPlan ? { workDayPlanId: fromPlan.id } : {}), ...(locked ? {} : { seedLotId: lotId, startDate: date, ...(responsible ? { responsibleAccountId: responsible } : {}) }) }, photos.map(photo => photo.file))));
     if (result) {
       const crewNotice = crewAssignmentNotice(result.crewAssignment);
       if (crewNotice) notify({ tone: result.crewAssignment?.skipped.length ? "warning" : "info", title: crewNotice });
@@ -64,11 +69,13 @@ function StartForm({ zones, zoneId, initialLotId, fromPlan, onZone, onClose, onS
     <p className="mb-3 text-sm font-medium">Bước {review ? "2/2 · Xem lại và xác nhận" : "1/2 · Thông tin ươm giống"}</p>
     <fieldset disabled={mutation.pending || mutation.blocked || photoBusy} className="min-w-0 space-y-3">
       {!review ? <div className="grid min-w-0 items-start gap-4 md:grid-cols-[minmax(0,1fr)_220px]"><div className="min-w-0 space-y-3">
-        {fromPlan && <p className="text-sm" role="status">Theo kế hoạch <strong>{fromPlan.code}</strong> · ngày {fromPlan.workDate.split("-").reverse().join("/")}</p>}
-        <Select label="Vùng ươm" value={zoneId} disabled={!!fromPlan} onChange={event => void leave(() => onZone(event.target.value))}>{zones.map(zone => <option key={zone.id} value={zone.id}>{zone.code} · {zone.name}</option>)}</Select>
-        {lots.loading ? <Skeleton /> : lots.error ? <><ErrorNotice error={nurseryDisplayText(lots.error)} /><Button key="retry-start-lots" type="button" variant="secondary" onClick={lots.reload}>Tải lại lô giống</Button></> : <Select label="Lô giống trong kho" value={lotId} onChange={event => setLotId(event.target.value)}><option value="">Chọn lô giống</option>{lots.data?.lots.filter(item => (item.onHand ?? 0) > 0).map(item => <option key={item.id} value={item.id}>{item.code} · {item.itemName} · Tồn {quantityText(item.onHand, item.unit)}</option>)}</Select>}
-        {!lots.loading && !lots.error && !lots.data?.lots.length && <p className="text-sm">Không có lô giống còn tồn kho trong vùng này.</p>}
-        <div className="grid gap-3 sm:grid-cols-2"><UnitField label="Số mảnh vào ươm" unit="mảnh" decimals={2} min={0} value={quantity} onChange={setQuantity} required hint={lot?.onHand != null ? `Tồn kho của lô: ${quantityText(lot.onHand, lot.unit)}` : undefined} error={overStock} /><Field label="Ngày bắt đầu ươm *" type="date" value={date} onChange={event => setDate(event.target.value)} max={businessToday()} required /></div>
+        {locked && <PlanFactsRow plan={fromPlan} facts={[["Vùng ươm", zone ? `${zone.code} · ${zone.name}` : undefined], ["Ngày bắt đầu ươm", date.split("-").reverse().join("/")],
+          ["Lô giống", lot ? `${lot.code} · ${lot.itemName}` : planLot?.code], ["Số mảnh dự kiến", fromPlan.expectedQuantity == null ? undefined : quantityText(fromPlan.expectedQuantity)]]} />}
+        {!locked && fromPlan && <p className="text-sm" role="status">Theo kế hoạch <strong>{fromPlan.code}</strong> · ngày {fromPlan.workDate.split("-").reverse().join("/")}</p>}
+        {!locked && <Select label="Vùng ươm" value={zoneId} disabled={!!fromPlan} onChange={event => void leave(() => onZone(event.target.value))}>{zones.map(zone => <option key={zone.id} value={zone.id}>{zone.code} · {zone.name}</option>)}</Select>}
+        {lots.loading ? <Skeleton /> : lots.error ? <><ErrorNotice error={nurseryDisplayText(lots.error)} /><Button key="retry-start-lots" type="button" variant="secondary" onClick={lots.reload}>Tải lại lô giống</Button></> : locked ? null : <Select label="Lô giống trong kho" value={lotId} onChange={event => setLotId(event.target.value)}><option value="">Chọn lô giống</option>{lots.data?.lots.filter(item => (item.onHand ?? 0) > 0).map(item => <option key={item.id} value={item.id}>{item.code} · {item.itemName} · Tồn {quantityText(item.onHand, item.unit)}</option>)}</Select>}
+        {!locked && !lots.loading && !lots.error && !lots.data?.lots.length && <p className="text-sm">Không có lô giống còn tồn kho trong vùng này.</p>}
+        <div className="grid gap-3 sm:grid-cols-2"><UnitField label="Số mảnh vào ươm" unit="mảnh" decimals={2} min={0} value={quantity} onChange={setQuantity} required hint={lot?.onHand != null ? `Tồn kho của lô: ${quantityText(lot.onHand, lot.unit)}` : undefined} error={overStock} />{!locked && <Field label="Ngày bắt đầu ươm *" type="date" value={date} onChange={event => setDate(event.target.value)} max={businessToday()} required />}</div>
         <Note label="Ghi chú" value={note} onChange={event => setNote(event.target.value)} maxLength={1000} />
         <RecordCrewReadOnly plan={fromPlan} responsible={responsibleName} crew={fromPlan ? planCrewOf(fromPlan) : []} outsiders={fromPlan ? outsiderCountOf(fromPlan) : 0} />
       </div>

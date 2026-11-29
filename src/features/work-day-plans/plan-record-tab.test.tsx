@@ -8,6 +8,7 @@ vi.mock("@/features/cultivation-api/seeding-plan-entry", () => ({ SeedingRecordE
 vi.mock("@/features/cultivation-api/harvest-plan-entry", () => ({ HarvestWithPlan: () => null }));
 vi.mock("@/features/nursery-api/nursery-batch-dialog", () => ({ NurseryBatchDialog: ({ batchId }: { batchId: string }) => <div role="dialog" aria-label="Mẻ ươm">{batchId}</div> }));
 vi.mock("@/features/nursery-api/nursery-start-dialog", () => ({ NurseryStartDialog: () => <div role="dialog" aria-label="Bắt đầu ươm" /> }));
+vi.mock("@/features/nursery-api/nursery-complete-from-plan", () => ({ NurseryCompleteFromPlan: () => <div role="dialog" aria-label="Hoàn tất ươm" /> }));
 vi.mock("@/components/ui/toast-provider", () => ({ useToast: () => ({ notify: vi.fn() }) }));
 import { PlanRecordPanel } from "./plan-record-tab";
 import type { WorkDayPlan } from "./contracts";
@@ -50,5 +51,26 @@ describe("Ghi nhận of a plan", () => {
     expect(screen.getByText(/Ngày chăm sóc của mẻ ươm NU000003/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Hoàn thành" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Bắt đầu mẻ ươm" })).toBeNull();
+  });
+
+  it("Hoàn tất ươm: the record action opens the survivor form of the plan, and there is no manual Hoàn thành", () => {
+    view({ ...base, kind: "Nursery", nurseryAction: "Complete", status: "Ready", nurseryBatch: { id: "b", code: "NU000003" }, allowManualComplete: false, allowed: { canComplete: false } });
+    expect(screen.queryByRole("button", { name: "Hoàn thành" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Hoàn tất ươm" }));
+    expect(screen.getByRole("dialog", { name: "Hoàn tất ươm" })).toBeTruthy();
+  });
+  it("Bắt đầu mẻ ươm mới: only the start action, no manual Hoàn thành; Chăm sóc: no record, only Hoàn thành", () => {
+    view({ ...base, kind: "Nursery", nurseryAction: "Start", status: "Ready", allowManualComplete: false, allowed: { canComplete: false } });
+    expect(screen.getByRole("button", { name: "Bắt đầu mẻ ươm" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Hoàn thành" })).toBeNull();
+    cleanup();
+    view({ ...base, kind: "Nursery", nurseryAction: "Care", status: "Ready", nurseryBatch: { id: "b", code: "NU000003" }, allowManualComplete: true, allowed: { canComplete: true } });
+    expect(screen.getByRole("button", { name: "Hoàn thành" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Bắt đầu mẻ ươm|Hoàn tất ươm/ })).toBeNull();
+  });
+  it("shows no manual Hoàn thành on a seeding plan even when the API would let the caller finish it", () => {
+    view({ ...base, kind: "Seeding", status: "Ready", raft: { id: "r", code: "B01" }, allowed: { canComplete: true } });
+    expect(screen.queryByRole("button", { name: "Hoàn thành" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Ghi nhận thả giống" })).toBeTruthy();
   });
 });

@@ -1,5 +1,5 @@
 import { businessTime, toApiTime } from "@/features/operations/ui";
-import type { MemberState, PlanKind, PlanStatus, WorkDayPlan } from "./contracts";
+import type { MemberState, NurseryAction, PlanKind, PlanStatus, WorkDayPlan } from "./contracts";
 
 export const kindLabel: Record<PlanKind, string> = { Harvest: "Thu hoạch", Nursery: "Ươm giống", Seeding: "Thả giống" };
 export const statusLabel: Record<PlanStatus, string> = { Staffing: "Chưa đủ người", Ready: "Đủ người", InProgress: "Đang làm", Completed: "Hoàn thành", Cancelled: "Đã hủy" };
@@ -14,6 +14,19 @@ export const memberTone: Record<MemberState, Tone> = { Invited: "info", Accepted
 export const isConfirmed = (state: MemberState) => state === "Accepted" || state === "ConfirmedOnBehalf";
 /** A member who can still be confirmed on their behalf: they have not answered yes. */
 export const canConfirmOnBehalf = (state: MemberState) => !isConfirmed(state);
+/**
+ * What an Ươm giống plan does. An older plan has no action: one that already names its batch is a care day, one without is a start.
+ */
+export const nurseryActionOf = (plan: Pick<WorkDayPlan, "kind" | "nurseryAction" | "nurseryBatch">): NurseryAction | undefined =>
+  plan.kind !== "Nursery" ? undefined : plan.nurseryAction ?? (plan.nurseryBatch ? "Care" : "Start");
+
+/**
+ * Whether the plan may be finished with the manual "Hoàn thành": only a nursery Care day. Every other plan completes when its record is saved (the API answers 409 PLAN_RECORD_REQUIRED to
+ * the button). The API says so in `allowManualComplete`; until a plan carries it the answer is decided from the kind and the action.
+ */
+export const allowsManualComplete = (plan: Pick<WorkDayPlan, "kind" | "nurseryAction" | "nurseryBatch" | "allowManualComplete">): boolean =>
+  plan.allowManualComplete ?? nurseryActionOf(plan) === "Care";
+
 /** A plan nobody can change any more. */
 export const isClosed = (status: PlanStatus) => status === "Completed" || status === "Cancelled";
 
