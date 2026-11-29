@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { lineVatFields } from "@/features/sales-invoices/contracts";
 
 /**
  * Shape of the form that opens "Xử lý đặt hàng" (GET api/sales-orders/{id}/invoice-draft): what is still to deliver on each line of the order, at the price and in the unit
@@ -13,6 +14,8 @@ export const draftLine = z.object({
   /** What is still to deliver in the unit of the line: 0 for a line already delivered in full (it stays so the seller can add to it). */
   quantity: num, unitPrice: num, listPrice: num.nullish(), amount: num.nullish(),
   suggestedLotId: id.nullish(), suggestedLotCode: text.nullish(), suggestedByPlan: z.boolean().nullish(),
+  /** The output VAT rate of the order line and the VAT of the proposed amount. */
+  ...lineVatFields,
 });
 export const invoiceDraft = z.object({
   order: z.object({ id, code: text, statusId: z.number().int(), status: text.nullish(), canFinish: z.boolean().nullish() }),
@@ -21,7 +24,7 @@ export const invoiceDraft = z.object({
   customer: z.object({ id, code: text.nullish(), name: text, phoneNumber: text.nullish() }).nullish(), walkInCustomer: z.boolean(),
   lines: z.array(draftLine),
   /** The goods of the proposed invoice, the order discount, the share of it this invoice proposes (for that goods amount) and the total. */
-  subtotal: num, orderDiscount: num, discountShare: num, total: num.nullish(),
+  subtotal: num, vatTotal: num.nullish().transform((value) => value ?? 0), orderDiscount: num, discountShare: num, total: num.nullish(),
   /** What is left of the advance held for the order: it pays the invoice first. */
   advanceLeft: num.default(0), advanceUse: num.nullish(), nextCode: text.nullish(),
 });

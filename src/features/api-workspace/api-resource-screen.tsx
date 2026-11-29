@@ -18,8 +18,7 @@ import { SupplierScreen } from "@/features/suppliers-api/supplier-screen";
 import { CustomerScreen } from "@/features/customers/customer-screen";
 import { ZoneScreen } from "@/features/zones-api/zone-screen";
 import { RaftScreen } from "@/features/rafts-api/raft-screen";
-import { UserAccountsScreen } from "@/features/user-accounts/user-accounts-screen";
-import { UserRolesScreen } from "@/features/user-accounts/user-roles-screen";
+import { UserManagementScreen } from "@/features/user-accounts/user-management-screen";
 import { useScopedZones } from "./selected-zones";
 import { workspaceError } from "./workspace-error";
 import { GlobalZoneMap } from "@/features/farming-api/global-zone-map";
@@ -47,8 +46,8 @@ export function ApiResourceScreen({ resource }: { resource: ResourceKey }) {
   if (resource === "customers") return <CustomerScreen />;
   if (resource === "zones") return <ZoneScreen />;
   if (resource === "rafts") return <RaftScreen />;
-  if (resource === "accounts") return <UserAccountsScreen />;
-  if (resource === "roles") return <UserRolesScreen />;
+  // Accounts and roles are the two tabs of one screen; the /workspace/roles address redirects to ?tab=roles before it gets here.
+  if (resource === "accounts") return <UserManagementScreen />;
   return resource === "employees" ? <EmployeeApiScreen /> : <GenericResourceScreen resource={resource} />;
 }
 

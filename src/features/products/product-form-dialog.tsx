@@ -12,8 +12,10 @@ import inputStyles from "@/features/input-items/input-items.module.css";
 import { groupLabel, groupTree } from "@/features/input-items/item-helpers";
 import { NameDialog } from "@/features/input-items/item-unit-fields";
 import { inputRepository } from "@/features/input-items/repository";
-import { ErrorNotice, Field, Note, control, useRemote } from "@/features/operations/ui";
+import { ErrorNotice, Field, Note, Select, control, useRemote } from "@/features/operations/ui";
+import { salesDefaultVatRate, vatChoices } from "@/features/input-items/vat-rate";
 import { MoneyInput } from "@/features/purchase-documents/document-parts";
+import { useVatCatalogue } from "@/features/vat-rates/use-vat-catalogue";
 import type { ProductGroup, ProductView } from "./contracts";
 import { MAX_PHOTOS, buildSaveBody, initialValues, validateForm, type FormValues } from "./product-helpers";
 import { ProductUnitFields } from "./product-unit-fields";
@@ -34,6 +36,9 @@ export function ProductFormDialog({ record, copy, onClose, onSaved }: { record: 
   const [newPhotos, setNewPhotos] = useState<File[]>([]), [removedPhotos, setRemovedPhotos] = useState<string[]>([]);
   const [nextCode, setNextCode] = useState(""), [codeTick, setCodeTick] = useState(0), [extraGroups, setExtraGroups] = useState<ProductGroup[]>([]), [extraUnits, setExtraUnits] = useState<InputUnit[]>([]);
   const [creating, setCreating] = useState<{ kind: "group" } | { kind: "unit"; rowKey: string }>();
+  const { catalogue: vatCatalogue } = useVatCatalogue();
+  // A new product (or one without a rate yet) starts at the sales default rate once the catalogue is loaded; an API without the catalogue has no sales VAT.
+  const withDefaultVat = (current: FormValues): FormValues => current.salesVatRateId || vatCatalogue.legacy ? current : { ...current, salesVatRateId: salesDefaultVatRate(vatCatalogue)?.id ?? "" };
   const groups = useRemote(useCallback((signal: AbortSignal) => productRepository.groups(signal), []));
   const units = useRemote(useCallback((signal: AbortSignal) => inputRepository.units(signal), []));
   const groupList = useMemo(() => [...(groups.data ?? []), ...extraGroups.filter((extra) => !groups.data?.some((row) => row.id === extra.id))], [groups.data, extraGroups]);
@@ -71,7 +76,7 @@ export function ProductFormDialog({ record, copy, onClose, onSaved }: { record: 
     const problem = validateForm(values);
     if (problem) { setError(problem); return; }
     setPending(true); setError(undefined);
-    const result = await productRepository.save(buildSaveBody(values, editing ? record : null), editing ? record.id : undefined);
+    const result = await productRepository.save(buildSaveBody(withDefaultVat(values), editing ? record : null), editing ? record.id : undefined);
     if (result.status !== "success") { setPending(false); setError(problemText(result)); return; }
     // The photos have their own calls; the product is already saved, so a failed photo is told after the form has moved on.
     let saved = result.data, photoFailure: string | undefined;
@@ -135,6 +140,11 @@ export function ProductFormDialog({ record, copy, onClose, onSaved }: { record: 
           </div>
         </div>
       </CollapsibleSection>
+      {vatCatalogue.rates.length > 0 && !vatCatalogue.legacy && <CollapsibleSection title="Thuế GTGT bán ra" description="Giá bán chưa gồm thuế; thuế được cộng thêm vào tổng thanh toán của đơn đặt hàng và hóa đơn." columns={2}>
+        <Select label="Thuế GTGT bán ra" value={withDefaultVat(values).salesVatRateId} onChange={(event) => setValues((current) => ({ ...current, salesVatRateId: event.target.value }))}>
+          {!withDefaultVat(values).salesVatRateId && <option value="" disabled>—</option>}
+          {vatChoices(vatCatalogue, { id: values.salesVatRateId, name: record?.salesVatRateName }).map((choice) => <option key={choice.id} value={choice.id}>{choice.name}</option>)}</Select>
+      </CollapsibleSection>}
       <CollapsibleSection title="Đơn vị tính" description="Đơn vị gốc là kg; thêm đơn vị quy đổi (vd. 1 lồng = 25 kg) và mã của từng đơn vị." columns={1} defaultOpen={values.units.length > 0}>
         <ProductUnitFields units={values.units} catalog={unitList} productCode={values.code || nextCode} unitPrice={values.unitPrice} onPriceChange={(unitPrice) => setValues((current) => ({ ...current, unitPrice }))} onChange={(next) => setValues((current) => ({ ...current, units: next }))} onCreate={(rowKey) => setCreating({ kind: "unit", rowKey })} />
       </CollapsibleSection>

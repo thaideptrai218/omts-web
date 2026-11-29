@@ -6,6 +6,7 @@ import { phoneInputProps, phoneInputValue, validVietnamesePhone, vietnamesePhone
 import { createWorkspaceRepository } from "@/features/api-workspace/workspace-repository";
 import { EmployeeTypeBadge } from "@/features/employee-api/employee-type-badge";
 import { ErrorNotice, Field, useMutation } from "@/features/operations/ui";
+import { accountState, accountStateLabel } from "./user-account-list-model";
 import { toUserAccount, type UserAccount } from "./user-account-model";
 
 /** `zoneIds` are the employee's working zones (Vùng làm việc); absent when unknown. */
@@ -21,18 +22,26 @@ export function LinkedEmployeeText({ account, employee }: { account: Pick<UserAc
   return <span className="inline-flex flex-wrap items-center gap-1.5"><Link className="font-semibold underline" href={employeeProfileHref(account.employeeId, name)}>{name}</Link><EmployeeTypeBadge type={employee?.type} /></span>;
 }
 
+/** Read-only facts of the account (the Thông tin tab); editing is the separate form the footer opens. */
+export function UserInfoFacts({ account, employee }: { account: UserAccount; employee?: LinkedEmployee }) {
+  const facts = [["Tên hiển thị", account.displayName], ["Tên đăng nhập", account.username], ["Email", account.email], ["Điện thoại", account.phoneNumber], ["Trạng thái", accountStateLabel[accountState(account)]]] as const;
+  return <dl aria-label="Thông tin tài khoản" className="grid gap-x-5 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+    {facts.map(([label, value]) => <div key={label}><dt className="text-xs text-text-muted">{label}</dt><dd className="break-all text-sm font-medium">{value || "Chưa có"}</dd></div>)}
+    <div><dt className="text-xs text-text-muted">Nhân viên</dt><dd className="text-sm font-medium"><LinkedEmployeeText account={account} employee={employee} /></dd></div>
+    <div className="sm:col-span-2 lg:col-span-4"><dt className="text-xs text-text-muted">Ghi chú</dt><dd className="whitespace-pre-wrap break-words text-sm font-medium">{account.note || "Chưa có ghi chú"}</dd></div>
+  </dl>;
+}
+
 /**
  * Contact details and note of the account, edited in place (DESIGN_GUIDELINES 1.12). Saving sends the whole form with the row version,
- * so a stale edit gets MSG06; a blank note clears it. A deleted account is read only.
+ * so a stale edit gets MSG06; a blank note clears it. `onCancel` is "Bỏ qua".
  */
-export function UserInfoSection({ account, disabled, employee, onSaved }: { account: UserAccount; disabled?: boolean; employee?: LinkedEmployee; onSaved(saved: UserAccount): void }) {
+export function UserInfoEditForm({ account, onCancel, onSaved }: { account: UserAccount; onCancel(): void; onSaved(saved: UserAccount): void }) {
   const repository = useMemo(() => createWorkspaceRepository("accounts"), []);
-  const [editing, setEditing] = useState(false), [problem, setProblem] = useState<string>();
-  const initial = () => ({ displayName: account.displayName, username: account.username, phoneNumber: account.phoneNumber ?? "", email: account.email ?? "", note: account.note ?? "" });
-  const [values, setValues] = useState(initial);
+  const [problem, setProblem] = useState<string>();
+  const [values, setValues] = useState({ displayName: account.displayName, username: account.username, phoneNumber: account.phoneNumber ?? "", email: account.email ?? "", note: account.note ?? "" });
   const mutation = useMutation();
   const set = (key: keyof typeof values) => (value: string) => setValues((current) => ({ ...current, [key]: value }));
-  function startEdit() { setValues(initial()); setProblem(undefined); setEditing(true); }
   async function save() {
     if (mutation.busy() || mutation.blocked) return;
     if (!values.displayName.trim() || !values.username.trim()) { setProblem("Tên hiển thị và tên đăng nhập là bắt buộc."); return; }
@@ -41,17 +50,8 @@ export function UserInfoSection({ account, disabled, employee, onSaved }: { acco
     setProblem(undefined);
     const body = { displayName: values.displayName.trim(), username: values.username.trim(), phoneNumber: values.phoneNumber, email: values.email.trim() || null, note: values.note.trim() || null, rowVersion: account.rowVersion };
     const saved = await mutation.run(() => repository.mutate("update", body, account.id));
-    if (saved) { onSaved(toUserAccount(saved)); setEditing(false); }
+    if (saved) onSaved(toUserAccount(saved));
   }
-  if (!editing) return <section aria-label="Thông tin tài khoản" className="space-y-3">
-    <dl className="grid gap-3 sm:grid-cols-2">
-      {([["Tên hiển thị", account.displayName], ["Tên đăng nhập", account.username], ["Số điện thoại", account.phoneNumber], ["Email", account.email]] as const)
-        .map(([label, value]) => <div key={label}><dt className="text-xs text-text-muted">{label}</dt><dd className="break-all text-sm font-medium">{value || "—"}</dd></div>)}
-      <div><dt className="text-xs text-text-muted">Nhân viên</dt><dd className="text-sm font-medium"><LinkedEmployeeText account={account} employee={employee} /></dd></div>
-      <div className="sm:col-span-2"><dt className="text-xs text-text-muted">Ghi chú</dt><dd className="whitespace-pre-wrap break-words text-sm font-medium">{account.note || "—"}</dd></div>
-    </dl>
-    {account.deleted ? <p className="text-sm text-text-muted">Tài khoản đã xóa nên không sửa được.</p> : <Button className="w-auto" variant="secondary" disabled={disabled} onClick={startEdit}>Sửa thông tin</Button>}
-  </section>;
   return <form aria-label="Sửa thông tin tài khoản" className="space-y-3" noValidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
     <div className="grid gap-3 sm:grid-cols-2">
       <Field label="Tên hiển thị *" maxLength={200} value={values.displayName} disabled={mutation.pending} onChange={(event) => set("displayName")(event.target.value)} />
@@ -64,7 +64,7 @@ export function UserInfoSection({ account, disabled, employee, onSaved }: { acco
     </div>
     <ErrorNotice error={problem ?? mutation.error} />
     <div className="flex flex-wrap justify-end gap-3">
-      <Button className="w-auto" variant="secondary" disabled={mutation.pending} onClick={() => setEditing(false)}>Bỏ qua</Button>
+      <Button className="w-auto" variant="secondary" disabled={mutation.pending} onClick={onCancel}>Bỏ qua</Button>
       <Button className="w-auto" type="submit" isPending={mutation.pending} disabled={mutation.blocked}>Lưu</Button>
     </div>
   </form>;

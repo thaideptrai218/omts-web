@@ -7,6 +7,9 @@ import { qrView } from "@/features/customers/contracts";
  */
 const id = z.guid(), text = z.string(), opt = text.nullish(), num = z.number(), count = z.number().int();
 const person = z.object({ id, name: text });
+/** Output VAT of a line, as it was when the line was made (a snapshot): an API or a document without it reads as KCT, 0 VAT. */
+const whole = num.nullish().transform((value) => value ?? 0);
+const lineVat = { vatRateId: id.nullish(), vatRateName: opt, vatPercent: num.nullish().transform((value) => value ?? null), vatAmount: whole };
 
 export const ORDER = { draft: 4401, delivering: 4402, completed: 4403, cancelled: 4404 } as const;
 export const REQUEST_ORDERED = 3206;
@@ -21,6 +24,7 @@ const progress = z.object({ unitId: id, unitCode: text, unitName: text, ordered:
 export const orderLine = z.object({
   id, lineNumber: count, productId: id, productCode: text, productName: text, unitId: id, unitCode: text, unitName: text, factor: num,
   quantity: num, unitPrice: num, listPrice: num, amount: num, deliveredQuantity: num, note: opt, sizeMinCm: z.number().nullish(), sizeMaxCm: z.number().nullish(),
+  ...lineVat,
 });
 export const orderAdvance = z.object({
   paymentId: id, paymentCode: text, amount: num, method: text, statusId: count, status: text, paidAt: text, bankReference: opt, collectedBy: person.nullish(),
@@ -33,7 +37,7 @@ export const orderReturn = z.object({ id, code: text, statusId: count });
 export const orderView = z.object({
   id, code: text, statusId: count, status: text, orderedAt: text, pickupAt: opt,
   customer: z.object({ id, code: text, name: text, phoneNumber: opt }).nullish(), walkInCustomer: z.boolean(), source: z.enum(orderSources), receivedBy: person, createdBy: person.nullish(),
-  note: opt, subtotal: num, discount: num, discountDecidedByOwner: z.boolean(), total: num, invoicedTotal: num, customerPaid: num, advanceLeft: num, advanceReserved: z.boolean(),
+  note: opt, subtotal: num, vatTotal: whole, discount: num, discountDecidedByOwner: z.boolean(), total: num, invoicedTotal: num, customerPaid: num, advanceLeft: num, advanceReserved: z.boolean(),
   lines: z.array(orderLine), progress: z.array(progress), advances: z.array(orderAdvance), invoices: z.array(orderInvoice), harvestPlans: z.array(orderPlan), salesReturns: z.array(orderReturn).default([]),
   purchaseRequest: z.object({ id, sentAt: text, statusId: count, status: text }).nullish(), allowedActions: z.array(text),
   createdAt: text, completedAt: opt, completedManually: z.boolean(), cancelledAt: opt, cancelReason: opt, rowVersion: text,

@@ -71,7 +71,7 @@ export const errorText = (result: Result<unknown>) => result.status === "success
 
 /** The failed save as one line: its message, then the fields the backend named. */
 export function problemText(result: Failure) {
-  const names = [...(result.problem?.fields ?? []), ...(result.problem?.field ? [result.problem.field] : [])].map((name) => c.fieldNames[name] ?? name.replace(/^Line (\d+) .*/, "Dòng $1"));
+  const names = [...(result.problem?.fields ?? []), ...(result.problem?.field ? [result.problem.field] : [])].map((name) => c.fieldNames[name] ?? name.replace(/^Line (\d+) VAT rate$/, "Dòng $1: thuế GTGT").replace(/^Line (\d+) .*/, "Dòng $1"));
   return `${inputError(result)}${names.length && result.code !== "MSG-INPUT-01" ? ` Kiểm tra: ${[...new Set(names)].join(", ")}.` : ""}`;
 }
 

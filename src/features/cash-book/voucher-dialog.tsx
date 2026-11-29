@@ -77,7 +77,7 @@ function VoucherForm({ direction, fund: initialFund, voucher, inline, onOpen, on
   const typeList = voucher && !types.data?.some((type) => type.id === voucher.type.id) ? [...(types.data ?? []), { ...voucher.type, direction, description: null, countsInResult: voucher.countsInResult, isSystem: false, manual: true, rowVersion: "" }] : types.data ?? [];
   const people = collectors.data ?? [];
   const accountRows = voucher?.cashAccount && !accounts.data?.some((row) => row.id === voucher.cashAccount!.id)
-    ? [...(accounts.data ?? []), { ...voucher.cashAccount, kind: values.fund === "EWallet" ? "EWallet" as const : "Bank" as const, holderName: "", isActive: false, isVietQr: false, rowVersion: "" }] : accounts.data ?? [];
+    ? [...(accounts.data ?? []), { ...voucher.cashAccount, kind: values.fund === "EWallet" ? "EWallet" as const : "Bank" as const, holderName: "", isActive: false, isReceivingAccount: false, rowVersion: "" }] : accounts.data ?? [];
 
   async function save() {
     if (!counting && !values.typeId) { setError(`Chọn loại ${word}.`); return; }

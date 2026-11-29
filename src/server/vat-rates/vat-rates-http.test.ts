@@ -13,7 +13,7 @@ function setup(permissions: [string, string][], subject = "Staff") {
 }
 const get = (query: string) => new Request(`https://web.example.test/api/vat-rates?${query}`);
 const post = (body: unknown, size = 0) => new Request("https://web.example.test/api/vat-rates", { method: "POST", headers: { Origin: "https://web.example.test", "X-OMTS-Request": "web", "Content-Type": "application/json" }, body: size ? JSON.stringify({ ...(body as object), pad: "x".repeat(size) }) : JSON.stringify(body) });
-const rate = { id, name: "8%", percent: 8, isExempt: false, isSystem: false, isDefault: false, active: true, sortOrder: 3, itemCount: 0, rowVersion: "v" };
+const rate = { id, name: "8%", percent: 8, isExempt: false, isSystem: false, isDefault: false, isSalesDefault: false, active: true, sortOrder: 3, itemCount: 0, productCount: 0, rowVersion: "v" };
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); vi.clearAllMocks(); });
 
 describe("VAT rates BFF", () => {
@@ -41,7 +41,7 @@ describe("VAT rates BFF", () => {
   it("passes the Owner's writes to the API with their paths and bodies", async () => {
     setup([], "CooperativeOwner");
     const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => String(url).endsWith("/deactivate")
-      ? Response.json({ rate: { ...rate, active: false }, movedItems: 2 }) : Response.json(rate, { status: String(url).endsWith("/vat-rates") ? 201 : 200 }));
+      ? Response.json({ rate: { ...rate, active: false }, movedItems: 2, movedProducts: 1 }) : Response.json(rate, { status: String(url).endsWith("/vat-rates") ? 201 : 200 }));
     expect((await handleVatRates(post({ action: "create", body: { name: " 8% ", percent: 8.25 } }))).status).toBe(200);
     expect(fetcher.mock.calls[0][1]).toMatchObject({ method: "POST", body: JSON.stringify({ name: "8%", percent: 8.25 }) });
     expect((await handleVatRates(post({ action: "update", id, body: { name: "8%", percent: 8, rowVersion: "v" } }))).status).toBe(200);
@@ -53,6 +53,9 @@ describe("VAT rates BFF", () => {
     expect((await moved.json()).data.movedItems).toBe(2);
     expect(JSON.parse(String(fetcher.mock.calls[3][1]?.body))).toEqual({ replacementId: other, rowVersion: "v" });
     expect((await handleVatRates(post({ action: "activate", id }))).status).toBe(200);
+    expect((await handleVatRates(post({ action: "sales-default", id }))).status).toBe(200);
+    expect(String(fetcher.mock.calls[5][0])).toContain(`/api/vat-rates/${id}/sales-default`);
+    expect(fetcher.mock.calls[5][1]).toMatchObject({ method: "POST" });
   });
 
   it("refuses a malformed write before the API: a percent over 100 or with three decimals, a missing name, a bad id, an extra field", async () => {

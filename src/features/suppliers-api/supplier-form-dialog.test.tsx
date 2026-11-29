@@ -25,18 +25,53 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
-it("has no consumer buyer and no CCCD field, and asks for an individual's name and address before calling the API", async () => {
-  const user = userEvent.setup();
-  render(<SupplierFormDialog record={null} onClose={vi.fn()} onSaved={vi.fn()} />);
-  expect(screen.getAllByRole("radio").map((radio) => (radio.closest("label") as HTMLElement).textContent)).toEqual(["Doanh nghiệp / Tổ chức", "Cá nhân"]);
-  expect(screen.queryByText(/CCCD/)).toBeNull();
+const fillRequired = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.type(screen.getByLabelText("Tên nhà cung cấp *"), "Trại giống Ba");
   await user.type(screen.getByLabelText("Điện thoại *"), "0900000000");
   fireEvent.change(screen.getByRole("combobox", { name: "Nhóm *" }), { target: { value: "Seed" } });
-  // A new supplier starts as an individual buyer, whose name is still to be given.
+};
+
+it("has no consumer buyer and no CCCD field, and puts the optional invoice info in a collapsed section", () => {
+  const { container } = render(<SupplierFormDialog record={null} onClose={vi.fn()} onSaved={vi.fn()} />);
+  expect(screen.getAllByRole("radio").map((radio) => (radio.closest("label") as HTMLElement).textContent)).toEqual(["Doanh nghiệp / Tổ chức", "Cá nhân"]);
+  expect(screen.queryByText(/CCCD/)).toBeNull();
+  const section = [...container.querySelectorAll("details")].find((details) => details.textContent?.includes("Thông tin xuất hóa đơn (không bắt buộc)"));
+  expect(section).toBeTruthy();
+  expect(section!.open).toBe(false);
+  expect(screen.queryByText(/Họ tên \*/)).toBeNull();
+});
+
+it("saves a supplier with an empty invoice section, sending the cleared invoice info", async () => {
+  const user = userEvent.setup(), saved = vi.fn();
+  render(<SupplierFormDialog record={null} onClose={vi.fn()} onSaved={saved} />);
+  await fillRequired(user);
+  await user.click(screen.getByRole("button", { name: "Lưu" }));
+  await waitFor(() => expect(saved).toHaveBeenCalled());
+  expect(repo.save).toHaveBeenCalledWith(expect.objectContaining({
+    name: "Trại giống Ba", invoiceBuyerType: "Individual", invoiceName: null, taxCode: null, personalTaxId: null, invoiceEmail: null, invoiceAddressSameAsContact: true,
+    invoiceProvinceCode: null, invoiceProvinceName: null, invoiceWardCode: null, invoiceWardName: null, invoiceStreet: null,
+  }), undefined);
+});
+
+it("checks the invoice info only once something is typed in it", async () => {
+  const user = userEvent.setup();
+  render(<SupplierFormDialog record={null} onClose={vi.fn()} onSaved={vi.fn()} />);
+  await fillRequired(user);
+  await user.type(screen.getByLabelText("MST / Số định danh cá nhân (nếu có)"), "123");
   await user.click(screen.getByRole("button", { name: "Lưu" }));
   expect((await screen.findByRole("alert")).textContent).toBe("Nhập họ tên người mua hóa đơn.");
   expect(repo.save).not.toHaveBeenCalled();
+});
+
+it("clears the stored invoice info when the section is emptied on an edit", async () => {
+  const user = userEvent.setup(), saved = vi.fn();
+  render(<SupplierFormDialog inline record={{ ...record, invoiceBuyerType: "Organization", invoiceName: "Cty Ba", invoiceAddressSameAsContact: true, invoiceEmail: "hoadon@ba.vn" }} onClose={vi.fn()} onSaved={saved} />);
+  await user.clear(screen.getByLabelText("Tên đơn vị"));
+  await user.clear(screen.getByLabelText("Mã số thuế"));
+  await user.clear(screen.getByLabelText("Email nhận hóa đơn điện tử"));
+  await user.click(screen.getByRole("button", { name: "Lưu" }));
+  await waitFor(() => expect(saved).toHaveBeenCalled());
+  expect(repo.save).toHaveBeenCalledWith(expect.objectContaining({ invoiceBuyerType: "Individual", invoiceName: null, taxCode: null, invoiceEmail: null }), record.id);
 });
 
 it("saves the contact address with its codes and an organisation's invoice info", async () => {
@@ -51,9 +86,9 @@ it("saves the contact address with its codes and an organisation's invoice info"
   fireEvent.change(screen.getByRole("combobox", { name: "Phường/xã" }), { target: { value: "920101" } });
   await user.type(screen.getByLabelText("Số nhà, đường"), "12 Trần Hưng Đạo");
   await user.click(screen.getByRole("radio", { name: "Doanh nghiệp / Tổ chức" }));
-  await user.type(screen.getByLabelText("Tên đơn vị *"), "Cty Giống Ba");
-  await user.type(screen.getByLabelText("Mã số thuế *"), "0312345678");
-  await user.type(screen.getByLabelText("Email nhận hóa đơn điện tử *"), "hoadon@ba.vn");
+  await user.type(screen.getByLabelText("Tên đơn vị"), "Cty Giống Ba");
+  await user.type(screen.getByLabelText("Mã số thuế"), "0312345678");
+  await user.type(screen.getByLabelText("Email nhận hóa đơn điện tử"), "hoadon@ba.vn");
   await user.click(screen.getByRole("button", { name: "Lưu" }));
   await waitFor(() => expect(saved).toHaveBeenCalled());
   expect(repo.save).toHaveBeenCalledWith(expect.objectContaining({

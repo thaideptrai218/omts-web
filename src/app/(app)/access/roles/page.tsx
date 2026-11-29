@@ -9,9 +9,9 @@ export const metadata: Metadata = {
 };
 export const instant = false;
 
-/** With the real API this address forwards to /workspace/roles (Cài đặt > Người dùng > Vai trò và quyền); the mock data source keeps its demo screen. */
+/** With the real API this address forwards to the Vai trò tab of Quản lý người dùng (/workspace/accounts?tab=roles); the mock data source keeps its demo screen. */
 export default async function RoleManagementPage() {
   await connection();
   if (getSessionGateway().mode === "mock") return <RoleManagementExperience />;
-  redirect("/workspace/roles");
+  redirect("/workspace/accounts?tab=roles");
 }

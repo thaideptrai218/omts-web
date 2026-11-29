@@ -1,5 +1,5 @@
 "use client";
-import { KctVatRow } from "@/features/purchase-documents/kct-vat-row";
+import { SalesVatRow } from "@/features/sales-pos/line-vat-field";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
@@ -155,7 +155,7 @@ function Editor({ start }: { start: Start }) {
             {preview.qualityClaims.map((claim) => <p key={claim.id}>{claim.code} · {viDateTime(claim.sentAt)} · {claim.status || "—"} · {offerText(claim.offer)}</p>)}</div>
             : <p className={styles.sub}>Hóa đơn chưa có khiếu nại chất lượng.</p>}
           <div className={styles.divider} />
-          <KctVatRow layout="side" />
+          {invoice ? <SalesVatRow layout="side" label="Thuế GTGT hoàn lại" vatTotal={invoice.vatTotal} lines={invoice.lines} /> : <SideRow label="Thuế GTGT">Hoàn cùng hóa đơn</SideRow>}
           <SideRow label={`Giá trị phiếu trả (${preview.lines.length} dòng)`} strong>{fmt(preview.value)}</SideRow>
           <SideRow label="Công nợ hiện tại của khách">{chosen.loading && walkIn && buyer ? "…" : debtNow === null ? "—" : fmt(debtNow)}</SideRow>
           <SideRow label="Công nợ sau phiếu trả">{debtAfter === null ? "—" : fmt(debtAfter)}</SideRow>

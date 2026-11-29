@@ -138,7 +138,7 @@ function Voucher({ payment, onClose }: { payment: PaymentView; onClose(changed?:
   const dirty = (Object.keys(initial) as (keyof typeof initial)[]).some((key) => values[key] !== initial[key]);
   const people = payment.paidBy && !payers.some((row) => row.id === payment.paidBy!.id) ? [payment.paidBy, ...payers] : payers;
   // A deactivated account the voucher already names stays choosable so the form shows it.
-  const accountChoices = payment.cashAccount && !bankAccounts.some((row) => row.id === payment.cashAccount!.id) ? [...bankAccounts, { ...payment.cashAccount, kind: "Bank" as const, holderName: "", isActive: false, isVietQr: false, rowVersion: "" }] : bankAccounts;
+  const accountChoices = payment.cashAccount && !bankAccounts.some((row) => row.id === payment.cashAccount!.id) ? [...bankAccounts, { ...payment.cashAccount, kind: "Bank" as const, holderName: "", isActive: false, isReceivingAccount: false, rowVersion: "" }] : bankAccounts;
   const allocations = payment.allocations ?? [], allocated = allocations.reduce((sum, row) => sum + row.amount, 0);
 
   async function save(confirmDuplicateBankReference = false) {

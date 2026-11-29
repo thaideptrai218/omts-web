@@ -43,10 +43,12 @@ export function QuantityStepper({ value, onChange, label, max, invalid }: { valu
   const step = (delta: number) => { const next = Math.max(0, current + delta); onChange(next ? String(max !== undefined ? Math.min(max, next) : next) : ""); };
   const node = useRef<HTMLInputElement>(null), shown = groupNumberText(value.replace(".", ","), 3);
   const grouped = useGroupedNumberEditing(node, shown, 3, (next) => onChange(ungroupNumberText(next.replace(/[^\d.,]/g, ""))));
+  // The input comes first in the markup (the buttons are placed around it with `order`): a label around the stepper hands its click to the first
+  // control it holds, and that must be the number, not the "−" button that would take one off.
   return <div className={styles.stepper}>
-    <button type="button" aria-label={`Giảm ${label}`} tabIndex={-1} disabled={current <= 0} onClick={() => step(-1)}>−</button>
-    <input ref={node} aria-label={label} aria-invalid={invalid || undefined} inputMode="decimal" value={shown} onChange={grouped.onChange} onKeyDown={grouped.onKeyDown} />
-    <button type="button" aria-label={`Tăng ${label}`} tabIndex={-1} disabled={max !== undefined && current >= max} onClick={() => step(1)}>+</button>
+    <input ref={node} style={{ order: 1 }} aria-label={label} aria-invalid={invalid || undefined} inputMode="decimal" value={shown} onChange={grouped.onChange} onKeyDown={grouped.onKeyDown} />
+    <button type="button" style={{ order: 0 }} aria-label={`Giảm ${label}`} tabIndex={-1} disabled={current <= 0} onClick={() => step(-1)}>−</button>
+    <button type="button" style={{ order: 2 }} aria-label={`Tăng ${label}`} tabIndex={-1} disabled={max !== undefined && current >= max} onClick={() => step(1)}>+</button>
   </div>;
 }
 

@@ -98,12 +98,24 @@ it("opens the order with its remaining lines, the lot of the plan chosen, the di
   expect(screen.getByText("Thương lái An", { exact: false })).toBeTruthy();
   // 60 kg × 50.000 + 2 Lồng × 1.200.000 = 5.400.000; share of the 100.000 discount = 72.973; advance 500.000.
   expect(screen.getByText("Khách cần trả").nextElementSibling?.textContent).toBe("5.327.027");
-  // Sales carry no VAT: one fixed row Thuế GTGT: KCT right before the total, no money changed.
+  // Lines of the order without an output VAT rate are untaxed: the Thuế GTGT row right under the goods reads KCT, no money changed.
   expect(screen.getByText("Thuế GTGT").nextElementSibling?.textContent).toBe("KCT");
-  expect(screen.getByText("Thuế GTGT").parentElement!.nextElementSibling).toBe(screen.getByText("Khách cần trả").parentElement);
+  expect(screen.getByText("Thuế GTGT").parentElement!.previousElementSibling).toBe(screen.getByText(/^Tổng tiền hàng/).parentElement);
   expect(screen.getByText("Đã tạm ứng (tự động)").nextElementSibling?.textContent).toBe("500.000");
 });
 
+
+it("adds the output VAT of each line to the goods: 8% on 3.000.000 and 2.400.000 makes 432.000, and the discount does not change it", async () => {
+  const vat = { vatRateId: "0f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d0b21", vatRateName: "8%", vatPercent: 8, vatAmount: 0 };
+  state.draft.mockResolvedValue({ status: "success", data: { ...draft, lines: draft.lines.map((line) => ({ ...line, ...vat })) } });
+  mount({ orderId: ids.order });
+  await screen.findByText("Hóa đơn bán · đơn DH000001");
+  expect((screen.getByLabelText("Thuế GTGT dòng 1") as HTMLSelectElement).value).toBe(vat.vatRateId);
+  const aside = screen.getByRole("complementary", { name: "Thông tin hóa đơn bán" });
+  expect(within(aside).getByText("Thuế GTGT").nextElementSibling?.textContent).toBe("432.000");
+  // 5.400.000 + 432.000 - 72.973 (share of the order discount) = 5.759.027, less the advance in the amount to pay.
+  expect(within(aside).getByText("Khách cần trả").nextElementSibling?.textContent).toBe("5.759.027");
+});
 it("sends the invoice of the order with the unit quantity and the weighed kg, then asks to end the order and ends it on agreement", async () => {
   const user = userEvent.setup();
   state.create.mockResolvedValue({ status: "success", data: saved(true) });

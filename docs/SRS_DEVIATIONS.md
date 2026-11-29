@@ -296,6 +296,14 @@ Nguồn: `FARMING_NURSERY_STEP_SPEC_2026-11-12.md` (mục 2, 4, 5, 10), `FARMING
 
 **Sự cố làn.** Ghi chú bắt buộc (khi nào, làn nào, hỏng thế nào), ảnh bắt buộc 1 đến 3 (LANE-04, chờ B2). Hiện backend vẫn coi ảnh là tùy chọn.
 
+## 15. Ngân hàng nhận tiền, thuế GTGT bán ra, thông tin xuất hóa đơn của nhà cung cấp (30/11/2026)
+
+**Ngân hàng nhận tiền.** Tài khoản nhận VietQR là một tài khoản ngân hàng của Sổ quỹ (`isReceivingAccount`), không còn bản sao riêng. Màn "Ngân hàng nhận tiền" chỉ chọn một tài khoản đang dùng có ngân hàng trong danh sách; tài khoản ngân hàng chỉ thêm và sửa ở Thiết lập, Sổ quỹ. Tài khoản đang được chọn không xóa, không ngừng dùng, không đổi ngân hàng, số tài khoản và chủ tài khoản (MSG-CASH-01, MSG-CASH-03). Số tài khoản ngân hàng gồm 1 đến 19 chữ cái hoặc chữ số. MSG-DEBT-01 (hỏi xác nhận), MSG-DEBT-02 và MSG-CASH-03 là mã mới sau SRS.
+
+**Thuế GTGT bán ra.** SRS ghi hóa đơn bán luôn KCT. Nay mỗi dòng đơn đặt hàng và hóa đơn có mức thuế riêng (lấy từ sản phẩm, sửa được), giá bán nhập chưa gồm thuế, thuế mỗi dòng làm tròn nửa lên rồi cộng, tổng thanh toán = tiền hàng + thuế - giảm giá + thu khác. Mức mặc định bán ra đặt ở Thiết lập, Thuế GTGT (KCT cho tới khi đổi). Chứng từ cũ giữ KCT và số tiền cũ. Phiếu trả hàng bán trả cả hóa đơn nên hoàn cả thuế.
+
+**Thông tin xuất hóa đơn của nhà cung cấp** không bắt buộc: để trống thì lưu được; nhập bất kỳ ô nào thì áp dụng đủ quy tắc theo loại người mua. Khách hàng không đổi.
+
 ## Phụ lục A - Ghi chú chuyển từ README Web (nguyên văn)
 
 Các đoạn dưới đây được bỏ khỏi `README.md` của Web ngày 11/11/2026 vì là ghi chú thay đổi, tiến độ hoặc hướng dẫn nhánh cũ. Nội dung giữ nguyên văn như bản README trước đó.

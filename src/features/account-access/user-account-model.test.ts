@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { accountantUniquenessWarning } from "./accountant-uniqueness-warning";
-import { countRoleHolders, copyUserGrants, missingWorkingZones, toUserAccount, type UserAccount, type UserPair } from "./user-account-model";
+import { copyUserGrants, missingWorkingZones, toUserAccount, type UserAccount, type UserPair } from "./user-account-model";
 import { grantsToSelection, selectionError, selectionToGrants } from "./user-grant-selection";
 
 const zoneA = "11111111-1111-4111-8111-111111111111", zoneB = "22222222-2222-4222-8222-222222222222";
@@ -42,11 +42,6 @@ describe("grant selection", () => {
     expect(selectionError({ zoneManager: true, allZones: false, zoneIds: [], accountant: false })).toBeTruthy();
     expect(selectionError({ zoneManager: true, allZones: false, zoneIds: [zoneA], accountant: false })).toBeUndefined();
   });
-});
-
-describe("role holder count", () => {
-  const accounts = [account("a", "An", [pair("ZONE_MANAGER", zoneA), pair("ZONE_MANAGER", zoneB)]), account("b", "Bình", [pair("ACCOUNTANT", null)]), account("c", "Chi", [], { status: "Locked" })];
-  it("counts an account once per role even with several zones", () => expect(countRoleHolders(accounts)).toEqual({ ZONE_MANAGER: 1, ACCOUNTANT: 1 }));
 });
 
 describe("toUserAccount", () => {

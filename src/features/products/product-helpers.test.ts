@@ -21,6 +21,13 @@ describe("product helpers", () => {
     const body = buildSaveBody(initialValues(record, false), record);
     expect(body).toMatchObject({ code: "SP000001", unitPrice: 60000, minKg: 10, maxKg: null, rowVersion: "v1", units: [{ id: id(4), unitId: id(5), factor: 25, code: "SP000001-L", salePrice: 1500000 }] });
   });
+  it("keeps the sales VAT rate of a record in the form and sends it, and sends none while no rate is known", () => {
+    const taxed = { ...record, salesVatRateId: id(9), salesVatRateName: "8%", salesVatPercent: 8 };
+    expect(initialValues(taxed, false).salesVatRateId).toBe(id(9));
+    expect(initialValues(taxed, true).salesVatRateId).toBe(id(9));
+    expect(buildSaveBody(initialValues(taxed, false), taxed)).toMatchObject({ salesVatRateId: id(9) });
+    expect(buildSaveBody(initialValues(record, false), record)).not.toHaveProperty("salesVatRateId");
+  });
   it("names the first problem of the form", () => {
     const values = initialValues(null, false);
     expect(validateForm(values)).toBe("Nhập tên sản phẩm.");
