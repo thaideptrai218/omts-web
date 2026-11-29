@@ -4,7 +4,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 
 const ids = vi.hoisted(() => ({ zone: "11111111-1111-4111-8111-111111111111", raftOk: "22222222-2222-4222-8222-222222222222", raftFull: "33333333-3333-4333-8333-333333333333", planId: "44444444-4444-4444-8444-444444444444" }));
 const { zone, raftOk, raftFull, planId } = ids;
-const mocks = vi.hoisted(() => ({ zones: vi.fn(), responsibles: vi.fn(), create: vi.fn(), invite: vi.fn(), seedingOptions: vi.fn(), push: vi.fn(), harvestCreate: true }));
+const mocks = vi.hoisted(() => ({ zones: vi.fn(), responsibles: vi.fn(), create: vi.fn(), invite: vi.fn(), seedingOptions: vi.fn(), push: vi.fn(), harvestCreate: true, roster: vi.fn(), dayState: vi.fn() }));
+vi.mock("./invite-roster", () => ({ loadInviteRoster: mocks.roster, loadDayState: mocks.dayState }));
 vi.mock("./repository", async (original) => ({ ...(await original<typeof import("./repository")>()), planRepository: { create: mocks.create, invite: mocks.invite, seedingOptions: mocks.seedingOptions, responsibles: mocks.responsibles, confirm: vi.fn(), addOutsider: vi.fn() } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("@/features/api-workspace/selected-zones", () => ({ useSelectedZones: () => ({ allSelected: true, selectedIds: [] }) }));
@@ -30,6 +31,8 @@ const next = () => fireEvent.click(screen.getByRole("button", { name: "Tiáº¿p tá
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.harvestCreate = true;
+  mocks.roster.mockResolvedValue({ status: "success", data: [{ id: "55555555-5555-4555-8555-555555555555", code: "NV01", name: "Lan", phone: "0912", kind: "Staff", zones: [{ id: zone, code: "KV01", name: "Khu 1" }] }] });
+  mocks.dayState.mockResolvedValue({ availability: new Map(), codes: new Map() });
   mocks.zones.mockResolvedValue({ status: "success", data: [{ id: zone, code: "KV01", name: "Khu 1" }] });
   mocks.responsibles.mockResolvedValue({ status: "success", data: [] });
   mocks.seedingOptions.mockResolvedValue(options());

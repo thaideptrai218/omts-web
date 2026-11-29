@@ -7,7 +7,7 @@ const planId = "122bb318-a72e-49aa-a8d7-a6169f889007", lan = "222bb318-a72e-49aa
 const plan = (extra: Partial<WorkDayPlan> = {}) => ({ id: planId, code: "KNL000001", members: [], ...extra }) as unknown as WorkDayPlan;
 const ok = (data: WorkDayPlan): Result<WorkDayPlan> => ({ status: "success", data });
 const refused = (message: string): Result<WorkDayPlan> => ({ status: "rejected", httpStatus: 409, code: "MSG-GEN-09", problem: { message } } as unknown as Result<WorkDayPlan>);
-const person = (id: string, name: string, behalf = false, reason = "") => [id, { id, name, code: "", phone: "", behalf, reason }] as const;
+const person = (id: string, name: string, behalf = false) => [id, { id, name, code: "", phone: "", behalf }] as const;
 const draft = (over: Partial<PeopleDraft> = {}): PeopleDraft => ({ ...emptyPeople, ...over });
 const line = (key: string, people = 2) => ({ key, people, ratePerSession: 200000, payeeName: null, note: null });
 
@@ -23,13 +23,16 @@ function calls(over: Partial<Parameters<typeof sendPlan>[1]> = {}) {
 
 describe("people of a plan that is not made yet", () => {
   it("counts the people confirmed on their behalf and the outsiders, not the ones only invited", () => {
-    const people = draft({ invites: new Map([person(lan, "Lan", true, "gọi điện"), person(minh, "Minh")]), outsiders: [line("a", 2)] });
+    const people = draft({ invites: new Map([person(lan, "Lan", true), person(minh, "Minh")]), outsiders: [line("a", 2)] });
     expect(draftStaffing(5, people)).toMatchObject({ confirmed: 1, outsiders: 2, present: 3, missing: 2, invited: 1, full: false });
     expect(draftStaffing(3, people)).toMatchObject({ missing: 0, full: true });
   });
-  it("asks for the reason of a confirmation on behalf", () => {
-    expect(peopleProblem(draft({ invites: new Map([person(lan, "Lan", true, "  ")]) }))).toContain("Lan");
-    expect(peopleProblem(draft({ invites: new Map([person(lan, "Lan", true, "gọi điện")]) }))).toBeUndefined();
+  it("asks for ONE shared reason as soon as anyone is confirmed on their behalf, and for none when everyone is only invited", () => {
+    const two = new Map([person(lan, "Lan", true), person(minh, "Minh", true)]);
+    expect(peopleProblem(draft({ invites: two, reason: "  " }))).toContain("lý do");
+    expect(peopleProblem(draft({ invites: two, reason: "Gọi điện xác nhận" }))).toBeUndefined();
+    expect(peopleProblem(draft({ invites: two, reason: "x".repeat(501) }))).toContain("500");
+    expect(peopleProblem(draft({ invites: new Map([person(lan, "Lan"), person(minh, "Minh")]), reason: "" }))).toBeUndefined();
   });
 });
 
@@ -40,15 +43,23 @@ describe("sending a plan", () => {
     c.invite.mockImplementation(async () => { order.push("invite"); return ok(plan({ members: [{ id: memberLan, employeeId: lan }] as never })); });
     c.confirm.mockImplementation(async () => { order.push("confirm"); return ok(plan({ members: [{ id: memberLan, employeeId: lan }] as never })); });
     c.addOutsider.mockImplementation(async () => { order.push("outsider"); return ok(plan()); });
-    const failures = await sendPlan(draft({ invites: new Map([person(lan, "Lan", true, "gọi điện")]), outsiders: [line("a")] }), c, freshProgress());
+    const failures = await sendPlan(draft({ invites: new Map([person(lan, "Lan", true)]), reason: "gọi điện", outsiders: [line("a")] }), c, freshProgress());
     expect(failures).toEqual([]);
     expect(order).toEqual(["create", "invite", "confirm", "outsider"]);
     expect(c.confirm).toHaveBeenCalledWith(planId, memberLan, "gọi điện", false);
   });
+  it("sends the shared reason with every confirmation on behalf and only invites the people whose switch is off", async () => {
+    const both = plan({ members: [{ id: memberLan, employeeId: lan }, { id: "522bb318-a72e-49aa-a8d7-a6169f889011", employeeId: minh }, { id: "622bb318-a72e-49aa-a8d7-a6169f889012", employeeId: "722bb318-a72e-49aa-a8d7-a6169f889013" }] as never }), c = calls({ invite: vi.fn(async () => ok(both)), confirm: vi.fn(async () => ok(both)) });
+    const failures = await sendPlan(draft({ invites: new Map([person(lan, "Lan", true), person(minh, "Minh", true), person("722bb318-a72e-49aa-a8d7-a6169f889013", "Nam")]), reason: "  Báo trực tiếp " }), c, freshProgress());
+    expect(failures).toEqual([]);
+    expect(c.invite).toHaveBeenCalledTimes(1);
+    expect(c.invite.mock.calls[0][1]).toEqual([lan, minh, "722bb318-a72e-49aa-a8d7-a6169f889013"]);
+    expect(c.confirm.mock.calls.map((call) => [call[1], call[2]])).toEqual([[memberLan, "Báo trực tiếp"], ["522bb318-a72e-49aa-a8d7-a6169f889011", "Báo trực tiếp"]]);
+  });
   it("keeps the plan when a later call fails and a retry sends only what is left, never a second plan", async () => {
     const c = calls(), progress = freshProgress();
     c.addOutsider.mockResolvedValueOnce(refused("Số người không hợp lệ."));
-    const people = draft({ invites: new Map([person(lan, "Lan", true, "gọi điện")]), outsiders: [line("a"), line("b")] });
+    const people = draft({ invites: new Map([person(lan, "Lan", true)]), reason: "gọi điện", outsiders: [line("a"), line("b")] });
     const first = await sendPlan(people, c, progress);
     expect(first).toHaveLength(1);
     expect(first[0]).toMatchObject({ key: "outsider:a", message: "Số người không hợp lệ." });
@@ -76,7 +87,7 @@ describe("sending a plan", () => {
   });
   it("does not confirm anyone when the invitation failed, so the retry does it", async () => {
     const c = calls({ invite: vi.fn(async () => refused("Không mời được.")) });
-    const failures = await sendPlan(draft({ invites: new Map([person(lan, "Lan", true, "gọi điện")]) }), c, freshProgress());
+    const failures = await sendPlan(draft({ invites: new Map([person(lan, "Lan", true)]), reason: "gọi điện" }), c, freshProgress());
     expect(failures.map((item) => item.key)).toEqual(["invite"]);
     expect(c.confirm).not.toHaveBeenCalled();
   });

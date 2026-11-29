@@ -12,22 +12,21 @@ import { usePlanAccess } from "@/features/harvest-plans/plan-access";
 import { ErrorNotice } from "@/features/operations/ui";
 import { fmt } from "@/features/purchase-documents/document-parts";
 import type { WorkDayPlan } from "./contracts";
-import { EmployeeInvitePicker } from "./employee-invite-picker";
+import { InviteSection } from "./invite-section";
 import { OutsiderDraftDialog } from "./outsider-dialogs";
 import { PlanJobFields, PlanPlaceFields, usePlaceChoices } from "./plan-fields";
 import { initialValues, jobProblem, placeProblem, toBody, type PlanDraftDefaults, type PlanValues } from "./plan-form-model";
-import { draftStaffing, emptyPeople, freshProgress, peopleProblem, sendPlan, type DraftOutsider, type DraftPerson, type PeopleDraft } from "./plan-draft";
+import { draftStaffing, emptyPeople, freshProgress, peopleProblem, sendPlan, type DraftOutsider, type PeopleDraft } from "./plan-draft";
 import { kindLabel, staffingBadge } from "./plan-model";
-import { deadlineChoices, type DeadlineMinutes } from "./contracts";
 import { planRepository } from "./repository";
 import type { PlanRights } from "./use-plan-rights";
-import { Select } from "@/features/operations/ui";
 import s from "./work-day-plans.module.css";
 
 /** Someone to invite from the start (the cell of the people board the plan is made from). */
 export type InvitePerson = Readonly<{ id: string; name: string; code?: string }>;
 const steps = ["Công việc", "Địa điểm và phụ trách", "Người tham gia", "Xem lại"] as const;
 const planKinds = ["Harvest", "Nursery", "Seeding"] as const;
+const noneTaken: ReadonlySet<string> = new Set();
 
 /**
  * "Thêm kế hoạch ngày làm" as four steps: Công việc, Địa điểm và phụ trách, Người tham gia, Xem lại. The owner goes back and forth freely (a step is open once the ones before it are filled in); nothing is
@@ -40,7 +39,7 @@ export function PlanCreateStepper({ defaults = {}, thenInvite = [], rights, onCl
   const { notify } = useToast(), confirmation = useActionDialog(), router = useRouter(), harvestAccess = usePlanAccess();
   const header = useSelectedZones(), headerZone = !header.allSelected && header.selectedIds.length === 1 ? header.selectedIds[0] : "";
   const [values, setValues] = useState<PlanValues>(() => initialValues(undefined, defaults, headerZone));
-  const [people, setPeople] = useState<PeopleDraft>(() => ({ ...emptyPeople, invites: new Map(thenInvite.map((person) => [person.id, { id: person.id, name: person.name, code: person.code ?? "", phone: "", behalf: false, reason: "" }])) }));
+  const [people, setPeople] = useState<PeopleDraft>(() => ({ ...emptyPeople, invites: new Map(thenInvite.map((person) => [person.id, { id: person.id, name: person.name, code: person.code ?? "", phone: "", behalf: false }])) }));
   const [step, setStep] = useState(0), [problem, setProblem] = useState<string>(), [pending, setPending] = useState(false);
   const [plan, setPlan] = useState<WorkDayPlan>(), [failures, setFailures] = useState<readonly { key: string; label: string; message: string }[]>([]);
   const [outsider, setOutsider] = useState<{ key?: string }>();
@@ -79,7 +78,6 @@ export function PlanCreateStepper({ defaults = {}, thenInvite = [], rights, onCl
     if (!failed.length) { notify({ tone: "success", title: people.invites.size || people.outsiders.length ? `Đã gửi người tham gia vào ${made.code}.` : `Kế hoạch ${made.code} chưa có người tham gia.` }); onClose(); }
   }
 
-  const setPerson = (id: string, patch: Partial<DraftPerson>) => setPeople((current) => ({ ...current, invites: new Map(current.invites).set(id, { ...current.invites.get(id)!, ...patch }) }));
   const saveOutsider = (key: string | undefined, line: Omit<DraftOutsider, "key">) => setPeople((current) => ({
     ...current, outsiders: key ? current.outsiders.map((item) => item.key === key ? { ...line, key } : item) : [...current.outsiders, { ...line, key: crypto.randomUUID() }],
   }));
@@ -100,7 +98,7 @@ export function PlanCreateStepper({ defaults = {}, thenInvite = [], rights, onCl
         <fieldset disabled={pending || locked} className="min-w-0">
           {step === 0 && <PlanJobFields values={values} set={set} kinds={planKinds} creating fixed={false} />}
           {step === 1 && <PlanPlaceFields values={values} set={set} fixed={false} choices={choices} />}
-          {step === 2 && <PeopleStep values={values} people={people} setPeople={setPeople} setPerson={setPerson} rights={rights} staffing={staffing} onOutsider={(key) => setOutsider({ key })} />}
+          {step === 2 && <PeopleStep values={values} people={people} setPeople={setPeople} rights={rights} staffing={staffing} onOutsider={(key) => setOutsider({ key })} />}
           {step === 3 && <Review values={values} choices={choices} people={people} staffing={staffing} />}
         </fieldset>
         {locked && step === 3 && <SendResult plan={plan} failures={failures} pending={pending} />}
@@ -133,27 +131,17 @@ function HarvestNote({ values, set, canCreate, onOpen, onClose }: { values: Plan
   </>;
 }
 
-/** "Người tham gia": pick the people to invite (with the deadline to answer), confirm on their behalf with a reason, and add outsider lines. */
-function PeopleStep({ values, people, setPeople, setPerson, rights, staffing, onOutsider }: {
-  values: PlanValues; people: PeopleDraft; setPeople(next: (current: PeopleDraft) => PeopleDraft): void; setPerson(id: string, patch: Partial<DraftPerson>): void; rights: PlanRights;
+/** "Người tham gia": pick the people to invite (a switch each: already agreed or not, one reason for all, one deadline to answer), and add outsider lines. */
+function PeopleStep({ values, people, setPeople, rights, staffing, onOutsider }: {
+  values: PlanValues; people: PeopleDraft; setPeople(next: (current: PeopleDraft) => PeopleDraft): void; rights: PlanRights;
   staffing: ReturnType<typeof draftStaffing>; onOutsider(key?: string): void;
 }) {
   return <div className={s.tabBody}>
     <section aria-label="Mời nhân viên" className={s.block}>
       <h4>Mời nhân viên</h4>
       {rights.canReadPeople(values.zoneId)
-        ? <>
-          <EmployeeInvitePicker<DraftPerson> date={values.workDate} skip={new Set()} picked={people.invites} make={(person) => ({ ...person, behalf: false, reason: "" })} onChange={(invites) => setPeople((current) => ({ ...current, invites }))}
-            extra={{ head: "Xác nhận thay", cell: (person) => <label className={s.behalf}>
-              <span className={s.behalfTick}><input type="checkbox" className="omts-check" checked={person.behalf} onChange={(event) => setPerson(person.id, { behalf: event.target.checked })} />Xác nhận thay</span>
-              {person.behalf && <input type="text" className="omts-control" aria-label={`Lý do xác nhận thay ${person.name}`} placeholder="Lý do, ví dụ: gọi điện xác nhận" maxLength={500} value={person.reason} onChange={(event) => setPerson(person.id, { reason: event.target.value })} />}
-            </label> }} />
-          <div className={s.inviteBar}>
-            <p className={s.muted}>{staffing.invited > 0 ? `${staffing.invited} người được mời sẽ tính vào kế hoạch khi họ trả lời đồng ý.` : "Người được xác nhận thay tính vào kế hoạch ngay."}</p>
-            <div className={s.deadline}><Select label="Hạn trả lời" value={String(people.deadline)} onChange={(event) => setPeople((current) => ({ ...current, deadline: Number(event.target.value) as DeadlineMinutes }))}>
-              {deadlineChoices.map((minutes) => <option key={minutes} value={minutes}>{minutes} phút</option>)}</Select></div>
-          </div>
-        </>
+        ? <InviteSection date={values.workDate} zoneId={values.zoneId} skip={noneTaken} draft={people} onChange={(next) => setPeople((current) => ({ ...current, ...next }))}
+          hint={staffing.invited > 0 ? `${staffing.invited} người được mời sẽ tính vào kế hoạch khi họ trả lời đồng ý.` : "Người đã đồng ý (bật công tắc) tính vào kế hoạch ngay."} />
         : <p className={s.muted} role="status">Bạn chưa có quyền xem danh sách nhân viên nên chưa tìm được người để mời.</p>}
     </section>
     <section aria-label="Nhân công thuê ngoài" className={s.block}>
@@ -192,7 +180,7 @@ function Review({ values, choices, people, staffing }: { values: PlanValues; cho
     ["Ngày làm", `${values.workDate.split("-").reverse().join("/")}${timeOf(values.startsAt) ? `, ${timeOf(values.startsAt)}${timeOf(values.expectedEndAt) ? ` – ${timeOf(values.expectedEndAt)}` : ""}` : ""}`],
     ["Vùng", zone ? `${zone.code ? `${zone.code} · ` : ""}${String(zone.name)}` : "—"], [values.kind === "Nursery" ? "Đợt ươm" : "Bè", place],
     ["Người phụ trách", responsible], ["Số người cần", values.requiredPeople], ["Ghi chú", values.note.trim() || "—"],
-    ["Mời nhân viên", people.invites.size ? `${people.invites.size} người${behalf.length ? `, xác nhận thay ${behalf.length} người` : ""}, hạn trả lời ${people.deadline} phút` : "Chưa mời ai"],
+    ["Mời nhân viên", people.invites.size ? `${people.invites.size} người${behalf.length ? `, ${behalf.length} người đã đồng ý (xác nhận thay: ${people.reason.trim()})` : ""}, hạn trả lời ${people.deadline} phút` : "Chưa mời ai"],
     ["Thuê ngoài", people.outsiders.length ? `${staffing.outsiders} người, ${fmt(people.outsiders.reduce((sum, line) => sum + line.people * line.ratePerSession, 0))} đ` : "Không có"],
   ];
   return <div className={s.tabBody}>

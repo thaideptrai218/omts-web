@@ -2,8 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
-const mocks = vi.hoisted(() => ({ confirm: vi.fn(), removeMember: vi.fn(), invite: vi.fn(), payOutsider: vi.fn() }));
+const mocks = vi.hoisted(() => ({ confirm: vi.fn(), removeMember: vi.fn(), invite: vi.fn(), payOutsider: vi.fn(), addOutsider: vi.fn(), roster: vi.fn(), dayState: vi.fn() }));
 vi.mock("./repository", async (original) => ({ ...(await original<typeof import("./repository")>()), planRepository: mocks }));
+vi.mock("./invite-roster", () => ({ loadInviteRoster: mocks.roster, loadDayState: mocks.dayState }));
 vi.mock("@/features/payroll/repository", () => ({ payrollRepository: { payers: vi.fn().mockResolvedValue({ status: "success", data: [] }) } }));
 vi.mock("@/features/payroll/use-bank-accounts", () => ({ useBankAccounts: () => [] }));
 import { ToastProvider } from "@/components/ui/toast-provider";
@@ -25,8 +26,12 @@ const base = {
 } as unknown as WorkDayPlan;
 const renderTab = (plan: WorkDayPlan = base, onPlan = vi.fn()) => { render(<ToastProvider><PlanPeopleTab plan={plan} rights={rights} onPlan={onPlan} /></ToastProvider>); return onPlan; };
 
+const hoa = { id: "e9", code: "NV09", name: "Hoa", phone: "0900", kind: "Staff", zones: [{ id: "z", code: "KV01", name: "Khu 1" }] };
+const bao = { id: "e8", code: "NV08", name: "Bảo", phone: "0911", kind: "SeasonalWorker", zones: [] };
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.roster.mockResolvedValue({ status: "success", data: [hoa, bao] });
+  mocks.dayState.mockResolvedValue({ availability: new Map(), codes: new Map() });
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value(this: HTMLDialogElement) { this.setAttribute("open", ""); } });
   Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value(this: HTMLDialogElement) { this.removeAttribute("open"); } });
 });
@@ -76,6 +81,43 @@ describe("Người tham gia", () => {
     fireEvent.click(within(screen.getByRole("row", { name: /Minh/ })).getByRole("button", { name: "Gỡ Minh" }));
     fireEvent.click(await screen.findByRole("button", { name: "Đồng ý" }));
     expect((await screen.findByRole("alert")).textContent).toContain("Minh đã điểm danh");
+  });
+
+  it("lists the staff of the plan zone first, and Thời vụ by its scope", async () => {
+    renderTab();
+    expect(await screen.findByRole("checkbox", { name: "Chọn Hoa" })).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: "Chọn Bảo" })).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Thời vụ" }));
+    expect(screen.getByRole("checkbox", { name: "Chọn Bảo" })).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: "Chọn Hoa" })).toBeNull();
+  });
+
+  it("confirms a ticked person on their behalf only with the one shared reason, after inviting them", async () => {
+    const invited = { ...base, members: [...base.members!, { id: "m9", employeeId: "e9", code: "NV09", name: "Hoa", state: "Invited" }] } as unknown as WorkDayPlan;
+    mocks.invite.mockResolvedValue({ status: "success", data: invited });
+    mocks.confirm.mockResolvedValue({ status: "success", data: { ...invited, status: "Ready" } });
+    const onPlan = renderTab();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Chọn Hoa" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Đã đồng ý: Hoa" }));
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận 1 người" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("lý do");
+    expect(mocks.invite).not.toHaveBeenCalled();
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: /Lý do xác nhận thay/ }));
+    fireEvent.focus(screen.getByRole("combobox", { name: /Lý do xác nhận thay/ }));
+    fireEvent.mouseDown(await screen.findByRole("option", { name: "Báo trực tiếp" }));
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận 1 người" }));
+    await waitFor(() => expect(mocks.confirm).toHaveBeenCalledWith(base.id, "m9", "Báo trực tiếp", false));
+    expect(mocks.invite).toHaveBeenCalledWith(base.id, ["e9"], 30);
+    await waitFor(() => expect(onPlan).toHaveBeenCalled());
+  });
+
+  it("only invites, with no reason asked, when the switch stays off", async () => {
+    mocks.invite.mockResolvedValue({ status: "success", data: base });
+    renderTab();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Chọn Hoa" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mời 1 người" }));
+    await waitFor(() => expect(mocks.invite).toHaveBeenCalledWith(base.id, ["e9"], 30));
+    expect(mocks.confirm).not.toHaveBeenCalled();
   });
 
   it("hides every action once the plan is over, and the payment unless the plan allows it", () => {
