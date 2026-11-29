@@ -12,11 +12,11 @@ export type PickerLane = LaneProgressFacts & { blocked?: string };
 /**
  * The one lane picker of the record forms (Thu hoạch, Thả giống): the tall lane columns of the raft "Làn" tab in their select mode (the fill still shows the % farmed or harvested). Click a column to pick
  * it, Shift+click for a range from the last lane clicked, or type a range ("1-30"). A lane that cannot be picked is hatched and says why on hover. `finished` + `onFinishedChange` (harvest only) add a "thu hết" tick beside each
- * picked lane, so there is no separate list of finished lanes; a lane taken out of the picked ones is taken out of the finished ones too.
+ * picked lane, so there is no separate list of finished lanes; a lane taken out of the picked ones is taken out of the finished ones too. With `finishedByDefault` a lane is ticked "thu hết" the moment it is picked.
  */
-export function LanePicker({ lanes, values, onChange, finished, onFinishedChange, label, selectAllLabel, pickedLabel = "Đã chọn", emptyMessage = "Chưa có làn nào chọn được.", disabled = false }: {
+export function LanePicker({ lanes, values, onChange, finished, onFinishedChange, finishedByDefault = false, label, selectAllLabel, pickedLabel = "Đã chọn", emptyMessage = "Chưa có làn nào chọn được.", disabled = false }: {
   lanes: readonly PickerLane[]; values: readonly number[]; onChange(values: number[]): void;
-  finished?: readonly number[]; onFinishedChange?(values: number[]): void;
+  finished?: readonly number[]; onFinishedChange?(values: number[]): void; finishedByDefault?: boolean;
   label: string; selectAllLabel: string; /** What the picked lanes are called in the legend ("Thu lần này"). */ pickedLabel?: string; emptyMessage?: string; disabled?: boolean;
 }) {
   const [typed, setTyped] = useState(""), [note, setNote] = useState<string>();
@@ -28,7 +28,9 @@ export function LanePicker({ lanes, values, onChange, finished, onFinishedChange
   const set = (next: readonly number[]) => {
     const clean = [...new Set(next)].filter(number => eligible.includes(number)).sort((a, b) => a - b);
     setNote(undefined); onChange(clean);
-    if (onFinishedChange && ended.some(number => !clean.includes(number))) onFinishedChange(ended.filter(number => clean.includes(number)));
+    if (!onFinishedChange) return;
+    const kept = ended.filter(number => clean.includes(number)), added = finishedByDefault ? clean.filter(number => !picked.includes(number)) : [];
+    if (added.length || kept.length !== ended.length) onFinishedChange([...kept, ...added].sort((a, b) => a - b));
   };
   function toggle(number: number, shift: boolean) {
     set(toggleLaneSelection(picked, eligible, number, anchor.current, shift));

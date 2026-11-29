@@ -8,6 +8,7 @@ import { HarvestWithPlan } from "@/features/cultivation-api/harvest-plan-entry";
 import { useAllowed } from "@/features/cultivation-api/records-shared";
 import { SeedingRecordDialog } from "@/features/cultivation-api/seeding-record-dialog";
 import { SeedingRecordEntry } from "@/features/cultivation-api/seeding-plan-entry";
+import { announceFarmingRecordSaved } from "@/features/farming-management/farming-records-changed";
 import { PLAN } from "@/features/harvest-plans/contracts";
 import { usePlanAccess } from "@/features/harvest-plans/plan-access";
 import { harvestPlanFor, lineCanHarvest, shortRaftsText } from "@/features/harvest-plans/plan-logic";
@@ -58,6 +59,8 @@ export function usePlanRecord(plan: WorkDayPlan, onPlan: (plan: WorkDayPlan) => 
   }, [plan.id, onPlan]);
   const running = plan.status === "Ready" || plan.status === "InProgress";
   const close = () => setPopup(undefined);
+  // A record saved from the plan: the window closes, the plan is read again (it completes) and the lists behind it (rafts, harvest lots) read their rows again.
+  const recordSaved = () => { close(); announceFarmingRecordSaved(); void reload(); };
   const view = kht.data, line = view?.lines.find((item) => item.id === link?.lineId), lot = line?.lot;
   const seeding = plan.record?.kind === "SeedingRecord" ? plan.record : undefined, batch = plan.record?.kind === "NurseryBatch" ? plan.record : undefined;
   const nurseryAction = nurseryActionOf(plan);
@@ -105,10 +108,10 @@ export function usePlanRecord(plan: WorkDayPlan, onPlan: (plan: WorkDayPlan) => 
     : undefined;
 
   const popups: ReactNode = <>
-    {popup === "record" && plan.kind === "Seeding" && <SeedingRecordEntry plan={plan} onClose={close} onSaved={() => { close(); void reload(); }} />}
-    {popup === "record" && nurseryAction === "Start" && <NurseryStartDialog zones={[plan.zone]} initialZone={plan.zone.id} fromPlan={plan} onClose={close} onSaved={() => { close(); void reload(); }} />}
-    {popup === "record" && nurseryAction === "Complete" && <NurseryCompleteFromPlan plan={plan} onClose={close} onSaved={() => { close(); void reload(); }} />}
-    {popup === "record" && plan.kind === "Harvest" && line && view && <HarvestWithPlan workPlanId={plan.id} zoneId={line.zone.id} raftId={line.raftId} plan={harvestPlanFor(view, line)} onClose={close} onSaved={() => { close(); kht.refresh(); void reload(); }} />}
+    {popup === "record" && plan.kind === "Seeding" && <SeedingRecordEntry plan={plan} onClose={close} onSaved={recordSaved} />}
+    {popup === "record" && nurseryAction === "Start" && <NurseryStartDialog zones={[plan.zone]} initialZone={plan.zone.id} fromPlan={plan} onClose={close} onSaved={recordSaved} />}
+    {popup === "record" && nurseryAction === "Complete" && <NurseryCompleteFromPlan plan={plan} onClose={close} onSaved={recordSaved} />}
+    {popup === "record" && plan.kind === "Harvest" && line && view && <HarvestWithPlan workPlanId={plan.id} zoneId={line.zone.id} raftId={line.raftId} plan={harvestPlanFor(view, line)} onClose={close} onSaved={() => { kht.refresh(); recordSaved(); }} />}
     {popup === "view" && seeding?.cycleId && plan.raft && <SeedingRecordDialog recordId={seeding.id} zoneId={plan.zone.id} raftId={plan.raft.id} cycleId={seeding.cycleId} onClose={close} onChanged={() => void reload()} />}
     {popup === "view" && (batch || plan.nurseryBatch) && <NurseryBatchDialog batchId={batch?.id ?? plan.nurseryBatch!.id} zoneId={plan.zone.id} title={`Mẻ ươm ${batch?.code ?? plan.nurseryBatch?.code ?? ""}`.trim()} onChanged={() => void reload()} onClose={close} />}
     {popup === "view" && lot && <HarvestLotDialog id={lot.id} zoneId={plan.zone.id} onClose={close} onSaved={() => { kht.refresh(); void reload(); }} />}

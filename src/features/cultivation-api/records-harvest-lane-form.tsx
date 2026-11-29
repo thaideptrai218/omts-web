@@ -86,6 +86,20 @@ export function HarvestLaneForm({ zoneId, raftId, data, target, workPlan, onClos
   // Picking a lane fills "Phần trăm thu thêm" with what is left on it (100% for an untouched lane); the supervisor only edits the lanes not fully harvested.
   const remainingByLane = harvestRemainingByLane(data.lanes), shownPercents = shownHarvestPercents(lanes, percents, remainingByLane);
 
+  // A lane taking less than what is left is not finished: lowering its percent unticks "thu hết", and typing the remaining percent again ticks it. The tick can still be changed by hand.
+  function changePercents(next: Record<string, string>) {
+    setPercents(next); setPercentError(undefined);
+    setFinished(previous => {
+      const ended = new Set(previous);
+      for (const lane of lanes) {
+        if (next[lane] === shownPercents[lane]) continue;
+        const typed = Number((next[lane] ?? "").replace(",", ".")), left = remainingByLane[String(lane)] ?? 100;
+        if (next[lane] === "" || !Number.isFinite(typed)) continue;
+        if (typed < left) ended.delete(lane); else ended.add(lane);
+      }
+      return [...ended].sort((a, b) => a - b);
+    });
+  }
   function done(saved: z.infer<typeof c.harvestSaved>) {
     notify({ tone: "success", title: `Đã ghi nhận thu hoạch ${saved.lot.lotCode}.`, ...(saved.everySeededLaneHarvested ? { description: "Tất cả làn đã thu xong. Có thể kết thúc chu kỳ." } : {}) });
     const crewNotice = crewAssignmentNotice(saved.crewAssignment);
@@ -131,11 +145,11 @@ export function HarvestLaneForm({ zoneId, raftId, data, target, workPlan, onClos
         </dl>
         {data.cycle && <HarvestCycleProductBanner cycle={data.cycle} />}
         <HarvestPlanSummary data={data} extraKg={estimate.effective} />
-        <CollapsibleSection title="Làn thu hoạch" description="Chọn các làn đã thu trong chuyến này và tích những làn thu hết." columns={1}>
-          <LanePicker lanes={harvestPickerLanes(data.lanes)} values={lanes} onChange={setLanes} finished={finished} onFinishedChange={setFinished} label="Làn thu hoạch *"
+        <CollapsibleSection title="Làn thu hoạch" description="Chọn các làn đã thu trong chuyến này. Làn mới chọn được tích thu hết; giảm phần trăm thu thì bỏ tích." columns={1}>
+          <LanePicker lanes={harvestPickerLanes(data.lanes)} values={lanes} onChange={setLanes} finished={finished} onFinishedChange={setFinished} finishedByDefault label="Làn thu hoạch *"
             selectAllLabel="Chọn tất cả làn thu được" pickedLabel="Thu lần này" disabled={editor.disabled || !data.canRecordHarvest}
             emptyMessage="Chưa có làn nào thu hoạch được. Làn cần được thả giống và đang hoạt động." />
-          <RecordLanePercentFields lanes={lanes} values={shownPercents} onChange={value => { setPercents(value); setPercentError(undefined); }} kind="harvest" remaining={remainingByLane} error={percentError || farmingFieldError(editor.mutation.failure?.problem, "LanePercent")} />
+          <RecordLanePercentFields lanes={lanes} values={shownPercents} onChange={changePercents} kind="harvest" remaining={remainingByLane} error={percentError || farmingFieldError(editor.mutation.failure?.problem, "LanePercent")} />
         </CollapsibleSection>
         <CollapsibleSection title="Nhân viên cùng thu" description="Lấy theo kế hoạch ngày làm, chỉ xem." columns={1}><RecordCrewReadOnly plan={workPlan} responsible={workPlan.responsible?.name} crew={planCrewOf(workPlan)} outsiders={outsiderCountOf(workPlan)} /></CollapsibleSection>
         <CollapsibleSection title="Sản phẩm thu hoạch" description="Sản phẩm của chu kỳ: số lồng và số kg ước tính." columns={1}>
