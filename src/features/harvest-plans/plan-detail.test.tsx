@@ -4,9 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 const id = (n: number) => `00000000-0000-4000-8000-0000000000${String(n).padStart(2, "0")}`;
-const state = vi.hoisted(() => ({ detail: vi.fn(), assign: vi.fn() }));
+const state = vi.hoisted(() => ({ detail: vi.fn(), confirm: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
-vi.mock("./repository", async (original) => ({ ...(await original<typeof import("./repository")>()), planRepository: { detail: state.detail, assign: state.assign } }));
+vi.mock("./repository", async (original) => ({ ...(await original<typeof import("./repository")>()), planRepository: { detail: state.detail, confirm: state.confirm } }));
 vi.mock("@/features/products/lot-link", async () => {
   const { lotHref } = await import("@/features/products/product-helpers");
   return { LotLink: ({ code }: { code: string }) => <a href={lotHref(code)}>{code}</a> };
@@ -19,11 +19,11 @@ import { PlanDetailPanel } from "./plan-detail";
 const owner = { create: true, edit: true, remove: true, harvest: true, staff: true } as PlanAccess;
 const lane = (laneNumber: number, state: string, lotCode: string | null = null) => ({ laneId: id(60 + laneNumber), laneNumber, state, lotCode });
 const view = (patch: object = {}) => ({
-  id: id(1), code: "KHT000005", statusId: 4202, status: "Assigned", zones: [{ id: id(6), code: "DEMO-01", name: "Vùng demo" }], plannedAt: "2026-11-18T06:00:00+07:00", note: "ghi chú kế hoạch",
+  id: id(1), code: "KHT000005", statusId: 4202, status: "Confirmed", zones: [{ id: id(6), code: "DEMO-01", name: "Vùng demo" }], plannedAt: "2026-11-18T06:00:00+07:00", note: "ghi chú kế hoạch",
   createdBy: { id: id(8), name: "Nguyễn Văn Hải" }, assignedAt: "2026-11-18T01:17:00+07:00", completedAt: null, cancelledAt: null, cancelReason: null,
   orders: [{ id: id(9), code: "DH000005" }],
   lines: [{ id: id(2), lineNumber: 1, raftId: id(4), raftCode: "B1-01", zone: { id: id(6), code: "DEMO-01", name: "Vùng demo" }, note: null, lanes: [lane(3, "Harvested", "DEMO-01-B1-01-20261118")], expectedProduct: { id: id(10), code: "SP000001", name: "Hàu sữa" }, expectedCageCount: 2.5, state: "Harvested", canHarvest: false, lot: { id: id(11), lotCode: "DEMO-01-B1-01-20261118" } }],
-  progress: { lines: 1, linesDone: 1, lanes: 1, lanesHarvested: 1, lanesSkipped: 0 }, allowedActions: ["Edit", "Assign", "Cancel"], createdAt: "2026-11-12T08:00:00+07:00", rowVersion: "p1", executor: "ZoneManager", ...patch,
+  progress: { lines: 1, linesDone: 1, lanes: 1, lanesHarvested: 1, lanesSkipped: 0 }, allowedActions: ["Edit", "Cancel"], createdAt: "2026-11-12T08:00:00+07:00", rowVersion: "p1", ...patch,
 }) as unknown as PlanView;
 const open = async (plan: PlanView, access = owner) => {
   state.detail.mockResolvedValue({ status: "success", data: plan });
@@ -37,7 +37,7 @@ beforeAll(() => {
   Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value(this: HTMLDialogElement) { this.removeAttribute("open"); } });
 });
 afterAll(() => { Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal"); Reflect.deleteProperty(HTMLDialogElement.prototype, "close"); });
-beforeEach(() => { state.detail.mockReset(); state.assign.mockReset(); });
+beforeEach(() => { state.detail.mockReset(); state.confirm.mockReset(); });
 afterEach(cleanup);
 
 it("lays the plan out like the invoice row: facts, linked lines, note and sums", async () => {
@@ -59,11 +59,11 @@ it("lays the plan out like the invoice row: facts, linked lines, note and sums",
   }
 });
 
-it("puts Sao chép and Hủy kế hoạch on the left and Chỉnh sửa, Phân công on the right, as the API allows", async () => {
+it("puts Sao chép and Hủy kế hoạch on the left and Chỉnh sửa on the right of a confirmed plan, as the API allows", async () => {
   await open(view());
   const [left, right] = [...document.querySelectorAll("footer > div")];
   expect([...left.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Sao chép", "Hủy kế hoạch"]);
-  expect([...right.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Chỉnh sửa", "Phân công"]);
+  expect([...right.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Chỉnh sửa"]);
   cleanup();
   await open(view({ allowedActions: [] }), { ...owner, create: false });
   expect(screen.queryByRole("button", { name: "Hủy kế hoạch" })).toBeNull();
@@ -82,82 +82,72 @@ const zoneAccess = { owner: false, create: false, edit: false, remove: false, ha
 const ownerAccess = { ...owner, owner: true } as PlanAccess;
 const buttons = () => [...document.querySelectorAll("footer button")].map((button) => button.textContent);
 
-it("shows Nhận kế hoạch to the zone manager of an Assigned plan, with the status and the hint", async () => {
-  await open(view({ allowedActions: ["Receive"] }), zoneAccess);
-  expect(buttons()).toEqual(["Nhận kế hoạch"]);
-  expect(screen.getByText("Đã giao QLV")).toBeTruthy();
-  expect(screen.getByTestId("plan-next-step").textContent).toContain("Cần nhận");
-});
-
-it("shows Bàn giao cho chủ only when the API allows HandOver", async () => {
-  await open(view({ statusId: 4203, status: "Harvesting", allowedActions: ["Harvest", "HandOver"] }), zoneAccess);
-  expect(buttons()).toEqual(["Bàn giao cho chủ"]);
-  cleanup();
-  await open(view({ statusId: 4203, status: "Harvesting", allowedActions: ["Harvest"] }), zoneAccess);
+it("shows no plan-level button to the zone manager of a confirmed plan, only the hint and the status", async () => {
+  await open(view({ allowedActions: ["Harvest", "SkipLane"], lines: [] }), zoneAccess);
   expect(buttons()).toEqual([]);
+  expect(screen.getByText("Đã chốt")).toBeTruthy();
+  expect(screen.getByTestId("plan-next-step").textContent).toBe("Đã chốt: bấm Ghi nhận thu hoạch ở từng bè khi kế hoạch ngày làm của bè đã đủ người.");
 });
 
-it("shows Hoàn thành to the Owner of a HandedOver plan with the check-then-complete hint, and the Received and HandedOver labels", async () => {
-  await open(view({ statusId: 4207, status: "HandedOver", allowedActions: ["Finish", "Edit"] }), ownerAccess);
-  expect(buttons()).toEqual(expect.arrayContaining(["Hoàn thành"]));
-  expect(buttons()).not.toContain("Kết thúc");
-  expect(screen.getByText("Đã bàn giao")).toBeTruthy();
-  expect(screen.getByTestId("plan-next-step").textContent).toBe("Quản lý vùng đã bàn giao, kiểm tra rồi bấm Hoàn thành.");
+it("says a plan in progress completes by itself, offers no finish button, and shows nothing once it is over", async () => {
+  await open(view({ statusId: 4203, status: "Harvesting", allowedActions: ["Edit", "Harvest"] }), ownerAccess);
+  expect(screen.getByText("Đang thu")).toBeTruthy();
+  expect(screen.getByTestId("plan-next-step").textContent).toBe("Đang thu: kế hoạch tự hoàn thành khi mọi bè đã thu xong.");
+  expect(buttons()).not.toEqual(expect.arrayContaining(["Hoàn thành"]));
+  expect(buttons()).not.toEqual(expect.arrayContaining(["Kết thúc"]));
   cleanup();
-  await open(view({ statusId: 4206, status: "Received", allowedActions: [] }), ownerAccess);
-  expect(screen.getByText("Đã nhận")).toBeTruthy();
-  expect(buttons()).not.toContain("Hoàn thành");
+  await open(view({ statusId: 4204, status: "Completed", completedAt: "2026-11-19T09:30:00+07:00", allowedActions: [] }), ownerAccess);
+  expect(screen.getByText("Hoàn thành")).toBeTruthy();
+  expect(screen.queryByTestId("plan-next-step")).toBeNull();
+  expect(buttons()).toEqual(["Sao chép"]);
 });
 
-const draft = (patch: object = {}) => view({ statusId: 4201, status: "Draft", allowedActions: ["Edit", "Assign", "Cancel"], ...patch });
+const draft = (patch: object = {}) => view({ statusId: 4201, status: "Draft", allowedActions: ["Edit", "Confirm", "Cancel"], ...patch });
 
-it("asks who harvests at Phân công: the zone manager by default, the Owner on choice, sent with the assignment", async () => {
+it("confirms a Phiếu tạm after asking, sending the row version, and offers no choice of who harvests", async () => {
   const user = userEvent.setup();
-  state.assign.mockResolvedValue({ status: "success", data: {} });
+  state.confirm.mockResolvedValue({ status: "success", data: {} });
   await open(draft(), ownerAccess);
-  await user.click(screen.getByRole("button", { name: "Phân công" }));
-  const manager = screen.getByRole("radio", { name: /Giao quản lý vùng/ }) as HTMLInputElement;
-  expect(manager.checked).toBe(true);
-  expect(screen.getByText("Chủ ghi thu hoạch và hoàn thành, không qua quản lý vùng.")).toBeTruthy();
-  await user.click(screen.getByRole("radio", { name: /Chủ tự làm/ }));
-  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Phân công" }));
-  await waitFor(() => expect(state.assign).toHaveBeenCalledWith(id(1), "p1", "Owner"));
+  expect(screen.getByTestId("plan-next-step").textContent).toBe("Phiếu tạm: kiểm tra các dòng và nhân công của từng bè, rồi bấm Chốt kế hoạch.");
+  expect(buttons()).toEqual(["Sao chép", "Hủy kế hoạch", "Chỉnh sửa", "Chốt kế hoạch"]);
+  await user.click(screen.getByRole("button", { name: "Chốt kế hoạch" }));
+  expect(screen.queryByRole("radio")).toBeNull();
+  expect(state.confirm).not.toHaveBeenCalled();
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Đồng ý" }));
+  await waitFor(() => expect(state.confirm).toHaveBeenCalledWith(id(1), "p1"));
 });
 
-it("keeps the zone manager as the default executor when the dialog is confirmed untouched", async () => {
+it("does not confirm when the question is dismissed", async () => {
   const user = userEvent.setup();
-  state.assign.mockResolvedValue({ status: "success", data: {} });
   await open(draft(), ownerAccess);
-  await user.click(screen.getByRole("button", { name: "Phân công" }));
-  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Phân công" }));
-  await waitFor(() => expect(state.assign).toHaveBeenCalledWith(id(1), "p1", "ZoneManager"));
+  await user.click(screen.getByRole("button", { name: "Chốt kế hoạch" }));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Quay lại" }));
+  expect(state.confirm).not.toHaveBeenCalled();
 });
 
-it("walks an Owner plan: hint and buttons come from the API, no Receive or HandOver, the executor is shown", async () => {
-  await open(view({ executor: "Owner", allowedActions: ["Edit", "Cancel", "Harvest", "SkipLane"] }), ownerAccess);
-  expect(screen.getByTestId("plan-next-step").textContent).toBe("Chủ tự thu hoạch: bấm Thu hoạch ở từng bè trong kế hoạch.");
-  expect(screen.getByText("Người thực hiện:").nextElementSibling!.textContent).toBe("Chủ tự làm");
-  expect(buttons()).not.toEqual(expect.arrayContaining(["Nhận kế hoạch", "Bàn giao cho chủ", "Hoàn thành"]));
-  cleanup();
-  await open(view({ executor: "Owner", statusId: 4203, status: "Harvesting", allowedActions: ["Edit", "Finish"] }), ownerAccess);
-  expect(screen.getByTestId("plan-next-step").textContent).toContain("bấm Hoàn thành");
-  expect(buttons()).toEqual(expect.arrayContaining(["Hoàn thành"]));
-  expect(buttons()).not.toContain("Nhận kế hoạch");
+it("shows the sentence of the API when the confirm is refused", async () => {
+  const user = userEvent.setup();
+  state.confirm.mockResolvedValue({ status: "error", httpStatus: 409, code: "MSG-GEN-09", problem: { message: "Bè B1-01 chưa đủ người." }, uncertain: false });
+  await open(draft(), ownerAccess);
+  await user.click(screen.getByRole("button", { name: "Chốt kế hoạch" }));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Đồng ý" }));
+  await waitFor(() => expect(state.confirm).toHaveBeenCalled());
+  expect(await screen.findByRole("alert")).toBeTruthy();
 });
 
 const shortLine = (workPlan: object) => ({ ...view().lines[0], workPlan });
 const staffed = { id: id(70), code: "KNL000003", status: "Ready", requiredPeople: 4, present: 4, missing: 0, full: true };
 const unstaffed = { id: id(71), code: "KNL000004", status: "Staffing", requiredPeople: 5, present: 3, missing: 2, full: false };
 
-it("disables Phân công with the reason while a raft is short of people, and enables it once every raft has its people", async () => {
+it("disables Chốt kế hoạch with the reason while a raft is short of people, and enables it once every raft has its people", async () => {
   await open(draft({ lines: [shortLine(staffed), { ...shortLine(unstaffed), id: id(3), raftCode: "B1-02" }] }), ownerAccess);
-  const give = screen.getByRole("button", { name: "Phân công" }) as HTMLButtonElement;
+  const give = screen.getByRole("button", { name: "Chốt kế hoạch" }) as HTMLButtonElement;
   expect(give.disabled).toBe(true);
   expect(give.title).toBe("Bè B1-02 chưa đủ người");
   expect(screen.getByTestId("plan-short-of-people").textContent).toContain("Bè B1-02 chưa đủ người");
   cleanup();
   await open(draft({ lines: [shortLine(staffed)] }), ownerAccess);
-  expect((screen.getByRole("button", { name: "Phân công" }) as HTMLButtonElement).disabled).toBe(false);
+  expect((screen.getByRole("button", { name: "Chốt kế hoạch" }) as HTMLButtonElement).disabled).toBe(false);
 });
 
 it("lists the work-day plan of each raft under Bè và nhân công with people and status, instead of the old crew picker", async () => {

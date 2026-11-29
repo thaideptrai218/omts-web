@@ -9,7 +9,7 @@ export const partyKind = z.enum(["Customer", "Supplier", "Employee", "Other"]);
 export const accountKind = z.enum(["Bank", "EWallet"]);
 
 export const cashAccount = z.object({
-  id, kind: accountKind, bankBin: opt(text), providerName: text, accountNumber: text, holderName: text, note: opt(text), isActive: z.boolean(), isVietQr: z.boolean(), rowVersion: text,
+  id, kind: accountKind, bankBin: opt(text), providerName: text, accountNumber: text, holderName: text, note: opt(text), isActive: z.boolean(), isReceivingAccount: z.boolean(), rowVersion: text,
 });
 export const cashAccounts = z.array(cashAccount);
 export const voucherType = z.object({ id, direction, category, name: text, description: opt(text), countsInResult: z.boolean(), isSystem: z.boolean(), manual: z.boolean(), rowVersion: text });

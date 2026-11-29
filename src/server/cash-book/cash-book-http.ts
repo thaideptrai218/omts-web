@@ -33,7 +33,7 @@ const voucherBody = z.strictObject({
   // A voucher of a customer may count in the customer's debt: it is then saved as a customer payment, with its invoices when named.
   countInDebt: z.boolean().optional(), debtMode: z.enum(["AllocateToInvoices", "DebtOnly"]).optional(), debtAllocations: z.array(z.strictObject({ invoiceId: z.guid(), amount: money })).max(300).optional(),
 });
-const accountBody = z.strictObject({ kind: c.accountKind, bankBin: z.string().regex(/^\d{6}$/).nullable(), providerName: short(100), accountNumber: z.string().trim().min(1).max(30), holderName: z.string().trim().min(1).max(200), note: short(500) });
+const accountBody = z.strictObject({ kind: c.accountKind, bankBin: z.string().regex(/^\d{6}$/).nullable(), providerName: short(100), accountNumber: z.string().trim().min(1).max(50), holderName: z.string().trim().min(1).max(200), note: short(500) });
 const typeBody = z.strictObject({ direction: c.direction, category: c.category, name: z.string().trim().min(1).max(100), description: short(500), countsInResult: z.boolean() });
 const write = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("save-voucher"), id: z.guid().optional(), body: voucherBody.extend({ rowVersion: rowVersion.optional() }) }),

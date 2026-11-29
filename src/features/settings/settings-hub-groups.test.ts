@@ -14,15 +14,15 @@ describe("settings hub groups", () => {
     expect(groups.flatMap((group) => group.items).every((item) => !!item.editor)).toBe(true);
   });
 
-  it("lists Tài khoản người dùng and Vai trò và quyền under Người dùng, each opening its own page", () => {
+  it("lists one Quản lý người dùng item under Người dùng, which holds both the accounts and the roles", () => {
     const users = buildSettingsGroups(owner).find((group) => group.key === "users");
     expect(users?.label).toBe("Người dùng");
-    expect(users?.items.map((item) => [item.label, item.href])).toEqual([["Tài khoản người dùng", "/workspace/accounts"], ["Vai trò và quyền", "/workspace/roles"]]);
-    expect(labels(owner)).not.toContain("Quản lý người dùng");
+    expect(users?.items.map((item) => [item.label, item.href])).toEqual([["Quản lý người dùng", "/workspace/accounts"]]);
+    expect(labels(owner)).not.toContain("Vai trò và quyền");
   });
 
   it("hides the Người dùng group from everyone but the Owner", () => {
-    expect(labels({ ...none, holds: () => true, operation: () => true, canReadProducts: true })).not.toContain("Tài khoản người dùng");
+    expect(labels({ ...none, holds: () => true, operation: () => true, canReadProducts: true })).not.toContain("Quản lý người dùng");
     expect(buildSettingsGroups(none).some((group) => group.key === "users")).toBe(false);
   });
 
@@ -72,9 +72,9 @@ describe("settings hub search and selection", () => {
   });
   it("finds items by meaning: synonyms with and without accents", () => {
     const find = (query: string) => filterSettingsGroups(groups, query).flatMap((group) => group.items.map((item) => item.label));
-    expect(find("phan quyen")).toEqual(["Tài khoản người dùng", "Vai trò và quyền"]);
-    expect(find("mật khẩu")).toContain("Tài khoản người dùng");
-    expect(find("nhan vien dang nhap")).toEqual(["Tài khoản người dùng"]);
+    expect(find("phan quyen")).toEqual(["Quản lý người dùng"]);
+    expect(find("mật khẩu")).toContain("Quản lý người dùng");
+    expect(find("nhan vien dang nhap")).toEqual(["Quản lý người dùng"]);
     expect(find("đơn giá")).toContain("Loại công việc và đơn giá");
     expect(find("thu chi")).toEqual(["Sổ quỹ"]);
     expect(find("ví")).toContain("Sổ quỹ");

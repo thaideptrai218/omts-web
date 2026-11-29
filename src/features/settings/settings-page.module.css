@@ -1,6 +1,10 @@
-.page { min-width: 0; color: var(--omts-color-text); }
-.top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-bottom: 16px; }
-.top h1 { min-width: 226px; font-size: 1.25rem; font-weight: 650; letter-spacing: -0.02em; }
+.page { --settings-top: 122px; --settings-title-h: 48px; min-width: 0; color: var(--omts-color-text); }
+/* Same title row on the hub and every gear page: "Cài đặt" (a link back to the hub on sub-pages) with the search beside it. */
+@media (max-width: 899px) { .title { min-width: 0; } }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; min-height: var(--settings-title-h); padding: 10px 0 8px; }
+.title { display: inline-block; min-width: 226px; font-size: 22px; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; color: var(--omts-color-text); }
+a.title:hover { color: var(--omts-color-primary); }
+a.title:focus-visible { outline: 2px solid var(--omts-color-focus-ring); outline-offset: 2px; border-radius: 4px; }
 .search { position: relative; flex: 1 1 260px; max-width: 360px; }
 .search svg { position: absolute; left: 10px; top: 50%; width: 15px; height: 15px; transform: translateY(-50%); color: var(--omts-color-text-muted); pointer-events: none; }
 .search input { width: 100%; height: 32px; padding: 0 12px 0 32px; border: 1px solid var(--omts-color-border-strong); border-radius: 6px; background: var(--omts-color-surface); font-size: 13px; color: inherit; }
@@ -10,48 +14,52 @@
 .sidebar { padding: 6px 8px; }
 .filterSlot { min-width: 0; }
 .filterSlot:empty { display: none; }
-/* One behaviour everywhere: the list is as tall as the window (scrolls inside, scrollbar hidden) and stays in view while the page beside it scrolls. */
+/*
+ * Desktop: the title row sticks under the app header and the list is exactly as tall as the window below that row. It scrolls
+ * inside (scrollbar hidden) and never moves with the page. The page itself loses its top padding so the list starts where
+ * it will stay, and --settings-top is measured from the real header.
+ */
 @media (min-width: 900px) {
+  :global(#workspace-main):has(.page) { padding-top: 0; padding-bottom: 12px; }
+  .top { position: sticky; top: var(--settings-top); z-index: 5; height: var(--settings-title-h); background: #f3f5f8; }
   .layout { align-items: start; }
-  .layout > .card { min-height: calc(100dvh - 130px); }
-  .sidebar { position: sticky; top: 122px; max-height: calc(100dvh - 170px); overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
+  .layout > .card { min-height: calc(100dvh - var(--settings-top) - var(--settings-title-h) - 12px); }
+  .sidebar { position: sticky; top: calc(var(--settings-top) + var(--settings-title-h)); height: calc(100dvh - var(--settings-top) - var(--settings-title-h) - 12px); overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
   .sidebar::-webkit-scrollbar { display: none; }
-  .filterSlot { position: sticky; top: 122px; height: calc(100dvh - 170px); }
+  .filterSlot { position: sticky; top: calc(var(--settings-top) + var(--settings-title-h)); height: calc(100dvh - var(--settings-top) - var(--settings-title-h) - 12px); }
   .layoutCollapsed { grid-template-columns: 52px minmax(0, 1fr) !important; }
   .layoutCollapsed .sidebar { padding: 6px 4px; }
-  .layoutCollapsed .sidebar a { justify-content: center; padding-inline: 0; }
-  .layoutCollapsed .sidebar a span, .layoutCollapsed .groupLabel, .layoutCollapsed .collapse span { display: none; }
+  .layoutCollapsed .sidebar a, .layoutCollapsed .sidebar li button { justify-content: center; padding-inline: 0; }
+  .layoutCollapsed .sidebar a span, .layoutCollapsed .sidebar li button span, .layoutCollapsed .groupLabel, .layoutCollapsed .collapse span { display: none; }
   .layoutCollapsed .group + .group { margin-top: 2px; }
 }
-.collapse { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 30px; padding: 4px 10px; margin-bottom: 4px; border: 0; border-radius: 6px; background: none; font-size: 12px; color: var(--omts-color-text-muted); cursor: pointer; }
+.sidebar .collapse { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 30px; padding: 4px 10px; margin-bottom: 4px; border: 0; border-radius: 6px; background: none; font-size: 12px; color: var(--omts-color-text-muted); cursor: pointer; }
 .collapse svg { flex-shrink: 0; width: 15px; height: 15px; }
-.collapse:hover { background: var(--omts-color-surface-subtle); }
-.layoutCollapsed .collapse { justify-content: center; padding-inline: 0; }
-@media (max-width: 899px) { .collapse { display: none; } }
+.sidebar .collapse:hover { background: var(--omts-color-surface-subtle); }
+.layoutCollapsed .sidebar .collapse { justify-content: center; padding-inline: 0; }
+@media (max-width: 899px) { .sidebar .collapse { display: none; } }
+
 
 .group + .group { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--omts-color-border); }
 .groupLabel { padding: 8px 8px 4px; font-size: 11px; font-weight: 600; color: var(--omts-color-text-muted); }
 .sidebar ul { display: flex; flex-direction: column; gap: 1px; }
-.sidebar button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 6px 10px; border-radius: 6px; font-size: 13px; color: var(--omts-color-text); text-align: left; }
-.sidebar button svg { flex-shrink: 0; width: 16px; height: 16px; color: var(--omts-color-text-muted); }
-.sidebar button:hover { background: var(--omts-color-surface-subtle); }
-.sidebar button[aria-current="true"] { background: var(--omts-color-primary-soft); color: var(--omts-color-primary); font-weight: 600; }
-.sidebar button[aria-current="true"] svg { color: var(--omts-color-primary); }
+.sidebar li button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 6px 10px; border-radius: 6px; font-size: 13px; color: var(--omts-color-text); text-align: left; }
+.sidebar li button svg { flex-shrink: 0; width: 16px; height: 16px; color: var(--omts-color-text-muted); }
+.sidebar li button:hover { background: var(--omts-color-surface-subtle); }
+.sidebar li button[aria-current="true"] { background: var(--omts-color-primary-soft); color: var(--omts-color-primary); font-weight: 600; }
+.sidebar li button[aria-current="true"] svg { color: var(--omts-color-primary); }
 .sidebar a { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 6px 10px; border-radius: 6px; font-size: 13px; color: var(--omts-color-text); text-align: left; }
 .sidebar a svg { flex-shrink: 0; width: 16px; height: 16px; color: var(--omts-color-text-muted); }
 .sidebar a:hover { background: var(--omts-color-surface-subtle); }
 .sidebar a[aria-current="page"] { background: var(--omts-color-primary-soft); color: var(--omts-color-primary); font-weight: 600; }
 .sidebar a[aria-current="page"] svg { color: var(--omts-color-primary); }
 .sidebar a:focus-visible, .sidebar button:focus-visible, .open:focus-visible { outline: 2px solid var(--omts-color-focus-ring); outline-offset: -2px; }
-.card { overflow: hidden; }
+.card { overflow: clip; }
 .cardHead { padding: 14px 18px 12px; border-bottom: 1px solid var(--omts-color-border); }
 .cardHead h2 { font-size: 15px; font-weight: 650; }
 .cardHead p { margin-top: 3px; font-size: 13px; color: var(--omts-color-text-muted); }
 .cardBody { padding: 4px 18px 18px; min-width: 0; }
-/* Gear destinations (own routes) inside the same frame: a small "Cài đặt" label, then the page with one heading style. */
-.crumb { margin-bottom: 12px; font-size: 13px; color: var(--omts-color-text-muted); }
-.crumb a { color: var(--omts-color-primary); font-weight: 600; }
-.crumb a:hover { text-decoration: underline; }
+/* Gear destinations (own routes) inside the same frame: the page with one heading style. */
 .routeContent { min-width: 0; padding: 14px 18px 18px; font-size: 13px; }
 .routeContent h1 { margin-top: 0; font-size: 1.25rem; font-weight: 650; letter-spacing: -0.02em; line-height: 1.4; color: var(--omts-color-text); }
 .routeContent :global(.management-heading) { padding-bottom: 12px; margin-bottom: 12px; }

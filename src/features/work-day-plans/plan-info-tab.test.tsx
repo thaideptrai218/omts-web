@@ -11,6 +11,7 @@ vi.mock("@/features/cultivation-api/seeding-plan-entry", () => ({ SeedingRecordE
 vi.mock("@/features/cultivation-api/harvest-plan-entry", () => ({ HarvestWithPlan: () => null }));
 vi.mock("@/features/nursery-api/nursery-batch-dialog", () => ({ NurseryBatchDialog: () => null }));
 vi.mock("@/features/nursery-api/nursery-start-dialog", () => ({ NurseryStartDialog: () => null }));
+vi.mock("@/features/harvest-plans/plan-access", () => ({ usePlanAccess: () => ({ edit: true, create: true }) }));
 vi.mock("@/features/zones-api/in-use-zones", () => ({ loadInUseZones: mocks.zones }));
 vi.mock("./repository", async (original) => ({ ...(await original<typeof import("./repository")>()), planRepository: { update: mocks.update, cancel: mocks.cancel, complete: mocks.complete, seedingOptions: mocks.seedingOptions, responsibles: mocks.responsibles } }));
 import { ToastProvider } from "@/components/ui/toast-provider";

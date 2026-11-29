@@ -41,7 +41,7 @@ function NotificationRecordLoader({ opened, onClose }: { opened: OpenedNotificat
       return result.data.id === opened.recordId && result.data.zoneId === opened.zoneId
         ? { status: "success", data: { kind: "water", record: result.data } } : { status: "error", httpStatus: 502, uncertain: false };
     }
-    if (opened.recordType === "ZoneComplianceDocument") {
+    if (opened.recordType === "ZoneComplianceDocument" || opened.recordType === "ZoneLicense") {
       const result = await createOperationsRepository("zone-licenses").read("detail", { id: opened.recordId, asOf: businessToday() }, licenseSchema, signal);
       if (result.status === "error") return result;
       return result.data.id === opened.recordId ? { status: "success", data: { kind: "license", record: result.data } } : { status: "error", httpStatus: 502, uncertain: false };

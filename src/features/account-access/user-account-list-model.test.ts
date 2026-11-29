@@ -30,6 +30,13 @@ describe("account list filters", () => {
     expect(ids({ role: "ACCOUNTANT" })).toEqual(["b"]);
     expect(ids({ role: "NONE" })).toEqual(["c", "d", "e"]);
   });
+  it("counts the Owner account and a linked employee as roles of their own, not as \"no role\"", () => {
+    const more = [...accounts, account("f", "Phú", [], { subjectType: "CooperativeOwner" }), account("g", "Giang", [], { employeeId: "e9" })];
+    const some = (role: string) => filterUserAccounts(more, { ...emptyUserFilters, role }).map((row) => row.id);
+    expect(some("OWNER")).toEqual(["f"]);
+    expect(some("EMPLOYEE")).toEqual(["a", "g"]);
+    expect(some("NONE")).toEqual(["c", "d", "e"]);
+  });
   it("a zone matches its own pair and any all-zones pair", () => {
     expect(ids({ zoneId: zoneB })).toEqual(["a", "b"]);
     expect(ids({ zoneId: "33333333-3333-4333-8333-333333333333" })).toEqual(["b"]);

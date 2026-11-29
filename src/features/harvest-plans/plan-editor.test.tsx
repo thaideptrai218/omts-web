@@ -9,14 +9,14 @@ const ids = {
 };
 const state = vi.hoisted(() => ({
   context: { identity: { subjectType: "CooperativeOwner", username: "owner" }, permissions: { functionPermissions: [] as { functionCode: string; action: string }[] } },
-  kgPerCage: 12.5 as number | undefined, plans: vi.fn(), push: vi.fn(), create: vi.fn(), update: vi.fn(), assign: vi.fn(), orderDraft: vi.fn(), detail: vi.fn(), eligible: vi.fn(), orders: vi.fn(), orderDetail: vi.fn(),
+  kgPerCage: 12.5 as number | undefined, plans: vi.fn(), push: vi.fn(), create: vi.fn(), update: vi.fn(), confirm: vi.fn(), orderDraft: vi.fn(), detail: vi.fn(), eligible: vi.fn(), orders: vi.fn(), orderDetail: vi.fn(),
 }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => state.context }));
 vi.mock("@/features/harvest-settings-lookup/use-kg-per-cage", () => ({ useKgPerCage: () => ({ kgPerCage: state.kgPerCage, loading: false }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: state.push }), useSearchParams: () => new URLSearchParams() }));
 vi.mock("./repository", async (original) => ({
   ...(await original<typeof import("./repository")>()),
-  planRepository: { create: state.create, update: state.update, assign: state.assign, orderDraft: state.orderDraft, detail: state.detail, eligibleRafts: state.eligible, list: state.plans },
+  planRepository: { create: state.create, update: state.update, confirm: state.confirm, orderDraft: state.orderDraft, detail: state.detail, eligibleRafts: state.eligible, list: state.plans },
 }));
 vi.mock("@/features/sales-orders/repository", async (original) => ({ ...(await original<typeof import("@/features/sales-orders/repository")>()), orderRepository: { list: state.orders, detail: state.orderDetail } }));
 import { PlanEditorPage } from "./plan-editor";
@@ -39,7 +39,7 @@ const others = [
 ];
 const saved = (patch: object = {}) => ({
   id: ids.plan, code: "KHT000001", statusId: 4201, status: "Draft", zones: [zone], plannedAt: "2026-11-14T06:00:00+07:00", note: null, createdBy: null, orders: [{ id: ids.order, code: "DH000001", statusId: 4401, status: "Draft", customer: { id: ids.person, code: "KH1", name: "An" } }],
-  lines: [], progress: { lines: 0, linesDone: 0, lanes: 0, lanesHarvested: 0, lanesSkipped: 0 }, allowedActions: ["Edit", "Assign"], createdAt: "2026-11-12T08:00:00+07:00", rowVersion: "v1", ...patch,
+  lines: [], progress: { lines: 0, linesDone: 0, lanes: 0, lanesHarvested: 0, lanesSkipped: 0 }, allowedActions: ["Edit", "Confirm"], createdAt: "2026-11-12T08:00:00+07:00", rowVersion: "v1", ...patch,
 });
 const orderRow = (id: string, code: string, customerName: string) => ({ id, code, statusId: 4401, status: "Draft", orderedAt: "2026-11-12T08:00:00+07:00", pickupAt: null, customerName, walkInCustomer: false, source: "Phone", total: 1, invoicedTotal: 0, customerPaid: 0, invoiceCodes: [], progress: [], rowVersion: "v" });
 
@@ -59,11 +59,11 @@ beforeEach(() => {
   state.orderDetail.mockResolvedValue({ status: "success", data: { id: ids.order, statusId: 4401, lines: [{ productId: ids.product, productName: "Hàu sữa", unitId: ids.person, unitName: "kg", factor: 1, quantity: 120, deliveredQuantity: 20 }] } });
   state.plans.mockResolvedValue({ status: "success", data: { items: [], page: 1, pageSize: 100, total: 0 } });
   state.create.mockResolvedValue({ status: "success", data: saved() });
-  state.assign.mockResolvedValue({ status: "success", data: { done: true } });
+  state.confirm.mockResolvedValue({ status: "success", data: { done: true } });
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
-it("starts from an order with the order linked, lets the Owner choose zone and raft, then saves and gives the plan out", async () => {
+it("starts from an order with the order linked, lets the Owner choose zone and raft, then saves and confirms the plan", async () => {
   const user = userEvent.setup();
   render(<ToastProvider><PlanEditorPage orderIds={[ids.order]} /></ToastProvider>);
   expect(await screen.findByText(/Còn lại: Hàu sữa 100 kg/)).toBeTruthy();
@@ -81,13 +81,26 @@ it("starts from an order with the order linked, lets the Owner choose zone and r
   expect(screen.getByText("Hàu sữa (SP000001)")).toBeTruthy();
   // The orders still need 100 kg of the product, 8 cages at 12,5 kg a cage.
   expect((screen.getByLabelText("lồng dự kiến dòng 1") as HTMLInputElement).value).toBe("8");
-  await user.click(screen.getByRole("button", { name: "Lưu & Phân công" }));
+  await user.click(screen.getByRole("button", { name: "Lưu & Chốt kế hoạch" }));
   await waitFor(() => expect(state.create).toHaveBeenCalledTimes(1));
   expect(state.create.mock.calls[0][0]).toEqual({
     code: null, plannedAt: "2026-11-14T06:00:00+07:00", note: null, salesOrderIds: [ids.order],
     lines: [{ raftId: ids.raft, laneNumbers: [], expectedCageCount: 8, note: null }],
   });
-  await waitFor(() => expect(state.assign).toHaveBeenCalledWith(ids.plan, "v1", "ZoneManager"));
+  await waitFor(() => expect(state.confirm).toHaveBeenCalledWith(ids.plan, "v1"));
+  await waitFor(() => expect(state.push).toHaveBeenCalledWith("/farming/harvest-plans?code=KHT000001"));
+});
+
+it("keeps the saved plan and says it was not confirmed when the confirm is refused", async () => {
+  state.confirm.mockResolvedValue({ status: "error", httpStatus: 409, code: "MSG-GEN-09", problem: { message: "Bè B1 chưa đủ người." }, uncertain: false });
+  const user = userEvent.setup();
+  render(<ToastProvider><PlanEditorPage orderIds={[ids.order]} /></ToastProvider>);
+  await user.click(await screen.findByRole("button", { name: /Thêm dòng bè/ }));
+  await user.selectOptions(screen.getByLabelText("Vùng dòng 1"), ids.zone);
+  await user.selectOptions(screen.getByLabelText("Bè dòng 1"), ids.raft);
+  await user.click(screen.getByRole("button", { name: "Lưu & Chốt kế hoạch" }));
+  await waitFor(() => expect(state.confirm).toHaveBeenCalledWith(ids.plan, "v1"));
+  expect(await screen.findByText(/Đã lưu KHT000001 nhưng chưa chốt được/)).toBeTruthy();
   await waitFor(() => expect(state.push).toHaveBeenCalledWith("/farming/harvest-plans?code=KHT000001"));
 });
 
@@ -117,7 +130,7 @@ it("takes rafts of several zones in one plan and several orders from the search 
   await waitFor(() => expect(state.create).toHaveBeenCalledTimes(1));
   expect(state.create.mock.calls[0][0]).toMatchObject({ salesOrderIds: [ids.order, ids.order2], lines: [{ raftId: ids.raft, laneNumbers: [] }, { raftId: ids.raft2, laneNumbers: [] }] });
   expect(state.create.mock.calls[0][0]).not.toHaveProperty("zoneId");
-  expect(state.assign).not.toHaveBeenCalled();
+  expect(state.confirm).not.toHaveBeenCalled();
 });
 
 it("refuses a plan with no order before anything else", async () => {
@@ -157,9 +170,9 @@ it("shows the sentence of the API when the API refuses the plan and keeps the fo
   expect((screen.getByLabelText("lồng dự kiến dòng 1") as HTMLInputElement).value).toBe("8");
 });
 
-it("lets a plan already given out change only the lines without a lot or a skipped lane", async () => {
+it("lets a plan already confirmed change only the lines without a lot or a skipped lane", async () => {
   const line = (id: string, raftId: string, raftCode: string, lineZone: object, lanes: object[], extra: object = {}) => ({ id, lineNumber: 1, raftId, raftCode, zone: lineZone, expectedProduct: { id: ids.product, code: "SP000001", name: "Hàu sữa" }, expectedCageCount: 8, state: "Open", lot: null, canHarvest: true, locked: false, lanes, ...extra });
-  state.detail.mockResolvedValue({ status: "success", data: saved({ statusId: 4202, status: "Assigned", allowedActions: ["Edit"], zones: [zone, zone2], lines: [
+  state.detail.mockResolvedValue({ status: "success", data: saved({ statusId: 4202, status: "Confirmed", allowedActions: ["Edit"], zones: [zone, zone2], lines: [
     line(ids.line, ids.raft, "B1", zone, [{ laneId: ids.person, laneNumber: 1, state: "Planned" }]),
     line(ids.line2, ids.raft2, "B2", zone2, [{ laneId: ids.person, laneNumber: 1, state: "Harvested", lotCode: "B2-LOT1" }], { state: "Harvested", locked: true, lot: { id: ids.person, lotCode: "B2-LOT1", cageCount: 8, estimatedKg: 400, harvestedAt: "2026-11-14T08:00:00+07:00" } }),
   ] }) });
@@ -173,12 +186,12 @@ it("lets a plan already given out change only the lines without a lot or a skipp
   expect((screen.getByLabelText("Vùng dòng 2") as HTMLSelectElement).disabled).toBe(true);
   expect((screen.getByLabelText("lồng dự kiến dòng 1") as HTMLInputElement).disabled).toBe(false);
   expect((screen.getByLabelText("Mã kế hoạch") as HTMLInputElement).disabled).toBe(true);
-  expect(screen.queryByRole("button", { name: "Lưu & Phân công" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Lưu & Chốt kế hoạch" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Lưu" }));
   await waitFor(() => expect(state.update).toHaveBeenCalledTimes(1));
   expect(state.update.mock.calls[0][0]).toBe(ids.plan);
   expect(state.update.mock.calls[0][1]).toMatchObject({ rowVersion: "v1", lines: [{ id: ids.line, raftId: ids.raft, laneNumbers: [] }, { id: ids.line2, raftId: ids.raft2, laneNumbers: [] }] });
-  expect(state.assign).not.toHaveBeenCalled();
+  expect(state.confirm).not.toHaveBeenCalled();
 });
 
 it("sets the cages of the rafts against what the orders still need and asks before saving a shortage", async () => {
@@ -201,12 +214,12 @@ it("sets the cages of the rafts against what the orders still need and asks befo
   expect(await screen.findByText("KHT còn thiếu 50 kg Hàu sữa so với đơn đặt hàng. Vẫn lưu?")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Quay lại" }));
   expect(state.create).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "Lưu & Phân công" }));
-  expect(await screen.findByText("KHT còn thiếu 50 kg Hàu sữa so với đơn đặt hàng. Vẫn lưu và phân công?")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Lưu & Chốt kế hoạch" }));
+  expect(await screen.findByText("KHT còn thiếu 50 kg Hàu sữa so với đơn đặt hàng. Vẫn lưu và chốt?")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Đồng ý" }));
   await waitFor(() => expect(state.create).toHaveBeenCalledTimes(1));
   expect(state.create.mock.calls[0][0].lines).toEqual([{ raftId: ids.raft, laneNumbers: [], expectedCageCount: 4, note: null }]);
-  await waitFor(() => expect(state.assign).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(state.confirm).toHaveBeenCalledTimes(1));
 });
 
 it("saves without asking when the cages cover the orders, or show Dư when they exceed them", async () => {
