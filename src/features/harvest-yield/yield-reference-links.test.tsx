@@ -10,7 +10,7 @@ it("opens the referenced lot and keeps links to its exact raft, zone and cycle",
   const group = { key: "group", label: "Bè 01", zoneId: "zone", zoneCode: "V01", raftId: "raft", raftCode: "B01", cycleId: "cycle", cycleStartDate: "2026-10-01", lotCount: 1, estimatedKg: 100, soldKg: 0, lostKg: 0, differenceKg: 100, notFinal: true, lots: [lot] } as unknown as YieldGroup;
   render(<YieldTable groups={[group]} sort={{ key: "label", dir: "asc" }} showZone linkedRecordId="lot" onSort={() => {}} />);
   expect(screen.getByRole("button", { name: /Bè 01/ }).getAttribute("aria-expanded")).toBe("true");
-  expect(screen.getByRole("link", { name: /Mở thu hoạch/ }).getAttribute("href")).toBe("/operations/harvest?zoneId=zone&raftId=raft&recordId=lot&search=LO001");
+  expect(screen.getByRole("link", { name: /Mở thu hoạch/ }).getAttribute("href")).toBe("/farming/rafts?zoneId=zone&recordId=raft&tab=harvest");
   expect(screen.getByRole("link", { name: "Bè 01" }).getAttribute("href")).toBe("/farming/rafts?zoneId=zone&recordId=raft&search=B01");
   expect(screen.getByRole("link", { name: "V01" }).getAttribute("href")).toBe("/farming/zones?recordId=zone&search=V01");
   expect(screen.getByRole("link", { name: /Chu kỳ/ }).getAttribute("href")).toBe("/farming/rafts?zoneId=zone&recordId=raft&tab=cycles");

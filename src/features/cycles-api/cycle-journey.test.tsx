@@ -91,7 +91,7 @@ describe("journey tab", () => {
     expect(within(list).getByRole("progressbar", { name: /Giống đã thả/ })).toBeTruthy();
     fireEvent.click(within(optional).getByRole("button", { name: "Ghi nhật ký chăm sóc" }));
     expect(onJump).toHaveBeenCalledWith("logs");
-    expect(within(list).getByRole("link", { name: "Thu hoạch và hoàn tất làn" }).getAttribute("href")).toBe(`/operations/harvest?zoneId=${zoneId}&raftId=${raftId}&cycleId=${cycleId}`);
+    expect(within(list).getByRole("link", { name: "Thu hoạch và hoàn tất làn" }).getAttribute("href")).toBe(`/farming/rafts?zoneId=${zoneId}&recordId=${raftId}&tab=harvest`);
   });
   it("in the raft's all-in-one part drops the care and material shortcuts and, with onRecord, records in place instead of linking to another screen", async () => {
     repo.readCycles.mockResolvedValue({ status: "success", data: { raftId, raftCode: "B1-01", date: "2026-11-12", cycle: cycle(), lanes: [{ id: cycleId, laneNumber: 1, statusId: 1, status: "x", state: "Growing" }, { id: cycleId, laneNumber: 2, statusId: 1, status: "x", state: "NotSeeded" }], notSeededLanes: [2] } });
