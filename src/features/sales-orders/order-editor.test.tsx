@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
@@ -10,7 +10,9 @@ const ids = {
 const state = vi.hoisted(() => ({
   context: { identity: { subjectType: "CooperativeOwner", username: "owner" }, permissions: { functionPermissions: [] as { functionCode: string; action: string }[] } },
   push: vi.fn(), create: vi.fn(), update: vi.fn(), requestDraft: vi.fn(), detail: vi.fn(), print: vi.fn(), all: vi.fn(),
+  catalogue: { rates: [] as unknown[], legacy: false },
 }));
+vi.mock("@/features/vat-rates/use-vat-catalogue", () => ({ useVatCatalogue: () => ({ catalogue: state.catalogue, loading: false }) }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => state.context }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: state.push }), useSearchParams: () => new URLSearchParams() }));
 vi.mock("./repository", async (original) => ({
@@ -46,6 +48,7 @@ afterAll(() => { Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal"
 beforeEach(() => {
   state.context.identity.subjectType = "CooperativeOwner";
   state.context.permissions.functionPermissions = [];
+  state.catalogue = { rates: [], legacy: false };
   state.all.mockResolvedValue({ status: "success", data: [product] });
   state.requestDraft.mockResolvedValue({ status: "success", data: draft });
   state.create.mockResolvedValue({ status: "success", data: { order, message: "ok", messageCode: "MSG-GEN-05", advanceQr: null } });
@@ -59,7 +62,7 @@ it("prefills customer, line, pickup and source from a purchase request and sends
   expect((screen.getByLabelText("số lượng dòng 1") as HTMLInputElement).value).toBe("120,5");
   expect((screen.getByLabelText("Nguồn đặt") as HTMLSelectElement).disabled).toBe(true);
   expect(screen.getByText("Thuế GTGT").parentElement!.textContent).toBe("Thuế GTGTKCT");
-  expect(screen.getByText("Thuế GTGT").parentElement!.nextElementSibling?.textContent).toMatch(/^Khách cần trả/);
+  expect(screen.getByText("Thuế GTGT").parentElement!.nextElementSibling?.textContent).toMatch(/^Giảm giá/);
   await user.click(screen.getByRole("button", { name: "Đặt hàng" }));
   await waitFor(() => expect(state.create).toHaveBeenCalledTimes(1));
   expect(state.create.mock.calls[0][0]).toMatchObject({
@@ -92,6 +95,30 @@ it("defaults a new line to the cage unit at its list price, without an approxima
   expect(state.create.mock.calls[0][0].lines[0]).toMatchObject({ unitId: ids.cage, quantity: 1, unitPrice: 850000, priceDecidedByOwner: false });
   expect(state.create.mock.calls[1][0]).toMatchObject({ walkInCustomer: true, customerId: null, source: "AtPort", deduplicationKey: state.create.mock.calls[0][0].deduplicationKey });
   expect(state.create.mock.calls[1][0].lines[0].priceDecidedByOwner).toBe(true);
+});
+
+it("starts a line at the VAT rate of its product, adds the VAT to the total, and sends the rate that was picked", async () => {
+  const rate = (id: string, name: string, percent: number | null) => ({ id, name, percent, isExempt: percent === null, isSystem: percent === null, isDefault: false, isSalesDefault: false, active: true, sortOrder: 0, itemCount: 0, productCount: 0, rowVersion: "v" });
+  const vat8 = "0f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d0b21", vat10 = "0f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d0b22";
+  state.catalogue = { legacy: false, rates: [rate("0f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d0b20", "KCT", null), rate(vat8, "8%", 8), rate(vat10, "10%", 10)] };
+  state.all.mockResolvedValue({ status: "success", data: [{ ...product, salesVatRateId: vat8, salesVatRateName: "8%", salesVatPercent: 8 }] });
+  const user = userEvent.setup();
+  render(<ToastProvider><OrderEditorPage /></ToastProvider>);
+  await user.click(await screen.findByLabelText("Tìm khách hàng"));
+  await user.click(await screen.findByRole("button", { name: /Khách lẻ/ }));
+  await user.type(screen.getByLabelText("Tìm hàng hóa theo mã hoặc tên"), "Hàu");
+  await user.click(await screen.findByRole("button", { name: /Hàu sữa/ }));
+  // 1 cage at 850.000: the VAT is on top of the price.
+  expect((screen.getByLabelText("Thuế GTGT dòng 1") as HTMLSelectElement).value).toBe(vat8);
+  const aside = screen.getByRole("complementary", { name: "Thông tin đơn đặt hàng" });
+  expect(within(aside).getByText("Thuế GTGT").parentElement!.textContent).toBe("Thuế GTGT68.000");
+  expect(within(aside).getByText("Khách cần trả").parentElement!.textContent).toBe("Khách cần trả918.000");
+  await user.selectOptions(screen.getByLabelText("Thuế GTGT dòng 1"), vat10);
+  expect(within(aside).getByText("Thuế GTGT").parentElement!.textContent).toBe("Thuế GTGT85.000");
+  expect(within(aside).getByText("Khách cần trả").parentElement!.textContent).toBe("Khách cần trả935.000");
+  await user.click(screen.getByRole("button", { name: "Đặt hàng" }));
+  await waitFor(() => expect(state.create).toHaveBeenCalledTimes(1));
+  expect(state.create.mock.calls[0][0].lines[0]).toMatchObject({ vatRateId: vat10 });
 });
 
 it("keeps what was typed and shows the first problem when the form is incomplete", async () => {

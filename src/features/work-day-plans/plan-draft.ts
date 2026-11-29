@@ -84,7 +84,8 @@ export async function sendPlan(draft: PeopleDraft, calls: Calls, progress: SendP
   }
   for (const line of draft.outsiders) {
     if (progress.outsiders.has(line.key)) continue;
-    const result = await attempt(() => calls.addOutsider(planId, line));
+    // Only the line itself goes to the API (the key of the draft is the screen's).
+    const result = await attempt(() => calls.addOutsider(planId, { people: line.people, ratePerSession: line.ratePerSession, payeeName: line.payeeName, note: line.note }));
     take(result);
     if (result.status === "success") progress.outsiders.add(line.key); else failures.push({ key: `outsider:${line.key}`, label: `Thuê ngoài ${line.people} người`, message: planError(result) });
   }

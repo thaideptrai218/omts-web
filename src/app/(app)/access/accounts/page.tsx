@@ -8,7 +8,7 @@ import { getSessionGateway } from "@/server/auth/session-gateway.instance";
 export const instant = false;
 
 /**
- * One URL family: with the real API this address forwards to /workspace/accounts (Cài đặt > Người dùng > Tài khoản người dùng), keeping
+ * One URL family: with the real API this address forwards to /workspace/accounts (Cài đặt > Người dùng > Quản lý người dùng), keeping
  * `?accountId=` so links from notifications still open that account. The mock data source keeps its demo screen.
  */
 export default async function AccountManagementPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

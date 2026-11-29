@@ -1,5 +1,8 @@
 "use client";
-import { KctVatRow } from "@/features/purchase-documents/kct-vat-row";
+import { SalesVatRow } from "@/features/sales-pos/line-vat-field";
+import { noRate, productLineRate, type LineRate } from "@/features/sales-pos/sales-vat";
+import { emptyVatCatalogue } from "@/features/input-items/vat-rate";
+import { useVatCatalogue } from "@/features/vat-rates/use-vat-catalogue";
 import { cageUnitOf } from "@/features/products/product-helpers";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
@@ -43,7 +46,7 @@ const unitsOf = (product: ProductRow): LineUnit[] => product.units.map((unit) =>
 const detailOf = (product: ProductRow) => ({ group: product.categoryName ?? undefined, sizeMinCm: product.sizeMinCm, sizeMaxCm: product.sizeMaxCm });
 const baseUnit = (product: ProductRow) => product.units.find((unit) => unit.isBase) ?? product.units[0];
 
-type Source = { productId: string; productCode: string; productName: string; unitId: string; unitName: string; factor: number; quantity: number | null; unitPrice: number | null; listPrice: number | null; note?: string | null; delivered?: number };
+type Source = { productId: string; productCode: string; productName: string; unitId: string; unitName: string; factor: number; quantity: number | null; unitPrice: number | null; listPrice: number | null; note?: string | null; delivered?: number; vat?: LineRate };
 /** A line of the form: the units come from the catalogue when the product is still in use there, otherwise just the unit the source line already had. */
 function lineOf(source: Source, products: readonly ProductRow[]): EditorLine {
   const product = products.find((row) => row.id === source.productId);
@@ -53,6 +56,8 @@ function lineOf(source: Source, products: readonly ProductRow[]): EditorLine {
     key: crypto.randomUUID(), ...(product ? detailOf(product) : {}), productId: source.productId, productCode: source.productCode, productName: source.productName, units, unitId: source.unitId,
     quantity: source.quantity == null ? "" : String(source.quantity), unitPrice: source.unitPrice, listPrice: source.listPrice ?? units.find((unit) => unit.id === source.unitId)?.salePrice ?? null,
     note: source.note ?? "", delivered: source.delivered ?? 0,
+    // A saved line keeps the rate it took; a new line (a copy, a purchase request) starts at the rate of its product.
+    ...(source.vat ?? (product ? productLineRate(product, emptyVatCatalogue) : noRate)),
   };
 }
 
@@ -79,10 +84,10 @@ export function OrderEditorPage({ id, copyFrom, requestId }: { id?: string; copy
 }
 
 function Editor({ access, start, products, people }: { access: OrderAccess; start: Start; products: ProductRow[]; people: { id: string; name: string }[] }) {
-  const router = useRouter(), { notify } = useToast();
+  const router = useRouter(), { notify } = useToast(), { catalogue } = useVatCatalogue();
   const { order, copy, draft } = start, origin = order ?? copy;
   const lockedCustomer = !!order && (order.invoices.some((invoice) => invoice.statusId !== INVOICE_CANCELLED) || order.advances.length > 0);
-  const [lines, setLines] = useState<EditorLine[]>(() => order ? order.lines.map((line) => lineOf({ ...line, quantity: line.quantity, delivered: line.deliveredQuantity }, products))
+  const [lines, setLines] = useState<EditorLine[]>(() => order ? order.lines.map((line) => lineOf({ ...line, quantity: line.quantity, delivered: line.deliveredQuantity, vat: { vatRateId: line.vatRateId ?? null, vatName: line.vatRateName ?? null, vatPercent: line.vatPercent } }, products))
     : copy ? copy.lines.map((line) => lineOf({ ...line, unitPrice: null, listPrice: null }, products)).map((line) => ({ ...line, unitPrice: line.listPrice }))
     : draft ? draft.lines.map((line) => lineOf({ ...line, factor: 1, listPrice: line.unitPrice }, products)) : []);
   const [customer, setCustomer] = useState<OrderCustomer | null>(() => origin?.customer ? { id: origin.customer.id, code: origin.customer.code, name: origin.customer.name, phone: origin.customer.phoneNumber ?? "" }
@@ -99,7 +104,7 @@ function Editor({ access, start, products, people }: { access: OrderAccess; star
   const [error, setError] = useState<string>(), [pending, setPending] = useState(false), [question, setQuestion] = useState<OrderQuestion>();
   const [qr, setQr] = useState<{ shown: QrShown; code: string }>(), [reprint, setReprint] = useState<string>(), [key] = useState(() => crypto.randomUUID());
   const finderItems = useMemo<ItemOption[]>(() => products.filter((product) => product.statusId === IN_USE).map(optionOf), [products]);
-  const totals = orderTotals(lines.map((line) => ({ quantity: parseQuantity(line.quantity), unitPrice: line.unitPrice })), discount);
+  const totals = orderTotals(lines.map((line) => ({ quantity: parseQuantity(line.quantity), unitPrice: line.unitPrice, vatPercent: line.vatPercent })), discount);
   // A new order cannot be picked up in the past; a changed one only not before it was placed (an agreed pickup that has passed may stay).
   const earliestPickup = order ? orderedAt : nowLocal();
   const sourceLocked = !!draft || !access.owner;
@@ -114,7 +119,7 @@ function Editor({ access, start, products, people }: { access: OrderAccess; star
     const product = products.find((row) => row.id === option.id), unit = product && (cageUnitOf(product.units) ?? baseUnit(product));
     if (!product || !unit) return;
     const price = defaultPrice(unit, product.unitPrice);
-    setLines((current) => [...current, { key: crypto.randomUUID(), ...detailOf(product), productId: product.id, productCode: product.code, productName: product.name, units: unitsOf(product), unitId: unit.unitId, quantity: "1", unitPrice: price, listPrice: price, note: "", delivered: 0 }]);
+    setLines((current) => [...current, { key: crypto.randomUUID(), ...detailOf(product), productId: product.id, productCode: product.code, productName: product.name, units: unitsOf(product), unitId: unit.unitId, quantity: "1", unitPrice: price, listPrice: price, note: "", delivered: 0, ...productLineRate(product, catalogue) }]);
     setError(undefined);
   }
   const ask = (confirmation: InvoiceConfirmation) =>
@@ -123,7 +128,7 @@ function Editor({ access, start, products, people }: { access: OrderAccess; star
   function formValues(): OrderForm {
     return {
       code, customerId: customer?.id ?? "", walkIn, purchaseRequestId: draft?.purchaseRequestId, source, receivedById, orderedAt, pickupAt, note, discount,
-      lines: lines.map((line) => ({ productId: line.productId, unitId: line.unitId, quantity: line.quantity, unitPrice: line.unitPrice, listPrice: line.listPrice, note: line.note })),
+      lines: lines.map((line) => ({ productId: line.productId, unitId: line.unitId, quantity: line.quantity, unitPrice: line.unitPrice, listPrice: line.listPrice, note: line.note, vatRateId: line.vatRateId })),
       advance: canAdvance ? advance : undefined, deduplicationKey: key, rowVersion: order?.rowVersion,
     };
   }
@@ -161,7 +166,7 @@ function Editor({ access, start, products, people }: { access: OrderAccess; star
     <div className={purchaseStyles.editorBody}>
       <div className={posStyles.panel}>
         <div className={posStyles.list}>
-          <OrderLinesTable lines={lines} onChange={update} onRemove={(lineKey) => setLines((current) => current.filter((line) => line.key !== lineKey))} />
+          <OrderLinesTable lines={lines} catalogue={catalogue} onChange={update} onRemove={(lineKey) => setLines((current) => current.filter((line) => line.key !== lineKey))} />
           {!lines.length && <div className={purchaseStyles.emptyLines}><InterfaceIcon name="product" /><strong>Chưa có hàng trong đơn</strong><span>Tìm hàng theo mã hoặc tên ở ô phía trên để thêm dòng.</span></div>}
         </div>
         <OrderNote value={note} onChange={setNote} />
@@ -180,8 +185,8 @@ function Editor({ access, start, products, people }: { access: OrderAccess; star
           <SideRow label="Trạng thái">{orderStatusLabel[order?.statusId ?? ORDER.draft]}</SideRow>
           <div className={purchaseStyles.divider} />
           <SideRow label={`Tổng tiền hàng (${lines.length})`}>{fmt(totals.subtotal)}</SideRow>
+          <SalesVatRow layout="side" vatTotal={totals.vatTotal} lines={lines} />
           <SideRow label="Giảm giá"><DiscountInput label="Giảm giá đơn" base={totals.subtotal} value={discount} invalid={discount > totals.subtotal} onChange={setDiscount} /></SideRow>
-          <KctVatRow layout="side" />
           <SideRow label="Khách cần trả" strong>{fmt(totals.total)}</SideRow>
           {order && advanced > 0 && <SideRow label="Khách đã ứng">{fmt(advanced)}</SideRow>}
           {waitingQr.map((row) => <SideRow key={row.paymentId} label={row.paymentCode}><button type="button" className={purchaseStyles.refundLink} onClick={() => setReprint(row.paymentId)}><InterfaceIcon name="payment" />Hiện mã QR</button></SideRow>)}

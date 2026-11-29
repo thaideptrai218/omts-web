@@ -5,16 +5,18 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 const ids = vi.hoisted(() => ({ zone: "11111111-1111-4111-8111-111111111111", raftOk: "22222222-2222-4222-8222-222222222222", raftFull: "33333333-3333-4333-8333-333333333333", planId: "44444444-4444-4444-8444-444444444444",
   batchA: "66666666-6666-4666-8666-666666666666", batchB: "77777777-7777-4777-8777-777777777777", raftOther: "88888888-8888-4888-8888-888888888888" }));
 const { zone, raftOk, raftFull, planId, batchA, batchB, raftOther } = ids;
-const mocks = vi.hoisted(() => ({ zones: vi.fn(), responsibles: vi.fn(), create: vi.fn(), invite: vi.fn(), seedingOptions: vi.fn(), push: vi.fn(), harvestCreate: true, roster: vi.fn(), dayState: vi.fn(), seedLots: vi.fn(), nurseryBatches: vi.fn() }));
+const mocks = vi.hoisted(() => ({ zones: vi.fn(), responsibles: vi.fn(), create: vi.fn(), invite: vi.fn(), seedingOptions: vi.fn(), push: vi.fn(), harvestCreate: true, roster: vi.fn(), dayState: vi.fn(), seedLots: vi.fn(), nurseryBatches: vi.fn(), jobs: vi.fn() }));
 vi.mock("./invite-roster", () => ({ loadInviteRoster: mocks.roster, loadDayState: mocks.dayState }));
-vi.mock("./repository", async (original) => ({ ...(await original<typeof import("./repository")>()), planRepository: { create: mocks.create, invite: mocks.invite, seedingOptions: mocks.seedingOptions, seedLotOptions: mocks.seedLots, responsibles: mocks.responsibles, confirm: vi.fn(), addOutsider: vi.fn() } }));
+vi.mock("./repository", async (original) => ({ ...(await original<typeof import("./repository")>()), planRepository: { create: mocks.create, invite: mocks.invite, seedingOptions: mocks.seedingOptions, seedLotOptions: mocks.seedLots, otherJobOptions: mocks.jobs, responsibles: mocks.responsibles, confirm: vi.fn(), addOutsider: vi.fn() } }));
 vi.mock("@/features/nursery-api/repository", () => ({ nurseryRepository: { read: mocks.nurseryBatches } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("@/features/api-workspace/selected-zones", () => ({ useSelectedZones: () => ({ allSelected: true, selectedIds: [] }) }));
 vi.mock("@/features/harvest-plans/plan-access", () => ({ usePlanAccess: () => ({ create: mocks.harvestCreate }) }));
 vi.mock("@/features/zones-api/in-use-zones", () => ({ loadInUseZones: mocks.zones }));
+vi.mock("@/features/operations/lookups", async (original) => ({ ...(await original<typeof import("@/features/operations/lookups")>()), loadOptions: vi.fn(async () => ({ status: "success", data: [] })) }));
 import { ToastProvider } from "@/components/ui/toast-provider";
 import { PlanCreateStepper } from "./plan-create-stepper";
+import { nurseryActionHint } from "./plan-form-model";
 import type { PlanRights } from "./use-plan-rights";
 
 const rights: PlanRights = { owner: true, can: () => true, canReadPeople: () => true, canPay: true, canReadHires: true };
@@ -43,6 +45,7 @@ beforeEach(() => {
   mocks.zones.mockResolvedValue({ status: "success", data: [{ id: zone, code: "KV01", name: "Khu 1" }] });
   mocks.responsibles.mockResolvedValue({ status: "success", data: [] });
   mocks.seedingOptions.mockResolvedValue(options());
+  mocks.jobs.mockResolvedValue({ status: "success", data: [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", name: "Vệ sinh bè" }] });
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value(this: HTMLDialogElement) { this.setAttribute("open", ""); } });
   Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value(this: HTMLDialogElement) { this.removeAttribute("open"); } });
 });
@@ -59,10 +62,10 @@ describe("making a plan in steps", () => {
     expect(mocks.push).toHaveBeenCalledWith("/farming/harvest-plans/new?date=2099-01-01");
   });
 
-  it("offers Thu hoạch, Ươm giống and Thả giống", () => {
+  it("offers Thu hoạch, Thả giống, the three jobs of Ươm giống and Việc khác in one select", () => {
     setup();
     const kinds = [...screen.getByLabelText("Loại kế hoạch").querySelectorAll("option")].map((option) => option.textContent);
-    expect(kinds).toEqual(["Thu hoạch", "Ươm giống", "Thả giống"]);
+    expect(kinds).toEqual(["Thu hoạch (lập từ KHT)", "Thả giống", "Ươm giống · Bắt đầu mẻ ươm mới", "Ươm giống · Chăm sóc đợt ươm", "Ươm giống · Hoàn tất ươm", "Việc khác"]);
   });
 
   it("lists only the rafts that can be seeded and blocks Next when the zone has no seed lot", async () => {
@@ -150,11 +153,14 @@ describe("making a plan in steps", () => {
       mocks.nurseryBatches.mockResolvedValue({ status: "success", data: { items: [{ id: runningId, code: "NU000009", itemName: "Hàu sữa" }] } });
       setup({ defaults: { date: "2099-01-01", zoneId: zone, kind: "Nursery" } });
     };
-    it("asks first for what the plan does, with Start chosen, and the action cannot be left empty", async () => {
+    it("starts on Ươm giống · Bắt đầu in the kind select, explains the job under it, and has no separate radio group for it", async () => {
       await nurseryStep();
-      const group = screen.getByRole("group", { name: "Công việc ươm *" });
-      expect([...group.querySelectorAll("input[type=radio]")].map((radio) => (radio as HTMLInputElement).checked)).toEqual([true, false, false]);
-      for (const label of ["Bắt đầu mẻ ươm mới", "Chăm sóc đợt ươm", "Hoàn tất ươm"]) expect(screen.getByText(label)).toBeTruthy();
+      expect((screen.getByLabelText("Loại kế hoạch") as HTMLSelectElement).value).toBe("Nursery:Start");
+      expect(screen.getByText(nurseryActionHint.Start)).toBeTruthy();
+      expect(screen.queryByRole("group", { name: "Công việc ươm *" })).toBeNull();
+      expect(screen.queryByRole("radio")).toBeNull();
+      fireEvent.change(screen.getByLabelText("Loại kế hoạch"), { target: { value: "Nursery:Complete" } });
+      expect(screen.getByText(nurseryActionHint.Complete)).toBeTruthy();
     });
     it("Start asks for a seed lot in stock and the pieces, shows what is free of the lot and stops above it", async () => {
       await nurseryStep();
@@ -176,14 +182,14 @@ describe("making a plan in steps", () => {
       fireEvent.change(screen.getByLabelText("Lô giống nguồn *"), { target: { value: lotId } });
       fireEvent.change(screen.getByLabelText("Số lượng dự kiến (mảnh) *"), { target: { value: "500" } });
       next(); next();
-      expect(screen.getByText("Bắt đầu mẻ ươm mới")).toBeTruthy();
+      expect(screen.getByText("Ươm giống · Bắt đầu mẻ ươm mới")).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "Tạo kế hoạch" }));
       await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
       expect(mocks.create.mock.calls[0][0]).toMatchObject({ kind: "Nursery", nurseryAction: "Start", sourceSeedLotId: lotId, expectedQuantity: 500, nurseryBatchId: null, raftId: null });
     });
     it("Care and Complete ask for a running batch of the zone", async () => {
       await nurseryStep();
-      fireEvent.click(screen.getByRole("radio", { name: /Chăm sóc đợt ươm/ }));
+      fireEvent.change(screen.getByLabelText("Loại kế hoạch"), { target: { value: "Nursery:Care" } });
       next();
       await waitFor(() => expect(screen.getByLabelText("Đợt ươm đang chạy *").querySelectorAll("option").length).toBe(2));
       expect(screen.queryByLabelText("Lô giống nguồn *")).toBeNull();
@@ -191,7 +197,26 @@ describe("making a plan in steps", () => {
       expect(screen.getAllByRole("alert").some((alert) => alert.textContent?.includes("Chọn đợt ươm đang chạy"))).toBe(true);
       fireEvent.change(screen.getByLabelText("Đợt ươm đang chạy *"), { target: { value: runningId } });
       next(); next();
-      expect(screen.getByText("Chăm sóc đợt ươm")).toBeTruthy();
+      expect(screen.getByText("Ươm giống · Chăm sóc đợt ươm")).toBeTruthy();
+    });
+  });
+
+  describe("a Việc khác plan", () => {
+    const jobId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    it("asks for the job type of the plan, which pays the shift of its people, and sends it with no raft, batch or lot", async () => {
+      mocks.create.mockResolvedValue({ status: "success", data: { ...made, kind: "Other" } });
+      const props = setup({ defaults: { date: "2099-01-01", zoneId: zone, kind: "Other" } });
+      expect((screen.getByLabelText("Loại kế hoạch") as HTMLSelectElement).value).toBe("Other");
+      await waitFor(() => expect(screen.getByLabelText("Loại công việc *").querySelectorAll("option").length).toBe(2));
+      expect(screen.getByText(/Tiền công theo ca của người làm tính theo loại công việc này/)).toBeTruthy();
+      next();
+      expect(screen.getAllByRole("alert").some((alert) => alert.textContent?.includes("Chọn loại công việc"))).toBe(true);
+      fireEvent.change(screen.getByLabelText("Loại công việc *"), { target: { value: jobId } });
+      next(); next(); next();
+      expect(screen.getByText("Vệ sinh bè")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Tạo kế hoạch" }));
+      await waitFor(() => expect(props.onCreated).toHaveBeenCalledTimes(1));
+      expect(mocks.create.mock.calls[0][0]).toMatchObject({ kind: "Other", jobTypeId: jobId, raftId: null, nurseryBatchId: null, sourceSeedLotId: null, sourceNurseryBatchId: null });
     });
   });
 

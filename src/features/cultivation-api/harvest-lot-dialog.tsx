@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 import type { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -11,8 +12,7 @@ import { farmingReferenceHref } from "@/features/farming-management/farming-refe
 import { compressLaneNumbers } from "@/features/farming-management/lane-ranges";
 import { LaneMap } from "@/features/farming-management/lane-map";
 import { PlanRefLink } from "@/features/harvest-plans/plan-ref-link";
-import { LotStatus } from "@/features/harvest-lots/lot-labels";
-import { LotWeighForm } from "@/features/harvest-lots/lot-weigh-form";
+import { LotStatus, lotWeighHref } from "@/features/harvest-lots/lot-labels";
 import { RecordHistoryList } from "@/features/history/record-history";
 import { createOperationsRepository } from "@/features/operations/repository";
 import { Skeleton, displayTime, useRemote } from "@/features/operations/ui";
@@ -70,21 +70,20 @@ export function HarvestLotView({ lot, zoneId, canWeigh, canEdit, onWeigh, onEdit
 }
 
 /**
- * One harvest lot in a popup (from the raft history, a work-day plan): the shared record layout, "Chỉnh sửa" opening the existing lot correction and "Cân" the weighing sheet. The inline preview of the
+ * One harvest lot in a popup (from the raft history, a work-day plan): the shared record layout, "Chỉnh sửa" opening the existing lot correction and "Cân" the Cân tab of the lot in the lot list. The inline preview of the
  * lot lists keeps its own tabs.
  */
 export function HarvestLotDialog({ id, zoneId, onSaved, onClose }: { id: string; zoneId: string; onSaved(): void; onClose(): void }) {
-  const [mode, setMode] = useState<"edit" | "weigh">(), [version, setVersion] = useState(0);
+  const router = useRouter(), [editing, setEditing] = useState(false), [version, setVersion] = useState(0);
   const allowed = useAllowed("harvest", zoneId);
   const remote = useRemote(useMemo(() => (signal: AbortSignal) => { void version; return repository.read("detail", { id, zoneId }, harvestDetail, signal); }, [id, zoneId, version]));
   const lot = remote.data;
   const plain = (title: string, body: ReactNode) => <Dialog open size="xl" title={title} onOpenChange={open => { if (!open) onClose(); }}>{body}</Dialog>;
-  if (mode === "edit") return plain(`Chỉnh sửa lô ${lot?.lotCode ?? ""}`.trim(), <HarvestLotDetail id={id} zoneId={zoneId} onClose={() => setMode(undefined)} onSaved={() => { setMode(undefined); setVersion(value => value + 1); onSaved(); }} />);
-  if (mode === "weigh" && lot) return plain(`Cân lô ${lot.lotCode}`, <section aria-label="Cân lô thu hoạch"><LotWeighForm lot={lot} zoneId={zoneId} onClose={() => setMode(undefined)} onSaved={() => { setMode(undefined); setVersion(value => value + 1); onSaved(); }} /></section>);
+  if (editing) return plain(`Chỉnh sửa lô ${lot?.lotCode ?? ""}`.trim(), <HarvestLotDetail id={id} zoneId={zoneId} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); setVersion(value => value + 1); onSaved(); }} />);
   if (remote.loading && !lot) return plain("Lô thu hoạch", <Skeleton />);
   if (!lot) return plain("Lô thu hoạch", <ListStateMessage error={remote.error ?? "Không tải được lô thu hoạch."} onRetry={remote.reload} retryLabel="Tải lại hồ sơ lô" />);
   return <RecordDetailDialog title={`Lô thu hoạch ${lot.lotCode} · ${formatVietnameseDate(lot.harvestDate)}`} status={<LotStatus statusId={lot.statusId} status={lot.status} />}
     plan={lot.workDayPlanId && lot.workDayPlanCode ? { id: lot.workDayPlanId, code: lot.workDayPlanCode } : undefined} onClose={onClose}>
-    <HarvestLotView lot={lot} zoneId={zoneId} canWeigh canEdit={allowed("Edit")} onWeigh={() => setMode("weigh")} onEdit={() => setMode("edit")} onClose={onClose} />
+    <HarvestLotView lot={lot} zoneId={zoneId} canWeigh canEdit={allowed("Edit")} onWeigh={() => router.push(lotWeighHref(lot.lotCode))} onEdit={() => setEditing(true)} onClose={onClose} />
   </RecordDetailDialog>;
 }

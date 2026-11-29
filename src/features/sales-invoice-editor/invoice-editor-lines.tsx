@@ -4,16 +4,18 @@ import type { ReactNode } from "react";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { MoneyInput, QuantityStepper, fmt } from "@/features/purchase-documents/document-parts";
 import purchaseStyles from "@/features/purchase-documents/purchases.module.css";
+import { LineVatField } from "@/features/sales-pos/line-vat-field";
+import type { VatCatalogue } from "@/features/input-items/vat-rate";
 import { UnitCell } from "@/features/purchase-documents/unit-cell";
 import { productHref } from "@/features/products/product-helpers";
 import { ProductSizeChip } from "@/features/products/product-size";
 import type { LotForSale } from "@/features/sales-invoices/contracts";
 import { InvoiceLotSelect } from "./invoice-lot-select";
-import { countsInKg, fillFromLot, groupDelivery, groupLines, isActive, kgLeftForLine, lineMoney, lotOptions, quantityForKg, stillNeeded, withQuantity, type EditorLine, type LineGroup } from "./invoice-editor-logic";
+import { countsInKg, fillFromLot, groupDelivery, groupLines, isActive, kgLeftForLine, lineMoney, lineVatMoney, lotOptions, quantityForKg, stillNeeded, withQuantity, type EditorLine, type LineGroup } from "./invoice-editor-logic";
 import styles from "./invoice-lines.module.css";
 
 type Props = {
-  lines: readonly EditorLine[]; lots: readonly LotForSale[]; saved: ReadonlyMap<string, number>; notWholeLots: ReadonlySet<string>; kgPerCage?: number;
+  lines: readonly EditorLine[]; catalogue: VatCatalogue; lots: readonly LotForSale[]; saved: ReadonlyMap<string, number>; notWholeLots: ReadonlySet<string>; kgPerCage?: number;
   onChange(key: string, next: (line: EditorLine) => EditorLine): void; onRemove(key: string): void; onPickUnit(key: string, unitId: string): void; onWholeLot(lotId: string, checked: boolean): void;
   /** Another lot for the product of the group (a new lot row with nothing typed). */
   onAddLot(key: string): void;
@@ -29,7 +31,7 @@ const unitCellLine = (line: EditorLine) => ({
  * The lines of the invoice in the table of the receipt editor: one row per product (Mã · Tên · ĐVT · Giao / Đặt "90/100" · Đơn giá · Thành tiền) and, under it, one row per weighed lot the
  * goods are taken from: the lot (the lots of the harvest plan of the order first), what is left on it, the weighed kg and the quantity of this delivery. The price is the product's, shared by its lots.
  */
-export function InvoiceEditorLines({ lines, lots, saved, notWholeLots, onChange, onRemove, onPickUnit, onWholeLot, onAddLot }: Props) {
+export function InvoiceEditorLines({ lines, catalogue, lots, saved, notWholeLots, onChange, onRemove, onPickUnit, onWholeLot, onAddLot }: Props) {
   const position = (line: EditorLine) => lines.indexOf(line) + 1;
   /**
    * What is left for the line, in its unit: the kg of its product on the lot, plus what the saved invoice gives back, less what the other lines take from the same lot (the weighed kg are the truth).
@@ -86,15 +88,16 @@ export function InvoiceEditorLines({ lines, lots, saved, notWholeLots, onChange,
           <td colSpan={3} className={styles.lotCell}>
             <InvoiceLotSelect position={pos} options={lotOptions(line, lots, takenLots(line))} value={line.lotId}
               onPick={(lotId, lotCode) => onChange(line.key, (current) => fillFromLot({ ...current, lotId, lotCode }, lots.find((lot) => lot.id === lotId), need))} />
-            {left !== null && <div className={styles.meta}>
-              <span className={left > 0 ? styles.left : `${styles.left} ${styles.leftNone}`} title="Còn trên lô theo số kg cân, quy ra đơn vị của dòng">Còn {fmt(left)} {unitShort}</span>
+            <div className={styles.meta}>
+              {left !== null && <span className={left > 0 ? styles.left : `${styles.left} ${styles.leftNone}`} title="Còn trên lô theo số kg cân, quy ra đơn vị của dòng">Còn {fmt(left)} {unitShort}</span>}
               {!kg && <label className={styles.kgField}>Kg cân<input aria-label={`Kg cân dòng ${pos}`} inputMode="decimal" className={`${purchaseStyles.cellInput} ${styles.kgInput}`} value={line.kg}
                 onChange={(event) => onChange(line.key, (current) => ({ ...current, kg: event.target.value.replace(/[^\d.,]/g, "") }))} />kg</label>}
-              <label><input type="checkbox" aria-label={`Bán hết lô dòng ${pos}`} checked={whole} onChange={(event) => {
+              {left !== null && <label><input type="checkbox" aria-label={`Bán hết lô dòng ${pos}`} checked={whole} onChange={(event) => {
                 onWholeLot(line.lotId, event.target.checked);
                 if (event.target.checked) onChange(line.key, (current) => withQuantity(current, String(left)));
-              }} />Bán hết lô</label>
-            </div>}
+              }} />Bán hết lô</label>}
+              <LineVatField position={pos} rate={line} catalogue={catalogue} vatAmount={lineVatMoney(line)} onPick={(rate) => onChange(line.key, (current) => ({ ...current, ...rate }))} />
+            </div>
           </td>
           <td className={purchaseStyles.num}>{(!single || deliveredBefore) && <div className={styles.qtyCell}>{stepperOf(line)}</div>}</td>
           <td />

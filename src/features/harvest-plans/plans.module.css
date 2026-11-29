@@ -20,9 +20,6 @@
 .banner h3 { font-size:14px; font-weight:650; }
 .bannerLine { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:6px 0; border-top:1px dashed #e6c775; font-size:13px; }
 .bannerLine:first-of-type { border-top:0; }
-/* The coverage of the linked orders in the side column: one block per product, rows like the other side rows. */
-.coverage { display:grid; gap:4px; padding:8px 0; border-top:1px dashed var(--omts-color-border); font-size:13px; }
-.coverage:first-of-type { border-top:0; padding-top:0; }
 .coverageState { font-weight:650; }
 .coverageState[data-state="enough"] { color:#1f7a4a; }
 .coverageState[data-state="short"] { color:var(--omts-color-danger, #b42318); }
@@ -48,6 +45,34 @@ div.planFacts > div { grid-template-columns:118px minmax(0,1fr); }
 .cellNote[data-tone="ready"] { color:#1f7a4a; }
 .cellNote[data-tone="waiting"] { color:#9a6700; }
 .cellNote[data-tone="mismatch"] { color:var(--omts-color-danger, #b42318); }
-.earlyWarning { margin:0; padding:8px 10px; border:1px solid #e7c26b; border-radius:6px; background:#fff8e6; color:#7a5200; font-size:13px; }
-.earlyWarning ul { margin:0; padding-left:16px; }
 /* "Người thực hiện" at the Phân công step: two cards, one radio each. */
+
+/* The stepper of the harvest plan editor: the steps on top, the body scrolling alone, the footer fixed below. */
+.stepPage { flex:1 1 auto; display:flex; flex-direction:column; gap:10px; min-height:0; }
+.stepBody { flex:1 1 auto; min-width:0; min-height:0; margin:0; padding:0; border:0; overflow:auto; scrollbar-width:thin; }
+.stepStack { display:grid; gap:12px; align-content:start; min-width:0; }
+.stepGrid { display:grid; grid-template-columns:minmax(280px,1fr) minmax(0,1.4fr); gap:12px; align-items:start; }
+.stepCard { display:grid; gap:10px; align-content:start; min-width:0; padding:12px; border:1px solid var(--omts-color-border); border-radius:8px; background:var(--omts-color-surface); font-size:13px; }
+.stepCard h3 { font-size:13px; font-weight:650; }
+.stepFoot { flex:none; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; padding-top:4px; }
+.stepActions { display:flex; flex-wrap:wrap; gap:8px; }
+.muted { color:var(--omts-color-text-muted); font-size:12px; }
+.warnText { color:#9a6700; font-size:13px; }
+/* A row of the rafts table keeps one height: nothing wraps, a warning is only the icon with its tooltip. */
+.raftPanel { overflow:auto; }
+.raftCol { width:200px; }
+.numCol { width:140px; }
+.respCol { width:190px; }
+.oneLine { max-width:220px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.warnMark { display:inline-grid; place-items:center; width:26px; height:26px; border-radius:5px; color:#b25e00; font-size:16px; cursor:help; }
+.warnMark:focus-visible { outline:2px solid var(--omts-color-primary); outline-offset:1px; }
+.crewHeadline { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; font-size:13px; }
+.review { display:grid; gap:0; margin:0; border:1px solid var(--omts-color-border); border-radius:8px; }
+.review > div { display:grid; grid-template-columns:minmax(120px,160px) minmax(0,1fr); gap:12px; padding:8px 12px; border-bottom:1px solid var(--omts-color-border); }
+.review > div:last-child { border-bottom:0; }
+.review dt { font-size:12px; font-weight:650; color:var(--omts-color-text-muted); }
+.review dd { margin:0; font-size:13px; overflow-wrap:anywhere; }
+.failures { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
+.failures li { display:grid; gap:2px; padding:8px 12px; border:1px solid color-mix(in srgb, var(--omts-color-danger, #b42318) 30%, transparent); border-radius:6px; background:color-mix(in srgb, var(--omts-color-danger, #b42318) 6%, transparent); }
+.failures li span { font-size:12px; color:var(--omts-color-danger, #b42318); }
+@media (max-width:900px) { .stepGrid { grid-template-columns:minmax(0,1fr); } }

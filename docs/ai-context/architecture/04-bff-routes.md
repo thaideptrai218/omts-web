@@ -50,7 +50,7 @@
 | `/api/cooperative/profile` | GET, PUT | `/api/cooperative/profile` | Owner |
 | `/api/cooperative/profile/logo`, `/cover-photo` | GET, POST multipart, DELETE | `/api/cooperative/profile[/logo\|/cover-photo]` | Owner; một tệp `file`; logo ≤2 MiB, cover ≤5 MiB; allowlist loại tệp; URL logo phải khớp regex an toàn; GET `version` phải bằng `rowVersion`; BFF viết lại `logoUrl` thành URL BFF |
 | `/api/cooperative/certifications` | GET, POST | `/api/cooperative/certifications[/{id}]` (tạo, PUT cập nhật, DELETE `?rowVersion=`) | Owner |
-| `/api/receiving-bank-account` | GET, POST | `/api/cooperative/receiving-bank-account` (PUT), `/api/banks` | Owner |
+| `/api/receiving-bank-account` | GET, POST | `/api/cooperative/receiving-bank-account` (PUT, thân `{ cashAccountId, confirmAccount, rowVersion }`) | Owner |
 | `/api/admin/accounts` | GET, POST | `/api/admin/accounts[/{id}/{action}]` body `{reason,rowVersion}` | chỉ `SystemAdministrator` |
 | `/api/audit-events` | GET | `/api/audit-events[/{id}]` | Owner |
 | `/api/account-grants` | GET | `/api/accounts/{id}/grants` | Owner |

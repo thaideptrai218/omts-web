@@ -4,13 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ToastProvider } from "@/components/ui/toast-provider";
 
-const mocks = vi.hoisted(() => ({ detail: vi.fn(), cycles: vi.fn(), write: vi.fn(), ops: vi.fn(), costs: vi.fn(), log: vi.fn(), plans: vi.fn(), push: vi.fn(), params: "" }));
+const mocks = vi.hoisted(() => ({ detail: vi.fn(), cycles: vi.fn(), write: vi.fn(), ops: vi.fn(), costs: vi.fn(), log: vi.fn(), plans: vi.fn(), push: vi.fn(), products: vi.fn(), params: "" }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(mocks.params), useRouter: () => ({ push: mocks.push }) }));
 vi.mock("@/features/work-day-plans/plan-dialog", () => ({ WorkDayPlanDialog: ({ planId, defaults, onClose }: { planId?: string; defaults?: { kind?: string; zoneId?: string; raftId?: string }; onClose(): void }) =>
   <div role="dialog" aria-label="Kế hoạch ngày làm"><p>{planId ?? "mới"} · {defaults?.kind} · {defaults?.zoneId} · {defaults?.raftId}</p><button type="button" onClick={onClose}>Đóng</button></div> }));
 vi.mock("@/features/work-day-plans/repository", async original => ({ ...(await original<typeof import("@/features/work-day-plans/repository")>()), planRepository: { list: mocks.plans } }));
 vi.mock("./raft-model", async original => ({ ...(await original<typeof import("./raft-model")>()), readRaftDetail: mocks.detail }));
 vi.mock("@/features/cycles-api/repository", () => ({ readCycles: mocks.cycles, writeCycle: mocks.write, readCycleSummary: vi.fn(), readClosePreview: vi.fn(), closeCycle: vi.fn() }));
+vi.mock("@/features/products/repository", () => ({ productRepository: { all: mocks.products } }));
 vi.mock("@/features/operations/repository", () => ({ createOperationsRepository: () => ({ read: mocks.ops, write: vi.fn(), post: vi.fn(), upload: vi.fn() }) }));
 vi.mock("@/features/purchase-documents/repository", () => ({ getRaftCosts: mocks.costs }));
 vi.mock("@/features/cycles-api/log-repository", async original => ({ ...(await original<typeof import("@/features/cycles-api/log-repository")>()), logRequest: mocks.log }));
@@ -30,7 +31,7 @@ vi.mock("@/features/cultivation-api/records-material-form", () => ({ MaterialFor
   <div role="dialog" aria-label="Ghi nhận sử dụng vật tư"><p>vùng {zoneId} · bè {raftId} · chu kỳ {cycleId} · {record === null ? "mới" : "sửa"}</p><button type="button" onClick={onSaved}>Lưu</button><button type="button" onClick={onClose}>Bỏ qua</button></div> }));
 import { RaftDetailPanel, raftTabOf, type RaftAccess } from "./raft-detail-panel";
 
-const zone = "5a92b32d-2901-4560-9237-350be750cb10", raft = "5a92b32d-2901-4560-9237-350be750cb13", cycle = "5a92b32d-2901-4560-9237-350be750cb20", older = "5a92b32d-2901-4560-9237-350be750cb21";
+const zone = "5a92b32d-2901-4560-9237-350be750cb10", raft = "5a92b32d-2901-4560-9237-350be750cb13", cycle = "5a92b32d-2901-4560-9237-350be750cb20", older = "5a92b32d-2901-4560-9237-350be750cb21", product = "5a92b32d-2901-4560-9237-350be750cb22";
 const record = (patch: object = {}) => ({ id: raft, code: "QA-RAFT", statusId: 101, status: "In Use", laneCount: 10, latitude: 21, longitude: 107, location: "Cửa sông", size: "20 x 10 m", conditionNotes: null, rowVersion: "AQID",
   lanes: [{ id: "5a92b32d-2901-4560-9237-350be750cb30", laneNumber: 1, statusId: 2001, status: "In Use" }], ...patch });
 const open = { farming: 6, notSeeded: 4, harvested: 0, damaged: 0, outOfService: 0 };
@@ -57,6 +58,7 @@ const readsOf = (action: string) => mocks.cycles.mock.calls.filter(([query]) => 
 beforeEach(() => {
   mocks.params = "";
   mocks.plans.mockResolvedValue({ status: "success", data: [] });
+  mocks.products.mockResolvedValue({ status: "success", data: [{ id: product, code: "SP000001", name: "Hàu múp", statusId: 101 }] });
   mocks.cycles.mockImplementation(async (query: { action: string }) => query.action === "history" ? { status: "success", data: [summary({})] } : { status: "success", data: [] });
   mocks.ops.mockImplementation(async (action: string) => ({ status: "success", data: action === "list" ? materials : { ...record(), zone: { id: zone, code: "QA01", name: "Vùng QA" }, photos: [{ id: "5a92b32d-2901-4560-9237-350be750cb70", sortOrder: 1, url: "/api/operations/raft-details?action=photo&id=x&photoId=y" }] } }));
   mocks.costs.mockResolvedValue({ status: "success", data: { materialCost: 500000, rafts: [costsOf] } });
@@ -149,22 +151,21 @@ describe("Chu kỳ nuôi tab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Bắt đầu chu kỳ nuôi" }));
     expect(await screen.findByRole("dialog", { name: "Bắt đầu chu kỳ nuôi · QA-RAFT" })).toBeTruthy();
   });
-  it("starts a cycle from the tab: asks the nursery batch and yield, sends the start for this raft, reads the cycles again and reports the change", async () => {
-    const batch = "00000000-0000-4000-8000-0000000000b1";
+  it("starts a cycle from the tab: asks the oyster kind and yield, sends the start for this raft, reads the cycles again and reports the change", async () => {
     let started = false;
-    mocks.cycles.mockImplementation(async (query: { action: string }) => query.action === "nursery-available" ? { status: "success", data: [{ id: batch, code: "NU000007", name: "Hàu giống", remaining: 9500 }] }
-      : query.action === "history" ? { status: "success", data: started ? [summary({})] : [] } : { status: "success", data: [] });
+    mocks.cycles.mockImplementation(async (query: { action: string }) => query.action === "history" ? { status: "success", data: started ? [summary({})] : [] } : { status: "success", data: [] });
     mocks.write.mockImplementation(async () => { started = true; return { status: "success", data: { cycle: { id: cycle } } }; });
     mount({ currentCycle: null });
     fireEvent.click(await screen.findByRole("tab", { name: "Chu kỳ nuôi" }));
     fireEvent.click(await screen.findByRole("button", { name: "Bắt đầu chu kỳ nuôi" }));
     const dialog = await screen.findByRole("dialog", { name: "Bắt đầu chu kỳ nuôi · QA-RAFT" });
-    fireEvent.change(await within(dialog).findByRole("combobox", { name: "Đợt ươm (loại giống đã ươm) *" }), { target: { value: batch } });
+    fireEvent.change(await within(dialog).findByRole("combobox", { name: "Loại hàu nuôi *" }), { target: { value: product } });
     fireEvent.change(within(dialog).getByLabelText("Sản lượng dự kiến (kg) *"), { target: { value: "2000" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Tiếp tục" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận bắt đầu chu kỳ" }));
     await waitFor(() => expect(onChanged).toHaveBeenCalledWith("Đã bắt đầu chu kỳ nuôi"));
     expect(mocks.write.mock.calls[0].slice(0, 2)).toEqual(["start", raft]);
+    expect((mocks.write.mock.calls[0][2] as FormData).get("productId")).toBe(product);
     expect((await screen.findByLabelText("Hành trình chu kỳ")).textContent).toContain(`all ${cycle}`);
     expect(mocks.detail).toHaveBeenCalledTimes(2);
   });

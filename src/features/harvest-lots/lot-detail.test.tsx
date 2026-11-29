@@ -33,7 +33,7 @@ const open = async (patch: Record<string, unknown> = {}, onRemoved = vi.fn()) =>
   return within(await screen.findByRole("region", { name: "Chi tiết LTH000007" }));
 };
 const hrefOf = (panel: ReturnType<typeof within>, name: string) => panel.getByRole("link", { name }).getAttribute("href");
-const names = (panel: ReturnType<typeof within>) => panel.queryAllByRole("button").map((button: HTMLElement) => button.textContent?.trim()).filter((text: string | undefined) => text && !["Thông tin", "Thu hoạch", "Bán hàng", "Lịch sử"].includes(text));
+const names = (panel: ReturnType<typeof within>) => panel.queryAllByRole("button").map((button: HTMLElement) => button.textContent?.trim()).filter((text: string | undefined) => text && !["Thông tin", "Thu hoạch", "Cân", "Bán hàng", "Lịch sử"].includes(text));
 const staffWith = (...grants: [string, string][]) => { state.context.identity.subjectType = "Staff"; state.context.permissions.functionPermissions = grants.map(([functionCode, action]) => ({ functionCode, action, dataScope: "AssignedZone", scope: { kind: "all-zones" } })); };
 
 describe("lot detail, tab Thông tin", () => {
@@ -157,10 +157,17 @@ describe("lot detail, buttons by status", () => {
     fireEvent.click(panel.getByRole("button", { name: "Đóng lô" }));
     expect(screen.getByRole("dialog", { name: "Đóng lô LTH000007" })).toBeTruthy();
   });
-  it("Cân lại opens the weighing inline in the row", async () => {
+  it("Cân lại opens the Cân tab of the row, which keeps the tabs", async () => {
     const panel = await open();
     fireEvent.click(panel.getByRole("button", { name: "Cân lại" }));
-    expect(await screen.findByText("Cân thực tế lô LTH000007")).toBeTruthy();
+    expect(await screen.findByLabelText(/Kg của lồng tiếp theo/)).toBeTruthy();
+    expect(panel.getByRole("tab", { name: "Cân" }).getAttribute("aria-selected")).toBe("true");
+    expect(panel.getByRole("tab", { name: "Thông tin" })).toBeTruthy();
+  });
+  it("opens on the Cân tab when the row is linked for weighing", async () => {
+    state.detail.mockResolvedValue({ status: "success", data: lotDetail() });
+    render(<LotDetailPanel id={ids.lot} zoneId={ids.zone} startWeighing onChanged={vi.fn()} onRemoved={vi.fn()} />);
+    expect(await screen.findByLabelText(/Kg của lồng tiếp theo/)).toBeTruthy();
   });
   it("every button is gated by the right of the account as well as the API flag", async () => {
     staffWith(["HARVESTS", "View"]);

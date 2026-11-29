@@ -15,14 +15,15 @@ const activeStatus = /đang hoạt động/i;
  * The e-invoice buyer info of a customer or a supplier: who the invoice is for and what it must carry. An organisation gives its tax code, name, address
  * and e-invoice email, and its tax code can be looked up to fill the name and address; an individual gives a name and an address, and may give a tax or
  * identity number and an email; a consumer gives nothing. The fields are items of the grid of the section they sit in.
- * `contactName` is offered as the name of an individual who has none yet. `allowConsumer` is for customers only.
+ * `contactName` is offered as the name of an individual who has none yet. `allowConsumer` is for customers only. `optional` (suppliers) drops the required marks: the info may be left empty,
+ * and only what is typed is then checked.
  */
-export function InvoiceInfoSection({ value, onChange, contactName = "", allowConsumer }: { value: InvoiceInfoValue; onChange(next: InvoiceInfoValue): void; contactName?: string; allowConsumer: boolean }) {
+export function InvoiceInfoSection({ value, onChange, contactName = "", allowConsumer, optional = false }: { value: InvoiceInfoValue; onChange(next: InvoiceInfoValue): void; contactName?: string; allowConsumer: boolean; optional?: boolean }) {
   const group = useId(), latest = useRef(value);
   useEffect(() => { latest.current = value; });
   const [looking, setLooking] = useState(false), [failure, setFailure] = useState<string>(), [status, setStatus] = useState<string>(), [note, setNote] = useState<string>();
   const set = (patch: Partial<InvoiceInfoValue>) => onChange({ ...value, ...patch });
-  const organization = value.buyerType === "Organization", individual = value.buyerType === "Individual";
+  const organization = value.buyerType === "Organization", individual = value.buyerType === "Individual", star = optional ? "" : " *";
   const choose = (buyerType: BuyerType) => { setFailure(undefined); set({ buyerType, name: value.name || (buyerType === "Individual" ? contactName : "") }); };
 
   async function lookup() {
@@ -58,19 +59,19 @@ export function InvoiceInfoSection({ value, onChange, contactName = "", allowCon
     {organization && <>
       <div>
         <div className="flex items-end gap-2">
-          <div className="min-w-0 flex-1"><Field label="Mã số thuế *" maxLength={14} inputMode="numeric" autoComplete="off" value={value.taxCode} onChange={(event) => { setStatus(undefined); setFailure(undefined); set({ taxCode: event.target.value }); }} /></div>
+          <div className="min-w-0 flex-1"><Field label={`Mã số thuế${star}`} maxLength={14} inputMode="numeric" autoComplete="off" value={value.taxCode} onChange={(event) => { setStatus(undefined); setFailure(undefined); set({ taxCode: event.target.value }); }} /></div>
           <Button className="w-auto" variant="secondary" isPending={looking} pendingLabel="Đang tra cứu…" onClick={() => void lookup()}>Lấy thông tin</Button>
         </div>
         {status && <p className={`mt-1 text-xs ${activeStatus.test(status) ? "text-text-muted" : "text-[#92400e]"}`}>Tình trạng: {status}</p>}
       </div>
-      <Field label="Tên đơn vị *" maxLength={200} value={value.name} onChange={(event) => set({ name: event.target.value })} />
+      <Field label={`Tên đơn vị${star}`} maxLength={200} value={value.name} onChange={(event) => set({ name: event.target.value })} />
       {failure && <div style={full}><ErrorNotice error={failure} /></div>}
       {note && <p style={full} className="text-xs text-[#92400e]">{note}</p>}
       {address}
-      <Field label="Email nhận hóa đơn điện tử *" type="email" maxLength={256} value={value.email} onChange={(event) => set({ email: event.target.value })} />
+      <Field label={`Email nhận hóa đơn điện tử${star}`} type="email" maxLength={256} value={value.email} onChange={(event) => set({ email: event.target.value })} />
     </>}
     {individual && <>
-      <Field label="Họ tên *" maxLength={200} value={value.name} onChange={(event) => set({ name: event.target.value })} />
+      <Field label={`Họ tên${star}`} maxLength={200} value={value.name} onChange={(event) => set({ name: event.target.value })} />
       <Field label="MST / Số định danh cá nhân (nếu có)" maxLength={14} inputMode="numeric" autoComplete="off" value={value.personalTaxId} onChange={(event) => set({ personalTaxId: event.target.value })} />
       {address}
       <Field label="Email (nếu có)" type="email" maxLength={256} value={value.email} onChange={(event) => set({ email: event.target.value })} />

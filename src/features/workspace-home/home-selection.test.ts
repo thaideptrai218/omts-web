@@ -42,10 +42,13 @@ describe("home selection", () => {
 
 describe("plans the zone manager has to handle", () => {
   const plan = (code: string, plannedAt: string, allowedActions: string[], canHarvest = false) => ({ code, plannedAt, allowedActions, lines: [{ canHarvest, lot: null }] }) as never;
-  it("keeps plans to receive, to harvest and to hand over, oldest first, with the step of each", () => {
-    const rows = [plan("C", "2026-11-20", ["HandOver"]), plan("A", "2026-11-18", ["Receive"]), plan("B", "2026-11-19", ["Harvest"], true), plan("D", "2026-11-17", [])];
+  it("keeps only the plans with a lane to harvest, oldest first, and names the next step of each", () => {
+    const rows = [plan("C", "2026-11-20", ["Harvest"], true), plan("A", "2026-11-18", ["Harvest"], true), plan("B", "2026-11-19", [], true), plan("D", "2026-11-17", [])];
     const kept = plansToHandle(rows);
     expect(kept.map((row) => (row as { code: string }).code)).toEqual(["A", "B", "C"]);
-    expect(kept.map(planHomeStep)).toEqual(["Cần nhận", "Đang thu", "Chờ bàn giao"]);
+    expect(kept.map(planHomeStep)).toEqual(["Cần thu", "Đã chốt", "Cần thu"]);
+  });
+  it("drops a plan whose lines cannot be harvested", () => {
+    expect(plansToHandle([plan("E", "2026-11-21", ["Harvest"], false)])).toEqual([]);
   });
 });

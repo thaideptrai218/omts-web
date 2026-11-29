@@ -6,7 +6,7 @@ import { CollapsibleSection } from "@/components/ui/management-screen/management
 import { useActionDialog } from "@/components/ui/use-action-dialog";
 import { AddressFields } from "@/features/address-invoice/address-fields";
 import { InvoiceInfoSection } from "@/features/address-invoice/invoice-info-section";
-import { contactAddressOf, contactBody, invoiceBody, invoiceInfoOf, invoiceInfoProblem, sameAddress, type AddressValue, type InvoiceInfoValue } from "@/features/address-invoice/model";
+import { contactAddressOf, contactBody, invoiceInfoIsEmpty, invoiceInfoOf, optionalInvoiceBody, optionalInvoiceInfoProblem, sameAddress, type AddressValue, type InvoiceInfoValue } from "@/features/address-invoice/model";
 import { workspaceError } from "@/features/api-workspace/workspace-error";
 import { ErrorNotice, Field, Note, Select } from "@/features/operations/ui";
 import { supplierTypes, type SupplierDetail } from "./contracts";
@@ -36,13 +36,13 @@ export function SupplierFormDialog({ record, inline = false, onClose, onSaved }:
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (pending) return;
-    const invoiceIssue = invoiceInfoProblem(invoice, contact);
+    const invoiceIssue = optionalInvoiceInfoProblem(invoice, contact);
     if (invoiceIssue) { setError(invoiceIssue); return; }
     setPending(true); setError(undefined);
     // Empty optional texts are sent as null (a note as "") so that an update clears them; the backend keeps a field left out.
     const result = await supplierRepository.save({
       code: values.code.trim() || null, name: values.name, phoneNumber: values.phoneNumber, email: values.email || null, supplierType: values.supplierType || null, note: values.note,
-      ...contactBody(contact), ...invoiceBody(invoice), ...(record ? { rowVersion: record.rowVersion } : {}),
+      ...contactBody(contact), ...optionalInvoiceBody(invoice), ...(record ? { rowVersion: record.rowVersion } : {}),
     }, record?.id);
     setPending(false);
     if (result.status === "success") { onSaved(result.data); return; }
@@ -66,8 +66,8 @@ export function SupplierFormDialog({ record, inline = false, onClose, onSaved }:
           <Select label="Nhóm *" required value={values.supplierType} onChange={set("supplierType")}><option value="">Chọn nhóm</option>{supplierTypes.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</Select>
           <Note label="Ghi chú" maxLength={2000} value={values.note} onChange={set("note")} />
         </CollapsibleSection>
-        <CollapsibleSection title="Thông tin xuất hóa đơn" description="Bên bán trên hóa đơn điện tử của nhà cung cấp.">
-          <InvoiceInfoSection allowConsumer={false} contactName={values.name.trim()} value={invoice} onChange={setInvoice} />
+        <CollapsibleSection title="Thông tin xuất hóa đơn (không bắt buộc)" description="Bên bán trên hóa đơn điện tử của nhà cung cấp. Để trống nếu chưa có; nhập thì cần đủ thông tin theo loại người mua." defaultOpen={!invoiceInfoIsEmpty(initialInvoice)}>
+          <InvoiceInfoSection allowConsumer={false} optional contactName={values.name.trim()} value={invoice} onChange={setInvoice} />
         </CollapsibleSection>
       </fieldset>
       <div className="mt-5 flex justify-end gap-3">

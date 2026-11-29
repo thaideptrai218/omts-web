@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: (href: string) => { nav.pushed = href; }, replace: vi.fn() }),
 }));
-afterEach(() => { cleanup(); nav.path = "/"; nav.pushed = ""; });
+afterEach(() => { cleanup(); nav.path = "/"; nav.pushed = ""; window.localStorage.clear(); });
 
 const owner: SettingsGate = { isOwner: true, holds: () => true, operation: () => true, canReadProducts: true };
 /** Accountant-like viewer: only the cash book settings; every other gear item is hidden. */
@@ -28,6 +28,18 @@ describe("settings sidebar on gear destinations", () => {
     expect(current.map((link) => link.textContent)).toEqual([label]);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(sidebar().getAllByRole("link").length).toBe(buildSettingsGroups(owner).flatMap((group) => group.items).length);
+  });
+
+  it("shows the same title row as the hub: a link back to the hub and a collapse button that is remembered", () => {
+    nav.path = "/cooperative/profile";
+    show(owner);
+    expect(screen.getByRole("link", { name: "Cài đặt" }).getAttribute("href")).toBe("/settings");
+    const toggle = screen.getByRole("button", { name: "Thu gọn danh sách cài đặt" });
+    fireEvent.click(toggle);
+    expect(screen.getByRole("button", { name: "Mở rộng danh sách cài đặt" })).toBeTruthy();
+    expect(window.localStorage.getItem("omts.settings-sidebar.collapsed")).toBe("1");
+    fireEvent.click(screen.getByRole("button", { name: "Mở rộng danh sách cài đặt" }));
+    expect(window.localStorage.getItem("omts.settings-sidebar.collapsed")).toBe("0");
   });
 
   it("keeps a sub-page of a destination under the same selected tab", () => {

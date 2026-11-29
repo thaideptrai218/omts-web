@@ -21,7 +21,7 @@ import { lotRepository } from "./repository";
 import styles from "./lot-detail.module.css";
 
 type Lot = z.infer<typeof harvestDetail>;
-export type LotMode = "view" | "edit" | "weigh" | "close" | "reopen";
+export type LotMode = "view" | "edit" | "close" | "reopen";
 export const NEW_DISPOSAL_PATH = "/sales/disposals/new";
 
 /** The orders of the lot's plan that can still be invoiced: an order that is done or cancelled is left out when the API tells its status. */
@@ -44,7 +44,7 @@ function InvoiceButton({ orders, onPick }: { orders: readonly { id: string; code
  * Waiting for weighing: weigh (and correct) · for sale: invoice, weigh again, dispose, close · closed: reopen, unless an invoice closed it (it is reopened by cancelling that invoice).
  * "Lập hóa đơn" opens the invoice editor made from an order of the lot's plan with the lines on this lot; "Xuất hủy" opens a new disposal on this lot, one line per product it still holds.
  */
-export function LotInfoActions({ lot, zoneId, onMode, onRemoved }: { lot: Lot; zoneId: string; onMode(mode: LotMode): void; onRemoved(): void }) {
+export function LotInfoActions({ lot, zoneId, onMode, onWeigh, onRemoved }: { lot: Lot; zoneId: string; onMode(mode: LotMode): void; /** Opens the "Cân" tab of the row. */ onWeigh(): void; onRemoved(): void }) {
   const router = useRouter(), { notify } = useToast(), confirmation = useActionDialog(), { identity, permissions } = useApiWorkspace(), disposal = useDisposalAccess();
   const allowed = useAllowed("harvest", zoneId), [error, setError] = useState<string>(), [pending, setPending] = useState(false);
   const status = lot.statusId ?? lotStatusIdOf(lot.status), mayEdit = allowed("Edit");
@@ -64,10 +64,10 @@ export function LotInfoActions({ lot, zoneId, onMode, onRemoved }: { lot: Lot; z
     <footer className={listStyles.tabFooter}>
       <div>{lot.canRemove && allowed("Delete") && <Button className="w-auto" variant="ghost" isPending={pending} onClick={() => void remove()}><InterfaceIcon name="trash" className="size-4" />Xóa</Button>}</div>
       <div>
-        {awaiting && lot.canWeigh && mayEdit && <Button className="w-auto" onClick={() => onMode("weigh")}><InterfaceIcon name="check" className="size-4" />Cân thực tế</Button>}
+        {awaiting && lot.canWeigh && mayEdit && <Button className="w-auto" onClick={onWeigh}><InterfaceIcon name="check" className="size-4" />Cân thực tế</Button>}
         {awaiting && lot.canCorrect && mayEdit && <Button className="w-auto" variant="secondary" onClick={() => onMode("edit")}><InterfaceIcon name="pencil" className="size-4" />Chỉnh sửa</Button>}
         {selling && mayInvoice && orders.length > 0 && <InvoiceButton orders={orders} onPick={(orderId) => { const href = processOrderHref(orderId); if (href) router.push(`${href}&lot=${lot.id}`); }} />}
-        {!awaiting && lot.canWeigh && mayEdit && <Button className="w-auto" variant="secondary" onClick={() => onMode("weigh")}><InterfaceIcon name="refresh" className="size-4" />{lot.weighedKg == null ? "Cân thực tế" : "Cân lại"}</Button>}
+        {!awaiting && lot.canWeigh && mayEdit && <Button className="w-auto" variant="secondary" onClick={onWeigh}><InterfaceIcon name="refresh" className="size-4" />{lot.weighedKg == null ? "Cân thực tế" : "Cân lại"}</Button>}
         {selling && disposal.create && <Button className="w-auto" variant="secondary" onClick={() => router.push(`${NEW_DISPOSAL_PATH}?lot=${lot.id}&zone=${lot.zoneId}`)}><InterfaceIcon name="upload" className="size-4" />Xuất hủy</Button>}
         {lot.canClose && mayEdit && <Button className="w-auto" variant="secondary" onClick={() => onMode("close")}><InterfaceIcon name="lock" className="size-4" />Đóng lô</Button>}
         {status === LOT.closed && lot.canReopen && mayEdit && !lot.references.closedByInvoice && <Button className="w-auto" onClick={() => onMode("reopen")}><InterfaceIcon name="refresh" className="size-4" />Mở lại</Button>}

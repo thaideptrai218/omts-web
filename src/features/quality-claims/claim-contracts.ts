@@ -27,7 +27,7 @@ export const claimsPage = z.object({
   message: z.string().nullable(), messageCode: z.string().nullable(),
 });
 const invoiceView = z.object({
-  id: z.guid(), code: z.string(), invoiceDate: day, zoneId: z.guid(), zoneName: z.string(), statusId: z.number().int(), status: z.string(), subtotal: z.number(), discount: z.number(),
+  id: z.guid(), code: z.string(), invoiceDate: day, zoneId: z.guid(), zoneName: z.string(), statusId: z.number().int(), status: z.string(), subtotal: z.number(), vatTotal: z.number().nullish().transform((value) => value ?? 0), discount: z.number(),
   otherCharges: z.number(), priceCutTotal: z.number(), total: z.number(), lines: z.array(claimLine),
   priceCuts: z.array(z.object({ cutDate: day, amount: z.number(), reason: z.string() })),
 });

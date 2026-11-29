@@ -9,7 +9,8 @@ const lanes: PickerLane[] = [
   { laneNumber: 4, state: "NotSeeded", blocked: "Làn chưa thả giống nên chưa thể thu hoạch." }, { laneNumber: 5, state: "Growing" }, { laneNumber: 6, state: "Growing" },
 ];
 const chip = (lane: number) => screen.getByRole("checkbox", { name: new RegExp(`^Làn ${lane}:`) });
-const kindOf = (lane: number) => document.querySelector(`[data-lane="${lane}"]`)?.getAttribute("data-kind");
+const column = (lane: number) => document.querySelector(`[data-lane="${lane}"]`) as HTMLElement;
+const isPicked = (lane: number) => column(lane).getAttribute("data-active") === "true";
 
 function Harness({ harvest = true, onValues }: { harvest?: boolean; onValues?(values: number[], finished: number[]): void }) {
   const [values, setValues] = useState<number[]>([]), [finished, setFinished] = useState<number[]>([]);
@@ -21,15 +22,17 @@ function Harness({ harvest = true, onValues }: { harvest?: boolean; onValues?(va
 afterEach(cleanup);
 
 describe("LanePicker", () => {
-  it("picks and unpicks a lane by clicking its chip and says how many are picked", () => {
+  it("picks and unpicks a lane by clicking its column and says how many are picked", () => {
     render(<Harness />);
     expect(screen.getByText("Đã chọn 0 làn")).toBeTruthy();
     fireEvent.click(chip(1));
-    expect(kindOf(1)).toBe("this");
-    expect(chip(1).getAttribute("aria-checked")).toBe("true");
+    expect(isPicked(1)).toBe(true);
+    expect((chip(1) as HTMLInputElement).checked).toBe(true);
     expect(screen.getByText("Đã chọn 1 làn")).toBeTruthy();
     fireEvent.click(chip(1));
-    expect(kindOf(1)).toBe("Growing");
+    expect(isPicked(1)).toBe(false);
+    expect((chip(1) as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByText("Đã chọn 0 làn")).toBeTruthy();
   });
 
   it("picks a range from the last lane clicked with Shift and skips a lane that cannot be picked", () => {
@@ -44,10 +47,13 @@ describe("LanePicker", () => {
   it("greys a lane that cannot be picked with its reason as the tooltip and never picks it", () => {
     const seen = vi.fn();
     render(<Harness onValues={seen} />);
-    expect(chip(4).getAttribute("aria-disabled")).toBe("true");
-    expect(chip(4).getAttribute("title")).toBe("Làn 4: Làn chưa thả giống nên chưa thể thu hoạch.");
+    expect((chip(4) as HTMLInputElement).disabled).toBe(true);
+    expect(column(4).hasAttribute("data-blocked")).toBe(true);
+    expect(column(4).getAttribute("title")).toMatch(/^Làn 4: .*Làn chưa thả giống nên chưa thể thu hoạch\.$/);
+    expect(column(3).hasAttribute("data-blocked")).toBe(false);
     fireEvent.click(chip(4));
     expect(seen.mock.lastCall?.[0]).toEqual([]);
+    expect(screen.getByText("Đã chọn 0 làn")).toBeTruthy();
   });
 
   it("selects every lane that can be picked, and Bỏ chọn clears them with their thu hết ticks", () => {
@@ -83,11 +89,29 @@ describe("LanePicker", () => {
     const list = within(screen.getByRole("list", { name: "Làn đã chọn" }));
     expect(list.getAllByRole("checkbox").map(box => box.getAttribute("aria-label"))).toEqual(["Làn 1 thu hết", "Làn 2 thu hết"]);
     fireEvent.click(list.getByRole("checkbox", { name: "Làn 2 thu hết" }));
-    expect(kindOf(2)).toBe("finished");
+    expect((list.getByRole("checkbox", { name: "Làn 2 thu hết" }) as HTMLInputElement).checked).toBe(true);
+    expect((list.getByRole("checkbox", { name: "Làn 1 thu hết" }) as HTMLInputElement).checked).toBe(false);
     expect(seen.mock.lastCall).toEqual([[1, 2], [2]]);
     fireEvent.click(chip(2));
     expect(seen.mock.lastCall).toEqual([[1], []]);
     expect(screen.queryByRole("checkbox", { name: "Làn 2 thu hết" })).toBeNull();
+  });
+
+  it("ticks thu hết the moment a lane is picked when the form harvests whole lanes by default", () => {
+    const seen = vi.fn();
+    function Default() {
+      const [values, setValues] = useState<number[]>([]), [finished, setFinished] = useState<number[]>([]);
+      seen(values, finished);
+      return <LanePicker lanes={lanes} values={values} onChange={setValues} finished={finished} onFinishedChange={setFinished} finishedByDefault label="Làn thu hoạch" selectAllLabel="Chọn tất cả làn thu được" />;
+    }
+    render(<Default />);
+    fireEvent.click(chip(1));
+    expect(seen.mock.lastCall).toEqual([[1], [1]]);
+    expect((screen.getByRole("checkbox", { name: "Làn 1 thu hết" }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Chọn tất cả làn thu được" }));
+    expect(seen.mock.lastCall).toEqual([[1, 2, 3, 5, 6], [1, 2, 3, 5, 6]]);
+    fireEvent.click(chip(2));
+    expect(seen.mock.lastCall).toEqual([[1, 3, 5, 6], [1, 3, 5, 6]]);
   });
 
   it("has no thu hết ticks when the form does not harvest", () => {
