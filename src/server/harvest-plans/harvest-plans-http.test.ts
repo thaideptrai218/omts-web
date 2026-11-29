@@ -169,6 +169,17 @@ describe("harvest plans BFF", () => {
     expect((await handleHarvestPlans(withCages(-1))).status).toBe(400);
   });
 
+  it("lets a line name the people its work needs and who is in charge, and refuses a number or an id that is not one", async () => {
+    setup([["HARVEST_PLANS", "Create"]]);
+    const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json(view));
+    const staffed = { ...body, lines: [{ ...body.lines[0], laneNumbers: [], requiredPeople: 4, responsibleAccountId: other }] };
+    expect((await handleHarvestPlans(post({ action: "plan-create", body: staffed }))).status).toBe(200);
+    expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual(staffed);
+    const withLine = (patch: object) => post({ action: "plan-create", body: { ...body, lines: [{ ...staffed.lines[0], ...patch }] } });
+    for (const patch of [{ requiredPeople: 0 }, { requiredPeople: 501 }, { requiredPeople: 1.5 }, { responsibleAccountId: "nope" }]) expect((await handleHarvestPlans(withLine(patch))).status).toBe(400);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
   it("answers a command that has no content as done, and passes a rejected call on with its code and the API's own sentence", async () => {
     setup([["HARVEST_PLANS", "Edit"], ["HARVEST_PLANS", "Delete"]]);
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(null, { status: 204 }))

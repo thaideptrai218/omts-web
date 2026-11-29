@@ -102,11 +102,15 @@ describe("plan form", () => {
     expect(planFormProblem(filled())).toBeUndefined();
     expect(planFormProblem({ ...filled(), plannedAt: "" })).toBe("Chọn thời gian dự kiến.");
     expect(planFormProblem({ ...filled(), lines: [] })).toBe("Thêm ít nhất một dòng bè.");
-    expect(planFormProblem({ ...filled(), lines: [{ ...filled().lines[0], zoneId: "" }] })).toBe("Dòng 1: chọn vùng.");
+    expect(planFormProblem({ ...filled(), orderIds: [] })).toBe("Chọn ít nhất một đơn đặt hàng cho kế hoạch thu hoạch.");
     expect(planFormProblem({ ...filled(), lines: [{ ...filled().lines[0], raftId: "" }] })).toBe("Dòng 1: chọn bè.");
     expect(planFormProblem({ ...filled(), lines: [{ ...filled().lines[0], cages: "2,555" }] })).toBe("Dòng 1: lồng dự kiến phải lớn hơn 0 và có tối đa 2 số lẻ (được nhập 0,5).");
     expect(planFormProblem({ ...filled(), lines: [{ ...filled().lines[0], cages: "2,5" }] })).toBeUndefined();
     expect(planFormProblem({ ...filled(), lines: [{ ...filled().lines[0], cages: "" }] })).toBeUndefined();
+    expect(planFormProblem({ ...filled(), lines: [{ ...filled().lines[0], people: "0" }] })).toBe("Dòng 1: số người cần phải từ 1 đến 500.");
+    expect(planFormProblem({ ...filled(), lines: [{ ...filled().lines[0], people: "501" }] })).toBe("Dòng 1: số người cần phải từ 1 đến 500.");
+    expect(planFormProblem({ ...filled(), lines: [{ ...filled().lines[0], people: "2,5" }] })).toBe("Dòng 1: số người cần phải từ 1 đến 500.");
+    expect(planFormProblem({ ...filled(), lines: [{ ...filled().lines[0], people: "500" }] })).toBeUndefined();
     const twice = filled().lines[0];
     expect(planFormProblem({ ...filled(), lines: [twice, { ...twice, key: "other" }] })).toBe("Dòng 2: bè đã có ở dòng khác của kế hoạch.");
   });
@@ -114,12 +118,19 @@ describe("plan form", () => {
   it("builds the body: instant at +07:00, no lanes, empty values as null and the ids of existing lines", () => {
     expect(buildPlanBody(filled())).toEqual({
       code: null, plannedAt: "2026-11-14T06:00:00+07:00", note: null, salesOrderIds: [id(7)],
-      lines: [{ raftId: id(5), laneNumbers: [], expectedCageCount: 12, note: "ghi chú" }],
+      lines: [{ raftId: id(5), laneNumbers: [], expectedCageCount: 12, note: "ghi chú", requiredPeople: 1 }],
     });
+    expect(buildPlanBody({ ...filled(), lines: [{ ...filled().lines[0], people: "4", responsibleId: id(3) }] }).lines[0]).toMatchObject({ requiredPeople: 4, responsibleAccountId: id(3) });
     const existing = { ...filled(), code: " KHT9 ", rowVersion: "v3", lines: [{ ...filled().lines[0], id: id(2), cages: "" }] };
     expect(buildPlanBody(existing)).toMatchObject({ code: "KHT9", rowVersion: "v3", lines: [{ id: id(2), expectedCageCount: null }] });
     expect(buildPlanBody(existing)).not.toHaveProperty("zoneId");
     expect(buildPlanBody(existing).lines[0]).not.toHaveProperty("expectedProductId");
+  });
+
+  it("reads the people needed and the person in charge of a line from its work-day plan", () => {
+    const staffed = line(1, [], { workPlan: { id: id(6), code: "KNL000001", status: "Staffing", requiredPeople: 4, present: 1, missing: 3, full: false, responsible: { id: id(3), name: "QLV Lan" } } });
+    expect(formLineOf(staffed, false)).toMatchObject({ people: "4", responsibleId: id(3) });
+    expect(formLineOf(line(2, []), false)).toMatchObject({ people: "1", responsibleId: "" });
   });
 
   it("locks a line of a plan already given out once it has a lot or a skipped lane", () => {

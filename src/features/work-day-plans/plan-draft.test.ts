@@ -70,6 +70,8 @@ describe("sending a plan", () => {
     expect(c.invite).toHaveBeenCalledTimes(1);
     expect(c.confirm).toHaveBeenCalledTimes(1);
     expect(c.addOutsider.mock.calls.map((call) => (call[1] as { people: number }).people)).toEqual([2, 2, 2]);
+    // The draft's own key never reaches the API, which refuses a body with anything else in it.
+    expect(Object.keys(c.addOutsider.mock.calls[0][1] as object).sort()).toEqual(["note", "payeeName", "people", "ratePerSession"]);
     expect(c.addOutsider).toHaveBeenCalledTimes(3);
   });
   it("makes no plan and reports the refusal when the first call fails", async () => {
