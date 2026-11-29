@@ -52,12 +52,12 @@ it("accepts v2 read item and read-all acknowledgements while checking the affect
   expect((await handleInbox(request({ action: "read-all" }))).status).toBe(200);
   expect((await handleInbox(request({ action: "read", id }))).status).toBe(502); expect(fetcher).toHaveBeenCalledTimes(3);
 });
-it("shows unreadable v2 parameters as a neutral row, never as a legacy row or the server's English, and keeps the rest of the list", async () => {
+it("shows unreadable v2 parameters as the type's own plain sentence, never as a legacy row or the server's English, and keeps the rest of the list", async () => {
   setup(); vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ items: [{ ...v2(), isMandatory: true, messageParams: { zone_name: [] } }, { ...v2(), id: "122bb318-a72e-49aa-a8d7-a6169f889008" }], total: 2, unreadCount: 2 }));
   const response = await handleInbox(new Request("http://localhost:3003/api/inbox"));
   expect(response.status).toBe(200);
   const { data } = await response.json();
-  expect(data.items[0]).toMatchObject({ title: "Thông báo mới", isMandatory: false });
+  expect(data.items[0]).toMatchObject({ title: "Nhắc đo nước", body: "Có vùng nuôi đã lâu chưa đo nước. Vui lòng đo và ghi kết quả.", isMandatory: false });
   expect(JSON.stringify(data)).not.toContain("English");
   expect(data.items[1].title).toBe("Nhắc đo nước");
 });
