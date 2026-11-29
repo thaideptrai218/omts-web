@@ -60,8 +60,8 @@ const reads: Record<string, Read> = {
 /** The reads that need the id of a record. */
 const needsId = new Set(["plan", "plan-order-draft"]);
 
-// Raft plans send no lanes; [] also retains an existing plan's legacy lanes.
-const lineBody = z.strictObject({ id: id.optional(), raftId: id, laneNumbers: lanes.or(z.tuple([])), expectedCageCount: z.number().positive().max(100_000).refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6).nullable().optional(), note: text(500) });
+// Raft plans send no lanes; [] also retains an existing plan's legacy lanes. A line also names the people its work needs and who is in charge of it (an Owner or a Zone Manager of its zone).
+const lineBody = z.strictObject({ id: id.optional(), raftId: id, laneNumbers: lanes.or(z.tuple([])), expectedCageCount: z.number().positive().max(100_000).refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6).nullable().optional(), note: text(500), requiredPeople: z.number().int().min(1).max(500).optional(), responsibleAccountId: id.optional() });
 const planBody = z.strictObject({
   code, plannedAt: instant, note: text(1000), salesOrderIds: z.array(id).max(20), lines: z.array(lineBody).min(1).max(50), rowVersion: rowVersion.optional(),
 });

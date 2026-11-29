@@ -36,18 +36,21 @@ export function planTotals(lines: readonly PlanLine[]) {
 }
 
 /**
- * One line of the form: a zone and one raft of it (no lanes are planned) with its expected cages. The zone only narrows the choice of raft (the API takes the zone from the raft); the
- * product is the one the raft farms and is never typed. A line with a lot or a skipped lane cannot be changed once the plan is given out.
+ * One line of the form: one raft (no lanes are planned; its zone is the zone of the raft) with its expected cages, the people its work needs and the person in charge (empty = the default one of the API:
+ * the Zone Manager of the zone, the Owner when it has none). The product is the one the raft farms and is never typed. A line with a lot or a skipped lane cannot be changed once the plan is given out.
  */
-export type FormLine = { key: string; id?: string; zoneId: string; raftId: string; cages: string; note: string; locked: boolean };
+export type FormLine = { key: string; id?: string; zoneId: string; raftId: string; cages: string; note: string; people: string; responsibleId: string; locked: boolean };
 export type PlanForm = { code: string; plannedAt: string; note: string; orderIds: string[]; lines: FormLine[]; rowVersion?: string };
 
-export const blankFormLine = (zoneId = ""): FormLine => ({ key: crypto.randomUUID(), zoneId, raftId: "", cages: "", note: "", locked: false });
+/** The people a line needs until the Owner says otherwise: the number the API starts a line with. */
+export const DEFAULT_PEOPLE = "1";
+export const blankFormLine = (zoneId = ""): FormLine => ({ key: crypto.randomUUID(), zoneId, raftId: "", cages: "", note: "", people: DEFAULT_PEOPLE, responsibleId: "", locked: false });
 
 export function formLineOf(line: PlanLine, givenOut: boolean): FormLine {
   return {
     key: crypto.randomUUID(), id: line.id, zoneId: line.zone.id, raftId: line.raftId,
-    cages: line.expectedCageCount == null ? "" : String(line.expectedCageCount), note: line.note ?? "", locked: givenOut && line.locked,
+    cages: line.expectedCageCount == null ? "" : String(line.expectedCageCount), note: line.note ?? "",
+    people: String(line.workPlan?.requiredPeople ?? DEFAULT_PEOPLE), responsibleId: line.workPlan?.responsible?.id ?? "", locked: givenOut && line.locked,
   };
 }
 /** The form of an existing plan; `plannedAt` is the wall time at +07:00 the caller worked out (the picker works in it). */
@@ -138,24 +141,35 @@ export function plannedCages(lines: readonly FormLine[], productOf: (raftId: str
 /** Cages typed with a comma or a point: above 0, at most 100.000 and at most 2 decimals (0,5 is half a cage), otherwise null. */
 export const cageCount = (value: string) => { const parsed = Number(value.trim().replace(",", ".")); return value.trim() && Number.isFinite(parsed) && parsed > 0 && parsed <= 100_000 && Math.abs(parsed * 100 - Math.round(parsed * 100)) < 1e-6 ? parsed : null; };
 
-/** The first thing wrong with the form, in the user's words; undefined when it can be sent. */
-export function planFormProblem(form: PlanForm): string | undefined {
+/** People a line needs: a whole number from 1 to 500. */
+export const peopleCount = (value: string) => /^\d+$/.test(value.trim()) && Number(value) >= 1 && Number(value) <= 500 ? Number(value) : null;
+
+/** What is wrong with the first step (the orders and the time), in the user's words; undefined when it is fine. */
+export function ordersStepProblem(form: Pick<PlanForm, "plannedAt" | "orderIds">): string | undefined {
   if (!form.plannedAt) return "Chọn thời gian dự kiến.";
   // A plan is made for sales orders (MSG-PLAN-07): one plan may serve many orders, never none.
   if (!form.orderIds.length) return "Chọn ít nhất một đơn đặt hàng cho kế hoạch thu hoạch.";
+  return undefined;
+}
+
+/** What is wrong with the rafts of the second step; undefined when they are fine. */
+export function raftsStepProblem(form: Pick<PlanForm, "lines">): string | undefined {
   if (!form.lines.length) return "Thêm ít nhất một dòng bè.";
   const rafts = new Set<string>();
   for (const [index, line] of form.lines.entries()) {
     const position = index + 1;
-    if (!line.zoneId) return `Dòng ${position}: chọn vùng.`;
     if (!line.raftId) return `Dòng ${position}: chọn bè.`;
     // One raft is one line (one lot).
     if (rafts.has(line.raftId)) return `Dòng ${position}: bè đã có ở dòng khác của kế hoạch.`;
     rafts.add(line.raftId);
     if (line.cages.trim() && !cageCount(line.cages)) return `Dòng ${position}: lồng dự kiến phải lớn hơn 0 và có tối đa 2 số lẻ (được nhập 0,5).`;
+    if (!peopleCount(line.people)) return `Dòng ${position}: số người cần phải từ 1 đến 500.`;
   }
   return undefined;
 }
+
+/** The first thing wrong with the form, in the user's words; undefined when it can be sent. */
+export const planFormProblem = (form: PlanForm): string | undefined => ordersStepProblem(form) ?? raftsStepProblem(form);
 
 /** The JSON body of a save. Lines of an existing plan carry their id so the API keeps the lot and the lanes an older plan has (an empty `laneNumbers` leaves them as they are). */
 export function buildPlanBody(form: PlanForm) {
@@ -164,6 +178,7 @@ export function buildPlanBody(form: PlanForm) {
     lines: form.lines.map((line) => ({
       ...(line.id ? { id: line.id } : {}), raftId: line.raftId, laneNumbers: [],
       expectedCageCount: cageCount(line.cages), note: line.note.trim() || null,
+      requiredPeople: peopleCount(line.people) ?? Number(DEFAULT_PEOPLE), ...(line.responsibleId ? { responsibleAccountId: line.responsibleId } : {}),
     })),
     ...(form.rowVersion ? { rowVersion: form.rowVersion } : {}),
   };

@@ -34,7 +34,7 @@ export const planLine = z.object({
   /** The first day the oysters of the raft are mature ("yyyy-MM-dd"), null when the seed gives no days; only a warning before an early harvest, never a block. */
   expectedHarvestDate: z.iso.date().nullish(),
   /** The work-day plan (Kế hoạch ngày làm) of the line's raft: who harvests it. Opened in its own dialog; `full` false = the raft is short of people and the plan cannot be handed out. */
-  workPlan: z.object({ id, code: text, status: z.enum(workPlanStatuses), requiredPeople: count, present: count, missing: count, full: z.boolean() }).nullish(),
+  workPlan: z.object({ id, code: text, status: z.enum(workPlanStatuses), requiredPeople: count, present: count, missing: count, full: z.boolean(), /** Who is in charge of the raft's work: an Owner or a Zone Manager of its zone. */ responsible: account.nullish() }).nullish(),
 });
 export const planOrder = z.object({ id, code: text, statusId: count, status: text, customer: z.object({ id, code: text, name: text }).nullish() });
 export const planProgress = z.object({ lines: count, linesDone: count, lanes: count, lanesHarvested: count, lanesSkipped: count });

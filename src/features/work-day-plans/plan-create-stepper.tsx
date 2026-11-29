@@ -98,7 +98,7 @@ export function PlanCreateStepper({ defaults = {}, thenInvite = [], rights, onCl
         <fieldset disabled={pending || locked} className="min-w-0">
           {step === 0 && <PlanJobFields values={values} set={set} kinds={planKinds} creating fixed={false} jobTypes={choices.jobTypes} />}
           {step === 1 && <PlanPlaceFields values={values} set={set} fixed={false} choices={choices} />}
-          {step === 2 && <PeopleStep values={values} people={people} setPeople={setPeople} rights={rights} staffing={staffing} onOutsider={(key) => setOutsider({ key })} />}
+          {step === 2 && <PeopleStep date={values.workDate} zoneId={values.zoneId} people={people} setPeople={setPeople} rights={rights} staffing={staffing} onOutsider={(key) => setOutsider({ key })} />}
           {step === 3 && <Review values={values} choices={choices} people={people} staffing={staffing} />}
         </fieldset>
         {locked && step === 3 && <SendResult plan={plan} failures={failures} pending={pending} />}
@@ -131,16 +131,19 @@ function HarvestNote({ values, set, canCreate, onOpen, onClose }: { values: Plan
   </>;
 }
 
-/** "Người tham gia": pick the people to invite (a switch each: already agreed or not, one reason for all, one deadline to answer), and add outsider lines. */
-function PeopleStep({ values, people, setPeople, rights, staffing, onOutsider }: {
-  values: PlanValues; people: PeopleDraft; setPeople(next: (current: PeopleDraft) => PeopleDraft): void; rights: PlanRights;
-  staffing: ReturnType<typeof draftStaffing>; onOutsider(key?: string): void;
+/**
+ * "Người tham gia": pick the people to invite (a switch each: already agreed or not, one reason for all, one deadline to answer), and add outsider lines. Shared with the crew step of the harvest plan
+ * editor, where `skip` holds the people already on the raft's plan.
+ */
+export function PeopleStep({ date, zoneId, people, setPeople, rights, staffing, skip = noneTaken, onOutsider }: {
+  date: string; zoneId: string; people: PeopleDraft; setPeople(next: (current: PeopleDraft) => PeopleDraft): void; rights: PlanRights;
+  staffing: ReturnType<typeof draftStaffing>; skip?: ReadonlySet<string>; onOutsider(key?: string): void;
 }) {
   return <div className={s.tabBody}>
     <section aria-label="Mời nhân viên" className={s.block}>
       <h4>Mời nhân viên</h4>
-      {rights.canReadPeople(values.zoneId)
-        ? <InviteSection date={values.workDate} zoneId={values.zoneId} skip={noneTaken} draft={people} onChange={(next) => setPeople((current) => ({ ...current, ...next }))}
+      {rights.canReadPeople(zoneId)
+        ? <InviteSection date={date} zoneId={zoneId} skip={skip} draft={people} onChange={(next) => setPeople((current) => ({ ...current, ...next }))}
           hint={staffing.invited > 0 ? `${staffing.invited} người được mời sẽ tính vào kế hoạch khi họ trả lời đồng ý.` : "Người đã đồng ý (bật công tắc) tính vào kế hoạch ngay."} />
         : <p className={s.muted} role="status">Bạn chưa có quyền xem danh sách nhân viên nên chưa tìm được người để mời.</p>}
     </section>
