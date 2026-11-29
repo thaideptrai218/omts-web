@@ -3,7 +3,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
-import { ToolbarViewToggle } from "@/components/ui/management-screen/management-layout";
+import { ViewSwitch } from "@/components/ui/management-screen/management-layout";
 import { managementStyles } from "@/components/ui/management-screen/management-table";
 import { ScreenGuide } from "@/components/ui/screen-guide";
 import { useApiWorkspace } from "@/features/api-workspace/api-workspace-shell";
@@ -89,7 +89,7 @@ function ScheduleScreenContent({ onView }: { onView(view: ScheduleView): void })
   return <section className={styles.page}>
     <header className={styles.toolbar}>
       <h1><InterfaceIcon name="calendar" className="size-5" />Lịch làm việc vùng</h1>
-      <span className={managementStyles.theme}><ToolbarViewToggle<ScheduleView> label="Cách xem" value="week" options={scheduleViews} onChange={onView} /></span>
+      <span className={managementStyles.theme}><ViewSwitch<ScheduleView> label="Cách xem" value="week" options={scheduleViews} onChange={onView} /></span>
       <div className={styles.views} role="group" aria-label="Cách hiển thị lịch">
         <button type="button" aria-pressed={view === "plans"} onClick={() => { setView("plans"); clearSelection(); setCell(undefined); }}>Theo kế hoạch</button>
         <button type="button" aria-pressed={view === "people"} onClick={() => setView("people")}>Theo nhân viên</button>

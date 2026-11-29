@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WorkDayPlan } from "@/features/work-day-plans/contracts";
-import { defaultListSort, effectiveRange, filterPlans, periodWindows, raftChoices, rowAction, sortList } from "./plan-list-model";
+import { defaultListSort, effectiveRange, filterPlans, periodWindows, raftChoices, sortList } from "./plan-list-model";
 
 const allowed = { canEdit: true, canCancel: true, canComplete: false, canStaff: true, canSetRequiredPeople: true, canPayOutsiders: false };
 const plan = (patch: object): WorkDayPlan => ({
@@ -8,22 +8,6 @@ const plan = (patch: object): WorkDayPlan => ({
   harvestPlan: null, responsible: { id: "a", name: "Trần Quản Lý" }, requiredPeople: 2, staffing: { required: 2, confirmed: 0, outsiders: 0, present: 0, missing: 2, invited: 0, full: false }, allowed, rowVersion: "v", ...patch,
 }) as unknown as WorkDayPlan;
 const codes = (plans: readonly WorkDayPlan[]) => plans.map((item) => item.code);
-
-describe("row action by status", () => {
-  it("offers Mời thêm while short of people", () => expect(rowAction(plan({ status: "Staffing" }))).toEqual({ label: "Mời thêm", startOn: "people" }));
-  it("offers the record of the kind once Ready or InProgress", () => {
-    expect(rowAction(plan({ status: "Ready", kind: "Harvest" }))?.label).toBe("Ghi nhận thu hoạch");
-    expect(rowAction(plan({ status: "InProgress", kind: "Seeding" }))).toEqual({ label: "Ghi nhận thả giống", startOn: "record" });
-    expect(rowAction(plan({ status: "Ready", kind: "Nursery" }))?.label).toBe("Bắt đầu mẻ ươm");
-    expect(rowAction(plan({ status: "Ready", kind: "Nursery", nurseryBatch: { id: "b", code: "NU000001" } }))?.label).toBe("Hoàn thành");
-  });
-  it("offers Xem ghi nhận when completed, and nothing when cancelled or when the caller cannot staff", () => {
-    expect(rowAction(plan({ status: "Completed" }))).toEqual({ label: "Xem ghi nhận", startOn: "record" });
-    expect(rowAction(plan({ status: "Cancelled" }))).toBeUndefined();
-    expect(rowAction(plan({ status: "Staffing", allowed: { ...allowed, canStaff: false } }))).toBeUndefined();
-    expect(rowAction(plan({ status: "Completed", allowed: { ...allowed, canStaff: false } }))?.label).toBe("Xem ghi nhận");
-  });
-});
 
 describe("filters, search and sort of the list", () => {
   const plans = [

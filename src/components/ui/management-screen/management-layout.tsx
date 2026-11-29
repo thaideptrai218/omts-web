@@ -51,8 +51,8 @@ export type DetailLayout = "split" | "inline";
  * column template, so the search box lines up with the list and stays put when the filter rail closes.
  * Inside the Cài đặt frame there is no rail: a "Lọc" button shows the filters in place of the settings list (a drawer on phones).
  */
-export function ManagementLayout({ storageKey, icon, title, search, actions, filters, filtersActive, filterLabel = "Bộ lọc", footer, detailLayout = "inline", children }: {
-  storageKey: string; icon: InterfaceIconName; title: string; search?: ReactNode; actions: ReactNode; filters?: ReactNode; /** Marks the "Lọc" button (settings pages) while a filter narrows the list. */ filtersActive?: boolean; filterLabel?: string; footer?: ReactNode;
+export function ManagementLayout({ storageKey, icon, title, search, afterSearch, actions, filters, filtersActive, filterLabel = "Bộ lọc", footer, detailLayout = "inline", children }: {
+  storageKey: string; icon: InterfaceIconName; title: string; search?: ReactNode; /** Sits right after the search box, before the buttons (a segmented control that switches the view of the screen). */ afterSearch?: ReactNode; actions: ReactNode; filters?: ReactNode; /** Marks the "Lọc" button (settings pages) while a filter narrows the list. */ filtersActive?: boolean; filterLabel?: string; footer?: ReactNode;
   detailLayout?: DetailLayout; children: ReactNode;
 }) {
   const [stored, store] = useStoredValue(`omts-filter-rail-${storageKey}`, "open");
@@ -99,7 +99,7 @@ export function ManagementLayout({ storageKey, icon, title, search, actions, fil
       <div className={styles.tools}>{framed && hasRail && <button ref={toggle} type="button" className={styles.filterToggle} data-filter-toggle aria-expanded={open} onKeyDown={closeOnEscape} onClick={() => open ? close() : setOpen(true)}>
         <InterfaceIcon name="filter" />Lọc{filtersActive && <><span className={styles.filterDot} aria-hidden="true" /><span className="sr-only"> (đang lọc)</span></>}
       </button>}{/* Không có ô tìm kiếm (màn không có gì để tìm): giữ một khoảng trống cùng cột để các nút bên phải không nhảy chỗ. */}
-      {search ? <div className={styles.search}><InterfaceIcon name="search" />{search}</div> : <div aria-hidden="true" />}<div className={styles.actions}>{actions}
+      {search ? <div className={styles.search}><InterfaceIcon name="search" />{search}</div> : <div aria-hidden="true" />}{afterSearch}<div className={styles.actions}>{actions}
         {!narrow && <button type="button" className={styles.iconButton} aria-pressed={split} aria-label="Chia đôi màn hình khi mở chi tiết"
           title={split ? "Chi tiết đang chia đôi màn hình. Bấm để xổ xuống dưới dòng" : "Chi tiết đang xổ xuống dưới dòng. Bấm để chia đôi màn hình"}
           onClick={() => storeLayout(split ? "inline" : "split")}><InterfaceIcon name={split ? "layout-split" : "layout-rows"} /></button>}</div></div>
@@ -139,11 +139,11 @@ export function ToolbarIconButton({ icon, label, disabled, onClick }: { icon: In
 }
 
 /**
- * Icon buttons that switch a screen between views of the same data (list, calendar), side by side in the toolbar; the pressed one is filled. The same look as the other toolbar icon buttons.
+ * ONE segmented control that switches a screen between views of the same data (list, calendar): the chosen segment is filled. It goes right after the search box (`afterSearch` of the layout).
  */
-export function ToolbarViewToggle<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly { key: T; label: string; icon: InterfaceIconName }[]; onChange(key: T): void }) {
-  return <div className={styles.viewToggle} role="group" aria-label={label}>{options.map(option =>
-    <button key={option.key} type="button" className={styles.iconButton} data-on={value === option.key || undefined} aria-pressed={value === option.key} aria-label={option.label} title={option.label} onClick={() => onChange(option.key)}><InterfaceIcon name={option.icon} /></button>)}</div>;
+export function ViewSwitch<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly { key: T; label: string; icon: InterfaceIconName }[]; onChange(key: T): void }) {
+  return <div className={styles.segmented} role="group" aria-label={label}>{options.map(option =>
+    <button key={option.key} type="button" aria-pressed={value === option.key} title={option.label} onClick={() => onChange(option.key)}><InterfaceIcon name={option.icon} />{option.label}</button>)}</div>;
 }
 
 /** Help opens the guide when one exists; without a guide nothing is rendered rather than a dead, disabled button. */

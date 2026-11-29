@@ -72,20 +72,5 @@ export function sortList(plans: readonly WorkDayPlan[], sort: ListSort): WorkDay
   return [...plans].sort((a, b) => sign * compare[sort.key](a, b) || -text(a.code, b.code));
 }
 
-export type RowAction = { label: string; startOn: "people" | "record" };
-/**
- * The one action a row offers by what the plan needs next: invite more while it is short of people, record the work (or start the batch, or finish a care day) once it has them, look at
- * the record when it is done. Only people who may staff the plan get the first two; a cancelled plan has none.
- */
-export function rowAction(plan: Pick<WorkDayPlan, "kind" | "status" | "nurseryBatch" | "allowed">): RowAction | undefined {
-  if (plan.status === "Cancelled") return undefined;
-  if (plan.status === "Completed") return { label: "Xem ghi nhận", startOn: "record" };
-  if (!plan.allowed.canStaff) return undefined;
-  if (plan.status === "Staffing") return { label: "Mời thêm", startOn: "people" };
-  if (plan.kind === "Harvest") return { label: "Ghi nhận thu hoạch", startOn: "record" };
-  if (plan.kind === "Seeding") return { label: "Ghi nhận thả giống", startOn: "record" };
-  return { label: plan.nurseryBatch ? "Hoàn thành" : "Bắt đầu mẻ ươm", startOn: "record" };
-}
-
 /** "KV01 / B01", or "KV01 / NU000003" for a care day, or just the zone. */
 export const listPlace = (plan: Pick<WorkDayPlan, "zone" | "raft" | "nurseryBatch">) => [plan.zone.code, plan.raft?.code ?? plan.nurseryBatch?.code].filter(Boolean).join(" / ");

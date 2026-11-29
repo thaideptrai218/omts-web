@@ -55,3 +55,14 @@ export function groupByDay(plans: readonly WorkDayPlan[]) {
   for (const [day, list] of days) days.set(day, sortPlans(list));
   return days;
 }
+
+/** The one short sentence under the title of an opened plan: what its status means and what to do next. */
+export function statusSentence(plan: Pick<WorkDayPlan, "status" | "staffing" | "kind" | "cancelReason">): string {
+  switch (plan.status) {
+    case "Staffing": return `Còn thiếu ${plan.staffing.missing} người. Mời thêm nhân viên hoặc thêm người ngoài ở tab Người tham gia.`;
+    case "Ready": return plan.kind === "Nursery" ? "Đủ người, sẵn sàng làm việc." : "Đủ người, sẵn sàng làm việc và ghi nhận.";
+    case "InProgress": return "Đang làm việc. Ghi nhận khi xong việc.";
+    case "Completed": return "Kế hoạch đã hoàn thành.";
+    case "Cancelled": return plan.cancelReason ? `Kế hoạch đã hủy: ${plan.cancelReason}.` : "Kế hoạch đã hủy.";
+  }
+}

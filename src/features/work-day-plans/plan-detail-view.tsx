@@ -2,10 +2,11 @@
 import { useCallback, useState } from "react";
 import { ListStateMessage, Subtabs } from "@/components/ui/management-screen/management-table";
 import { Skeleton, useRemote } from "@/features/operations/ui";
+import listStyles from "@/features/suppliers-api/suppliers.module.css";
 import type { WorkDayPlan } from "./contracts";
-import { PlanInfoForm } from "./plan-info-form";
+import { PlanInfoPanel } from "./plan-info-tab";
 import { PlanPeopleTab } from "./plan-people-tab";
-import { PlanRecordTab } from "./plan-record-tab";
+import { PlanRecordPanel } from "./plan-record-tab";
 import { planError, planRepository } from "./repository";
 import { usePlanRights, type PlanRights } from "./use-plan-rights";
 
@@ -21,21 +22,23 @@ export function usePlanDetail(planId: string | undefined, onChanged?: (plan: Wor
   return { plan, setLatest, take, loading: !!planId && remote.loading, failed: !!planId && !remote.loading && !plan, error: remote.error, reload: remote.reload };
 }
 
-/** The three tabs of an existing plan, in the dialog and in the opened row of the list. */
-export function PlanTabs({ plan, rights, tab, onTab, onPlan, onClose }: { plan: WorkDayPlan; rights: PlanRights; tab: PlanTab; onTab(tab: PlanTab): void; onPlan(plan: WorkDayPlan): void; onClose(): void }) {
+/** The three tabs of an existing plan (Thông tin, Người tham gia, Ghi nhận), each with its own footer, in the dialog and in the opened row of the list. */
+export function PlanTabs({ plan, rights, tab, onTab, onPlan, showCode }: { plan: WorkDayPlan; rights: PlanRights; tab: PlanTab; onTab(tab: PlanTab): void; onPlan(plan: WorkDayPlan): void; showCode?: boolean }) {
   return <>
     <Subtabs<PlanTab> label="Nội dung kế hoạch" tabs={tabs} value={tab} onChange={onTab} />
     {tab === "people" ? <PlanPeopleTab plan={plan} rights={rights} onPlan={onPlan} />
-      : tab === "record" ? <PlanRecordTab plan={plan} onPlan={onPlan} />
-        : <PlanInfoForm key={plan.rowVersion} plan={plan} rights={rights} onClose={onClose} onChanged={onPlan} />}
+      : tab === "record" ? <PlanRecordPanel plan={plan} onPlan={onPlan} />
+        : <PlanInfoPanel key={plan.rowVersion} plan={plan} rights={rights} onPlan={onPlan} showCode={showCode} />}
   </>;
 }
 
-/** The detail of a plan inside an opened row: the plan is read when the row opens, and `onChanged` tells the list after every write. */
-export function PlanRowDetail({ planId, startOn = "info", onChanged, onClose }: { planId: string; startOn?: PlanTab; onChanged(plan: WorkDayPlan): void; onClose(): void }) {
+/** The detail of a plan inside an opened row, framed like the opened KHT: the plan is read when the row opens, and `onChanged` tells the list after every write. */
+export function PlanRowDetail({ planId, startOn = "info", onChanged }: { planId: string; startOn?: PlanTab; onChanged(plan: WorkDayPlan): void }) {
   const rights = usePlanRights(), [tab, setTab] = useState<PlanTab>(startOn);
   const detail = usePlanDetail(planId, onChanged);
-  if (detail.loading) return <Skeleton />;
+  if (detail.loading) return <div className={listStyles.detail}><Skeleton /></div>;
   if (detail.failed || !detail.plan) return <ListStateMessage error={detail.error ?? planError({ status: "error", httpStatus: 404, uncertain: false })} onRetry={detail.reload} retryLabel="Tải lại kế hoạch" />;
-  return <PlanTabs plan={detail.plan} rights={rights} tab={tab} onTab={setTab} onPlan={detail.take} onClose={onClose} />;
+  return <section className={listStyles.detail} aria-label={`Chi tiết ${detail.plan.code}`}>
+    <PlanTabs plan={detail.plan} rights={rights} tab={tab} onTab={setTab} onPlan={detail.take} />
+  </section>;
 }

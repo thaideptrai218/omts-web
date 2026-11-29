@@ -15,7 +15,7 @@ import type { PlanRights } from "./use-plan-rights";
 const rights: PlanRights = { owner: true, can: () => true, canReadPeople: () => true, canPay: true, canReadHires: true };
 const base = {
   id: "50000000-0000-4000-8000-000000000001", code: "KNL000001", kind: "Seeding", status: "Staffing", workDate: "2026-11-30", zone: { id: "z", code: "KV01", name: "Khu 1" }, raft: { id: "r", code: "B01" },
-  requiredPeople: 2, staffing: { required: 2, confirmed: 0, outsiders: 1, present: 1, missing: 1, invited: 1, full: false }, rowVersion: "v1",
+  requiredPeople: 2, staffing: { required: 2, confirmed: 1, outsiders: 0, present: 1, missing: 1, invited: 1, full: false }, rowVersion: "v1",
   allowed: { canEdit: true, canCancel: true, canComplete: false, canStaff: true, canSetRequiredPeople: true, canPayOutsiders: true },
   members: [
     { id: "m1", employeeId: "e1", code: "NV01", name: "Lan", phoneNumber: "0912", state: "Invited", deadline: "2026-11-30T07:30:00+07:00" },
@@ -37,9 +37,12 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+const openInvite = async () => { fireEvent.click(screen.getByRole("button", { name: "Mời thêm" })); return within(await screen.findByRole("dialog", { name: "Mời thêm vào KNL000001" })); };
+
 describe("Người tham gia", () => {
-  it("lists the members with their state and answer, and offers Xác nhận thay only to people who have not said yes", () => {
+  it("shows the people summary on top, and the members with their state and answer; Xác nhận thay is offered only to people who have not said yes", () => {
     renderTab();
+    expect(screen.getByRole("status").textContent).toContain("Thiếu 1 người");
     const row = (name: string) => screen.getByRole("row", { name: new RegExp(name) });
     expect(within(row("Lan")).getByText("Đã mời")).toBeTruthy();
     expect(within(row("Lan")).getByRole("button", { name: "Xác nhận thay" })).toBeTruthy();
@@ -47,7 +50,13 @@ describe("Người tham gia", () => {
     expect(within(row("Minh")).getByText("Xác nhận thay")).toBeTruthy();
     expect(within(row("Minh")).queryByRole("button", { name: "Xác nhận thay" })).toBeNull();
     expect(within(row("Minh")).getByText(/Gọi điện xác nhận/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Thanh toán" })).toBeTruthy();
+  });
+
+  it("keeps the actions of the tab in its footer: Thêm người ngoài, Thanh toán thuê ngoài and Mời thêm", () => {
+    renderTab();
+    expect(screen.getByRole("button", { name: "Thêm người ngoài" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Thanh toán thuê ngoài" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Mời thêm" })).toBeTruthy();
   });
 
   it("requires a reason to confirm on behalf and replaces the plan with the answer", async () => {
@@ -83,13 +92,14 @@ describe("Người tham gia", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("Minh đã điểm danh");
   });
 
-  it("lists the staff of the plan zone first, and Thời vụ by its scope", async () => {
+  it("opens the picker in a dialog from Mời thêm: staff of the plan zone first, Thời vụ by its scope", async () => {
     renderTab();
-    expect(await screen.findByRole("checkbox", { name: "Chọn Hoa" })).toBeTruthy();
-    expect(screen.queryByRole("checkbox", { name: "Chọn Bảo" })).toBeNull();
-    fireEvent.click(screen.getByRole("radio", { name: "Thời vụ" }));
-    expect(screen.getByRole("checkbox", { name: "Chọn Bảo" })).toBeTruthy();
-    expect(screen.queryByRole("checkbox", { name: "Chọn Hoa" })).toBeNull();
+    const dialog = await openInvite();
+    expect(await dialog.findByRole("checkbox", { name: "Chọn Hoa" })).toBeTruthy();
+    expect(dialog.queryByRole("checkbox", { name: "Chọn Bảo" })).toBeNull();
+    fireEvent.click(dialog.getByRole("radio", { name: "Thời vụ" }));
+    expect(dialog.getByRole("checkbox", { name: "Chọn Bảo" })).toBeTruthy();
+    expect(dialog.queryByRole("checkbox", { name: "Chọn Hoa" })).toBeNull();
   });
 
   it("confirms a ticked person on their behalf only with the one shared reason, after inviting them", async () => {
@@ -97,25 +107,28 @@ describe("Người tham gia", () => {
     mocks.invite.mockResolvedValue({ status: "success", data: invited });
     mocks.confirm.mockResolvedValue({ status: "success", data: { ...invited, status: "Ready" } });
     const onPlan = renderTab();
-    fireEvent.click(await screen.findByRole("checkbox", { name: "Chọn Hoa" }));
-    fireEvent.click(screen.getByRole("switch", { name: "Đã đồng ý: Hoa" }));
-    fireEvent.click(screen.getByRole("button", { name: "Xác nhận 1 người" }));
+    const dialog = await openInvite();
+    fireEvent.click(await dialog.findByRole("checkbox", { name: "Chọn Hoa" }));
+    fireEvent.click(dialog.getByRole("switch", { name: "Đã đồng ý: Hoa" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Xác nhận 1 người" }));
     expect((await screen.findByRole("alert")).textContent).toContain("lý do");
     expect(mocks.invite).not.toHaveBeenCalled();
-    fireEvent.mouseDown(screen.getByRole("combobox", { name: /Lý do xác nhận thay/ }));
-    fireEvent.focus(screen.getByRole("combobox", { name: /Lý do xác nhận thay/ }));
-    fireEvent.mouseDown(await screen.findByRole("option", { name: "Báo trực tiếp" }));
-    fireEvent.click(screen.getByRole("button", { name: "Xác nhận 1 người" }));
+    const reason = dialog.getByRole("combobox", { name: /Lý do xác nhận thay/ });
+    fireEvent.focus(reason);
+    fireEvent.mouseDown(await dialog.findByRole("option", { name: "Báo trực tiếp" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Xác nhận 1 người" }));
     await waitFor(() => expect(mocks.confirm).toHaveBeenCalledWith(base.id, "m9", "Báo trực tiếp", false));
     expect(mocks.invite).toHaveBeenCalledWith(base.id, ["e9"], 30);
     await waitFor(() => expect(onPlan).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Mời thêm vào KNL000001" })).toBeNull());
   });
 
   it("only invites, with no reason asked, when the switch stays off", async () => {
     mocks.invite.mockResolvedValue({ status: "success", data: base });
     renderTab();
-    fireEvent.click(await screen.findByRole("checkbox", { name: "Chọn Hoa" }));
-    fireEvent.click(screen.getByRole("button", { name: "Mời 1 người" }));
+    const dialog = await openInvite();
+    fireEvent.click(await dialog.findByRole("checkbox", { name: "Chọn Hoa" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Mời 1 người" }));
     await waitFor(() => expect(mocks.invite).toHaveBeenCalledWith(base.id, ["e9"], 30));
     expect(mocks.confirm).not.toHaveBeenCalled();
   });
@@ -123,9 +136,10 @@ describe("Người tham gia", () => {
   it("hides every action once the plan is over, and the payment unless the plan allows it", () => {
     renderTab({ ...base, status: "Completed" } as WorkDayPlan);
     expect(screen.queryByRole("button", { name: "Xác nhận thay" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Mời/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Mời thêm" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Thêm người ngoài" })).toBeNull();
     cleanup();
     renderTab({ ...base, allowed: { ...base.allowed, canPayOutsiders: false } } as WorkDayPlan);
-    expect(screen.queryByRole("button", { name: "Thanh toán" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Thanh toán thuê ngoài" })).toBeNull();
   });
 });
