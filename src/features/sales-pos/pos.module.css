@@ -62,3 +62,7 @@
 .transferLarge { display:grid; justify-items:center; gap:6px; padding:8px 0; text-align:center; font-size:13px; }
 .transferLarge strong { font-size:20px; color:var(--omts-color-primary); }
 @media print { body * { visibility:hidden; } .transferLarge, .transferLarge * { visibility:visible; } .transferLarge { position:fixed; inset:0; align-content:center; } }
+.orderNote { flex:none; display:flex; align-items:flex-start; gap:8px; padding:8px 12px; border:1px solid var(--omts-color-border); border-radius:8px; background:var(--omts-color-surface); }
+.orderNote svg { flex:none; width:15px; height:15px; margin-top:4px; color:var(--omts-color-text-muted); }
+.orderNote textarea { flex:1; min-height:24px; height:24px; padding:2px 0; border:0; background:transparent; font-size:13px; resize:vertical; }
+.orderNote textarea:focus { outline:none; }

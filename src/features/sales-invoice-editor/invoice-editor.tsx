@@ -1,4 +1,6 @@
 "use client";
+import { CustomerDebt } from "@/features/sales-orders/order-customer-picker";
+import { OrderNote } from "@/features/sales-pos/pos-parts";
 import { SalesVatRow } from "@/features/sales-pos/line-vat-field";
 import { productLineRate } from "@/features/sales-pos/sales-vat";
 import { useVatCatalogue } from "@/features/vat-rates/use-vat-catalogue";
@@ -225,11 +227,12 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
           onRemove={(key) => setLines((current) => current.filter((line) => line.key !== key))}
           onWholeLot={(lotId, checked) => setNotWholeLots((current) => { const next = new Set(current); if (checked) next.delete(lotId); else next.add(lotId); return next; })} />}
         {!lines.length && <div className={purchaseStyles.emptyLines}><InterfaceIcon name="product" /><strong>Chưa có hàng trong hóa đơn</strong><span>Tìm hàng theo mã hoặc tên ở ô phía trên để thêm dòng.</span></div>}
-      </div></div>
+      </div>
+      <OrderNote value={note} onChange={setNote} placeholder="Ghi chú hóa đơn" /></div>
       <aside className={purchaseStyles.side} aria-label="Thông tin hóa đơn bán">
         <div className={purchaseStyles.sideScroll}>
           <div className={purchaseStyles.supplierChosen}><InterfaceIcon name="user" /><span><strong>{walkIn || !customer ? "Khách lẻ" : customer.name}</strong>
-            {!walkIn && customer && (customer.code || customer.phoneNumber) && <small>{customer.code && <Link className={purchaseStyles.link} href={customerHref(customer.code)} target="_blank">{customer.code}</Link>}{customer.code && customer.phoneNumber && " · "}{customer.phoneNumber}</small>}</span></div>
+            {!walkIn && customer && (customer.code || customer.phoneNumber) && <small>{customer.code && <Link className={purchaseStyles.link} href={customerHref(customer.code)} target="_blank">{customer.code}</Link>}{customer.code && customer.phoneNumber && " · "}{customer.phoneNumber}</small>}{!walkIn && customer?.id && <CustomerDebt id={customer.id} />}</span></div>
           <SideRow label="Mã hóa đơn"><input aria-label="Mã hóa đơn" readOnly={lockedCode || method === "transfer"} maxLength={30} placeholder={draft?.nextCode ? `${draft.nextCode} (tự động)` : "Mã hóa đơn tự động"}
             title={lockedCode ? "Hóa đơn đã nhận chuyển khoản VietQR theo mã này nên giữ nguyên mã" : "Để trống để hệ thống tự cấp mã"} value={code} onChange={(event) => setCode(event.target.value.replace(/\s/g, ""))} /></SideRow>
           <SideRow label="Vùng">{zone?.code ?? "—"}</SideRow>
@@ -258,7 +261,6 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
             {totals.extra > 0 && <SideRow label="Tiền thừa trả khách">{fmt(totals.extra)}</SideRow>}
             {totals.extra > 0 && !walkIn && <p className={purchaseStyles.sub}>Hệ thống sẽ hỏi trừ tiền thừa vào công nợ hay trả lại khách.</p>}
           </>}
-          <textarea className={purchaseStyles.sideNote} aria-label="Ghi chú" placeholder="Ghi chú hóa đơn" maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} />
           <ErrorNotice error={error} />
         </div>
         <div className={purchaseStyles.sideActions} style={{ gridTemplateColumns: "1fr" }}>

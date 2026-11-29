@@ -1,4 +1,5 @@
 "use client";
+import { OrderNote } from "@/features/sales-pos/pos-parts";
 import { SalesVatRow } from "@/features/sales-pos/line-vat-field";
 import { noRate, productLineRate, type LineRate } from "@/features/sales-pos/sales-vat";
 import { emptyVatCatalogue } from "@/features/input-items/vat-rate";
@@ -93,7 +94,7 @@ function Editor({ access, start, products, people }: { access: OrderAccess; star
     : draft ? { id: draft.customer.id, code: draft.customer.code, name: draft.customer.name, phone: draft.customer.phoneNumber ?? "" } : null);
   const [walkIn, setWalkIn] = useState(origin?.walkInCustomer ?? false);
   const [code, setCode] = useState(order?.code ?? "");
-  const [orderedAt, setOrderedAt] = useState(order ? vnLocal(order.orderedAt) : nowLocal());
+  const [orderedAt] = useState(order ? vnLocal(order.orderedAt) : nowLocal());
   const [pickupAt, setPickupAt] = useState(order?.pickupAt ? vnLocal(order.pickupAt) : draft ? vnLocal(draft.pickupAt) : "");
   const [source, setSource] = useState<OrderSource>(access.owner ? draft?.source ?? origin?.source ?? "Phone" : order?.source ?? "AtPort");
   const [receivedById, setReceivedById] = useState(order?.receivedBy.id ?? "");
@@ -166,12 +167,13 @@ function Editor({ access, start, products, people }: { access: OrderAccess; star
       <div className={posStyles.panel}><div className={posStyles.list}>
         {lines.length > 0 && <OrderLinesTable lines={lines} catalogue={catalogue} onChange={update} onRemove={(lineKey) => setLines((current) => current.filter((line) => line.key !== lineKey))} />}
         {!lines.length && <div className={purchaseStyles.emptyLines}><InterfaceIcon name="product" /><strong>Chưa có hàng trong đơn</strong><span>Tìm hàng theo mã hoặc tên ở ô phía trên để thêm dòng.</span></div>}
-      </div></div>
+      </div>
+      <OrderNote value={note} onChange={setNote} /></div>
       <aside className={purchaseStyles.side} aria-label="Thông tin đơn đặt hàng">
         <div className={purchaseStyles.sideScroll}>
           <div className={purchaseStyles.sideTop}>
             <PersonPicker label="Người nhận đặt" people={people} value={receivedById} placeholder={`${access.username} (người lập)`} onChange={setReceivedById} />
-            <DatePickerField label="Thời gian" withTime value={orderedAt} max={nowLocal()} onChange={setOrderedAt} />
+            <span className={purchaseStyles.sideTime} title="Thời gian tạo đơn, không sửa được">{orderedAt.replace(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2}).*$/, "$3/$2/$1 $4")}</span>
           </div>
           <OrderCustomerPicker customer={customer} walkIn={walkIn} locked={lockedCustomer} canAdd={access.addCustomer} onPick={(next) => { setCustomer(next); setWalkIn(false); if (!next) setAdvance(noAdvance); }} onWalkIn={() => { setWalkIn(true); setCustomer(null); setAdvance(noAdvance); }} />
           <SideRow label="Mã đặt hàng"><input aria-label="Mã đặt hàng" maxLength={30} placeholder="Mã đơn tự động" title="Để trống để hệ thống tự cấp mã" value={code} onChange={(event) => setCode(event.target.value.replace(/\s/g, ""))} /></SideRow>
@@ -187,7 +189,6 @@ function Editor({ access, start, products, people }: { access: OrderAccess; star
           {order && advanced > 0 && <SideRow label="Khách đã ứng">{fmt(advanced)}</SideRow>}
           {waitingQr.map((row) => <SideRow key={row.paymentId} label={row.paymentCode}><button type="button" className={purchaseStyles.refundLink} onClick={() => setReprint(row.paymentId)}><InterfaceIcon name="payment" />Hiện mã QR</button></SideRow>)}
           {canAdvance && <OrderAdvanceFields value={advance} total={room} disabled={pending} onChange={setAdvance} />}
-          <textarea className={purchaseStyles.sideNote} aria-label="Ghi chú" placeholder="Ghi chú đơn hàng" maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} />
           <ErrorNotice error={error} />
         </div>
         <div className={purchaseStyles.sideActions} style={{ gridTemplateColumns: "1fr 2fr" }}>
