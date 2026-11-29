@@ -1,7 +1,9 @@
 import { businessTime, toApiTime } from "@/features/operations/ui";
-import type { MemberState, PlanKind, PlanStatus, WorkDayPlan } from "./contracts";
+import type { MemberState, NurseryAction, PlanKind, PlanStatus, WorkDayPlan } from "./contracts";
 
-export const kindLabel: Record<PlanKind, string> = { Harvest: "Thu hoạch", Nursery: "Ươm giống", Seeding: "Thả giống" };
+export const kindLabel: Record<PlanKind, string> = { Harvest: "Thu hoạch", Nursery: "Ươm giống", Seeding: "Thả giống", Other: "Việc khác" };
+/** The kind of a plan as cards and lists name it: a Việc khác plan is named by its job type. */
+export const planKindLabel = (plan: Pick<WorkDayPlan, "kind" | "jobType">) => plan.kind === "Other" ? plan.jobType?.name ?? kindLabel.Other : kindLabel[plan.kind];
 export const statusLabel: Record<PlanStatus, string> = { Staffing: "Chưa đủ người", Ready: "Đủ người", InProgress: "Đang làm", Completed: "Hoàn thành", Cancelled: "Đã hủy" };
 export const memberLabel: Record<MemberState, string> = {
   Invited: "Đã mời", Accepted: "Đã nhận", ConfirmedOnBehalf: "Xác nhận thay", Declined: "Từ chối", Expired: "Hết hạn", Unsuccessful: "Không thành công",
@@ -14,6 +16,19 @@ export const memberTone: Record<MemberState, Tone> = { Invited: "info", Accepted
 export const isConfirmed = (state: MemberState) => state === "Accepted" || state === "ConfirmedOnBehalf";
 /** A member who can still be confirmed on their behalf: they have not answered yes. */
 export const canConfirmOnBehalf = (state: MemberState) => !isConfirmed(state);
+/**
+ * What an Ươm giống plan does. An older plan has no action: one that already names its batch is a care day, one without is a start.
+ */
+export const nurseryActionOf = (plan: Pick<WorkDayPlan, "kind" | "nurseryAction" | "nurseryBatch">): NurseryAction | undefined =>
+  plan.kind !== "Nursery" ? undefined : plan.nurseryAction ?? (plan.nurseryBatch ? "Care" : "Start");
+
+/**
+ * Whether the plan may be finished with the manual "Hoàn thành": a nursery Care day and any Việc khác (neither has a record). Every other plan completes when its record is saved (the API answers
+ * 409 PLAN_RECORD_REQUIRED to the button). The API says so in `allowManualComplete`; until a plan carries it the answer is decided from the kind and the action.
+ */
+export const allowsManualComplete = (plan: Pick<WorkDayPlan, "kind" | "nurseryAction" | "nurseryBatch" | "allowManualComplete">): boolean =>
+  plan.allowManualComplete ?? (plan.kind === "Other" || nurseryActionOf(plan) === "Care");
+
 /** A plan nobody can change any more. */
 export const isClosed = (status: PlanStatus) => status === "Completed" || status === "Cancelled";
 
@@ -23,7 +38,7 @@ export const peopleRatio = (staffing: Pick<Counts, "present" | "required">) => `
 /** The badge of the plan header: "Đủ người 5/5" or "Thiếu 2 người". */
 export const staffingBadge = (staffing: Counts) => staffing.full ? `Đủ người ${peopleRatio(staffing)}` : `Thiếu ${staffing.missing} người`;
 
-/** Where the plan works: its raft, or the zone for Ươm giống. */
+/** Where the plan works: its raft, or the zone for Ươm giống and a Việc khác without a raft. */
 export const planPlace = (plan: Pick<WorkDayPlan, "raft" | "zone" | "nurseryBatch">) =>
   plan.raft ? plan.raft.code : `Vùng ${plan.zone.code}${plan.nurseryBatch ? ` · ${plan.nurseryBatch.code}` : ""}`;
 
@@ -60,8 +75,8 @@ export function groupByDay(plans: readonly WorkDayPlan[]) {
 export function statusSentence(plan: Pick<WorkDayPlan, "status" | "staffing" | "kind" | "cancelReason">): string {
   switch (plan.status) {
     case "Staffing": return `Còn thiếu ${plan.staffing.missing} người. Mời thêm nhân viên hoặc thêm người ngoài ở tab Người tham gia.`;
-    case "Ready": return plan.kind === "Nursery" ? "Đủ người, sẵn sàng làm việc." : "Đủ người, sẵn sàng làm việc và ghi nhận.";
-    case "InProgress": return "Đang làm việc. Ghi nhận khi xong việc.";
+    case "Ready": return plan.kind === "Nursery" || plan.kind === "Other" ? "Đủ người, sẵn sàng làm việc." : "Đủ người, sẵn sàng làm việc và ghi nhận.";
+    case "InProgress": return plan.kind === "Other" ? "Đang làm việc. Bấm Hoàn thành khi xong việc." : "Đang làm việc. Ghi nhận khi xong việc.";
     case "Completed": return "Kế hoạch đã hoàn thành.";
     case "Cancelled": return plan.cancelReason ? `Kế hoạch đã hủy: ${plan.cancelReason}.` : "Kế hoạch đã hủy.";
   }

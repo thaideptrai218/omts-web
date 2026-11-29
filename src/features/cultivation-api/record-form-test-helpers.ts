@@ -1,10 +1,8 @@
 import { expect } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 
-/** Lanes are picked in the horizontal column overview's selection mode, which does not open the lane detail popover. */
+/** Lanes are picked on the lane picker: each lane of the map is a checkbox-like chip named "Làn N: <trạng thái>". */
 export async function selectLane(laneNumber: number) {
-  // Entering selection mode closes any open lane first, so the switch is asynchronous.
-  if (!screen.queryByRole("button", { name: "Thoát chế độ chọn" })) fireEvent.click(screen.getByRole("button", { name: "Chọn" }));
   fireEvent.click(await screen.findByRole("checkbox", { name: new RegExp(`^Làn ${laneNumber}:`) }));
 }
 

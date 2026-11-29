@@ -64,7 +64,9 @@ const customerView = z.object({ id: apiIdSchema, name: text, phoneNumber: nullab
   phoneLocked: z.boolean(), traderAccount: z.object({ accountId: apiIdSchema, username: nullableText, displayName: text }).nullable(), mergedIntoCustomerId: apiIdSchema.nullable(), currentDebt: z.number(), ...version });
 const supplierRow = z.object({ id: apiIdSchema, name: text, supplierType: text, phoneNumber: text, ...usage });
 const itemRow = z.object({ id: apiIdSchema, code: text, name: text, group: z.enum(["Seed", "Material", "Other"]), unit: text, ...usage });
-const raftRow = z.object({ ...raftGeometryFields, id: apiIdSchema, code: text, ...usage, laneCount: z.number().int().optional(), size: nullableText.optional(), latitude: z.number().nullable().optional(), longitude: z.number().nullable().optional(), laneSummary: raftLaneSummarySchema.nullish() });
+const raftRow = z.object({ ...raftGeometryFields, id: apiIdSchema, code: text, ...usage, laneCount: z.number().int().optional(), size: nullableText.optional(), latitude: z.number().nullable().optional(), longitude: z.number().nullable().optional(), laneSummary: raftLaneSummarySchema.nullish(),
+  // The Open cycle of the list row: the zod object drops any key it does not name, so without it every raft would read "Chưa có chu kỳ".
+  currentCycle: z.object({ id: apiIdSchema, startDate: text }).nullish() });
 const roleRow = z.object({ id: apiIdSchema, name: text, code: text.optional(), status: text.optional() }).refine((row) => row.code !== undefined || row.status !== undefined);
 // `pairs` = the Effective zone-role pairs the backend list already returns (StaffAccountPairView) and `employeeId` = the linked employee:
 // the Nhân viên screen reads role, zone and employee from the list itself, with no per-row grant request.

@@ -16,8 +16,8 @@ export function seedingPlanOf(seedHung: number | undefined, planned: number | nu
   return { planned: percent === undefined ? null : (planned as number), total, percent, hard: percent !== undefined && percent > HARD_LIMIT, soft: percent !== undefined && percent > SOFT_LIMIT && percent <= HARD_LIMIT };
 }
 
-/** Loads the cycle's plan and seed already hung (a failed read just means no plan is shown; the backend still decides). */
-export function useSeedingPlan(cycleId: string, quantityText: string, ownQuantity = 0) {
-  const summary = useRemote(useMemo(() => (signal: AbortSignal) => readCycleSummary(cycleId, signal), [cycleId]));
+/** Loads the cycle's plan and seed already hung (a failed read just means no plan is shown; the backend still decides). A raft without a cycle yet has no plan to read. */
+export function useSeedingPlan(cycleId: string | undefined, quantityText: string, ownQuantity = 0) {
+  const summary = useRemote(useMemo(() => (signal: AbortSignal) => cycleId ? readCycleSummary(cycleId, signal) : Promise.resolve({ status: "success" as const, data: undefined }), [cycleId]));
   return { ...seedingPlanOf(summary.data?.seedHung, summary.data?.expectedSeedQuantity, quantityText, ownQuantity), seedUnit: summary.data?.seedUnit ?? undefined };
 }

@@ -9,13 +9,13 @@ import { ErrorNotice, Skeleton, businessToday, useRemote } from "@/features/oper
 import { viDate } from "@/features/purchase-documents/document-parts";
 import { shiftDay } from "@/features/work-schedule/schedule-model";
 import type { PlanKind, WorkDayPlan } from "./contracts";
-import { kindLabel, peopleRatio, planPlace, planTimeText, statusLabel, statusTone } from "./plan-model";
+import { kindLabel, nurseryActionOf, peopleRatio, planPlace, planTimeText, statusLabel, statusTone } from "./plan-model";
 import { planError, planRepository } from "./repository";
 import s from "./work-day-plans.module.css";
 
-/** The plans a record of this kind can be made from: the kind, the place (a raft for Thả giống, any plan of the zones for Ươm giống) and no care day (it makes no batch). */
+/** The plans a record of this kind can be made from: the kind, the place (a raft for Thả giống, any plan of the zones for Ươm giống) and, for Ươm giống, only a Start plan (care and complete days name their batch). */
 export function plansForRecord(plans: readonly WorkDayPlan[], kind: PlanKind, raftId?: string) {
-  return plans.filter((plan) => plan.kind === kind && !plan.nurseryBatch && (!raftId || plan.raft?.id === raftId) && (plan.status === "Staffing" || plan.status === "Ready" || plan.status === "InProgress"));
+  return plans.filter((plan) => plan.kind === kind && (kind !== "Nursery" || nurseryActionOf(plan) === "Start") && (!raftId || plan.raft?.id === raftId) && (plan.status === "Staffing" || plan.status === "Ready" || plan.status === "InProgress"));
 }
 const WINDOW_DAYS = 30;
 

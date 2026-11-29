@@ -1,5 +1,5 @@
 import type { PlanKind, PlanStatus, WorkDayPlan } from "@/features/work-day-plans/contracts";
-import { kindLabel, planPlace } from "@/features/work-day-plans/plan-model";
+import { planKindLabel, planPlace } from "@/features/work-day-plans/plan-model";
 import { shiftDay } from "./schedule-model";
 
 /** The most days one read of plans may cover (the API refuses a longer period). */
@@ -59,7 +59,7 @@ const text = (a: string, b: string) => a.localeCompare(b, "vi", { numeric: true 
 const compare: Record<ListSortKey, (a: WorkDayPlan, b: WorkDayPlan) => number> = {
   code: (a, b) => text(a.code, b.code),
   time: (a, b) => text(a.startsAt ?? `${a.workDate}T00:00`, b.startsAt ?? `${b.workDate}T00:00`),
-  kind: (a, b) => text(kindLabel[a.kind], kindLabel[b.kind]),
+  kind: (a, b) => text(planKindLabel(a), planKindLabel(b)),
   place: (a, b) => text(planPlace(a), planPlace(b)),
   responsible: (a, b) => text(a.responsible?.name ?? "", b.responsible?.name ?? ""),
   people: (a, b) => a.staffing.present - b.staffing.present || a.staffing.required - b.staffing.required,

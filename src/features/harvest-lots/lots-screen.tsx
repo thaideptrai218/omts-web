@@ -27,6 +27,7 @@ import { closeReasons, lotStatusIds, type LotListQuery, type LotPage, type LotRo
 import { LotDetailPanel } from "./lot-detail";
 import { LotStatus, closeReasonLabel, lotStatusLabel } from "./lot-labels";
 import { lotRepository } from "./repository";
+import { useFarmingRecordsChanged } from "@/features/farming-management/farming-records-changed";
 import { DetailRow } from "@/components/ui/management-screen/detail-pane";
 
 type Column = { key: string; label: string; sort?: string; numeric?: boolean; hidden?: boolean; render(row: LotRow): ReactNode; total?(totals: LotTotals): ReactNode };
@@ -111,6 +112,7 @@ function LotsList({ helpHref, linkedCode, linkedZone, linkedRaft, weighLinked }:
   function changed<T>(apply: (value: T) => void) { return (value: T) => { apply(value); setPage(1); setExpanded(undefined); }; }
   const setFilter = (key: keyof Filters) => changed<string>((value) => setFilters((current) => ({ ...current, [key]: value })));
   const reload = () => setRefresh((value) => value + 1);
+  useFarmingRecordsChanged(reload);
   const hasFilter = !!raftId || Object.values(filters).some((value) => value !== "") || time.kind !== allTime.kind || time.from !== allTime.from || time.to !== allTime.to;
   const toggle = (id: string) => setExpanded((value) => value === id ? undefined : id);
   if (!view) return <p role="alert" className="rounded-card border border-border bg-surface p-6">Bạn không có quyền xem chức năng này.</p>;

@@ -1,5 +1,6 @@
 import { bffClient, inputError, type Failure, type Result } from "@/features/input-items/repository";
 import { formatMessage } from "@/shared/messages/message-catalog";
+import { planGateText } from "@/shared/messages/plan-gate-text";
 import * as c from "./contracts";
 
 export type { Failure, Result };
@@ -12,6 +13,10 @@ export type PlanBody = {
   nurseryBatchId: string | null; responsibleAccountId: string | null; requiredPeople: number; note: string | null;
   /** Thả giống only: the nursery batch the seed comes from and the pieces expected. */
   sourceNurseryBatchId: string | null; expectedQuantity: number | null;
+  /** Ươm giống only: what the plan does, and for Start the seed lot it takes from (Care and Complete name `nurseryBatchId` instead). */
+  nurseryAction: c.NurseryAction | null; sourceSeedLotId: string | null;
+  /** Việc khác only: the job type of the plan. */
+  jobTypeId: string | null;
 };
 export type OutsiderBody = { people: number; ratePerSession: number; payeeName: string | null; note: string | null };
 export type OutsiderPayBody = { method: "Cash" | "BankTransfer"; paidAt?: string; cashAccountId?: string; paidById?: string; note?: string };
@@ -30,6 +35,10 @@ export const planRepository = {
   responsibles: (zoneId: string, signal?: AbortSignal) => read("responsibles", { zoneId }, c.responsibles, signal),
   /** The nursery batches and rafts of a zone a Thả giống plan can be made from, with the reason for each raft that cannot. `planId` is the plan being edited, so its own pieces are not counted against it. */
   seedingOptions: (zoneId: string, date: string, signal?: AbortSignal, planId?: string) => read("seeding-options", { zoneId, date, planId }, c.seedingOptions, signal),
+  /** The seed lots of a zone a nursery Start plan can take from, with what is free for it (`planId` is the plan being edited, so its own pieces are not counted against it). */
+  seedLotOptions: (zoneId: string, signal?: AbortSignal, planId?: string) => read("seed-lot-options", { zoneId, planId }, c.seedLotOptions, signal),
+  /** The job types a Việc khác plan can use. */
+  otherJobOptions: (signal?: AbortSignal) => read("other-job-options", {}, c.otherJobOptions, signal),
   availability: (date: string, employeeIds: readonly string[], signal?: AbortSignal) => read("availability", { date, employeeIds: ids(employeeIds) }, c.availability, signal),
   create: (body: PlanBody & { clientOperationId: string }) => json("create", { body }, c.workDayPlan),
   update: (id: string, body: PlanBody, rowVersion: string) => json("update", { id, body: { ...body, rowVersion } }, c.workDayPlan),
@@ -52,6 +61,7 @@ const fieldNames: Record<string, string> = {
   "Expected end at": "Giờ kết thúc dự kiến", Code: "Mã", Note: "Ghi chú", "Plan responsible": "Người phụ trách", Employees: "Nhân viên", "Deadline minutes": "Hạn trả lời",
   "Paid at": "Thời gian chi", Method: "Phương thức thanh toán", "Cash account": "Tài khoản chi", "Paid by": "Người chi", Amount: "Số tiền", People: "Số người", "Rate per session": "Đơn giá mỗi buổi",
   "Payee name": "Người nhận", Reason: "Lý do", "Job type": "Loại việc", "Source nursery batch": "Đợt ươm nguồn", "Expected quantity": "Số lượng dự kiến",
+  "Nursery action": "Công việc ươm", "Source seed lot": "Lô giống nguồn",
 };
 const vietnamese = /[ăâđêôơưàáạảãèéẹẻẽìíịỉĩòóọỏõùúụủũỳýỵỷỹ]/i;
 const dayText = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value.slice(8)}/${value.slice(5, 7)}/${value.slice(0, 4)}` : value;
@@ -74,6 +84,7 @@ export function planError(result: Failure): string {
   const { code, problem } = result;
   if (code === "MSG-GEN-09" && problem?.reasonCode === "PLAN_SHORT_OF_PEOPLE" && problem.plans?.length) return `Chưa đủ người: ${shortPlansText(problem.plans)}. Hãy mời thêm người, thêm nhân công thuê ngoài hoặc giảm số người cần.`;
   if (code === "MSG-GEN-09" && problem?.message && vietnamese.test(problem.message)) return problem.message;
+  if (result.httpStatus === 409 && problem?.reasonCode && planGateText(problem.reasonCode)) return planGateText(problem.reasonCode)!;
   if ((code === "MSG-LABOR-04" || code === "MSG-LABOR-06" || code === "MSG-LABOR-07") && problem?.parameters) return filled(code, problem.parameters);
   if (code === "MSG-LABOR-06") return "Có nhân viên đã được phân công ở bè khác trong ngày này.";
   if (code === "MSG-LABOR-07") return "Có nhân viên đã điểm danh trong ngày nên không thể gỡ hoặc đổi chỗ làm.";

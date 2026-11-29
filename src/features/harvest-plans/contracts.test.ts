@@ -32,10 +32,8 @@ describe("harvest plan contracts", () => {
     expect(planView.safeParse({ ...plan, lines: [{ ...plan.lines[0], zone: undefined }] }).success).toBe(false);
   });
 
-  it("reads who harvests a plan, taking the zone manager when the API does not say or says something else", () => {
-    expect(planView.parse(plan).executor).toBe("ZoneManager");
-    expect(planView.parse({ ...plan, executor: "Owner" }).executor).toBe("Owner");
-    expect(planView.parse({ ...plan, executor: "Somebody" }).executor).toBe("ZoneManager");
+  it("no longer reads who harvests a plan: an old answer that still carries an executor parses all the same", () => {
+    expect(planView.parse({ ...plan, executor: "Owner" })).not.toHaveProperty("executor");
   });
 
   it("reads the work-day plan of each line and the people summed over them, and refuses an unknown status", () => {

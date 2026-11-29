@@ -49,6 +49,8 @@ export const seedingRecord = z.object({
   responsibleAccountId: z.guid().nullish(), responsibleName: z.string().nullish(),
   /** The work-day plan (KNL) the session was recorded from; null for a session made before plans. */
   workDayPlanId: z.guid().nullish(), workDayPlanCode: z.string().nullish(),
+  /** The nursery batch the session took its seed from (a cycle by oyster kind has no single batch). */
+  nurseryBatchId: z.string().nullish(), nurseryCode: z.string().nullish(),
 });
 
 const seedingListRead = z.object({
@@ -83,13 +85,24 @@ export const seedValues = z.strictObject({
 }).refine(value => !value.confirmOverPlan || !!value.overPlanReason, { path: ["overPlanReason"] })
   .refine(value => !!value.confirmOverPlan || value.overPlanReason === undefined, { path: ["confirmOverPlan"] });
 
+/**
+ * A session recorded from a Thả giống plan: the plan fixes the batch, the day, the crew and the person in charge, so none of them is sent. The raft is the path, and the API opens the cycle
+ * of the batch's oyster kind when the raft has none. `quantity` defaults to what the plan expects.
+ */
+export const seedPlanValues = z.strictObject({
+  workDayPlanId: z.guid(), lanePercents: lanePercentValues.optional(), quantity: z.number().positive().optional(),
+  laneNumbers: numbers.min(1).refine(value => new Set(value).size === value.length),
+  confirmOverPlan: z.boolean().optional(), overPlanReason: z.string().trim().min(1).max(1000).optional(),
+}).refine(value => !value.confirmOverPlan || !!value.overPlanReason, { path: ["overPlanReason"] })
+  .refine(value => !!value.confirmOverPlan || value.overPlanReason === undefined, { path: ["confirmOverPlan"] });
+
 export const seedCorrection = seedValues.safeExtend({
   reason: z.string().trim().min(1).max(1000), rowVersion: z.string().min(1),
   keepPhotoIds: z.array(z.string().min(1)).max(3).optional(), replaceCrew: z.boolean().optional(),
 });
 
 /** A saved seeding record, with what the automatic work assignment did for its employees. */
-export const seedingSaved = z.object({ record: seedingRecord, ...crewAssignmentFields });
+export const seedingSaved = z.object({ record: seedingRecord, ...crewAssignmentFields, /** True when the save opened the cycle of the raft (a plan seeding on a raft without one). */ cycleStarted: z.boolean().nullish() });
 
 export const seedingPreview = z.object({
   cycleId: z.guid(), laneCount: z.number(), seededCount: z.number(),

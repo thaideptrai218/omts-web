@@ -9,7 +9,7 @@ const command = z.discriminatedUnion("action", [
 ]);
 const photoProblem = { field: "Photos", hint: "Cần từ 1 đến 3 ảnh JPEG hoặc PNG, mỗi ảnh không quá 10 MB." };
 
-/** Bounded raw multipart fields for the manual start of a cycle (raft, nursed batch, planned yield, photos) and replacement of owned plan photos. */
+/** Bounded raw multipart fields for the manual start of a cycle (raft, oyster kind, planned yield, expected seed, photos) and replacement of owned plan photos. */
 export async function readCyclePhotoUpload(request: Request) {
   const type = request.headers.get("content-type") ?? "", maxBytes = 31 * 1024 * 1024;
   const length = request.headers.get("content-length");
@@ -26,7 +26,7 @@ export async function readCyclePhotoUpload(request: Request) {
       else {
         if (parts.length !== 1) return { problem: { field: key, hint: "Mỗi trường chỉ gửi một giá trị." } };
         if (key === "action" || key === "id") values[key] = parts[0];
-        else body[key] = key === "targetYieldKg" ? Number(parts[0]) : parts[0];
+        else body[key] = key === "targetYieldKg" || key === "expectedSeedQuantity" ? Number(parts[0]) : parts[0];
       }
     }
     const parsed = command.safeParse({ ...values, body });

@@ -11,7 +11,9 @@ const rowVersion = z.string().min(1).max(200);
 // `crew`: the employees who did the nursery work (optional, max 100); `replaceCrew` on an edit sets exactly that list (none = clear).
 const crew = z.array(guid).max(100).refine(ids => new Set(ids).size === ids.length);
 // `workDayPlanId`: the plan the batch is started from (the API takes its crew from the plan and ignores `crew`).
-export const createValues = z.strictObject({ seedLotId: guid, quantity: positive, startDate: z.iso.date(), note: z.string().max(1000).optional(), crew: crew.optional(), responsibleAccountId: guid.optional(), workDayPlanId: guid.optional() });
+// Started from a plan, the seed lot and the start date come from the plan and are not sent; without a plan both are required.
+export const createValues = z.strictObject({ seedLotId: guid.optional(), quantity: positive, startDate: z.iso.date().optional(), note: z.string().max(1000).optional(), crew: crew.optional(), responsibleAccountId: guid.optional(), workDayPlanId: guid.optional() })
+  .refine(values => values.workDayPlanId !== undefined || (values.seedLotId !== undefined && values.startDate !== undefined), { path: ["seedLotId"], message: "Chọn lô giống và ngày bắt đầu." });
 export const updateValues = z.strictObject({ quantity: positive.optional(), startDate: z.iso.date().optional(), note: z.string().max(1000).optional(), rowVersion,
   keepPhotoIds: z.array(guid).max(3).optional(), crew: crew.optional(), replaceCrew: z.boolean().optional(), responsibleAccountId: guid.optional() });
 // V2: completing a nursery only records survivors, date and photos; no raft allocation.

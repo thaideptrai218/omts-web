@@ -2,7 +2,7 @@
 import type { MouseEvent } from "react";
 import { EmployeeTypeBadge } from "@/features/employee-api/employee-type-badge";
 import type { WorkDayPlan } from "@/features/work-day-plans/contracts";
-import { kindLabel } from "@/features/work-day-plans/plan-model";
+import { planKindLabel } from "@/features/work-day-plans/plan-model";
 import { formatVietnameseDate } from "@/shared/format/date-only";
 import { cellAccessibleName, personDayPlans, weekdayLabels, type ScheduleCell, type SchedulePerson } from "./schedule-model";
 import styles from "./work-schedule.module.css";
@@ -30,8 +30,8 @@ export function PersonBoard({ days, people, plans, today, canInvite, selecting, 
             return <td key={day} data-past={past || undefined} data-selected={chosen || undefined}>
               {here.length ? <div className={styles.cellPlans}>{here.map((plan) => {
                 const invited = plan.members?.find((member) => member.employeeId === person.id)?.state === "Invited";
-                return <button key={plan.id} type="button" className={styles.chip} data-invited={invited || undefined} aria-label={`${person.name}, ${weekdayLabels[index]} ${formatVietnameseDate(day)}: ${plan.code}, ${kindLabel[plan.kind]}${invited ? ", đã mời" : ""}`}
-                  onClick={() => onOpenPlan(plan)}>{plan.code} · {kindLabel[plan.kind]}{invited && <small> · đã mời</small>}</button>;
+                return <button key={plan.id} type="button" className={styles.chip} data-invited={invited || undefined} aria-label={`${person.name}, ${weekdayLabels[index]} ${formatVietnameseDate(day)}: ${plan.code}, ${planKindLabel(plan)}${invited ? ", đã mời" : ""}`}
+                  onClick={() => onOpenPlan(plan)}>{plan.code} · {planKindLabel(plan)}{invited && <small> · đã mời</small>}</button>;
               })}</div>
                 : <button type="button" className={styles.cell} disabled={!canInvite || past} aria-pressed={selecting || chosen ? chosen : undefined}
                   aria-label={cellAccessibleName(person.name, weekdayLabels[index], formatVietnameseDate(day), [])}

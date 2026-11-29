@@ -7,7 +7,7 @@ import type { OperationArea } from "@/features/operations/permissions";
 import type { OperationPlan } from "./operation-plan";
 import { readOperationUpload } from "./bounded-body";
 
-export const farmingRecordUploadActions = ["seeding-record", "seeding-correct", "harvest-record", "harvest-correct", "log-record", "log-correct", "cycle-start"] as const;
+export const farmingRecordUploadActions = ["seeding-record", "seeding-plan-record", "seeding-correct", "harvest-record", "harvest-correct", "log-record", "log-correct", "cycle-start"] as const;
 export function farmingRecordUpload(area: OperationArea, action: string, id?: string, zoneId?: string) {
   if (!id || !zoneId) return;
   const base = { area, action, zoneId };
@@ -16,6 +16,10 @@ export function farmingRecordUpload(area: OperationArea, action: string, id?: st
     const correcting = action === "seeding-correct";
     plan = { ...base, path: correcting ? `/api/seeding-records/${id}` : `/api/cultivation-cycles/${id}/seeding-records`, method: correcting ? "PUT" : "POST", permission: correcting ? "Edit" : "Create", schema: c.seedingSaved };
     validator = correcting ? c.seedCorrection : c.seedValues; requiredPhotos = !correcting;
+  } else if (area === "seeding" && action === "seeding-plan-record") {
+    // Recorded from a plan: the raft is the id, the API opens the cycle of the batch's kind when the raft has none.
+    plan = { ...base, path: `/api/rafts/${id}/seeding-records`, method: "POST", permission: "Create", schema: c.seedingSaved };
+    validator = c.seedPlanValues; requiredPhotos = true;
   } else if (area === "harvest" && ["harvest-record", "harvest-correct"].includes(action)) {
     const correcting = action === "harvest-correct";
     plan = { ...base, path: correcting ? `/api/harvest-lots/${id}` : `/api/rafts/${id}/harvest-lots`, method: correcting ? "PUT" : "POST", permission: correcting ? "Edit" : "Create", schema: correcting ? c.harvestCorrected : c.harvestSaved };

@@ -32,7 +32,7 @@ export function buildStripItems({ cycle, lanes, figures: f }: StripInput): Strip
   const nursery = f.nursery;
   const nurseryItem = cycle.nurseryBatchId || nursery
     ? item("done", `${cycle.nurseryCode ?? nursery?.batchCode ?? "Đợt ươm"} · ${nursery?.survivors != null && nursery.quantityIn != null ? `${whole(nursery.survivors)}/${whole(nursery.quantityIn)} sống sót (ước tính)` : "đã hoàn tất ươm"}`)
-    : item("neutral", "Không qua ươm");
+    : item("neutral", cycle.productId ? "Theo từng lần thả" : "Không qua ươm");
 
   const days = cycle.daysOfFarming;
   const cycleItem = closed ? item("done", `Đã kết thúc · ${num(days)} ngày`) : item("active", `Ngày ${num(days)} · Đang nuôi`);

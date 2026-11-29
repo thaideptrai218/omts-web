@@ -14,7 +14,8 @@ import docStyles from "@/features/purchase-documents/purchases.module.css";
 import listStyles from "@/features/suppliers-api/suppliers.module.css";
 import type { WorkDayPlan } from "./contracts";
 import { PlanEditForm } from "./plan-info-form";
-import { isClosed, kindLabel, planTimeText, statusLabel, statusSentence, statusTone } from "./plan-model";
+import { allowsManualComplete, isClosed, planKindLabel, planTimeText, statusLabel, statusSentence, statusTone } from "./plan-model";
+import { nurseryActionLabel } from "./plan-form-model";
 import { usePlanRecord } from "./plan-record-tab";
 import { usePlanLifecycle } from "./use-plan-lifecycle";
 import type { PlanRights } from "./use-plan-rights";
@@ -32,7 +33,7 @@ export function PlanInfoPanel({ plan, rights, onPlan, showCode = true }: { plan:
   const lifecycle = usePlanLifecycle(plan, onPlan), record = usePlanRecord(plan, onPlan);
   const open = !isClosed(plan.status), harvest = plan.kind === "Harvest", busy = lifecycle.pending;
   const head = <header className={docStyles.head}><div>
-    {showCode && <h3>{plan.code}</h3>}<StatusPill tone={statusTone[plan.status]}>{statusLabel[plan.status]}</StatusPill><span className={planStyles.executorTag}>{kindLabel[plan.kind]}</span>
+    {showCode && <h3>{plan.code}</h3>}<StatusPill tone={statusTone[plan.status]}>{statusLabel[plan.status]}</StatusPill><span className={planStyles.executorTag}>{planKindLabel(plan)}</span>
   </div></header>;
   if (editing) return <div className={listStyles.tabBody}>{head}
     <PlanEditForm plan={plan} rights={rights} onCancel={() => setEditing(false)} onSaved={(next) => { setEditing(false); onPlan(next); }} />
@@ -48,9 +49,16 @@ export function PlanInfoPanel({ plan, rights, onPlan, showCode = true }: { plan:
       <div><span>Ngày làm:</span><strong>{viDate(plan.workDate)}</strong></div>
       <div><span>Giờ:</span><strong>{planTimeText(plan)}</strong></div>
       <div><span>Vùng:</span><strong><Link className={docStyles.link} href={farmingReferenceHref("zone", { recordId: plan.zone.id, search: plan.zone.code })}>{plan.zone.code}</Link> · {plan.zone.name}</strong></div>
-      <div><span>{plan.kind === "Nursery" ? "Đợt ươm:" : "Bè:"}</span><strong>{place}</strong></div>
+      {!(plan.kind === "Nursery" && plan.nurseryAction === "Start") && <div><span>{plan.kind === "Nursery" ? "Đợt ươm:" : "Bè:"}</span><strong>{place}</strong></div>}
+      {plan.kind === "Other" && <div><span>Loại công việc:</span><strong>{dash(plan.jobType?.name)}</strong></div>}
       <div><span>Phụ trách:</span><strong>{dash(plan.responsible?.name)}</strong></div>
       <div><span>Người cần:</span><strong>{plan.requiredPeople}</strong></div>
+      {plan.kind === "Nursery" && plan.nurseryAction && <div><span>Công việc ươm:</span><strong>{nurseryActionLabel[plan.nurseryAction]}</strong></div>}
+      {plan.kind === "Nursery" && plan.nurseryAction === "Start" && <>
+        <div><span>Lô giống nguồn:</span><strong>{plan.sourceSeedLot ? [plan.sourceSeedLot.code, plan.sourceSeedLot.name].filter(Boolean).join(" · ") : "—"}</strong></div>
+        <div><span>Số lượng dự kiến:</span><strong>{plan.expectedQuantity == null ? "—" : pieces(plan.expectedQuantity)}</strong></div>
+      </>}
+      {plan.product && <div><span>Loại hàu:</span><strong>{plan.product.name ?? "—"}</strong></div>}
       {plan.kind === "Seeding" && <>
         <div><span>Đợt ươm nguồn:</span>{plan.sourceNurseryBatch ? <strong><Link className={docStyles.link} href={nurseryLink(plan.sourceNurseryBatch.code, plan.zone.id) ?? "#"}>{plan.sourceNurseryBatch.code}</Link></strong> : <strong>—</strong>}</div>
         <div><span>Số lượng dự kiến:</span><strong>{plan.expectedQuantity == null ? "—" : pieces(plan.expectedQuantity)}</strong></div>
@@ -69,7 +77,7 @@ export function PlanInfoPanel({ plan, rights, onPlan, showCode = true }: { plan:
       </div>
       <div>
         {open && plan.allowed.canEdit && <Button className="w-auto" disabled={busy} onClick={() => setEditing(true)}><InterfaceIcon name="pencil" className="size-4" />Chỉnh sửa</Button>}
-        {open && plan.allowed.canComplete && <Button className="w-auto" variant="secondary" disabled={busy} onClick={() => void lifecycle.complete()}><InterfaceIcon name="check" className="size-4" />Hoàn thành</Button>}
+        {open && allowsManualComplete(plan) && plan.allowed.canComplete && <Button className="w-auto" variant="secondary" disabled={busy} onClick={() => void lifecycle.complete()}><InterfaceIcon name="check" className="size-4" />Hoàn thành</Button>}
         {record.action && <Button className="w-auto" disabled={busy} onClick={record.action.run}>{record.action.label}</Button>}
       </div>
     </footer>

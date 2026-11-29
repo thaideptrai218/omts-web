@@ -7,22 +7,39 @@ import { ErrorNotice, Field, Note, Select, businessToday, useRemote } from "@/fe
 import { nurseryRepository } from "@/features/nursery-api/repository";
 import { loadInUseZones } from "@/features/zones-api/in-use-zones";
 import { nurseryBatchChoices, type PlanKind, type WorkDayPlan } from "./contracts";
-import { batchText, raftBlock, type PlanValues } from "./plan-form-model";
-import { atTime, kindLabel, onDay } from "./plan-model";
+import { batchText, batchesForRaft, choiceOf, choicePatch, kindChoices, nurseryActionHint, raftBlock, seedLotText, type KindChoiceValue, type PlanValues } from "./plan-form-model";
+import { atTime, onDay } from "./plan-model";
 import { planRepository } from "./repository";
 import type { PlanRights } from "./use-plan-rights";
 
 type Patch = (patch: Partial<PlanValues>) => void;
 
-/** "Công việc": the kind, code, day and times. The kinds offered are the ones a new plan can be started as; an existing plan keeps its own. */
-export function PlanJobFields({ values, set, kinds, creating, fixed, kindOnly = false }: {
+/**
+ * "Công việc": the kind, code, day and times. One select names the kind and, for Ươm giống, what the plan does (the lines of `kindChoices`); a new plan offers the lines of `kinds`, an existing plan keeps its own
+ * and cannot change it. A Việc khác plan also picks its job type (searchable), which sets the shift rate of its people.
+ */
+export function PlanJobFields({ values, set, kinds, creating, fixed, kindOnly = false, jobTypes, plan }: {
   values: PlanValues; set: Patch; kinds: readonly PlanKind[]; creating: boolean; /** A Thu hoạch plan follows its KHT line: day and start are not changed here. */ fixed: boolean;
   /** Only the kind: a Thu hoạch plan is not made from this form. */ kindOnly?: boolean;
+  /** The job types a Việc khác plan can use (from `usePlaceChoices`) and the plan being edited, whose own job type stays chosen even when it is no longer offered. */
+  jobTypes?: PlaceChoices["jobTypes"]; plan?: WorkDayPlan;
 }) {
+  const current = kindChoices.find((choice) => choice.value === choiceOf(values));
+  const options = creating ? kindChoices.filter((choice) => kinds.includes(choice.kind)) : current ? [current] : [];
+  const jobList = jobTypes?.data ?? [], action = values.kind === "Nursery" ? values.nurseryAction || undefined : undefined;
   return <CollapsibleSection title="Công việc" description={kindOnly ? "Loại việc." : "Loại việc, ngày và giờ làm."}>
-    <Select label="Loại kế hoạch" value={values.kind} disabled={kinds.length < 2} onChange={(event) => set({ kind: event.target.value as PlanKind, raftId: "", nurseryBatchId: "" })}>
-      {kinds.map((kind) => <option key={kind} value={kind}>{kindLabel[kind]}</option>)}
+    <Select label="Loại kế hoạch" value={choiceOf(values)} disabled={options.length < 2}
+      onChange={(event) => set({ ...choicePatch(event.target.value as KindChoiceValue), raftId: "", nurseryBatchId: "", sourceSeedLotId: "", sourceBatchId: "", expectedQuantity: "", jobTypeId: "" })}>
+      {options.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
     </Select>
+    {!kindOnly && action && <p className="text-xs text-text-muted sm:col-span-2">{nurseryActionHint[action]}</p>}
+    {!kindOnly && !creating && <p className="text-xs text-text-muted sm:col-span-2">Loại kế hoạch không đổi sau khi tạo. Muốn đổi, hãy hủy kế hoạch và tạo kế hoạch mới.</p>}
+    {!kindOnly && values.kind === "Other" && <Select label="Loại công việc *" searchable value={values.jobTypeId} onChange={(event) => set({ jobTypeId: event.target.value })}>
+      <option value="">{jobTypes?.loading ? "Đang tải loại công việc…" : jobList.length ? "Chọn loại công việc" : "Chưa có loại công việc phù hợp"}</option>
+      {plan?.jobType && !jobList.some((job) => job.id === plan.jobType?.id) && <option value={plan.jobType.id}>{plan.jobType.name}</option>}
+      {jobList.map((job) => <option key={job.id} value={job.id}>{job.name}</option>)}
+    </Select>}
+    {!kindOnly && values.kind === "Other" && <p className="text-xs text-text-muted sm:col-span-2">Tiền công theo ca của người làm tính theo loại công việc này. Việc khác không có ghi nhận: xong việc thì bấm Hoàn thành.</p>}
     {!kindOnly && <>
     <Field label="Mã kế hoạch" maxLength={30} placeholder="Mã tự động" title="Để trống để hệ thống tự cấp mã KNL…" value={values.code} onChange={(event) => set({ code: event.target.value.replace(/\s/g, "") })} />
     <Field label="Ngày làm *" type="date" required disabled={fixed} min={creating ? businessToday() : undefined} value={values.workDate}
@@ -37,69 +54,98 @@ export function PlanJobFields({ values, set, kinds, creating, fixed, kindOnly = 
   </CollapsibleSection>;
 }
 
-/** What the place fields read for the chosen zone: the zones, the seeding options (Thả giống), the rafts (Thu hoạch), the nursery batches (Ươm giống) and the people who can be in charge. */
+/** What the place fields read for the chosen zone: the zones, the seeding options (Thả giống), the rafts (Thu hoạch, and the optional raft of Việc khác), the nursery batches (Ươm giống Care and Complete), the seed lots in stock (Ươm giống Start), the job types of Việc khác and the people who can be in charge. */
 export function usePlaceChoices(values: PlanValues, rights: PlanRights, plan?: WorkDayPlan) {
-  const { zoneId, kind, workDate } = values;
+  const { zoneId, kind, workDate, nurseryAction } = values;
   const zones = useRemote(useCallback((signal: AbortSignal) => loadInUseZones(signal), []));
   const ownZone = plan?.zone;
   const zoneOptions = useMemo(() => (zones.data ?? []).filter((zone) => rights.can("Create", zone.id) || zone.id === ownZone?.id), [zones.data, rights, ownZone]);
   const options = useRemote(useCallback((signal: AbortSignal) => zoneId && kind === "Seeding" ? planRepository.seedingOptions(zoneId, workDate, signal, plan?.id) : Promise.resolve({ status: "success" as const, data: undefined }), [zoneId, kind, workDate, plan?.id]));
-  const rafts = useRemote(useCallback((signal: AbortSignal) => zoneId && plan && kind === "Harvest" ? loadOptions("rafts", signal, { zoneId, statusId: "101" }) : Promise.resolve({ status: "success" as const, data: [] }), [zoneId, kind, plan]));
-  const batches = useRemote(useCallback((signal: AbortSignal) => zoneId && kind === "Nursery"
-    ? nurseryRepository.read("list", { zoneId, status: "nursing", pageSize: "100" }, nurseryBatchChoices, signal) : Promise.resolve({ status: "success" as const, data: { items: [] } }), [zoneId, kind]));
+  const rafts = useRemote(useCallback((signal: AbortSignal) => zoneId && (kind === "Other" || plan && kind === "Harvest") ? loadOptions("rafts", signal, { zoneId, statusId: "101" }) : Promise.resolve({ status: "success" as const, data: [] }), [zoneId, kind, plan]));
+  const jobTypes = useRemote(useCallback((signal: AbortSignal) => kind === "Other" ? planRepository.otherJobOptions(signal) : Promise.resolve({ status: "success" as const, data: [] }), [kind]));
+  const batches = useRemote(useCallback((signal: AbortSignal) => zoneId && kind === "Nursery" && nurseryAction !== "Start"
+    ? nurseryRepository.read("list", { zoneId, status: "nursing", pageSize: "100" }, nurseryBatchChoices, signal) : Promise.resolve({ status: "success" as const, data: { items: [] } }), [zoneId, kind, nurseryAction]));
+  const lots = useRemote(useCallback((signal: AbortSignal) => zoneId && kind === "Nursery" && nurseryAction === "Start"
+    ? planRepository.seedLotOptions(zoneId, signal, plan?.id) : Promise.resolve({ status: "success" as const, data: [] }), [zoneId, kind, nurseryAction, plan?.id]));
   const people = useRemote(useCallback((signal: AbortSignal) => zoneId ? planRepository.responsibles(zoneId, signal) : Promise.resolve({ status: "success" as const, data: [] }), [zoneId]));
-  return { zones, zoneOptions, options, rafts, batches, people };
+  return { zones, zoneOptions, options, rafts, batches, lots, jobTypes, people };
 }
 export type PlaceChoices = ReturnType<typeof usePlaceChoices>;
 
 /**
- * "Địa điểm và nhân sự": the zone, then for Thả giống the nursery batch the seed comes from (only batches with pieces available) and the pieces expected, then the raft (only a raft with a free lane whose
- * open cycle takes that batch is offered; the others are shown disabled with their reason) or, for Ươm giống, the nursery batch; then the person in charge, the people needed and the note.
+ * "Địa điểm và nhân sự": the zone, then by kind:
+ * - Thả giống: the raft (shown with the oyster kind it farms; a raft with no free lane, or farming another kind than the chosen batch, is disabled with its reason), then the nursery batch the seed comes from
+ *   (only batches with pieces available, each with its oyster kind; once a raft with an open cycle is chosen only batches of that kind) and the pieces expected;
+ * - Ươm giống: for Start the seed lot in stock and the pieces expected (with what is free of the lot shown), for Care and Complete the running batch;
+ * - Việc khác: an optional raft of the zone (the plan is for the zone when none is chosen);
+ * then the person in charge, the people needed and the note.
  */
 export function PlanPlaceFields({ values, set, plan, fixed, choices }: { values: PlanValues; set: Patch; plan?: WorkDayPlan; fixed: boolean; choices: PlaceChoices }) {
-  const { zones, zoneOptions, options, rafts, batches, people } = choices;
-  const { zoneId } = values, seeding = values.kind === "Seeding", nursery = values.kind === "Nursery";
-  const raftList = options.data?.rafts ?? [];
+  const { zones, zoneOptions, options, rafts, batches, lots, people } = choices;
+  const { zoneId } = values, seeding = values.kind === "Seeding", nursery = values.kind === "Nursery", other = values.kind === "Other", start = nursery && values.nurseryAction === "Start";
+  const raftList = options.data?.rafts ?? [], chosenRaft = raftList.find((raft) => raft.id === values.raftId);
   const noSeed = seeding && !!options.data && !options.data.hasSeedLots;
-  const seedBatches = options.data?.batches ?? [], chosenBatch = seedBatches.find((batch) => batch.id === values.sourceBatchId);
-  const noBatch = seeding && !!options.data && options.data.hasSeedLots && !seedBatches.length;
-  // Picking a batch fills the pieces with what is available and drops a raft that cannot take that batch.
-  function pickBatch(batchId: string) {
-    const batch = seedBatches.find((item) => item.id === batchId), raft = raftList.find((item) => item.id === values.raftId);
-    set({ sourceBatchId: batchId, expectedQuantity: batch ? String(batch.available) : "", ...(raft && raftBlock(raft, batchId, plan?.raft?.id) ? { raftId: "" } : {}) });
+  const allBatches = options.data?.batches ?? [], chosenBatch = allBatches.find((batch) => batch.id === values.sourceBatchId);
+  const seedBatches = batchesForRaft(allBatches, chosenRaft, plan?.sourceNurseryBatch?.id);
+  const noBatch = seeding && !!options.data && options.data.hasSeedLots && !allBatches.length;
+  const noKindBatch = seeding && !!chosenRaft?.cycleProductId && allBatches.length > 0 && !seedBatches.some((batch) => batch.available > 0);
+  const lotList = lots.data ?? [], chosenLot = lotList.find((lot) => lot.id === values.sourceSeedLotId);
+  // Picking a raft drops a batch of another oyster kind than its open cycle; picking a batch fills the pieces with what is available and drops a raft that farms another kind.
+  function pickRaft(raftId: string) {
+    const raft = raftList.find((item) => item.id === raftId);
+    set({ raftId, ...(chosenBatch && raft && !batchesForRaft([chosenBatch], raft).length ? { sourceBatchId: "", expectedQuantity: "" } : {}) });
   }
+  function pickBatch(batchId: string) {
+    const batch = allBatches.find((item) => item.id === batchId);
+    set({ sourceBatchId: batchId, expectedQuantity: batch ? String(batch.available) : "", ...(chosenRaft && raftBlock(chosenRaft, batch?.kindProductId, plan?.raft?.id) ? { raftId: "" } : {}) });
+  }
+  const pickLot = (lotId: string) => set({ sourceSeedLotId: lotId, expectedQuantity: lotList.find((lot) => lot.id === lotId) ? String(lotList.find((lot) => lot.id === lotId)!.available) : "" });
+  const pieces = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 3 });
 
   return <>
     <CollapsibleSection title="Địa điểm và nhân sự" description="Vùng, bè hoặc đợt ươm, người phụ trách và số người cần.">
-      <Select label="Vùng *" value={zoneId} disabled={fixed} onChange={(event) => set({ zoneId: event.target.value, raftId: "", nurseryBatchId: "", sourceBatchId: "", expectedQuantity: "", responsibleId: "" })}>
+      <Select label="Vùng *" value={zoneId} disabled={fixed} onChange={(event) => set({ zoneId: event.target.value, raftId: "", nurseryBatchId: "", sourceBatchId: "", sourceSeedLotId: "", expectedQuantity: "", responsibleId: "" })}>
         <option value="">{zones.loading ? "Đang tải vùng…" : "Chọn vùng"}</option>
         {zoneOptions.map((zone) => <option key={zone.id} value={zone.id}>{`${zone.code ? `${zone.code} · ` : ""}${String(zone.name)}`}</option>)}
       </Select>
       {seeding && <>
+        <Select label="Bè *" value={values.raftId} disabled={!zoneId || fixed || noSeed} onChange={(event) => pickRaft(event.target.value)}>
+          <option value="">{options.loading || rafts.loading ? "Đang tải bè…" : "Chọn bè"}</option>
+          {plan?.raft && !raftList.some((raft) => raft.id === plan.raft?.id) && <option value={plan.raft.id}>{plan.raft.code}</option>}
+          {raftList.map((raft) => {
+            // The raft the plan already stands on stays chosen: the plan is not checked again while it keeps it.
+            const block = raftBlock(raft, chosenBatch?.kindProductId, plan?.raft?.id);
+            return <option key={raft.id} value={raft.id} disabled={!!block}>{block ? `${raft.code} · ${block}` : raft.cycleProductName ? `${raft.code} · đang nuôi ${raft.cycleProductName}` : raft.code}</option>;
+          })}
+        </Select>
         <Select label="Đợt ươm nguồn *" value={values.sourceBatchId} disabled={!zoneId || fixed || options.loading} onChange={(event) => pickBatch(event.target.value)}>
-          <option value="">{options.loading ? "Đang tải đợt ươm…" : noBatch ? "Không có đợt ươm còn giống" : "Chọn đợt ươm"}</option>
+          <option value="">{options.loading ? "Đang tải đợt ươm…" : noBatch || noKindBatch ? "Không có đợt ươm phù hợp" : "Chọn đợt ươm"}</option>
           {plan?.sourceNurseryBatch && !seedBatches.some((batch) => batch.id === plan.sourceNurseryBatch?.id) && <option value={plan.sourceNurseryBatch.id}>{plan.sourceNurseryBatch.code}</option>}
           {seedBatches.filter((batch) => batch.available > 0 || batch.id === values.sourceBatchId).map((batch) => <option key={batch.id} value={batch.id}>{batchText(batch)}</option>)}
         </Select>
         <Field label="Số lượng dự kiến (mảnh) *" type="number" inputMode="decimal" min={0} step="any" max={chosenBatch?.available} required disabled={!values.sourceBatchId || fixed} value={values.expectedQuantity}
-          title={chosenBatch ? `Tối đa ${chosenBatch.available.toLocaleString("vi-VN", { maximumFractionDigits: 3 })} mảnh` : "Chọn đợt ươm trước"} onChange={(event) => set({ expectedQuantity: event.target.value })} />
+          title={chosenBatch ? `Tối đa ${pieces(chosenBatch.available)} mảnh` : "Chọn đợt ươm trước"} onChange={(event) => set({ expectedQuantity: event.target.value })} />
       </>}
-      {nursery
-        ? <Select label="Đợt ươm đang chăm (không bắt buộc)" value={values.nurseryBatchId} disabled={!zoneId} onChange={(event) => set({ nurseryBatchId: event.target.value })}>
-          <option value="">Không chọn đợt ươm</option>
-          {plan?.nurseryBatch && !batches.data?.items.some((batch) => batch.id === plan.nurseryBatch?.id) && <option value={plan.nurseryBatch.id}>{plan.nurseryBatch.code}</option>}
-          {batches.data?.items.map((batch) => <option key={batch.id} value={batch.id}>{[batch.code, batch.itemName].filter(Boolean).join(" · ")}</option>)}
+      {start && <>
+        <Select label="Lô giống nguồn *" value={values.sourceSeedLotId} disabled={!zoneId || lots.loading} onChange={(event) => pickLot(event.target.value)}>
+          <option value="">{lots.loading ? "Đang tải lô giống…" : zoneId && !lotList.length ? "Không có lô giống còn tồn kho" : "Chọn lô giống"}</option>
+          {plan?.sourceSeedLot && !lotList.some((lot) => lot.id === plan.sourceSeedLot?.id) && <option value={plan.sourceSeedLot.id}>{plan.sourceSeedLot.code}</option>}
+          {lotList.filter((lot) => lot.available > 0 || lot.id === values.sourceSeedLotId).map((lot) => <option key={lot.id} value={lot.id}>{seedLotText(lot)}</option>)}
         </Select>
-        : <Select label="Bè *" value={values.raftId} disabled={!zoneId || fixed || noSeed || (seeding && !values.sourceBatchId)} onChange={(event) => set({ raftId: event.target.value })}>
-          <option value="">{options.loading || rafts.loading ? "Đang tải bè…" : seeding && !values.sourceBatchId ? "Chọn đợt ươm trước" : "Chọn bè"}</option>
-          {plan?.raft && !raftList.some((raft) => raft.id === plan.raft?.id) && !rafts.data?.some((raft) => raft.id === plan.raft?.id) && <option value={plan.raft.id}>{plan.raft.code}</option>}
-          {raftList.map((raft) => {
-            // The raft the plan already stands on stays chosen: the plan is not checked again while it keeps it.
-            const block = raftBlock(raft, values.sourceBatchId, plan?.raft?.id);
-            return <option key={raft.id} value={raft.id} disabled={!!block}>{block ? `${raft.code} · ${block}` : raft.code}</option>;
-          })}
-          {rafts.data?.map((raft) => <option key={raft.id} value={raft.id}>{String(raft.code)}</option>)}
-        </Select>}
+        <Field label={`Số lượng dự kiến (${chosenLot?.unit || "mảnh"}) *`} type="number" inputMode="decimal" min={0} step="any" max={chosenLot?.available} required disabled={!values.sourceSeedLotId} value={values.expectedQuantity}
+          title={chosenLot ? `Tối đa ${pieces(chosenLot.available)}` : "Chọn lô giống trước"} onChange={(event) => set({ expectedQuantity: event.target.value })} />
+        {chosenLot && <p className="text-xs text-text-muted sm:col-span-2" role="status">Lô {chosenLot.code}: tồn kho {pieces(chosenLot.onHand)}{chosenLot.reservedByPlans > 0 ? `, các kế hoạch ươm khác đang giữ ${pieces(chosenLot.reservedByPlans)}` : ""}. Còn <strong>{pieces(chosenLot.available)}</strong> có thể đưa vào kế hoạch này.</p>}
+      </>}
+      {nursery && !start && <Select label={values.nurseryAction ? "Đợt ươm đang chạy *" : "Đợt ươm đang chăm (không bắt buộc)"} value={values.nurseryBatchId} disabled={!zoneId || batches.loading} onChange={(event) => set({ nurseryBatchId: event.target.value })}>
+        <option value="">{batches.loading ? "Đang tải đợt ươm…" : values.nurseryAction ? zoneId && !batches.data?.items.length ? "Không có đợt ươm đang chạy" : "Chọn đợt ươm" : "Không chọn đợt ươm"}</option>
+        {plan?.nurseryBatch && !batches.data?.items.some((batch) => batch.id === plan.nurseryBatch?.id) && <option value={plan.nurseryBatch.id}>{plan.nurseryBatch.code}</option>}
+        {batches.data?.items.map((batch) => <option key={batch.id} value={batch.id}>{[batch.code, batch.itemName].filter(Boolean).join(" · ")}</option>)}
+      </Select>}
+      {!seeding && !nursery && <Select label={other ? "Bè (không bắt buộc)" : "Bè *"} value={values.raftId} disabled={!zoneId || fixed} onChange={(event) => set({ raftId: event.target.value })}>
+        <option value="">{rafts.loading ? "Đang tải bè…" : other ? "Không chọn bè" : "Chọn bè"}</option>
+        {plan?.raft && !rafts.data?.some((raft) => raft.id === plan.raft?.id) && <option value={plan.raft.id}>{plan.raft.code}</option>}
+        {rafts.data?.map((raft) => <option key={raft.id} value={raft.id}>{String(raft.code)}</option>)}
+      </Select>}
       <Select label="Người phụ trách" value={values.responsibleId} disabled={!zoneId} onChange={(event) => set({ responsibleId: event.target.value })}>
         <option value="">Tôi (người đang đăng nhập)</option>
         {plan?.responsible && !people.data?.some((person) => person.accountId === plan.responsible?.id) && <option value={plan.responsible.id}>{plan.responsible.name}</option>}
@@ -108,10 +154,11 @@ export function PlanPlaceFields({ values, set, plan, fixed, choices }: { values:
       <Field label="Số người cần *" type="number" inputMode="numeric" min={1} max={500} required value={values.requiredPeople} onChange={(event) => set({ requiredPeople: event.target.value })} />
       {noSeed && <p role="alert" className="text-sm text-danger sm:col-span-2">Vùng chưa có lô giống. Cần một đợt ươm đã xong còn giống trong vùng trước khi lập kế hoạch thả giống.</p>}
       {noBatch && <p role="alert" className="text-sm text-danger sm:col-span-2">Vùng chưa có đợt ươm sẵn sàng còn giống. Cần một đợt ươm đã xong còn mảnh chưa thả trước khi lập kế hoạch thả giống.</p>}
+      {noKindBatch && <p role="alert" className="text-sm text-danger sm:col-span-2">Chưa có đợt ươm sẵn sàng cùng loại hàu với bè {chosenRaft?.code}{chosenRaft?.cycleProductName ? ` (${chosenRaft.cycleProductName})` : ""}. Chọn bè khác hoặc ươm thêm giống đúng loại.</p>}
     </CollapsibleSection>
     <CollapsibleSection title="Ghi chú" columns={1}>
       <Note label="Ghi chú" maxLength={1000} value={values.note} onChange={(event) => set({ note: event.target.value })} />
     </CollapsibleSection>
-    <ErrorNotice error={zones.error ?? options.error ?? rafts.error ?? batches.error ?? people.error} />
+    <ErrorNotice error={zones.error ?? options.error ?? rafts.error ?? batches.error ?? lots.error ?? choices.jobTypes.error ?? people.error} />
   </>;
 }

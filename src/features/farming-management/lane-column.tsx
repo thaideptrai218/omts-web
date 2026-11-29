@@ -35,7 +35,7 @@ export function LaneColumn({ lane, active, expanded, found, selecting, disabled,
     </span>
     <span className={styles.stateLabel}>{display.label}</span>
   </>;
-  const props = { "data-lane": lane.laneNumber, "data-state": display.state, "data-active": active || undefined, "data-opened": expanded || undefined, "data-found": found || undefined,
+  const props = { "data-lane": lane.laneNumber, "data-state": display.state, "data-active": active || undefined, "data-opened": expanded || undefined, "data-found": found || undefined, "data-blocked": selecting && lane.disabled || undefined,
     style: { "--lane-color": `var(${display.colorToken})` } as CSSProperties, title: description, onKeyDown: navigate };
   return selecting ? <label className={styles.column} {...props}>
     <input type="checkbox" className={`omts-check ${styles.laneCheck}`} aria-label={description} checked={active} disabled={disabled} onClick={event => { shift.current = event.shiftKey; }} onChange={() => { onToggle(shift.current); shift.current = false; }} />{contents}

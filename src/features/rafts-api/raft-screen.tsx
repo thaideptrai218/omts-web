@@ -12,6 +12,7 @@ import { cycleAccessFor } from "@/features/cycles-api/cycle-access";
 import { resourceAllowed } from "@/features/api-workspace/resources";
 import { ListSkeleton, RailHead } from "@/features/farming-management/detail-parts";
 import { useStickyRemote } from "@/features/farming-management/use-sticky-remote";
+import { useFarmingRecordsChanged } from "@/features/farming-management/farming-records-changed";
 import { useZoneChoice } from "@/features/farming-management/use-zone-choice";
 import { PinnedZoneField, useLinkedZoneSettled, usePinnedZone } from "@/features/farming-management/header-linked-zone";
 import { useZoneFilter, ZoneFilterField, type ZoneFilter } from "@/features/api-workspace/zone-filter";
@@ -96,6 +97,8 @@ function RaftWorkspace({ zones: offered, filter, pinnedId, onRelease, helpHref }
     return result.status === "success" ? { status: "success", data: result.data.map(row => ({ ...row, zoneId, zoneLabel: zoneLabelOf(zone) })) } : result;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `zones` is keyed by `zonesKey`
   }, [zonesKey]));
+  // A seeding, harvest or nursery record saved from a plan window changes the chips and lane counts of the rows.
+  useFarmingRecordsChanged(list.reload);
   const rows = useMemo(() => sortRafts(filterRafts(list.data ?? [], filters), sort.key as RaftSortKey, sort.direction), [list.data, filters, sort]);
   if (!linkPlaced && list.data) {
     setLinkPlaced(true);

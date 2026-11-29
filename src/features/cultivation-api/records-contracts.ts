@@ -7,7 +7,7 @@ import { crewAssignmentFields, crewIds, crewReadFields } from "./record-crew-con
 import { laneProgressReadFields } from "@/features/farming-management/lane-progress-contracts";
 const numbers = z.array(z.number().int().positive());
 const incidentLaneFields = { ...laneProgressReadFields, isDamaged: z.boolean().optional(), isOutOfService: z.boolean().optional(), statusId: z.number().int().optional(), lineLengthM: z.number().positive().nullish() };
-export { seedLots, seedingRecord, seedingList, seedValues, seedCorrection, seedingPreview, seedingSaved } from "./seeding-contracts";
+export { seedLots, seedingRecord, seedingList, seedValues, seedPlanValues, seedCorrection, seedingPreview, seedingSaved } from "./seeding-contracts";
 export const materialRecord = z.object({ id: z.guid(), raftId: z.guid(), raftCode: z.string(), cycleId: z.guid().nullable(), usageDate: z.iso.date(), repairReason: z.string(), itemId: z.guid(), itemCode: z.string(), itemName: z.string(), unit: z.string(), quantity: z.number(), recordedByName: z.string().nullable(), recordedAt: z.string(), canEdit: z.boolean(), rowVersion: z.string(), issueId: z.guid().nullish(), issueCode: z.string().nullish() });
 export const materialList = z.object({ raftId: z.guid(), raftCode: z.string(), canRecord: z.boolean(), groups: z.array(z.object({ cycle: cycleSummary.nullable(), locked: z.boolean(), repairs: z.array(z.object({ usageDate: z.iso.date(), repairReason: z.string(), records: z.array(materialRecord) })) })) });
 export const materialValues = z.strictObject({ usageDate: z.iso.date(), repairReason: z.string().trim().min(1), items: z.array(z.strictObject({ itemId: z.guid(), quantity: z.number().positive() })).min(1) });

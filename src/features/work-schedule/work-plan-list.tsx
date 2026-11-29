@@ -20,7 +20,7 @@ import listStyles from "@/features/suppliers-api/suppliers.module.css";
 import { planKinds, type PlanKind, type PlanStatus, type WorkDayPlan } from "@/features/work-day-plans/contracts";
 import { PlanRowDetail } from "@/features/work-day-plans/plan-detail-view";
 import { WorkDayPlanDialog } from "@/features/work-day-plans/plan-dialog";
-import { isClosed, kindLabel, peopleRatio, planTimeText, statusLabel, statusTone } from "@/features/work-day-plans/plan-model";
+import { isClosed, kindLabel, peopleRatio, planKindLabel, planTimeText, statusLabel, statusTone } from "@/features/work-day-plans/plan-model";
 import { planError, planRepository } from "@/features/work-day-plans/repository";
 import { usePlanRights } from "@/features/work-day-plans/use-plan-rights";
 import { defaultListSort, defaultStatuses, effectiveRange, filterPlans, listPlace, listStatuses, raftChoices, sortList, type ListSort, type ListSortKey } from "./plan-list-model";
@@ -33,7 +33,7 @@ const dash = (value: string | null | undefined) => value || "—";
 const columns: readonly Column[] = [
   { key: "code", label: "Mã KNL", sortKey: "code", render: (plan) => <span className="font-mono tabular-nums">{plan.code}</span> },
   { key: "time", label: "Ngày giờ", sortKey: "time", render: (plan) => `${viDate(plan.workDate)} ${planTimeText(plan)}` },
-  { key: "kind", label: "Loại", sortKey: "kind", render: (plan) => kindLabel[plan.kind] },
+  { key: "kind", label: "Loại", sortKey: "kind", render: (plan) => planKindLabel(plan) },
   { key: "place", label: "Vùng / Bè", sortKey: "place", render: (plan) => listPlace(plan) },
   { key: "responsible", label: "Phụ trách", sortKey: "responsible", render: (plan) => dash(plan.responsible?.name) },
   { key: "people", label: "Người", sortKey: "people", numeric: true, render: (plan) => peopleRatio(plan.staffing) },

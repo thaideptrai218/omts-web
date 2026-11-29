@@ -48,16 +48,22 @@
 .column[data-found] .track { box-shadow: 0 0 0 3px var(--omts-color-warning); }
 .column:focus-visible, .column:focus-within, .filters button:focus-visible, .selectButton:focus-visible { outline: 3px solid var(--omts-color-focus-ring); outline-offset: 2px; }
 .laneCheck { position: absolute; top: 26px; left: 6px; z-index: 2; }
+/* Select mode: a lane that cannot be picked is hatched and dimmed; its reason is the tooltip. */
+.column[data-blocked] { cursor: not-allowed; }
+.column[data-blocked] .track { border-style: dashed; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--omts-lane-inactive) 22%, var(--omts-color-surface)) 0 5px, var(--omts-lane-track) 5px 9px); }
+.column[data-blocked] .fill, .column[data-blocked] .seededFill { opacity: 0.4; }
+.column[data-blocked] .percent, .column[data-blocked] .stateLabel, .column[data-blocked] .laneNumber { opacity: 0.6; }
 .overview [data-state="NotSeeded"], .overview [data-state="Available"] { --lane-color: var(--omts-lane-empty); }
 .overview [data-state="Growing"] { --lane-color: var(--omts-lane-growing); }
 .overview [data-state="BeingHarvested"] { --lane-color: var(--omts-lane-harvesting); }
 .overview [data-state="Harvested"] { --lane-color: var(--omts-lane-harvested); }
 .overview [data-state="Damaged"] { --lane-color: var(--omts-lane-damaged); }
 .overview [data-state="OutOfService"] { --lane-color: var(--omts-lane-inactive); }
-.column[data-state="OutOfService"] .fill, .filters [data-state="OutOfService"] i, .legend i { background: repeating-linear-gradient(135deg, var(--omts-lane-inactive) 0 5px, var(--omts-lane-track) 5px 9px); }
+.column[data-state="OutOfService"] .fill, .filters [data-state="OutOfService"] i, .legend i:not(.pickedKey) { background: repeating-linear-gradient(135deg, var(--omts-lane-inactive) 0 5px, var(--omts-lane-track) 5px 9px); }
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 8px 0 0; font-size: 11px; line-height: 1.5; color: var(--omts-color-text-muted); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 14px; height: 10px; border-radius: 3px; }
+.legend .pickedKey { background: var(--omts-brand, var(--omts-color-primary)); }
 .empty { padding: 24px 16px; text-align: center; font-size: 13px; color: var(--omts-color-text-muted); }
 .empty strong { color: var(--omts-color-text); }
 .empty p { margin: 4px 0 0; }

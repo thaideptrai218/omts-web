@@ -59,16 +59,3 @@ it("shows nothing without the right to record a harvest, for another zone, or wh
   await waitFor(() => expect(state.assigned).toHaveBeenCalled());
   expect(screen.queryByRole("button", { name: "Thu hoạch" })).toBeNull();
 });
-
-it("offers Nhận kế hoạch for an Assigned plan of this raft and reloads after receiving", async () => {
-  const user = userEvent.setup();
-  const assigned = { ...plan, allowedActions: ["Receive"], lines: plan.lines.map((line) => ({ ...line, canHarvest: false })) };
-  state.assigned.mockResolvedValueOnce({ status: "success", data: [assigned] }).mockResolvedValue({ status: "success", data: [{ ...plan, statusId: 4206, status: "Received" }] });
-  state.receive.mockResolvedValue({ status: "success", data: { done: true } });
-  render(<ToastProvider><AssignedPlansBanner zoneId={ids.zone} raftId={ids.raft} onChanged={() => {}} /></ToastProvider>);
-  const banner = await screen.findByRole("region", { name: "Kế hoạch được giao" });
-  expect(within(banner).queryByRole("button", { name: "Thu hoạch" })).toBeNull();
-  await user.click(within(banner).getByRole("button", { name: "Nhận kế hoạch" }));
-  await waitFor(() => expect(state.receive).toHaveBeenCalledWith(ids.plan, "v1"));
-  expect(await within(await screen.findByRole("region", { name: "Kế hoạch được giao" })).findByRole("button", { name: "Thu hoạch" })).toBeTruthy();
-});

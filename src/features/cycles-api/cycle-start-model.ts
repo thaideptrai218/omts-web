@@ -1,16 +1,26 @@
 import { validateTargetYield } from "./cycle-model";
 
-/** The form of "Bắt đầu chu kỳ nuôi": text values as typed (numbers keep the machine format of UnitField). The loại hàu is not a field: the backend derives it from the nursed batch. */
-export type CycleStartValues = { nurseryBatchId: string; targetYieldKg: string; startDate: string; note: string };
-export type CycleStartField = "nurseryBatchId" | "targetYieldKg" | "startDate";
+/** The form of "Bắt đầu chu kỳ nuôi": text values as typed (numbers keep the machine format of UnitField). The cycle farms one oyster kind (a product); any ready nursery batch of that kind may seed it. */
+export type CycleStartValues = { productId: string; expectedSeedQuantity: string; targetYieldKg: string; startDate: string; note: string };
+export type CycleStartField = "productId" | "expectedSeedQuantity" | "targetYieldKg" | "startDate";
 export type CycleStartErrors = Partial<Record<CycleStartField, string>>;
 
-export const emptyCycleStart = (today: string): CycleStartValues => ({ nurseryBatchId: "", targetYieldKg: "", startDate: today, note: "" });
+export const emptyCycleStart = (today: string): CycleStartValues => ({ productId: "", expectedSeedQuantity: "", targetYieldKg: "", startDate: today, note: "" });
 
-/** Required: a nursed batch, a yield above 0, a start date not after today (a cycle has no photos of its own). */
+const decimal = (text: string) => Number(text.trim().replace(",", "."));
+/** The pieces of seed expected (optional): above 0 with at most 3 decimals. */
+export function validateExpectedSeed(text: string): string | undefined {
+  if (!text.trim()) return undefined;
+  const value = decimal(text);
+  return Number.isFinite(value) && value > 0 && Math.abs(value * 1000 - Math.round(value * 1000)) < 1e-6 ? undefined : "Số mảnh giống dự kiến phải lớn hơn 0, tối đa 3 chữ số thập phân; để trống nếu chưa biết.";
+}
+
+/** Required: an oyster kind, a yield above 0, a start date not after today (a cycle has no photos of its own); the pieces of seed are optional. */
 export function validateCycleStart(values: CycleStartValues, today: string): CycleStartErrors {
   const errors: CycleStartErrors = {};
-  if (!values.nurseryBatchId) errors.nurseryBatchId = "Chọn đợt ươm (loại giống đã ươm).";
+  if (!values.productId) errors.productId = "Chọn loại hàu nuôi.";
+  const seedError = validateExpectedSeed(values.expectedSeedQuantity);
+  if (seedError) errors.expectedSeedQuantity = seedError;
   const yieldError = validateTargetYield(values.targetYieldKg, true);
   if (yieldError) errors.targetYieldKg = yieldError;
   if (!values.startDate) errors.startDate = "Chọn ngày bắt đầu.";
@@ -18,33 +28,33 @@ export function validateCycleStart(values: CycleStartValues, today: string): Cyc
   return errors;
 }
 
-/** Multipart body of the start: `writeCycle` adds the raft (`id`) and the action; the batch is the only seed source of the cycle (and, through its seed item, of the loại hàu). */
+/** Multipart body of the start: `writeCycle` adds the raft (`id`) and the action; the oyster kind is the only thing that says what the raft farms. */
 export function cycleStartForm(values: CycleStartValues): FormData {
   const form = new FormData();
-  form.set("nurseryBatchId", values.nurseryBatchId);
+  form.set("productId", values.productId);
   form.set("startDate", values.startDate);
-  form.set("targetYieldKg", String(Number(values.targetYieldKg.replace(",", "."))));
+  form.set("targetYieldKg", String(decimal(values.targetYieldKg)));
+  if (values.expectedSeedQuantity.trim()) form.set("expectedSeedQuantity", String(decimal(values.expectedSeedQuantity)));
   if (values.note.trim()) form.set("note", values.note.trim());
   return form;
 }
 
 type StartFailure = { code?: string; problem?: { field?: string; fields?: string[]; code?: string; reasonCode?: string; hint?: string; message?: string; detail?: string } };
-const fieldOf: Record<string, CycleStartField> = { nurserybatchid: "nurseryBatchId", "nursery batch": "nurseryBatchId", targetyieldkg: "targetYieldKg", "target yield": "targetYieldKg", "target yield kg": "targetYieldKg", startdate: "startDate", "start date": "startDate" };
-/** 409 MSG-GEN-09 reasons about the batch (backend contract 0.7) and the seed item without a loại hàu; MSG-GEN-06 is the answer for a raft that already has an open cycle. */
-const batchReasons = /^(NURSERY_(NOT_COMPLETED|NOT_NURSING|RAFT_OTHER_ZONE|POOL_EMPTY)|SEED_ITEM_WITHOUT_PRODUCT)$/;
-const openCycle = /^(MSG-GEN-06|NURSERY_RAFT_HAS_OPEN_CYCLE)$/;
+const fieldOf: Record<string, CycleStartField> = {
+  product: "productId", productid: "productId", "product id": "productId", targetyieldkg: "targetYieldKg", "target yield": "targetYieldKg", "target yield kg": "targetYieldKg",
+  expectedseedquantity: "expectedSeedQuantity", "expected seed quantity": "expectedSeedQuantity", startdate: "startDate", "start date": "startDate",
+};
+const openCycle = /^(MSG-GEN-06|CYCLE_ALREADY_OPEN)$/;
 const vietnamese = (text?: string) => text && /[À-ỹ]/.test(text) ? text : undefined;
 
-/** Puts a refusal at the input it names (batch, yield, date); `general` is what no input owns, such as a raft that already has an open cycle. */
+/** Puts a refusal at the input it names (kind, pieces, yield, date); `general` is what no input owns, such as a raft that already has an open cycle. */
 export function cycleStartFailure(failure: StartFailure | undefined, fallback: string | undefined): { errors: CycleStartErrors; general?: string } {
   const problem = failure?.problem, reasons = [failure?.code, problem?.code, problem?.reasonCode].filter((value): value is string => !!value);
   const hint = vietnamese(problem?.hint) ?? vietnamese(problem?.detail) ?? vietnamese(problem?.message);
   if (reasons.some(reason => openCycle.test(reason))) return { errors: {}, general: "Bè này đã có chu kỳ đang mở. Hãy tải lại danh sách để đối chiếu." };
   const owners = [problem?.field, ...(problem?.fields ?? [])].map(field => field ? fieldOf[field.toLowerCase()] : undefined);
-  const named: CycleStartField | undefined = owners.find((owner): owner is CycleStartField => !!owner) ?? (reasons.some(reason => batchReasons.test(reason)) ? "nurseryBatchId" : undefined);
-  if (!named) return { errors: {}, general: fallback };
-  const seedWithoutProduct = reasons.includes("SEED_ITEM_WITHOUT_PRODUCT");
-  const text = named === "nurseryBatchId" ? hint ?? (seedWithoutProduct ? "Giống của đợt ươm này chưa gắn loại hàu bán ra. Hãy chọn loại hàu cho giống trong Vật tư & Giống." : "Đợt ươm này không còn dùng được (đã hết mảnh, đã đóng hoặc không cùng vùng với bè). Hãy chọn đợt khác.")
-    : hint ?? fallback ?? "Giá trị chưa hợp lệ.";
+  const named = owners.find((owner): owner is CycleStartField => !!owner);
+  if (!named) return { errors: {}, general: hint ?? fallback };
+  const text = named === "productId" ? hint ?? "Loại hàu này không dùng được. Hãy chọn loại hàu khác." : hint ?? fallback ?? "Giá trị chưa hợp lệ.";
   return { errors: { [named]: text } };
 }

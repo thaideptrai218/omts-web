@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canStartCycle, cycleStateOf, filterCycleRows, isNurseryBatchLocked, planBody, seedWithoutProductText, sortCycleRows, validatePlan, type CycleRow } from "./cycle-model";
+import { canStartCycle, cycleStateOf, filterCycleRows, isNurseryBatchLocked, planBody, sortCycleRows, validatePlan, type CycleRow } from "./cycle-model";
 
 const row = (raftCode: string, cycle: CycleRow["cycle"], raftStatusId = 101): CycleRow => ({ raftId: `00000000-0000-4000-8000-${raftCode.replace(/\D/g, "").padStart(12, "0")}`, raftCode, raftStatusId, raftStatus: "In Use", laneCount: 2, cycle,
   lastCloseDate: null, canStart: false, canEdit: false, canCancel: false });
@@ -20,36 +20,24 @@ describe("cycle rows", () => {
 });
 
 describe("cycle plan draft", () => {
-  const draft = { startDate: "2026-09-01", targetYieldKg: "", note: "", nurseryBatchId: "" };
-  const cycle = { rowVersion: "v3", nurseryBatchId: "n-1" };
-  it("needs a start date that is not in the future and a positive yield (required once the cycle has a nursery batch)", () => {
+  const draft = { startDate: "2026-09-01", targetYieldKg: "", note: "", productId: "" };
+  const cycle = { rowVersion: "v3", productId: "k-1" };
+  it("needs a start date that is not in the future and a positive yield (required once the cycle has an oyster kind)", () => {
     expect(validatePlan(draft, "2026-11-11")).toEqual({});
     expect(validatePlan({ ...draft, startDate: "" }, "2026-11-11").startDate).toBeTruthy();
     expect(validatePlan({ ...draft, startDate: "2026-12-01" }, "2026-11-11").startDate).toBeTruthy();
     expect(validatePlan({ ...draft, targetYieldKg: "0" }, "2026-11-11").targetYieldKg).toBeTruthy();
-    expect(validatePlan({ ...draft, nurseryBatchId: "n-1" }, "2026-11-11").targetYieldKg).toBeTruthy();
-    expect(validatePlan({ ...draft, nurseryBatchId: "n-1", targetYieldKg: "2000,5" }, "2026-11-11")).toEqual({});
+    expect(validatePlan({ ...draft, productId: "k-1" }, "2026-11-11").targetYieldKg).toBeTruthy();
+    expect(validatePlan({ ...draft, productId: "k-1", targetYieldKg: "2000,5" }, "2026-11-11")).toEqual({});
   });
   it("sends the yield, the note ('' clears it) and the row version; a blank yield is null (kept by the backend)", () => {
     expect(planBody(draft, cycle, false)).toEqual({ startDate: "2026-09-01", targetYieldKg: null, note: "", rowVersion: "v3" });
-    expect(planBody({ ...draft, targetYieldKg: "2000,5", note: " Đổi kế hoạch ", nurseryBatchId: "n-1" }, cycle, false)).toEqual({ startDate: "2026-09-01", targetYieldKg: 2000.5, note: "Đổi kế hoạch", rowVersion: "v3" });
+    expect(planBody({ ...draft, targetYieldKg: "2000,5", note: " Đổi kế hoạch ", productId: "k-1" }, cycle, false)).toEqual({ startDate: "2026-09-01", targetYieldKg: 2000.5, note: "Đổi kế hoạch", rowVersion: "v3" });
   });
-  it("sends the nursed batch only when it changed and the cycle is not locked by a seeding", () => {
-    expect(planBody({ ...draft, nurseryBatchId: "n-2" }, cycle, false)).toMatchObject({ nurseryBatchId: "n-2" });
-    expect(planBody({ ...draft, nurseryBatchId: "n-2" }, cycle, true)).not.toHaveProperty("nurseryBatchId");
-    expect(planBody({ ...draft, nurseryBatchId: "" }, cycle, false)).not.toHaveProperty("nurseryBatchId");
-  });
-  it("never sends a product: the loại hàu is re-derived by the backend when the batch changes", () => {
-    expect(planBody({ ...draft, nurseryBatchId: "n-2" }, cycle, false)).not.toHaveProperty("productId");
-    expect(planBody({ ...draft, nurseryBatchId: "n-2" }, cycle, false)).toEqual({ startDate: "2026-09-01", targetYieldKg: null, note: "", nurseryBatchId: "n-2", rowVersion: "v3" });
-  });
-});
-
-describe("seed item without a loại hàu (plan edit refusal)", () => {
-  it("uses the backend's Vietnamese detail, else a fixed sentence, and only for that reason", () => {
-    expect(seedWithoutProductText({ problem: { reasonCode: "SEED_ITEM_WITHOUT_PRODUCT", hint: "Giống này chưa gắn loại sản phẩm bán." } })).toBe("Giống này chưa gắn loại sản phẩm bán.");
-    expect(seedWithoutProductText({ problem: { reasonCode: "SEED_ITEM_WITHOUT_PRODUCT" } })).toContain("Vật tư & Giống");
-    expect(seedWithoutProductText({ problem: { reasonCode: "CYCLE_SEED_LOCKED" } })).toBeUndefined();
+  it("sends the oyster kind only when it changed and the cycle is not locked by a seeding", () => {
+    expect(planBody({ ...draft, productId: "k-2" }, cycle, false)).toMatchObject({ productId: "k-2" });
+    expect(planBody({ ...draft, productId: "k-2" }, cycle, true)).not.toHaveProperty("productId");
+    expect(planBody({ ...draft, productId: "" }, cycle, false)).not.toHaveProperty("productId");
   });
 });
 

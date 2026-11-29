@@ -14,19 +14,22 @@ import { NurseryResultStep } from "./nursery-result-step";
 import { NurseryReviewStep } from "./nursery-review-step";
 import { NurseryCompletionSteps, type NurseryCompletionStep } from "./nursery-completion-steps";
 import { useNurseryMutation } from "./use-nursery-mutation";
+import { RecordCrewReadOnly, outsiderCountOf, planCrewOf } from "@/features/cultivation-api/record-crew-readonly";
+import type { WorkDayPlan } from "@/features/work-day-plans/contracts";
 import { AttendanceGatePanel, openAttendanceOf, openCrewOf, ownerOverride, useIsCooperativeOwner } from "@/features/cultivation-api/record-crew-attendance";
 
 export type CompletionMode = "complete" | "survivors";
-type CompletionProps = { batch: NurseryDetail; mode: CompletionMode; onClose(): void; onSaved(batch: NurseryDetail): void };
+type CompletionProps = { batch: NurseryDetail; mode: CompletionMode; /** The Hoàn tất ươm plan the batch is completed from: its day, batch, person in charge and crew are fixed. */ fromPlan?: WorkDayPlan; onClose(): void; onSaved(batch: NurseryDetail): void };
 const titles: Record<CompletionMode, string> = { complete: "Hoàn tất ươm", survivors: "Sửa số sống sót (ước tính)" };
 
 export function NurseryCompleteDialog(props: CompletionProps) {
   return <NurseryCompletionForm key={`${props.batch.id}-${props.batch.rowVersion}-${props.mode}`} {...props} />;
 }
 
-function NurseryCompletionForm({ batch, mode, onClose, onSaved }: CompletionProps) {
+function NurseryCompletionForm({ batch, mode, fromPlan, onClose, onSaved }: CompletionProps) {
   const [survivors, setSurvivors] = useState(batch.survivors == null ? "" : String(batch.survivors));
-  const [completedOn, setCompletedOn] = useState(businessToday);
+  const planDay = mode === "complete" ? fromPlan?.workDate : undefined;
+  const [completedOn, setCompletedOn] = useState(planDay ?? businessToday());
   const [photos, setPhotos] = useState<NurseryPhotoDraft[]>([]), [photoBusy, setPhotoBusy] = useState(false), [reason, setReason] = useState("");
   const [step, setStep] = useState<NurseryCompletionStep>("result"), [error, setError] = useState<string>();
   const mutation = useNurseryMutation(), confirmation = useActionDialog();
@@ -45,7 +48,7 @@ function NurseryCompletionForm({ batch, mode, onClose, onSaved }: CompletionProp
     if (!review) { setStep("review"); return; }
     if (openCrew && isOwner && !approval.trim()) { setError("Nhập lý do hoàn tất khi nhân viên chưa ra về."); return; }
     const count = nurseryDraftNumber(survivors);
-    const body = mode === "complete" ? nurseryMultipart({ survivors: count, completedOn, rowVersion: batch.rowVersion, ...(openCrew ? ownerOverride(openCrew, approval) : undefined) }, photos.map(photo => photo.file))
+    const body = mode === "complete" ? nurseryMultipart({ survivors: count, ...(fromPlan ? { workDayPlanId: fromPlan.id } : { completedOn }), rowVersion: batch.rowVersion, ...(openCrew ? ownerOverride(openCrew, approval) : undefined) }, photos.map(photo => photo.file))
       : { survivors: count, reason: reason.trim(), rowVersion: batch.rowVersion };
     const result = await mutation.run(() => nurseryService.save(mode, batch.zoneId, body, batch.id));
     if (result) onSaved(result);
@@ -55,9 +58,10 @@ function NurseryCompletionForm({ batch, mode, onClose, onSaved }: CompletionProp
       <NurseryCompletionSteps step={step} complete={mode === "complete"} />
       <fieldset disabled={disabled} className="min-w-0 space-y-4">
         <NurseryZoneReadonly batch={batch} />
+        {fromPlan && mode === "complete" && !review && <RecordCrewReadOnly plan={fromPlan} responsible={fromPlan.responsible?.name} crew={planCrewOf(fromPlan)} outsiders={outsiderCountOf(fromPlan)} emptyResponsible="Bạn (người ghi nhận)" />}
         {review ? <NurseryReviewStep batch={batch} mode={mode} survivors={nurseryDraftNumber(survivors)} completedOn={completedOn} photoCount={photos.length} reason={reason} /> : <>
           <NurseryResultStep batch={batch} mode={mode} survivors={survivors} onSurvivorsChange={value => { setSurvivors(value); setError(undefined); }}
-            completedOn={completedOn} onDateChange={value => { setCompletedOn(value); setError(undefined); }}
+            completedOn={completedOn} onDateChange={value => { setCompletedOn(value); setError(undefined); }} dayFromPlan={planDay}
             photos={photos} onPhotosChange={value => { setPhotos(value); setError(undefined); }} onPhotoBusy={setPhotoBusy} />
           {mode === "survivors" && <Note label="Lý do điều chỉnh" value={reason} required maxLength={1000} onChange={event => { setReason(event.target.value); setError(undefined); }} />}
         </>}

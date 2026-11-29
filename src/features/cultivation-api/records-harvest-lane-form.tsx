@@ -18,7 +18,8 @@ import type { WorkDayPlan } from "@/features/work-day-plans/contracts";
 import { farmingFieldError } from "./farming-problem";
 import { HarvestCycleProductBanner } from "./harvest-cycle-product-banner";
 import { HarvestEstimateHint, harvestEstimate } from "./harvest-estimate-hint";
-import { HarvestLaneChoices } from "./harvest-lane-choices";
+import { LanePicker } from "@/features/farming-management/lane-picker";
+import { harvestPickerLanes } from "./harvest-lane-choices";
 import { laneSummary } from "./harvest-lane-ranges";
 import { harvestRemainingByLane, shownHarvestPercents } from "./harvest-lane-remaining-percent";
 import { HarvestPlanSummary } from "./harvest-plan-summary";
@@ -31,7 +32,7 @@ import { lanePercentsProblem, selectedLanePercents } from "./record-lane-percent
 import { overRemainingPercentProblem } from "./seeding-lane-remaining-percent";
 import flowStyles from "./cultivation-flow.module.css";
 import * as c from "./records-contracts";
-import { EditorFrame, LaneChoices, harvestRepo } from "./records-shared";
+import { EditorFrame, harvestRepo } from "./records-shared";
 
 /** The first field of the form the check refused, in the words of the screen, so the message never says only "thông tin chưa hợp lệ". */
 export function harvestInvalidFieldText(error: z.ZodError): string {
@@ -69,22 +70,36 @@ export function HarvestLaneForm({ zoneId, raftId, data, target, workPlan, onClos
   const [error, setError] = useState<string>(), [photos, setPhotos] = useState<File[]>([]);
   const [photoBusy, setPhotoBusy] = useState(false), [photoError, setPhotoError] = useState<string>();
   const [percents, setPercents] = useState<Record<string, string>>({}), [percentError, setPercentError] = useState<string>();
-  const [laneDirty, setLaneDirty] = useState(false), [lanePending, setLanePending] = useState(false), [savedLot, setSavedLot] = useState<{ code: string }>();
+  const [savedLot, setSavedLot] = useState<{ code: string }>();
   const { notify } = useToast(), router = useRouter(), { identity, permissions } = useApiWorkspace();
   // After the save, closing the window (any way) tells the screen behind it to reload.
-  const dirty = !!lanes.length || JSON.stringify(lines.map(line => [line.productId, line.cages])) !== started || lines.some(line => line.kg) || !!photos.length || Object.keys(percents).length > 0 || laneDirty;
-  const editor = useOperationEditor(() => (savedLot ? onSaved() : onClose()), !savedLot && dirty, photoBusy || lanePending);
+  const dirty = !!lanes.length || JSON.stringify(lines.map(line => [line.productId, line.cages])) !== started || lines.some(line => line.kg) || !!photos.length || Object.keys(percents).length > 0;
+  const editor = useOperationEditor(() => (savedLot ? onSaved() : onClose()), !savedLot && dirty, photoBusy);
   const mayInvoice = operationAllowed("sales-invoices", identity, permissions.functionPermissions, "Create", zoneId);
   const orders = target.orders ?? [];
   const totals = linesTotals(lines), allKgTyped = lines.length > 0 && lines.every(line => line.kg.trim() !== "");
-  // The owner's rule: a harvest never takes more cages than the plan line expects (the API itself would accept more).
+  // More cages than the plan line expects is only a warning: the owner decides, the API never refuses it.
   const maxCages = target.expectedCageCount ?? undefined, estimate = harvestEstimate(totals.cages, allKgTyped ? String(totals.kg) : "", data.averageKgPerCage);
-  const overPlan = maxCages != null && totals.cages > maxCages ? `Không thu quá ${fmt(maxCages)} lồng của kế hoạch.` : undefined;
+  const overPlan = maxCages != null && totals.cages > maxCages ? `Vượt kế hoạch: ${fmt(totals.cages)} lồng, kế hoạch dự kiến ${fmt(maxCages)} lồng.` : undefined;
   const productName = products.products.find(row => row.id === lines[0]?.productId)?.name ?? cycleProductName;
 
   // Picking a lane fills "Phần trăm thu thêm" with what is left on it (100% for an untouched lane); the supervisor only edits the lanes not fully harvested.
   const remainingByLane = harvestRemainingByLane(data.lanes), shownPercents = shownHarvestPercents(lanes, percents, remainingByLane);
 
+  // A lane taking less than what is left is not finished: lowering its percent unticks "thu hết", and typing the remaining percent again ticks it. The tick can still be changed by hand.
+  function changePercents(next: Record<string, string>) {
+    setPercents(next); setPercentError(undefined);
+    setFinished(previous => {
+      const ended = new Set(previous);
+      for (const lane of lanes) {
+        if (next[lane] === shownPercents[lane]) continue;
+        const typed = Number((next[lane] ?? "").replace(",", ".")), left = remainingByLane[String(lane)] ?? 100;
+        if (next[lane] === "" || !Number.isFinite(typed)) continue;
+        if (typed < left) ended.delete(lane); else ended.add(lane);
+      }
+      return [...ended].sort((a, b) => a - b);
+    });
+  }
   function done(saved: z.infer<typeof c.harvestSaved>) {
     notify({ tone: "success", title: `Đã ghi nhận thu hoạch ${saved.lot.lotCode}.`, ...(saved.everySeededLaneHarvested ? { description: "Tất cả làn đã thu xong. Có thể kết thúc chu kỳ." } : {}) });
     const crewNotice = crewAssignmentNotice(saved.crewAssignment);
@@ -93,10 +108,8 @@ export function HarvestLaneForm({ zoneId, raftId, data, target, workPlan, onClos
     setSavedLot({ code: saved.lot.lotCode });
   }
   async function save() {
-    if (lanePending || laneDirty) { setError("Lưu hoặc bỏ thay đổi của làn trước khi lưu chuyến thu hoạch."); return; }
     const linesBad = linesProblem(lines, true);
     if (linesBad) { setError(linesBad); return; }
-    if (overPlan) { setError(overPlan); return; }
     const bad = photoValidationMessage(photos.length, false), percentBad = lanePercentsProblem(lanes, shownPercents) ?? overRemainingPercentProblem(lanes, shownPercents, remainingByLane, "thu");
     setPhotoError(bad); setPercentError(percentBad);
     if (bad || percentBad || photoBusy) return;
@@ -106,7 +119,7 @@ export function HarvestLaneForm({ zoneId, raftId, data, target, workPlan, onClos
     setError(undefined);
     // Too early for the oysters: only a question to confirm, the harvest is never refused for it.
     const early = earlyHarvestQuestion(target.expectedHarvestDate);
-    const saved = await editor.submit(`${early ? `${early} ` : ""}Ghi nhận ${fmt(totals.cages)} lồng từ ${laneSummary(lanes).toLowerCase()}${finished.length ? `; đã thu hết ${laneSummary(finished).toLowerCase()}` : ""}?`,
+    const saved = await editor.submit(`${early ? `${early} ` : ""}${overPlan ? `${overPlan} ` : ""}Ghi nhận ${fmt(totals.cages)} lồng từ ${laneSummary(lanes).toLowerCase()}${finished.length ? `; đã thu hết ${laneSummary(finished).toLowerCase()}` : ""}?`,
       () => harvestRepo.upload("harvest-record", photos, parsed.data, c.harvestSaved, raftId, zoneId));
     if (saved) done(saved);
   }
@@ -132,19 +145,15 @@ export function HarvestLaneForm({ zoneId, raftId, data, target, workPlan, onClos
         </dl>
         {data.cycle && <HarvestCycleProductBanner cycle={data.cycle} />}
         <HarvestPlanSummary data={data} extraKg={estimate.effective} />
-        <CollapsibleSection title="Làn thu hoạch" description="Các làn đã thu trong chuyến này và các làn thu hết." columns={1}>
-          <HarvestLaneChoices lanes={data.lanes} values={lanes} label="Làn thu hoạch *" onChange={next => { setLanes(next); setFinished(current => current.filter(n => next.includes(n))); }}
-            onDirty={setLaneDirty} onPending={setLanePending} scope={{ raftId, zoneId, cycleId: data.cycle?.id, cycleRowVersion: data.cycle?.rowVersion, readOnly: editor.mutation.pending || !data.canRecordHarvest, onChanged: () => {} }} />
-          <RecordLanePercentFields lanes={lanes} values={shownPercents} onChange={value => { setPercents(value); setPercentError(undefined); }} kind="harvest" remaining={remainingByLane} error={percentError || farmingFieldError(editor.mutation.failure?.problem, "LanePercent")} />
-          <div>
-            <h4 className="mb-1 text-sm font-semibold">Làn thu hết</h4>
-            <p className={flowStyles.harvestHint}>{lanes.length ? "Tích những làn không còn hàu để thu. Làn không tích vẫn ở trạng thái Đang thu hoạch sau khi lưu." : "Chọn làn thu hoạch ở trên để hiện các ô tích làn thu hết."}</p>
-            {lanes.length > 0 && <LaneChoices lanes={lanes} values={finished} onChange={setFinished} label="Làn đã thu hết hàu trong chuyến này" />}
-          </div>
+        <CollapsibleSection title="Làn thu hoạch" description="Chọn các làn đã thu trong chuyến này. Làn mới chọn được tích thu hết; giảm phần trăm thu thì bỏ tích." columns={1}>
+          <LanePicker lanes={harvestPickerLanes(data.lanes)} values={lanes} onChange={setLanes} finished={finished} onFinishedChange={setFinished} finishedByDefault label="Làn thu hoạch *"
+            selectAllLabel="Chọn tất cả làn thu được" pickedLabel="Thu lần này" disabled={editor.disabled || !data.canRecordHarvest}
+            emptyMessage="Chưa có làn nào thu hoạch được. Làn cần được thả giống và đang hoạt động." />
+          <RecordLanePercentFields lanes={lanes} values={shownPercents} onChange={changePercents} kind="harvest" remaining={remainingByLane} error={percentError || farmingFieldError(editor.mutation.failure?.problem, "LanePercent")} />
         </CollapsibleSection>
         <CollapsibleSection title="Nhân viên cùng thu" description="Lấy theo kế hoạch ngày làm, chỉ xem." columns={1}><RecordCrewReadOnly plan={workPlan} responsible={workPlan.responsible?.name} crew={planCrewOf(workPlan)} outsiders={outsiderCountOf(workPlan)} /></CollapsibleSection>
         <CollapsibleSection title="Sản phẩm thu hoạch" description="Sản phẩm của chu kỳ: số lồng và số kg ước tính." columns={1}>
-          {maxCages != null && <p className={overPlan ? "text-sm text-danger" : "text-sm text-text-muted"} role={overPlan ? "alert" : undefined}>{overPlan ?? `Kế hoạch dự kiến ${fmt(maxCages)} lồng.`}</p>}
+          {maxCages != null && <p className={overPlan ? "text-sm font-medium text-warning" : "text-sm text-text-muted"} role={overPlan ? "status" : undefined}>{overPlan ? `${overPlan} Vẫn lưu được.` : `Kế hoạch dự kiến ${fmt(maxCages)} lồng.`}</p>}
           <HarvestProductLines lines={lines} products={products.products} loading={products.loading} error={products.error} disabled={editor.disabled} onChange={setLines} />
           <HarvestEstimateHint cages={totals.cages} typedKg={allKgTyped ? String(totals.kg) : ""} kgPerCage={data.averageKgPerCage} />
           <p className={flowStyles.harvestHint}>Mỗi lô thu hoạch chỉ có một sản phẩm{cycleProductName ? `: ${cycleProductName}, loại hàu của giống đang nuôi trong chu kỳ` : ""}. Thời điểm thu hoạch được hệ thống ghi khi lưu.</p>
@@ -155,7 +164,7 @@ export function HarvestLaneForm({ zoneId, raftId, data, target, workPlan, onClos
       </fieldset>
       <div className={flowStyles.harvestFormFooter}>
         <Button key="discard-harvest" type="button" variant="secondary" disabled={editor.pending} onClick={() => void editor.close()}>Bỏ qua</Button>
-        <Button key="save-harvest" type="submit" disabled={editor.disabled || laneDirty}>Lưu</Button>
+        <Button key="save-harvest" type="submit" disabled={editor.disabled}>Lưu</Button>
       </div>
     </form>
   </EditorFrame>;

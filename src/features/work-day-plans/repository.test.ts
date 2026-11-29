@@ -27,9 +27,19 @@ describe("work-day plan messages", () => {
     expect(planError(refused("MSG-GEN-09", 409, { reasonCode: "PLAN_FULL", message: "The plan is full." }))).not.toBe("The plan is full.");
   });
 
+  it("words the refusals of the farming flow by their reason code, never in English", () => {
+    for (const reasonCode of ["PLAN_RECORD_REQUIRED", "PLAN_MISMATCH", "BATCH_OTHER_KIND", "PLAN_NOT_RUNNING", "SEED_LOT_SHORT", "SEED_LOT_EMPTY"]) {
+      const text = planError(refused("MSG-GEN-09", 409, { reasonCode }));
+      expect(text, reasonCode).toMatch(/[ăâđêôơưáàạảãéèẹẻẽíìịỉĩóòọỏõúùụủũýỳỵỷỹ]/i);
+    }
+    expect(planError(refused("MSG-GEN-09", 409, { reasonCode: "PLAN_RECORD_REQUIRED" }))).toContain("khi ghi nhận xong việc");
+    expect(planError(refused("MSG-GEN-09", 409, { reasonCode: "BATCH_OTHER_KIND", message: "The batch is another kind." }))).toContain("loại hàu khác");
+  });
+
   it("names the refused fields of a form and the duplicate code", () => {
     expect(planError(refused("MSG-GEN-01", 400, { field: "Required people" }))).toBe("Vui lòng kiểm tra lại: Số người cần.");
     expect(planError(refused("MSG-GEN-01", 400, { fields: ["Work date", "Zone"] }))).toBe("Vui lòng kiểm tra lại: Ngày làm, Vùng.");
+    expect(planError(refused("MSG-GEN-01", 400, { fields: ["Nursery action", "Source seed lot"] }))).toBe("Vui lòng kiểm tra lại: Công việc ươm, Lô giống nguồn.");
     expect(planError(refused("MSG-GEN-02", 409, { field: "Code", existingId: "x" }))).toContain("Mã kế hoạch này đã có");
   });
 });
