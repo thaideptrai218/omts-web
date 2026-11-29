@@ -100,6 +100,8 @@ function Editor({ access, start, products, people }: { access: OrderAccess; star
   const [qr, setQr] = useState<{ shown: QrShown; code: string }>(), [reprint, setReprint] = useState<string>(), [key] = useState(() => crypto.randomUUID());
   const finderItems = useMemo<ItemOption[]>(() => products.filter((product) => product.statusId === IN_USE).map(optionOf), [products]);
   const totals = orderTotals(lines.map((line) => ({ quantity: parseQuantity(line.quantity), unitPrice: line.unitPrice })), discount);
+  // A new order cannot be picked up in the past; a changed one only not before it was placed (an agreed pickup that has passed may stay).
+  const earliestPickup = order ? orderedAt : nowLocal();
   const sourceLocked = !!draft || !access.owner;
   /** Advances of this order whose VietQR is still waiting for the transfer: their code can be shown again. */
   const waitingQr = order ? order.advances.filter((row) => row.statusId === PAYMENT.pending) : [];
@@ -128,7 +130,7 @@ function Editor({ access, start, products, people }: { access: OrderAccess; star
   async function save(print: boolean, decisions: Decisions = { lines: new Set(), discount: false }): Promise<void> {
     if (pending) return;
     const form = formValues();
-    const problem = validateForm(form, room) ?? lines.map((line, index) => (parseQuantity(line.quantity) ?? 0) < line.delivered ? `Dòng ${index + 1}: số lượng không được nhỏ hơn số đã giao (${fmt(line.delivered)}).` : undefined).find(Boolean);
+    const problem = validateForm(form, room, earliestPickup) ?? lines.map((line, index) => (parseQuantity(line.quantity) ?? 0) < line.delivered ? `Dòng ${index + 1}: số lượng không được nhỏ hơn số đã giao (${fmt(line.delivered)}).` : undefined).find(Boolean);
     if (problem) { setError(problem); return; }
     setPending(true); setError(undefined);
     const body = buildOrderBody(form, decisions);
@@ -172,7 +174,7 @@ function Editor({ access, start, products, people }: { access: OrderAccess; star
           </div>
           <OrderCustomerPicker customer={customer} walkIn={walkIn} locked={lockedCustomer} canAdd={access.addCustomer} onPick={(next) => { setCustomer(next); setWalkIn(false); if (!next) setAdvance(noAdvance); }} onWalkIn={() => { setWalkIn(true); setCustomer(null); setAdvance(noAdvance); }} />
           <SideRow label="Mã đặt hàng"><input aria-label="Mã đặt hàng" maxLength={30} placeholder="Mã đơn tự động" title="Để trống để hệ thống tự cấp mã" value={code} onChange={(event) => setCode(event.target.value.replace(/\s/g, ""))} /></SideRow>
-          <SideRow label="Hẹn lấy hàng"><DatePickerField label="Hẹn lấy hàng" withTime value={pickupAt} onChange={setPickupAt} /></SideRow>
+          <SideRow label="Hẹn lấy hàng"><DatePickerField label="Hẹn lấy hàng" withTime value={pickupAt} min={earliestPickup} onChange={setPickupAt} /></SideRow>
           <SideRow label="Nguồn đặt"><SelectBox aria-label="Nguồn đặt" value={source} disabled={sourceLocked} onChange={(event) => setSource(event.target.value as OrderSource)}>
             {orderSourceOptions.filter(([value]) => orderSources.includes(value)).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</SelectBox></SideRow>
           <SideRow label="Trạng thái">{orderStatusLabel[order?.statusId ?? ORDER.draft]}</SideRow>

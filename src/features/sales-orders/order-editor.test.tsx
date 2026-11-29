@@ -29,7 +29,7 @@ const product = { id: ids.product, code: "SP000001", name: "Hàu sữa", unitPri
   { id: ids.kg, unitId: ids.kg, name: "kg", factor: 1, code: "SP000001-K", isBase: true, salePrice: 60000 }, { id: ids.cage, unitId: ids.cage, name: "Lồng", factor: 15, code: "SP000001-L", isBase: false, salePrice: 850000 }] };
 const draft = {
   purchaseRequestId: ids.request, customer: { id: ids.customer, code: "KH000001", name: "Thương lái An", phoneNumber: "0900000001" }, sentAt: "2026-11-12T08:00:00+07:00", requestStatusId: 3201,
-  lines: [{ productId: ids.product, productCode: "SP000001", productName: "Hàu sữa", unitId: ids.kg, unitCode: "K", unitName: "kg", quantity: 120.5, unitPrice: 60000 }], pickupAt: "2026-11-14T00:00:00+07:00", source: "App", note: "Lấy sớm",
+  lines: [{ productId: ids.product, productCode: "SP000001", productName: "Hàu sữa", unitId: ids.kg, unitCode: "K", unitName: "kg", quantity: 120.5, unitPrice: 60000 }], pickupAt: "2099-11-14T00:00:00+07:00", source: "App", note: "Lấy sớm",
 };
 const order = {
   id: ids.order, code: "DH000001", statusId: 4401, status: "Draft", orderedAt: "2026-11-12T08:00:00+07:00", pickupAt: null, customer: null, walkInCustomer: true,
@@ -63,7 +63,7 @@ it("prefills customer, line, pickup and source from a purchase request and sends
   await user.click(screen.getByRole("button", { name: "Đặt hàng" }));
   await waitFor(() => expect(state.create).toHaveBeenCalledTimes(1));
   expect(state.create.mock.calls[0][0]).toMatchObject({
-    purchaseRequestId: ids.request, customerId: ids.customer, walkInCustomer: false, source: "App", pickupAt: "2026-11-14T00:00:00+07:00", note: "Lấy sớm",
+    purchaseRequestId: ids.request, customerId: ids.customer, walkInCustomer: false, source: "App", pickupAt: "2099-11-14T00:00:00+07:00", note: "Lấy sớm",
     lines: [{ productId: ids.product, unitId: ids.kg, quantity: 120.5, unitPrice: 60000, priceDecidedByOwner: false }],
   });
   expect(state.create.mock.calls[0][0]).not.toHaveProperty("advance");

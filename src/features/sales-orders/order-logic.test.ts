@@ -94,3 +94,16 @@ describe('Số ngày chờ: số ngày còn lại đến ngày hẹn lấy hàng
     expect(waitingText(3)).toBe('3'); expect(waitingText(0)).toBe('0'); expect(waitingText(-2)).toBe('Quá 2 ngày'); expect(waitingText(null)).toBe('—');
   });
 });
+
+describe("hẹn lấy hàng không ở quá khứ", () => {
+  const base = { code: "", customerId: "c", walkIn: false, source: "Phone" as const, receivedById: "", note: "", discount: 0,
+    lines: [{ productId: "p", unitId: "u", quantity: "1", unitPrice: 1000, listPrice: 1000, note: "" }], orderedAt: "2026-11-29T15:00" };
+  it("đơn mới: hẹn trước hiện tại thì báo lỗi, từ hiện tại trở đi thì được", () => {
+    expect(validateForm({ ...base, pickupAt: "2026-11-29T14:00" }, 1000, "2026-11-29T15:00")).toContain("sớm hơn thời gian đặt hàng");
+    expect(validateForm({ ...base, orderedAt: "2026-11-29T13:00", pickupAt: "2026-11-29T14:00" }, 1000, "2026-11-29T15:00")).toBe("Hẹn lấy hàng không được ở quá khứ.");
+    expect(validateForm({ ...base, pickupAt: "2026-11-30T05:00" }, 1000, "2026-11-29T15:00")).toBeUndefined();
+  });
+  it("sửa đơn: hẹn đã qua vẫn giữ được, miễn không trước thời gian đặt", () => {
+    expect(validateForm({ ...base, orderedAt: "2026-11-20T08:00", pickupAt: "2026-11-21T05:00" }, 1000, "2026-11-20T08:00")).toBeUndefined();
+  });
+});
