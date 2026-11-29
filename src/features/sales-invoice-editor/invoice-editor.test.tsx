@@ -90,7 +90,8 @@ it("opens the order with its remaining lines, the lot of the plan chosen, the di
   expect(lotOptionsOfLine1[2].textContent).toMatch(/^B02-1/);
   expect((screen.getByLabelText("Đơn giá dòng 2") as HTMLInputElement).value).toBe("1.200.000");
   // The receipt-style table: one row per product with delivered/ordered (40 delivered before + 60 now = 100/100; the cages 2/2), the lot on its own row under it.
-  expect(screen.getByText("100/100")).toBeTruthy(); expect(screen.getByText("2/2")).toBeTruthy();
+  expect(screen.getByText("100/100")).toBeTruthy(); // With no earlier delivery the quantity is typed in the product row: − 2/2 lồng +.
+  expect(screen.getByText("/2")).toBeTruthy();
   expect(screen.getByRole("columnheader", { name: "Giao / Đặt" })).toBeTruthy(); expect(screen.queryByRole("columnheader", { name: "Đặt" })).toBeNull();
   // What is left on the lot shows under the lot, like the batch of the KiotViet sale screen.
   expect(screen.getAllByText(/^Còn [0-9]/).length).toBeGreaterThan(0);
@@ -115,7 +116,7 @@ it("marks the delivery red when it is short and offers another lot for the rest,
   await screen.findByText("Hóa đơn bán · đơn DH000001");
   // The suggested lot holds 30 kg only: 40 delivered before + 30 = 70 of 100.
   expect((screen.getByLabelText("số lượng dòng 1") as HTMLInputElement).value).toBe("30");
-  expect(screen.getByText("70/100").getAttribute("title")).toBe("Giao chưa đủ số lượng đặt");
+  expect(screen.getByText("70/100").closest("[title]")?.getAttribute("title")).toBe("Giao chưa đủ số lượng đặt");
   // The lot already used is not offered again; the other lot takes the 30 kg the order still asks.
   await user.click(screen.getAllByRole("button", { name: "Thêm lô" })[0]);
   const next = screen.getByLabelText("Lô thu hoạch dòng 3") as HTMLSelectElement;

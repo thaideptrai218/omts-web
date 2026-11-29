@@ -198,3 +198,6 @@
 .voucherInput:focus, .voucherNote:focus { outline:none; border-color:var(--omts-brand, var(--omts-color-primary)); box-shadow:0 0 0 3px color-mix(in srgb, var(--omts-brand, var(--omts-color-primary)) 18%, transparent); }
 .cellInput { transition:border-color 120ms ease; }
 @media (max-width:600px) { .headFacts { grid-template-columns:minmax(0,1fr); } }
+.stepperWide { width:auto; min-width:150px; }
+.stepperWide input { flex:none; width:48px; text-align:right; padding-right:1px; }
+.stepperSuffix { padding:0 6px 0 0; font-size:13px; white-space:nowrap; font-variant-numeric:tabular-nums; color:inherit; }
