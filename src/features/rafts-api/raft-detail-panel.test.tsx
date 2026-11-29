@@ -22,7 +22,7 @@ vi.mock("@/features/cycles-api/cycle-plan-tab", () => ({ CyclePlanTab: () => <><
 vi.mock("./lane-incidents-board", () => ({ LaneIncidentsBoard: ({ liveLanes }: { liveLanes?: unknown[] }) => <section aria-label="Các làn của bè">Sơ đồ làn · {liveLanes?.length ?? 0} làn tiến độ</section> }));
 vi.mock("@/features/cultivation-api/records-material-form", () => ({ MaterialForm: ({ zoneId, raftId, cycleId, record, onSaved, onClose }: { zoneId: string; raftId: string; cycleId?: string; record: unknown; onSaved(): void; onClose(): void }) =>
   <div role="dialog" aria-label="Ghi nhận sử dụng vật tư"><p>vùng {zoneId} · bè {raftId} · chu kỳ {cycleId} · {record === null ? "mới" : "sửa"}</p><button type="button" onClick={onSaved}>Lưu</button><button type="button" onClick={onClose}>Bỏ qua</button></div> }));
-import { RaftDetailPanel, type RaftAccess } from "./raft-detail-panel";
+import { RaftDetailPanel, raftTabOf, type RaftAccess } from "./raft-detail-panel";
 
 const zone = "5a92b32d-2901-4560-9237-350be750cb10", raft = "5a92b32d-2901-4560-9237-350be750cb13", cycle = "5a92b32d-2901-4560-9237-350be750cb20", older = "5a92b32d-2901-4560-9237-350be750cb21";
 const record = (patch: object = {}) => ({ id: raft, code: "QA-RAFT", statusId: 101, status: "In Use", laneCount: 10, latitude: 21, longitude: 107, location: "Cửa sông", size: "20 x 10 m", conditionNotes: null, rowVersion: "AQID",
@@ -67,6 +67,20 @@ describe("raft detail loads lazily", () => {
     await waitFor(() => expect(mocks.ops).toHaveBeenCalledTimes(1));
     expect(mocks.ops).toHaveBeenCalledWith("detail", { id: raft }, expect.anything(), expect.anything());
     expect(screen.getAllByRole("tab").map(item => item.textContent)).toEqual(["Thông tin", "Chu kỳ nuôi", "Nhật ký", "Vật tư", "Làn"]);
+  });
+  it("maps ?tab=history, seeding and harvest to the history tab and keeps the other names", () => {
+    for (const name of ["history", "seeding", "harvest"]) expect(raftTabOf(name)).toBe("history");
+    expect(raftTabOf("journey")).toBe("cycles"); expect(raftTabOf("logs")).toBe("logs"); expect(raftTabOf("unknown")).toBeUndefined();
+  });
+  it("puts Thả giống & Thu hoạch between Chu kỳ nuôi and Nhật ký for an account that reads either, and opens the subtab a link names", async () => {
+    mount({}, { ...access, history: { seeding: true, harvest: true } }, "harvest");
+    await screen.findByRole("tab", { name: "Thu hoạch" });
+    expect(screen.getAllByRole("tab").map(item => item.textContent)).toEqual(["Thông tin", "Chu kỳ nuôi", "Thả giống & Thu hoạch", "Nhật ký", "Vật tư", "Làn", "Thả giống", "Thu hoạch"]);
+    expect(tab("Thu hoạch").getAttribute("aria-selected")).toBe("true");
+    cleanup();
+    mount({}, { ...access, history: { seeding: false, harvest: true } }, "seeding");
+    await screen.findByRole("tab", { name: "Thu hoạch" });
+    expect(screen.queryByRole("tab", { name: "Thả giống" })).toBeNull();
   });
   it("reads each tab's data only when the tab is first opened", async () => {
     mount({ currentCycle });

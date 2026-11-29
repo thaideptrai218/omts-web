@@ -76,7 +76,8 @@ function RaftWorkspace({ zones: offered, filter, pinnedId, onRelease, helpHref }
   const accessIn = (zone: string): RaftAccess => ({ edit: !frozenZone(zone) && resourceAllowed("rafts", identity, functions, "Edit"), photoEdit: owner && !frozenZone(zone),
     cycles: operationAllowed("cultivation-cycles", identity, functions, "View", zone), costs: operationAllowed("purchase-receipts", identity, functions, "View", zone),
     logs: operationAllowed("cultivation-cycles", identity, functions, "LogsView", zone), cycle: cycleAccessFor(identity, functions, zone, frozenZone(zone)),
-    materialCreate: !frozenZone(zone) && operationAllowed("material-usages", identity, functions, "Create", zone) });
+    materialCreate: !frozenZone(zone) && operationAllowed("material-usages", identity, functions, "Create", zone),
+    history: { seeding: operationAllowed("seeding", identity, functions, "View", zone), harvest: operationAllowed("harvest", identity, functions, "View", zone) } });
   const recordId =params.get("recordId") ?? "", linkedId = UUID.test(recordId) ? recordId : undefined;
   const [filters, setFilters] = useState<RaftFilters>({ ...emptyRaftFilters, search: params.get("search") ?? "" }), [sort, setSort] = useState<SortState>({ key: "code", direction: "asc" });
   // A link names its raft by id (`recordId`) or by code (`search`, opened when exactly one raft has that code); `tab` is the tab to open it on.
