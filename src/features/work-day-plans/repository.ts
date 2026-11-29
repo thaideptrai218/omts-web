@@ -10,6 +10,8 @@ const ids = (values?: readonly string[]) => values?.length ? values.join(",") : 
 export type PlanBody = {
   kind: c.PlanKind; code: string | null; workDate: string; startsAt: string | null; expectedEndAt: string | null; zoneId: string | null; raftId: string | null;
   nurseryBatchId: string | null; responsibleAccountId: string | null; requiredPeople: number; note: string | null;
+  /** Thả giống only: the nursery batch the seed comes from and the pieces expected. */
+  sourceNurseryBatchId: string | null; expectedQuantity: number | null;
 };
 export type OutsiderBody = { people: number; ratePerSession: number; payeeName: string | null; note: string | null };
 export type OutsiderPayBody = { method: "Cash" | "BankTransfer"; paidAt?: string; cashAccountId?: string; paidById?: string; note?: string };
@@ -26,8 +28,8 @@ export const planRepository = {
   outsiderHires: (query: { paid?: boolean; zoneIds?: readonly string[] }, signal?: AbortSignal) =>
     read("outsider-hires", { paid: query.paid === undefined ? undefined : String(query.paid), zoneIds: ids(query.zoneIds) }, c.outsiderHireList, signal),
   responsibles: (zoneId: string, signal?: AbortSignal) => read("responsibles", { zoneId }, c.responsibles, signal),
-  /** The rafts of a zone a Thả giống plan can be made for, with the reason for each that cannot, and whether the zone has seed lots. */
-  seedingOptions: (zoneId: string, date: string, signal?: AbortSignal) => read("seeding-options", { zoneId, date }, c.seedingOptions, signal),
+  /** The nursery batches and rafts of a zone a Thả giống plan can be made from, with the reason for each raft that cannot. `planId` is the plan being edited, so its own pieces are not counted against it. */
+  seedingOptions: (zoneId: string, date: string, signal?: AbortSignal, planId?: string) => read("seeding-options", { zoneId, date, planId }, c.seedingOptions, signal),
   availability: (date: string, employeeIds: readonly string[], signal?: AbortSignal) => read("availability", { date, employeeIds: ids(employeeIds) }, c.availability, signal),
   create: (body: PlanBody & { clientOperationId: string }) => json("create", { body }, c.workDayPlan),
   update: (id: string, body: PlanBody, rowVersion: string) => json("update", { id, body: { ...body, rowVersion } }, c.workDayPlan),
@@ -49,7 +51,7 @@ const fieldNames: Record<string, string> = {
   Kind: "Loại kế hoạch", Zone: "Vùng", Raft: "Bè", "Nursery batch": "Đợt ươm", "Work date": "Ngày làm", "Required people": "Số người cần", "Starts at": "Giờ bắt đầu",
   "Expected end at": "Giờ kết thúc dự kiến", Code: "Mã", Note: "Ghi chú", "Plan responsible": "Người phụ trách", Employees: "Nhân viên", "Deadline minutes": "Hạn trả lời",
   "Paid at": "Thời gian chi", Method: "Phương thức thanh toán", "Cash account": "Tài khoản chi", "Paid by": "Người chi", Amount: "Số tiền", People: "Số người", "Rate per session": "Đơn giá mỗi buổi",
-  "Payee name": "Người nhận", Reason: "Lý do", "Job type": "Loại việc",
+  "Payee name": "Người nhận", Reason: "Lý do", "Job type": "Loại việc", "Source nursery batch": "Đợt ươm nguồn", "Expected quantity": "Số lượng dự kiến",
 };
 const vietnamese = /[ăâđêôơưàáạảãèéẹẻẽìíịỉĩòóọỏõùúụủũỳýỵỷỹ]/i;
 const dayText = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value.slice(8)}/${value.slice(5, 7)}/${value.slice(0, 4)}` : value;

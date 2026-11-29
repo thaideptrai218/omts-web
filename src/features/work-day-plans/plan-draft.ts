@@ -1,16 +1,20 @@
 import type { DeadlineMinutes, WorkDayPlan } from "./contracts";
-import type { PickedPerson } from "./employee-invite-picker";
+import type { PickedPerson } from "./invite-scope";
 import { moveQuestion, planError, type Result } from "./repository";
 import { peopleRatio } from "./plan-model";
 
 /** An outsider line before its plan exists. */
 export type OutsiderLine = { people: number; ratePerSession: number; payeeName: string | null; note: string | null };
 export type DraftOutsider = OutsiderLine & { key: string };
-/** A person to invite; with `behalf` the invitation is answered at once for them (by phone or Zalo), with the reason kept on the plan. */
-export type DraftPerson = PickedPerson & { behalf: boolean; reason: string };
-export type PeopleDraft = { invites: ReadonlyMap<string, DraftPerson>; deadline: DeadlineMinutes; outsiders: readonly DraftOutsider[] };
+/** A person to invite; with `behalf` ("Đã đồng ý") the invitation is answered at once for them (by phone or Zalo); the reason is the one of the whole draft. */
+export type DraftPerson = PickedPerson & { behalf: boolean };
+/** The invitations of a draft: who, the time to answer, and the ONE reason kept for every person confirmed on their behalf. */
+export type InviteDraft = { invites: ReadonlyMap<string, DraftPerson>; deadline: DeadlineMinutes; reason: string };
+export type PeopleDraft = InviteDraft & { outsiders: readonly DraftOutsider[] };
 
-export const emptyPeople: PeopleDraft = { invites: new Map(), deadline: 30, outsiders: [] };
+export const emptyInvites: InviteDraft = { invites: new Map(), deadline: 30, reason: "" };
+export const emptyPeople: PeopleDraft = { ...emptyInvites, outsiders: [] };
+export const anyBehalf = (draft: Pick<InviteDraft, "invites">) => [...draft.invites.values()].some((person) => person.behalf);
 
 /** The people of the plan as it will stand once it is made: whoever is confirmed on their behalf and the outsiders count; an invited person counts only after answering yes. */
 export function draftStaffing(required: number, draft: PeopleDraft) {
@@ -20,12 +24,11 @@ export function draftStaffing(required: number, draft: PeopleDraft) {
 }
 export const draftRatio = (required: number, draft: PeopleDraft) => peopleRatio(draftStaffing(required, draft));
 
-/** What is wrong with the people before the plan is made: a person confirmed on their behalf needs the reason. */
-export function peopleProblem(draft: PeopleDraft): string | undefined {
-  const missing = [...draft.invites.values()].filter((person) => person.behalf && !person.reason.trim());
-  if (missing.length) return `Nhập lý do xác nhận thay cho ${missing.map((person) => person.name).join(", ")}.`;
-  const long = [...draft.invites.values()].find((person) => person.reason.trim().length > 500);
-  return long ? `Lý do xác nhận thay cho ${long.name} tối đa 500 ký tự.` : undefined;
+/** What is wrong with the invitations before they are sent: confirming anyone on their behalf needs the shared reason (at most 500 characters). */
+export function peopleProblem(draft: InviteDraft): string | undefined {
+  if (!anyBehalf(draft)) return undefined;
+  if (!draft.reason.trim()) return "Nhập lý do xác nhận thay (dùng chung cho những người đã đồng ý).";
+  return draft.reason.trim().length > 500 ? "Lý do xác nhận thay tối đa 500 ký tự." : undefined;
 }
 
 /** What has been sent already, so a retry sends only what is left. */
@@ -57,7 +60,7 @@ export async function sendPlan(draft: PeopleDraft, calls: Calls, progress: SendP
     if (made.status !== "success") return [{ key: "create", label: "Tạo kế hoạch", message: planError(made) }];
     progress.plan = made.data;
   }
-  const planId = progress.plan.id;
+  const planId = progress.plan.id, reason = draft.reason.trim();
   const take = (result: Result<WorkDayPlan>) => { if (result.status === "success") progress.plan = result.data; };
 
   if (draft.invites.size && !progress.invited) {
@@ -70,11 +73,11 @@ export async function sendPlan(draft: PeopleDraft, calls: Calls, progress: SendP
     const member = progress.plan.members?.find((item) => item.employeeId === person.id);
     const label = `Xác nhận thay ${person.name}`;
     if (!member) { if (progress.invited) failures.push({ key: `confirm:${person.id}`, label, message: "Không thấy người này trong danh sách mời của kế hoạch." }); continue; }
-    let result = await attempt(() => calls.confirm(planId, member.id, person.reason.trim(), false));
+    let result = await attempt(() => calls.confirm(planId, member.id, reason, false));
     const question = result.status === "success" ? undefined : moveQuestion(result);
     if (question) {
       if (!await calls.askMove(question)) { failures.push({ key: `confirm:${person.id}`, label, message: "Chưa xác nhận thay vì người này đang làm ở bè khác trong ngày." }); continue; }
-      result = await attempt(() => calls.confirm(planId, member.id, person.reason.trim(), true));
+      result = await attempt(() => calls.confirm(planId, member.id, reason, true));
     }
     take(result);
     if (result.status === "success") progress.confirmed.add(person.id); else failures.push({ key: `confirm:${person.id}`, label, message: planError(result) });

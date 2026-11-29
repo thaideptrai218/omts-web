@@ -18,25 +18,27 @@ export function shortRaftsText(plan: Pick<PlanView, "lines">) {
 }
 
 /**
- * The "Nhân công" subtab of a plan: one row for each raft with the work-day plan that harvests it (people present out of the people needed, and its status). A row opens the plan in its
- * dialog, where the people needed is set and people are invited, confirmed and hired.
+ * The "Bè và nhân công" subtab of a plan: one row for each raft with the work-day plan that harvests it (people present out of the people needed, and its status). A row opens the plan in its
+ * dialog, where the people needed is set and people are invited, confirmed and hired; once the plan is Đủ người or Đang làm the row also opens it on "Ghi nhận", the one place a harvest is recorded.
  */
 export function PlanWorkPlansTab({ plan, onChanged }: { plan: PlanView; onChanged(): void }) {
-  const [opened, setOpened] = useState<string>();
+  const [opened, setOpened] = useState<{ id: string; startOn: "info" | "record" }>();
   const note = shortRaftsText(plan);
   return <div className={listStyles.tabBody}>
     {!plan.lines.length ? <p className={styles.crewEmpty}>Kế hoạch chưa có dòng nào.</p>
-      : <div className={purchaseStyles.innerScroll}><table className={purchaseStyles.inner} aria-label="Kế hoạch ngày làm của các bè">
+      : <div className={purchaseStyles.innerScroll}><table className={purchaseStyles.inner} aria-label="Bè và nhân công của kế hoạch">
         <thead><tr><th>Bè</th><th>Vùng</th><th>Kế hoạch ngày làm</th><th className={purchaseStyles.num}>Người</th><th>Trạng thái</th><th /></tr></thead>
         <tbody>{plan.lines.map((line) => <tr key={line.id}>
           <td><Link className={purchaseStyles.link} href={farmingReferenceHref("raft", { zoneId: line.zone.id, recordId: line.raftId, search: line.raftCode })}>{line.raftCode}</Link></td>
           <td>{line.zone.code}</td>
-          <td>{line.workPlan ? <button type="button" className={purchaseStyles.link} onClick={() => setOpened(line.workPlan?.id)}>{line.workPlan.code}</button> : "—"}</td>
+          <td>{line.workPlan ? <button type="button" className={purchaseStyles.link} onClick={() => setOpened({ id: line.workPlan!.id, startOn: "info" })}>{line.workPlan.code}</button> : "—"}</td>
           <td className={purchaseStyles.num}>{line.workPlan ? `${line.workPlan.present}/${line.workPlan.requiredPeople}` : "—"}</td>
           <td>{line.workPlan ? <StatusPill tone={statusTone[line.workPlan.status]}>{statusLabel[line.workPlan.status]}</StatusPill> : "—"}</td>
-          <td>{line.workPlan && <Button className="w-auto" variant="secondary" onClick={() => setOpened(line.workPlan?.id)}>Mở</Button>}</td>
+          <td className="whitespace-nowrap">{line.workPlan && <span className="inline-flex gap-2">
+            {(line.workPlan.status === "Ready" || line.workPlan.status === "InProgress") && <Button className="w-auto" aria-label={`Ghi nhận thu hoạch ${line.raftCode}`} onClick={() => setOpened({ id: line.workPlan!.id, startOn: "record" })}>Ghi nhận</Button>}
+            <Button className="w-auto" variant="secondary" aria-label={`Mở kế hoạch của bè ${line.raftCode}`} onClick={() => setOpened({ id: line.workPlan!.id, startOn: "info" })}>Mở</Button></span>}</td>
         </tr>)}</tbody></table></div>}
     {note && <p className={styles.crewNote} role="status">{note}. Mở kế hoạch của bè để mời thêm người, thêm nhân công thuê ngoài hoặc giảm số người cần.</p>}
-    {opened && <WorkDayPlanDialog key={opened} planId={opened} onChanged={onChanged} onClose={() => { setOpened(undefined); onChanged(); }} />}
+    {opened && <WorkDayPlanDialog key={`${opened.id}:${opened.startOn}`} planId={opened.id} startOn={opened.startOn} onChanged={onChanged} onClose={() => { setOpened(undefined); onChanged(); }} />}
   </div>;
 }

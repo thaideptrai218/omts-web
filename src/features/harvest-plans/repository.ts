@@ -8,7 +8,7 @@ const { read, json } = bffClient("/api/harvest-plans");
 
 /** The API's own sentence for the plan rules (it names the lane and the raft); otherwise the usual wording of the code. */
 const own = (result: Failure) => result.code?.startsWith("MSG-PLAN-") && result.problem?.message ? result.problem.message
-  : result.code === "MSG-GEN-09" && result.problem?.reasonCode === "PLAN_SHORT_OF_PEOPLE" && result.problem.plans?.length ? `Chưa giao được: ${shortPlansText(result.problem.plans)} chưa đủ người. Hãy mở tab Nhân công để bổ sung người.` : undefined;
+  : result.code === "MSG-GEN-09" && result.problem?.reasonCode === "PLAN_SHORT_OF_PEOPLE" && result.problem.plans?.length ? `Chưa giao được: ${shortPlansText(result.problem.plans)} chưa đủ người. Hãy mở tab Bè và nhân công để bổ sung người.` : undefined;
 export const errorText = (result: Result<unknown>) => result.status === "success" ? undefined : own(result) ?? inputErrorText(result);
 export const problemText = (result: Failure) => own(result) ?? inputProblemText(result);
 

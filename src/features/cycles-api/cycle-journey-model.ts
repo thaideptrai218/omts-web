@@ -46,7 +46,7 @@ export function buildJourney(input: JourneyInput): JourneyStep[] {
     chip: cycle.seedingCompletedOn ? `Đã hoàn tất ${formatVietnameseDate(cycle.seedingCompletedOn)}` : lanes.length ? `${seeded.length}/${lanes.length} làn đã thả` : "Chưa thả giống",
     bars: [{ label: "Giống đã thả", actual: f.seedHung, plan: f.expectedSeedQuantity ?? null, unit }],
     lines: [`${f.seedingSessionCount} lần thả giống`, ...(notSeeded.length ? [`Làn chưa thả: ${list(notSeeded.map(lane => lane.laneNumber))}`] : [])],
-    ...(!seedingDone && input.canRecord ? { action: { key: notSeeded.length ? "journey-seeding-record" : "journey-seeding-complete", label: notSeeded.length ? "Ghi nhận thả giống" : "Hoàn tất thả giống", screen: "seeding" as const } } : {}) };
+    ...(!seedingDone && input.canRecord ? { action: { key: notSeeded.length ? "journey-seeding-record" : "journey-seeding-complete", label: notSeeded.length ? "Lên kế hoạch thả giống" : "Hoàn tất thả giống", screen: "seeding" as const } } : {}) };
 
   const care: JourneyStep = { key: "care", label: "Chăm sóc", status: closed ? "done" : seeded.length || f.seedingSessionCount ? "active" : "todo", chip: closed ? "Đã kết thúc" : seeded.length || f.seedingSessionCount ? "Đang làm" : "Chưa tới",
     bars: [], lines: ["Nhật ký chăm sóc và vật tư sửa chữa của chu kỳ"],
@@ -58,7 +58,7 @@ export function buildJourney(input: JourneyInput): JourneyStep[] {
     bars: [{ label: "Sản lượng thu hoạch", actual: f.kgHarvested, plan: f.targetYieldKg ?? null, unit: "kg", estimate: true, note: `${f.harvestLotCount} chuyến · ${(f.harvestedCages ?? 0).toLocaleString("vi-VN", { maximumFractionDigits: 2 })} lồng` }],
     lines: [...(f.lastHarvestDate ? [`Thu gần nhất ${formatVietnameseDate(f.lastHarvestDate)}`] : []),
       ...(f.remainingKg !== null && f.remainingKg !== undefined ? [f.remainingKg >= 0 ? `Còn ${kg(f.remainingKg)} kg để đạt mục tiêu` : `Vượt mục tiêu ${kg(-f.remainingKg)} kg`] : [])],
-    ...(!closed && !allHarvested && seeded.length && input.canRecord ? { action: { key: "journey-harvest", label: being.length ? "Thu hoạch và hoàn tất làn" : "Ghi nhận thu hoạch", screen: "harvest" as const } } : {}) };
+    ...(!closed && !allHarvested && seeded.length && input.canRecord ? { action: { key: "journey-harvest", label: "Lên kế hoạch thu hoạch", screen: "harvest" as const } } : {}) };
 
   const early = f.notHarvestedLanes.length ? `Còn làn ${list(f.notHarvestedLanes)} chưa thu xong: kết thúc bây giờ là kết thúc sớm.` : f.earlyReason === "NoSeedingSession" ? "Chưa có lần thả giống: kết thúc bây giờ là kết thúc sớm." : undefined;
   const summary: JourneyStep = { key: "summary", label: "Tổng kết", status: closed ? "done" : allHarvested ? "active" : "todo", chip: closed ? `Đã kết thúc ${formatVietnameseDate(cycle.closeDate!)}` : allHarvested ? "Sẵn sàng kết thúc" : "Chưa tới",

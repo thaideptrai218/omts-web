@@ -160,14 +160,23 @@ it("disables Phân công with the reason while a raft is short of people, and en
   expect((screen.getByRole("button", { name: "Phân công" }) as HTMLButtonElement).disabled).toBe(false);
 });
 
-it("lists the work-day plan of each raft under Nhân công with people and status, instead of the old crew picker", async () => {
+it("lists the work-day plan of each raft under Bè và nhân công with people and status, instead of the old crew picker", async () => {
   const user = userEvent.setup();
   await open(view({ lines: [shortLine(unstaffed)] }), ownerAccess);
-  await user.click(screen.getByRole("tab", { name: "Nhân công" }));
-  const table = screen.getByRole("table", { name: "Kế hoạch ngày làm của các bè" });
+  await user.click(screen.getByRole("tab", { name: "Bè và nhân công" }));
+  const table = screen.getByRole("table", { name: "Bè và nhân công của kế hoạch" });
   const row = within(table).getByRole("row", { name: /B1-01/ });
   expect(within(row).getByText("3/5")).toBeTruthy();
   expect(within(row).getByText("Chưa đủ người")).toBeTruthy();
   expect(within(row).getByRole("button", { name: "KNL000004" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Chỉnh sửa" })).toBeNull();
+  expect(within(row).queryByRole("button", { name: /Ghi nhận thu hoạch/ })).toBeNull();
+});
+
+it("offers Ghi nhận on the row of a raft whose work-day plan is Đủ người, the one way to record its harvest", async () => {
+  const user = userEvent.setup();
+  await open(view({ lines: [shortLine({ ...unstaffed, status: "Ready", present: 5, requiredPeople: 5, missing: 0, full: true })] }), ownerAccess);
+  await user.click(screen.getByRole("tab", { name: "Bè và nhân công" }));
+  const row = within(screen.getByRole("table", { name: "Bè và nhân công của kế hoạch" })).getByRole("row", { name: /B1-01/ });
+  expect(within(row).getByRole("button", { name: "Ghi nhận thu hoạch B1-01" })).toBeTruthy();
 });

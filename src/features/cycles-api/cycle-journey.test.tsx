@@ -42,12 +42,12 @@ describe("journey model: five steps, plan vs actual, one primary action each", (
   });
   it("sends each step to the right place with a distinct key", () => {
     const steps = buildJourney(input({ cycle: cycle({ seedingCompletedOn: null }), lanes: lanes("NotSeeded", "Growing") }));
-    expect(step(steps, "seeding").action).toMatchObject({ key: "journey-seeding-record", label: "Ghi nhận thả giống", screen: "seeding" });
+    expect(step(steps, "seeding").action).toMatchObject({ key: "journey-seeding-record", label: "Lên kế hoạch thả giống", screen: "seeding" });
     expect(buildJourney(input({ lanes: lanes("Growing", "Growing") })).find(entry => entry.key === "seeding")!.action).toMatchObject({ key: "journey-seeding-complete", label: "Hoàn tất thả giống" });
     expect(step(buildJourney(input({ cycle: cycle({ seedingCompletedOn: "2026-11-11" }) })), "seeding").action).toBeUndefined();
     expect(step(steps, "care").action).toMatchObject({ tab: "logs" });
-    expect(step(buildJourney(input()), "harvest").action).toMatchObject({ key: "journey-harvest", screen: "harvest", label: "Thu hoạch và hoàn tất làn" });
-    expect(step(buildJourney(input({ lanes: lanes("Growing") })), "harvest").action).toMatchObject({ label: "Ghi nhận thu hoạch" });
+    expect(step(buildJourney(input()), "harvest").action).toMatchObject({ key: "journey-harvest", screen: "harvest", label: "Lên kế hoạch thu hoạch" });
+    expect(step(buildJourney(input({ lanes: lanes("Growing") })), "harvest").action).toMatchObject({ label: "Lên kế hoạch thu hoạch" });
     const keys = steps.flatMap(entry => entry.action ? [entry.action.key] : []);
     expect(new Set(keys).size).toBe(keys.length);
   });
@@ -91,19 +91,22 @@ describe("journey tab", () => {
     expect(within(list).getByRole("progressbar", { name: /Giống đã thả/ })).toBeTruthy();
     fireEvent.click(within(optional).getByRole("button", { name: "Ghi nhật ký chăm sóc" }));
     expect(onJump).toHaveBeenCalledWith("logs");
-    expect(within(list).getByRole("link", { name: "Thu hoạch và hoàn tất làn" }).getAttribute("href")).toBe(`/farming/rafts?zoneId=${zoneId}&recordId=${raftId}&tab=harvest`);
+    expect(within(list).getByRole("link", { name: "Lên kế hoạch thu hoạch" }).getAttribute("href")).toBe(`/farming/rafts?zoneId=${zoneId}&recordId=${raftId}&tab=harvest`);
   });
-  it("in the raft's all-in-one part drops the care and material shortcuts and, with onRecord, records in place instead of linking to another screen", async () => {
+  it("in the raft's all-in-one part drops the care and material shortcuts and, with onRecord, plans in place instead of linking to another screen, with the open plan of a step as a chip", async () => {
     repo.readCycles.mockResolvedValue({ status: "success", data: { raftId, raftCode: "B1-01", date: "2026-11-12", cycle: cycle(), lanes: [{ id: cycleId, laneNumber: 1, statusId: 1, status: "x", state: "Growing" }, { id: cycleId, laneNumber: 2, statusId: 1, status: "x", state: "NotSeeded" }], notSeededLanes: [2] } });
     repo.readCycleSummary.mockResolvedValue({ status: "success", data: figures({ notHarvestedLanes: [1, 2] }) });
     const onRecord = vi.fn();
-    render(<ToastProvider><CycleJourneyTab part="all" row={row} zoneId={zoneId} access={access} onJump={vi.fn()} onChanged={vi.fn()} onRecord={onRecord} /></ToastProvider>);
+    const onOpenPlan = vi.fn();
+    render(<ToastProvider><CycleJourneyTab part="all" row={row} zoneId={zoneId} access={access} onJump={vi.fn()} onChanged={vi.fn()} onRecord={onRecord} openPlans={{ seeding: { id: "plan-20", label: "KNL000020 · Đủ người" } }} onOpenPlan={onOpenPlan} /></ToastProvider>);
     const list = await screen.findByRole("list", { name: "Hành trình chu kỳ" });
+    fireEvent.click(within(list).getByRole("button", { name: "KNL000020 · Đủ người" }));
+    expect(onOpenPlan).toHaveBeenCalledWith("plan-20");
     expect(screen.queryByRole("complementary", { name: "Hoạt động tùy chọn" })).toBeNull();
     expect(within(list).queryByRole("link", { name: /Ghi nhận thả giống|Thu hoạch/ })).toBeNull();
-    fireEvent.click(within(list).getByRole("button", { name: "Ghi nhận thả giống" }));
+    fireEvent.click(within(list).getByRole("button", { name: "Lên kế hoạch thả giống" }));
     expect(onRecord).toHaveBeenCalledWith(expect.objectContaining({ key: "journey-seeding-record", screen: "seeding" }));
-    fireEvent.click(within(list).getByRole("button", { name: /Thu hoạch và hoàn tất làn|Ghi nhận thu hoạch/ }));
+    fireEvent.click(within(list).getByRole("button", { name: "Lên kế hoạch thu hoạch" }));
     expect(onRecord).toHaveBeenLastCalledWith(expect.objectContaining({ key: "journey-harvest", screen: "harvest" }));
   });
   it("puts the figures at a glance above the cards and keeps the closing step for the Tổng kết tab", async () => {

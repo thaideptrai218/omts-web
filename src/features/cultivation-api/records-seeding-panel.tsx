@@ -14,7 +14,6 @@ import * as c from "./records-contracts";
 import { CompleteSeeding } from "./records-complete-seeding-dialog";
 import { openCrewOf, useIsCooperativeOwner } from "./record-crew-attendance";
 import { SeedingForm } from "./records-seeding-form";
-import { SeedingRecordEntry } from "./seeding-plan-entry";
 import type { SortState } from "@/components/ui/management-screen/management-table";
 import { seedingCompletionPrompt } from "./seeding-completion-prompt";
 import { defaultSeedingSort, seedingRunningTotals, sortSeedingRecords } from "./seeding-records-sort";
@@ -33,7 +32,7 @@ export function SeedingPanel({ zoneId, raftId, cycleId, cycleStartDate }: { zone
   const [expanded, setExpanded] = useState<string | undefined>(() => query.get("recordId") ?? undefined);
   const allowed = useAllowed("seeding", zoneId);
   const remote = useRemote(useMemo(() => (signal: AbortSignal) => seedRepo.read("list", { id: cycleId, zoneId }, c.seedingList, signal), [cycleId, zoneId]));
-  const [selected, setSelected] = useState<z.infer<typeof c.seedingRecord> | null>();
+  const [selected, setSelected] = useState<z.infer<typeof c.seedingRecord>>();
   const [completing, setCompleting] = useState(false);
   const data = remote.data;
   const [page, setPage] = useState<number>(), [sort, setSort] = useState<SortState>(defaultSeedingSort);
@@ -46,12 +45,11 @@ export function SeedingPanel({ zoneId, raftId, cycleId, cycleStartDate }: { zone
   // Nothing left to seed (nursed batch used up, or every seedable lane at 100%): ask for the completion and make its button the primary one.
   const isOwner = useIsCooperativeOwner(), crewOpen = openCrewOf(...(data?.records ?? []).map(record => record.crew));
   const canComplete = !!data?.canMarkComplete && allowed("Create"), completionPrompt = data && canComplete ? seedingCompletionPrompt(data) : null;
-  // Beside "Ghi nhận thả giống": enabled once a record exists (completion does not need every lane at 100%); before that it stays disabled with a reason. Hidden when completed.
+  // Enabled once a record exists (completion does not need every lane at 100%); before that it stays disabled with a reason. Hidden when completed.
   const hasRecords = !!data?.records.length, showComplete = !!data && !completed && allowed("Create") && (canComplete || !hasRecords);
   const reload = () => { setSelected(undefined); remote.reload(); };
-  // A new seeding is the popup of the plan of the raft (SeedingRecordEntry); a correction opens the form on its record.
-  const form = (record: z.infer<typeof c.seedingRecord> | null) => data && (record ? <SeedingForm zoneId={zoneId} raftId={raftId} cycleId={cycleId} cycleStartDate={cycleStartDate} data={data} record={record} allowed={allowed} onClose={() => setSelected(undefined)} onSaved={reload} />
-    : <SeedingRecordEntry zoneId={zoneId} raftId={raftId} onClose={() => setSelected(undefined)} onSaved={reload} />);
+  // A new seeding is recorded from its work-day plan, never here; a correction opens the form on its record.
+  const form = (record: z.infer<typeof c.seedingRecord>) => data && <SeedingForm zoneId={zoneId} raftId={raftId} cycleId={cycleId} cycleStartDate={cycleStartDate} data={data} record={record} allowed={allowed} onClose={() => setSelected(undefined)} onSaved={reload} />;
   const toggle = (id: string) => setExpanded(current => current === id ? undefined : id);
   return (
     <section className={flowStyles.recordsPanel}>
@@ -61,9 +59,8 @@ export function SeedingPanel({ zoneId, raftId, cycleId, cycleStartDate }: { zone
           <h3>Các lần thả giống</h3>
           <p>{data ? `${data.records.length} lần ghi nhận · ${data.seededCount}/${data.laneCount} làn đã thả giống` : "Theo dõi giống trong chu kỳ đang chọn"}</p>
         </div>
-        {/* [Ghi nhận thả giống] [Hoàn tất thả giống] [Tải lại]: completing sits beside recording; when the prompt applies it becomes the primary action. */}
+        {/* [Hoàn tất thả giống] [Tải lại]: a new seeding is planned and recorded on its work-day plan; completing is the primary action once the prompt applies. */}
         <div className={flowStyles.actions}>
-          {data?.canRecord && !completed && allowed("Create") && <Button type="button" variant={completionPrompt ? "secondary" : "primary"} disabled={remote.loading} onClick={() => setSelected(null)}>Ghi nhận thả giống</Button>}
           {showComplete && <Button type="button" variant={completionPrompt ? "primary" : "secondary"} className={completionPrompt ? "ring-2 ring-primary/40 ring-offset-2" : ""}
             disabled={remote.loading || !hasRecords || !!crewOpen && !isOwner} title={hasRecords ? crewOpen && !isOwner ? `Còn ${crewOpen.length} nhân viên chưa điểm danh ra về` : undefined : "Cần ít nhất một lần thả giống"} onClick={() => setCompleting(true)}>Hoàn tất thả giống</Button>}
           <Button type="button" variant="secondary" disabled={remote.loading} onClick={remote.reload}>Tải lại</Button>
@@ -108,7 +105,6 @@ export function SeedingPanel({ zoneId, raftId, cycleId, cycleStartDate }: { zone
             {data.lots.map(v => <tr key={v.seedLotId}><td>{v.code}</td><td className="text-right tabular-nums">{n(v.quantity)} {v.unit}</td></tr>)}
           </DataTable>
         </details>}
-        {selected === null && !completed && form(null)}
         {completing && !completed && <CompleteSeeding cycleId={cycleId} zoneId={zoneId} hasRecords={data.records.length > 0} openCrew={crewOpen} onClose={() => setCompleting(false)} onSaved={() => { setCompleting(false); remote.reload(); }} />}
       </>}
     </section>

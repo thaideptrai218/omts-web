@@ -1,0 +1,88 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+
+const mocks = vi.hoisted(() => ({ update: vi.fn(), cancel: vi.fn(), complete: vi.fn(), seedingOptions: vi.fn(), responsibles: vi.fn(), zones: vi.fn() }));
+vi.mock("@/features/cultivation-api/records-shared", () => ({ useAllowed: () => () => true }));
+vi.mock("@/features/cultivation-api/seeding-record-dialog", () => ({ SeedingRecordDialog: () => null }));
+vi.mock("@/features/cultivation-api/seeding-plan-entry", () => ({ SeedingRecordEntry: () => <div role="dialog" aria-label="Ghi nhận thả giống" /> }));
+vi.mock("@/features/cultivation-api/harvest-plan-entry", () => ({ HarvestWithPlan: () => null }));
+vi.mock("@/features/nursery-api/nursery-batch-dialog", () => ({ NurseryBatchDialog: () => null }));
+vi.mock("@/features/nursery-api/nursery-start-dialog", () => ({ NurseryStartDialog: () => null }));
+vi.mock("@/features/zones-api/in-use-zones", () => ({ loadInUseZones: mocks.zones }));
+vi.mock("./repository", async (original) => ({ ...(await original<typeof import("./repository")>()), planRepository: { update: mocks.update, cancel: mocks.cancel, complete: mocks.complete, seedingOptions: mocks.seedingOptions, responsibles: mocks.responsibles } }));
+import { ToastProvider } from "@/components/ui/toast-provider";
+import type { WorkDayPlan } from "./contracts";
+import { PlanInfoPanel } from "./plan-info-tab";
+import type { PlanRights } from "./use-plan-rights";
+
+const rights: PlanRights = { owner: true, can: () => true, canReadPeople: () => true, canPay: true, canReadHires: true };
+const allowed = { canEdit: true, canCancel: true, canComplete: true, canStaff: true, canSetRequiredPeople: true, canPayOutsiders: false };
+const plan = (patch: object = {}) => ({
+  id: "50000000-0000-4000-8000-000000000001", code: "KNL000020", kind: "Seeding", status: "Ready", workDate: "2026-11-30", startsAt: "2026-11-30T07:00:00+07:00", expectedEndAt: null,
+  zone: { id: "z", code: "KV01", name: "Khu 1" }, raft: { id: "r", code: "B01" }, nurseryBatch: null, sourceNurseryBatch: { id: "b", code: "NU000004" }, expectedQuantity: 300, harvestPlan: null,
+  responsible: { id: "a", name: "Trần Quản Lý" }, createdBy: "Hải", requiredPeople: 5, staffing: { required: 5, confirmed: 5, outsiders: 0, present: 5, missing: 0, invited: 0, full: true }, note: "Mang găng tay",
+  allowed, rowVersion: "v1", members: [], outsiders: [], ...patch,
+}) as unknown as WorkDayPlan;
+const view = (value: WorkDayPlan, access: PlanRights = rights) => render(<ToastProvider><PlanInfoPanel plan={value} rights={access} onPlan={vi.fn()} /></ToastProvider>);
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.zones.mockResolvedValue({ status: "success", data: [{ id: "z", code: "KV01", name: "Khu 1" }] });
+  mocks.responsibles.mockResolvedValue({ status: "success", data: [] });
+  mocks.seedingOptions.mockResolvedValue({ status: "success", data: { zoneId: "z", hasSeedLots: true, rafts: [{ id: "r", code: "B01", canSeed: true }], batches: [{ id: "b", code: "NU000004", readyOn: "2026-11-20", piecesLeft: 400, reservedByPlans: 100, available: 300 }] } });
+  Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value(this: HTMLDialogElement) { this.setAttribute("open", ""); } });
+  Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value(this: HTMLDialogElement) { this.removeAttribute("open"); } });
+});
+afterEach(cleanup);
+
+describe("Thông tin of an opened plan", () => {
+  it("reads like the opened KHT: code, status and kind, one sentence, the facts, and no form sections or read-only banner", () => {
+    view(plan());
+    expect(screen.getByRole("heading", { name: "KNL000020" })).toBeTruthy();
+    expect(screen.getByText("Đủ người")).toBeTruthy();
+    expect(screen.getByText("Thả giống")).toBeTruthy();
+    expect(screen.getByTestId("plan-status-sentence").textContent).toContain("Đủ người");
+    for (const label of ["Ngày làm:", "Giờ:", "Vùng:", "Bè:", "Phụ trách:", "Người cần:", "Đợt ươm nguồn:", "Số lượng dự kiến:", "Người tạo:", "Ghi chú:"]) expect(screen.getByText(label)).toBeTruthy();
+    expect(screen.getByText("300 mảnh")).toBeTruthy();
+    expect(screen.getByText("Mang găng tay")).toBeTruthy();
+    expect(document.querySelector("details")).toBeNull();
+    expect(screen.queryByText(/chỉ xem được/)).toBeNull();
+  });
+
+  it("puts Hủy kế hoạch at the left of the footer and Chỉnh sửa, Hoàn thành and the record action at the right", () => {
+    view(plan());
+    const buttons = [...document.querySelectorAll("footer button")].map((button) => button.textContent);
+    expect(buttons).toEqual(["Hủy kế hoạch", "Chỉnh sửa", "Hoàn thành", "Ghi nhận thả giống"]);
+    expect(document.querySelectorAll("footer > div")[0].textContent).toBe("Hủy kế hoạch");
+  });
+
+  it("offers no buttons to someone who may only read, and none once the plan is over", () => {
+    view(plan({ allowed: { ...allowed, canEdit: false, canCancel: false, canComplete: false, canStaff: false } }));
+    expect(screen.queryByRole("button", { name: "Chỉnh sửa" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Hủy kế hoạch" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Hoàn thành" })).toBeNull();
+    cleanup();
+    view(plan({ status: "Completed" }));
+    expect(screen.queryByRole("button", { name: "Chỉnh sửa" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Hủy kế hoạch" })).toBeNull();
+  });
+
+  it("says how many people are missing while Staffing and offers no record action yet", () => {
+    view(plan({ status: "Staffing", staffing: { required: 5, confirmed: 3, outsiders: 0, present: 3, missing: 2, invited: 0, full: false } }));
+    expect(screen.getByTestId("plan-status-sentence").textContent).toContain("Còn thiếu 2 người");
+    expect(screen.queryByRole("button", { name: "Ghi nhận thả giống" })).toBeNull();
+  });
+
+  it("switches this tab to the edit form in place with Bỏ qua and Lưu, and back on Bỏ qua", () => {
+    view(plan());
+    fireEvent.click(screen.getByRole("button", { name: "Chỉnh sửa" }));
+    expect(screen.getByLabelText("Số người cần *")).toBeTruthy();
+    const footer = within(document.querySelector("footer")!);
+    expect(footer.getByRole("button", { name: "Bỏ qua" })).toBeTruthy();
+    expect(footer.getByRole("button", { name: "Lưu" })).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(footer.getByRole("button", { name: "Bỏ qua" }));
+    expect(screen.getByRole("button", { name: "Chỉnh sửa" })).toBeTruthy();
+  });
+});

@@ -75,12 +75,15 @@ describe("harvest values: purchase request, decimal cages, and no plan cap", () 
   });
 });
 
-describe("whole-raft harvest from a plan", () => {
-  const fields = { laneNumbers: [], finishedLaneNumbers: [], cageCount: 1, estimatedKg: null, productLines: [{ productId: cycle, cageCount: 1, kg: null }], harvestPlanLineId: order };
-  it("forwards empty lanes only with a valid plan line and the plan-harvest fields", () => {
+describe("harvest recorded from a plan line", () => {
+  const work = "0f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d0b09";
+  const fields = { laneNumbers: [1, 2], finishedLaneNumbers: [2], cageCount: 1, estimatedKg: null, productLines: [{ productId: cycle, cageCount: 1, kg: null }], harvestPlanLineId: order, workDayPlanId: work };
+  it("forwards the lanes harvested and finished with the plan line and its work-day plan", () => {
     expect(harvestValues.safeParse(fields).success).toBe(true);
     expect(post("harvest", { action: "record", id: raft, zoneId: zone, body: fields })).toMatchObject({ body: fields, multipartFields: true });
-    for (const invalid of [{ ...fields, harvestPlanLineId: undefined }, { ...fields, harvestPlanLineId: "bad" }, { ...fields, productLines: [] }, { ...fields, finishedLaneNumbers: [1] }, { ...fields, cageCount: 0 }]) expect(harvestValues.safeParse(invalid).success).toBe(false);
+  });
+  it("refuses no lane, a lane finished that was not harvested, a bad plan id and no cages", () => {
+    for (const invalid of [{ ...fields, laneNumbers: [] }, { ...fields, finishedLaneNumbers: [3] }, { ...fields, harvestPlanLineId: "bad" }, { ...fields, workDayPlanId: "bad" }, { ...fields, productLines: [] }, { ...fields, cageCount: 0 }]) expect(harvestValues.safeParse(invalid).success).toBe(false);
   });
 });
 

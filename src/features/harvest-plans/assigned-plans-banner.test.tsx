@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => state.context }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
-vi.mock("@/features/cultivation-api/records-harvest-form", () => ({ HarvestForm: (props: { plan: { lineId: string } }) => <div role="dialog" aria-label="Form thu hoạch">{props.plan.lineId}</div> }));
+vi.mock("@/features/work-day-plans/plan-dialog", () => ({ WorkDayPlanDialog: ({ planId, startOn }: { planId: string; startOn: string }) => <div role="dialog" aria-label="Kế hoạch ngày làm">{planId} · {startOn}</div> }));
 vi.mock("./repository", async (original) => ({ ...(await original<typeof import("./repository")>()), planRepository: { assigned: state.assigned, skipLanes: state.skip, receive: state.receive } }));
 import { AssignedPlansBanner } from "./assigned-plans-banner";
 import { ToastProvider } from "@/components/ui/toast-provider";
@@ -19,7 +19,7 @@ const plan = {
   id: ids.plan, code: "KHT000001", statusId: 4202, status: "Assigned", zones: [{ id: ids.zone, code: "Z1", name: "Vùng 1" }], plannedAt: "2026-11-14T06:00:00+07:00", note: null, createdBy: null,
   orders: [], progress: { lines: 2, linesDone: 0, lanes: 4, lanesHarvested: 0, lanesSkipped: 1 }, createdAt: "2026-11-12T08:00:00+07:00", allowedActions: ["Harvest", "SkipLane"], rowVersion: "v1",
   lines: [
-    { id: ids.line, lineNumber: 1, raftId: ids.raft, raftCode: "B1", zone: { id: ids.zone, code: "Z1", name: "Vùng 1" }, expectedProduct: { id: ids.zone, code: "SP1", name: "Hàu sữa" }, expectedCageCount: 8, state: "Open", canHarvest: true, locked: true,
+    { id: ids.line, lineNumber: 1, raftId: ids.raft, raftCode: "B1", zone: { id: ids.zone, code: "Z1", name: "Vùng 1" }, expectedProduct: { id: ids.zone, code: "SP1", name: "Hàu sữa" }, expectedCageCount: 8, state: "Open", canHarvest: true, locked: true, workPlan: { id: "work-plan-1", code: "KNL000001", status: "Ready", requiredPeople: 2, present: 2, missing: 0, full: true },
       lanes: [{ laneId: ids.zone, laneNumber: 1, state: "Planned" }, { laneId: ids.zone, laneNumber: 2, state: "Skipped", skipReason: "x" }, { laneId: ids.zone, laneNumber: 3, state: "Planned" }] },
     { id: ids.line2, lineNumber: 2, raftId: ids.raft2, raftCode: "B2", zone: { id: ids.zone, code: "Z1", name: "Vùng 1" }, state: "Open", canHarvest: true, locked: false, lanes: [{ laneId: ids.zone, laneNumber: 1, state: "Planned" }] },
   ],
@@ -37,7 +37,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
-it("lists only the lines of this raft and opens the harvest form for the line", async () => {
+it("lists only the lines of this raft and opens the work-day plan of the line on its Ghi nhận tab", async () => {
   const user = userEvent.setup();
   render(<ToastProvider><AssignedPlansBanner zoneId={ids.zone} raftId={ids.raft} onChanged={() => {}} /></ToastProvider>);
   const banner = await screen.findByRole("region", { name: "Kế hoạch được giao" });
@@ -45,7 +45,7 @@ it("lists only the lines of this raft and opens the harvest form for the line", 
   expect(banner.textContent).toContain("khoảng 8 lồng");
   expect(banner.textContent).not.toContain("B2");
   await user.click(within(banner).getByRole("button", { name: "Thu hoạch" }));
-  expect((await screen.findByRole("dialog", { name: "Form thu hoạch" })).textContent).toBe(ids.line);
+  expect((await screen.findByRole("dialog", { name: "Kế hoạch ngày làm" })).textContent).toBe("work-plan-1 · record");
 });
 
 it("shows nothing without the right to record a harvest, for another zone, or when the plan does not allow it", async () => {
