@@ -12,7 +12,7 @@ vi.mock("@/features/work-day-plans/repository", () => ({ planRepository: { list:
 vi.mock("@/features/harvest-plans/repository", () => ({ planRepository: { detail: mocks.harvestPlan } }));
 vi.mock("@/components/ui/dialog", () => ({ Dialog: ({ title, children }: { title: string; children: ReactNode }) => <div role="dialog" aria-label={title}>{children}</div> }));
 vi.mock("@/features/cultivation-api/seeding-record-dialog", () => ({ SeedingRecordDialog: ({ recordId, cycleId }: { recordId: string; cycleId: string }) => <div role="dialog" aria-label="Lần thả giống">{recordId} · {cycleId}</div> }));
-vi.mock("@/features/cultivation-api/harvest-lot-preview", () => ({ HarvestLotPreview: ({ id }: { id: string }) => <div>Xem lô {id}</div> }));
+vi.mock("@/features/cultivation-api/harvest-lot-dialog", () => ({ HarvestLotDialog: ({ id }: { id: string }) => <div>Xem lô {id}</div> }));
 vi.mock("@/features/work-day-plans/plan-dialog", () => ({ WorkDayPlanDialog: ({ planId }: { planId: string }) => <div role="dialog" aria-label="Kế hoạch ngày làm">{planId}</div> }));
 import { RaftHistoryTab } from "./raft-history-tab";
 
