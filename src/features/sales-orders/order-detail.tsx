@@ -19,6 +19,7 @@ import { ErrorNotice, Skeleton, useRemote } from "@/features/operations/ui";
 import { ProductSizeChip } from "@/features/products/product-size";
 import { useApiWorkspace } from "@/features/api-workspace/api-workspace-shell";
 import { operationAllowed } from "@/features/operations/permissions";
+import { requestsHref } from "@/features/purchase-requests/request-links";
 import { fmt, viDateTime } from "@/features/purchase-documents/document-parts";
 import { planHref, planStatusLabel } from "@/features/harvest-plans/plan-labels";
 import { useProductAvailability } from "@/features/harvest-plans/use-product-availability";
@@ -74,7 +75,7 @@ function InfoTab({ order, progress }: { order: OrderView; progress: Progress }) 
       <div><span>Nguồn đặt:</span><strong>{sourceLabel[order.source]}</strong></div>
       <div><span>Người nhận đặt:</span><strong>{dash(order.receivedBy.name)}</strong></div>
       <div><span>Người tạo:</span><strong>{dash(order.createdBy?.name)}</strong></div>
-      {order.purchaseRequest && <div><span>Yêu cầu mua:</span><Link className={styles.link} href={`/operations/purchase-requests/${order.purchaseRequest.id}`}>Gửi lúc {viDateTime(order.purchaseRequest.sentAt)}</Link></div>}
+      {order.purchaseRequest && <div><span>Yêu cầu mua:</span><Link className={styles.link} href={requestsHref(order.purchaseRequest.id)}>Gửi lúc {viDateTime(order.purchaseRequest.sentAt)}</Link></div>}
       {order.harvestPlans.length > 0 && <div><span>Kế hoạch thu hoạch:</span><span className={styles.codeList}>{order.harvestPlans.map((plan) => <Link key={plan.id} className={styles.link} href={planHref(plan.code)} title={planStatusLabel[plan.statusId]}>{plan.code}</Link>)}</span></div>}
       {order.salesReturns.length > 0 && <div><span>Trả hàng bán:</span><span className={styles.codeList}>{order.salesReturns.map((item) => <Link key={item.id} className={styles.link} href={salesReturnHref(item.code)} title={returnStatusLabel[item.statusId]}>{item.code}</Link>)}</span></div>}
       {order.completedAt && <div><span>Hoàn thành lúc:</span><strong>{viDateTime(order.completedAt)}{order.completedManually ? " (kết thúc tay)" : ""}</strong></div>}
