@@ -25,7 +25,7 @@ const unitCellLine = (line: EditorLine) => ({
 });
 
 /**
- * The lines of the invoice in the table of the receipt editor: one row per product (Mã · Tên · ĐVT · Đặt · Giao "90/100" · Đơn giá · Thành tiền) and, under it, one row per weighed lot the
+ * The lines of the invoice in the table of the receipt editor: one row per product (Mã · Tên · ĐVT · Giao / Đặt "90/100" · Đơn giá · Thành tiền) and, under it, one row per weighed lot the
  * goods are taken from: the lot (the lots of the harvest plan of the order first), what is left on it, the weighed kg and the quantity of this delivery. The price is the product's, shared by its lots.
  */
 export function InvoiceEditorLines({ lines, lots, saved, notWholeLots, onChange, onRemove, onPickUnit, onWholeLot, onAddLot }: Props) {
@@ -44,10 +44,11 @@ export function InvoiceEditorLines({ lines, lots, saved, notWholeLots, onChange,
 
   return <table className={purchaseStyles.lines}><thead><tr>
     <th className={purchaseStyles.narrow} /><th className={purchaseStyles.narrow}>STT</th><th>Mã hàng</th><th>Tên hàng</th><th>ĐVT</th>
-    <th className={purchaseStyles.num}>Đặt</th><th className={purchaseStyles.num}>Giao</th><th className={purchaseStyles.num}>Đơn giá</th><th className={purchaseStyles.num}>Thành tiền</th>
+    <th className={purchaseStyles.num} title="Giao / Đặt">Giao / Đặt</th><th className={purchaseStyles.num}>Đơn giá</th><th className={purchaseStyles.num}>Thành tiền</th>
   </tr></thead>{groupLines(lines).map((group, order) => {
     const first = group.lines[0], firstPosition = position(first), kg = countsInKg(first), outside = first.orderLineId === null && first.lineId === null;
     const { ordered, delivered, short } = groupDelivery(group);
+    const over = ordered !== null && delivered > ordered;
     const unitShort = kg ? "kg" : first.unitName;
     const amount = group.lines.filter(isActive).reduce((sum, line) => sum + lineMoney(line), 0);
     const takenLots = (line: EditorLine) => new Set(group.lines.filter((other) => other.key !== line.key && other.lotId).map((other) => other.lotId));
@@ -59,8 +60,8 @@ export function InvoiceEditorLines({ lines, lots, saved, notWholeLots, onChange,
         <td>{first.productCode ? <Link className={purchaseStyles.code} href={productHref(first.productCode)} target="_blank">{first.productCode}</Link> : "—"}</td>
         <td>{first.productName}<ProductSizeChip size={first} />{outside && <span className={purchaseStyles.sub}>Thêm ngoài đơn đặt hàng</span>}</td>
         <td><UnitCell line={unitCellLine(first)} index={firstPosition - 1} locked={!outside} onPick={(unitId) => group.lines.forEach((line) => onPickUnit(line.key, unitId))} /></td>
-        <td className={purchaseStyles.num}>{ordered === null ? "—" : <>{fmt(ordered)}<span className={styles.unitName}>{unitShort}</span></>}</td>
-        <td className={`${purchaseStyles.num} ${styles.delivery}${short ? ` ${styles.short}` : ""}`} title={short ? "Giao chưa đủ số lượng đặt" : undefined}>
+        <td className={`${purchaseStyles.num} ${styles.delivery}${short ? ` ${styles.short}` : over ? ` ${styles.over}` : ""}`}
+          title={short ? "Giao chưa đủ số lượng đặt" : over ? "Giao nhiều hơn số lượng đặt" : undefined}>
           {ordered === null ? fmt(delivered) : `${fmt(delivered)}/${fmt(ordered)}`}<span className={styles.unitName}>{unitShort}</span></td>
         <td><MoneyInput label={`Đơn giá dòng ${firstPosition}`} className={purchaseStyles.cellInput} value={first.unitPrice} onChange={(unitPrice) => eachLine(group, (current) => ({ ...current, unitPrice: unitPrice || null }))} />
           {first.referencePrice !== null && first.unitPrice !== first.referencePrice && <span className={purchaseStyles.cap}>giá đã định {fmt(first.referencePrice)}</span>}</td>
@@ -77,20 +78,20 @@ export function InvoiceEditorLines({ lines, lots, saved, notWholeLots, onChange,
               onPick={(lotId, lotCode) => onChange(line.key, (current) => fillFromLot({ ...current, lotId, lotCode }, lots.find((lot) => lot.id === lotId), need))} />
             {left !== null && <div className={styles.meta}>
               <span className={left > 0 ? styles.left : `${styles.left} ${styles.leftNone}`} title="Còn trên lô theo số kg cân, quy ra đơn vị của dòng">Còn {fmt(left)} {unitShort}</span>
+              {!kg && <label className={styles.kgField}>Kg cân<input aria-label={`Kg cân dòng ${pos}`} inputMode="decimal" className={`${purchaseStyles.cellInput} ${styles.kgInput}`} value={line.kg}
+                onChange={(event) => onChange(line.key, (current) => ({ ...current, kg: event.target.value.replace(/[^\d.,]/g, "") }))} />kg</label>}
               <label><input type="checkbox" aria-label={`Bán hết lô dòng ${pos}`} checked={whole} onChange={(event) => {
                 onWholeLot(line.lotId, event.target.checked);
                 if (event.target.checked) onChange(line.key, (current) => withQuantity(current, String(left)));
               }} />Bán hết lô</label>
             </div>}
           </td>
-          <td className={purchaseStyles.num}>{!kg && <input aria-label={`Kg cân dòng ${pos}`} inputMode="decimal" placeholder="Kg cân" className={`${purchaseStyles.cellInput} ${styles.kgInput}`} value={line.kg}
-            onChange={(event) => onChange(line.key, (current) => ({ ...current, kg: event.target.value.replace(/[^\d.,]/g, "") }))} />}</td>
           <td className={purchaseStyles.num}><QuantityStepper label={`số lượng dòng ${pos}`} max={left ?? undefined} value={kg ? line.kg : line.quantity} onChange={(value) => onChange(line.key, (current) => withQuantity(current, capped(value, left)))} /></td>
           <td />
           <td className={styles.subAmount}>{isActive(line) ? fmt(lineMoney(line)) : "—"}</td>
         </tr>;
       })}
-      {canAdd && <tr className={`${styles.lotRow} ${styles.last}`}><td colSpan={2} /><td colSpan={7}>
+      {canAdd && <tr className={`${styles.lotRow} ${styles.last}`}><td colSpan={2} /><td colSpan={6}>
         <button type="button" className={styles.addLot} onClick={() => onAddLot(first.key)}><InterfaceIcon name="add" />Thêm lô</button></td></tr>}
     </tbody>;
   })}</table>;

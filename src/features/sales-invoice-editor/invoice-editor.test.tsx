@@ -91,7 +91,7 @@ it("opens the order with its remaining lines, the lot of the plan chosen, the di
   expect((screen.getByLabelText("Đơn giá dòng 2") as HTMLInputElement).value).toBe("1.200.000");
   // The receipt-style table: one row per product with delivered/ordered (40 delivered before + 60 now = 100/100; the cages 2/2), the lot on its own row under it.
   expect(screen.getByText("100/100")).toBeTruthy(); expect(screen.getByText("2/2")).toBeTruthy();
-  expect(screen.getByRole("columnheader", { name: "Giao" })).toBeTruthy();
+  expect(screen.getByRole("columnheader", { name: "Giao / Đặt" })).toBeTruthy(); expect(screen.queryByRole("columnheader", { name: "Đặt" })).toBeNull();
   // What is left on the lot shows under the lot, like the batch of the KiotViet sale screen.
   expect(screen.getAllByText(/^Còn [0-9]/).length).toBeGreaterThan(0);
   const unitOfLine2 = screen.getByLabelText("Đơn vị tính dòng 2") as HTMLSelectElement;
