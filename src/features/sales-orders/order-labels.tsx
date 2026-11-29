@@ -17,7 +17,7 @@ export function OrderStatus({ statusId }: { statusId: number }) {
 }
 
 /**
- * Where "Xử lý đặt hàng" (the invoice made from the order) and "Lập kế hoạch thu hoạch" lead. A screen comes with its own module: until a route is
+ * Where "Tạo hóa đơn" (the invoice made from the order) and "Lập kế hoạch thu hoạch" lead. A screen comes with its own module: until a route is
  * set here the button is not shown, even when the API allows the action.
  */
 export const processOrderHref = (orderId: string): string | undefined => `/sales/invoices/new?order=${encodeURIComponent(orderId)}`;

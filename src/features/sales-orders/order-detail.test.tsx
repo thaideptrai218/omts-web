@@ -1,13 +1,21 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const ids = { order: "0f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d0b05", customer: "5b0e2f6e-6c5b-4c75-a0a3-0c7a1e3e1a12", invoice: "0f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d0b07", cash: "0f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d0b08", qr: "0f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d0b09" };
-const state = vi.hoisted(() => ({ detail: vi.fn(), push: vi.fn() }));
+const state = vi.hoisted(() => ({ detail: vi.fn(), push: vi.fn(), planDetail: vi.fn(), lots: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: state.push }), useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => ({ identity: { subjectType: "CooperativeOwner", username: "owner" }, permissions: { functionPermissions: [] } }) }));
 vi.mock("./repository", async (original) => ({ ...(await original<typeof import("./repository")>()), orderRepository: { detail: state.detail } }));
+vi.mock("@/features/harvest-plans/repository", async (original) => ({
+  ...(await original<typeof import("@/features/harvest-plans/repository")>()),
+  planRepository: { detail: state.planDetail, eligibleRafts: vi.fn().mockResolvedValue({ status: "success", data: [] }) },
+}));
+vi.mock("@/features/sales-invoice-editor/repository", async (original) => ({
+  ...(await original<typeof import("@/features/sales-invoice-editor/repository")>()),
+  invoiceEditorRepository: { lots: state.lots },
+}));
 import { OrderDetailPanel } from "./order-detail";
 import { ToastProvider } from "@/components/ui/toast-provider";
 
@@ -26,7 +34,21 @@ const order = {
 };
 const access = { owner: true, username: "owner", view: true, create: true, edit: true, remove: true, exportFile: true, addCustomer: true };
 
-beforeEach(() => { state.detail.mockResolvedValue({ status: "success", data: order }); });
+const planId = "0f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d0b10";
+const open = { ...order, statusId: 4401, status: "Draft", invoices: [], advances: [], allowedActions: ["Edit", "Process", "PlanHarvest"] };
+const withPlan = { ...open, harvestPlans: [{ id: planId, code: "KHT000001", statusId: 4203, status: "Đang thu", plannedAt: null }] };
+const lot = (weighedKg: number | null) => ({ id: ids.qr, lotCode: "L1", cageCount: 10, estimatedKg: 1000, harvestedAt: "2026-11-13T06:00:00+07:00", weighedKg });
+const plan = {
+  id: planId, code: "KHT000001", statusId: 4203, lines: [{ lot: lot(1250.5) }, { lot: null }], progress: { lines: 2, linesDone: 1, lanes: 0, lanesHarvested: 0, lanesSkipped: 0 },
+  staffing: { requiredPeople: 12, confirmed: 9, invited: 0, missing: 3, ready: false },
+};
+const mountRow = () => render(<ToastProvider><OrderDetailPanel id={ids.order} access={access} onChanged={() => undefined} /></ToastProvider>);
+
+beforeEach(() => {
+  state.detail.mockResolvedValue({ status: "success", data: order });
+  state.planDetail.mockResolvedValue({ status: "success", data: plan });
+  state.lots.mockResolvedValue({ status: "success", data: { lots: [], message: null, messageCode: null } });
+});
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 it("lists the invoices and every advance payment in the history, newest first, each code opening its own list", async () => {
@@ -59,4 +81,56 @@ it("shows the returns of the order's invoices as links only, and none when there
   render(<ToastProvider><OrderDetailPanel id={ids.order} access={access} onChanged={() => undefined} /></ToastProvider>);
   await screen.findByRole("button", { name: /Mở phiếu/ });
   expect(screen.queryByText("Trả hàng bán:")).toBeNull();
+});
+
+it("shows where the order stands: the plan, the crew, the rafts harvested, the kg weighed and the invoice", async () => {
+  state.detail.mockResolvedValue({ status: "success", data: withPlan });
+  mountRow();
+  const strip = await screen.findByRole("list", { name: "Tiến độ của đơn đặt hàng" });
+  await within(strip).findByText("9/12");
+  expect(within(strip).getByRole("link", { name: "KHT000001" }).getAttribute("href")).toBe("/farming/harvest-plans?code=KHT000001");
+  expect(within(strip).getByText("1/2 bè")).toBeTruthy();
+  expect(within(strip).getByText("1.250,5 kg")).toBeTruthy();
+  expect(within(strip).getByText("Chưa lập")).toBeTruthy();
+});
+
+it("leads with Lập kế hoạch thu hoạch when there is no plan, and keeps Tạo hóa đơn off until weighed lots exist", async () => {
+  const user = userEvent.setup();
+  state.detail.mockResolvedValue({ status: "success", data: open });
+  mountRow();
+  await user.click(await screen.findByRole("button", { name: /Lập kế hoạch thu hoạch/ }));
+  expect(state.push).toHaveBeenCalledWith(`/farming/harvest-plans/new?order=${ids.order}`);
+  expect((screen.getByRole("button", { name: /Tạo hóa đơn/ }) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.queryByRole("button", { name: /Mở kế hoạch/ })).toBeNull();
+});
+
+it("leads with Mở kế hoạch once the order has a plan and nothing weighed yet", async () => {
+  const user = userEvent.setup();
+  state.detail.mockResolvedValue({ status: "success", data: withPlan });
+  mountRow();
+  await user.click(await screen.findByRole("button", { name: /Mở kế hoạch/ }));
+  expect(state.push).toHaveBeenCalledWith("/farming/harvest-plans?code=KHT000001");
+  expect(screen.queryByRole("button", { name: /Lập kế hoạch thu hoạch/ })).toBeNull();
+  expect((screen.getByRole("button", { name: /Tạo hóa đơn/ }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+it("leads with Tạo hóa đơn when weighed lots with kg left wait, also for an order with no plan (a purchase request's own harvest)", async () => {
+  const user = userEvent.setup();
+  state.lots.mockResolvedValue({ status: "success", data: { lots: [{ id: ids.qr, remainingKg: 300 }], message: null, messageCode: null } });
+  state.detail.mockResolvedValue({ status: "success", data: open });
+  mountRow();
+  await waitFor(() => expect((screen.getByRole("button", { name: /Tạo hóa đơn/ }) as HTMLButtonElement).disabled).toBe(false));
+  expect(screen.queryByRole("button", { name: /Lập kế hoạch thu hoạch/ })).toBeNull();
+  await user.click(screen.getByRole("button", { name: /Tạo hóa đơn/ }));
+  expect(state.push).toHaveBeenCalledWith(`/sales/invoices/new?order=${ids.order}`);
+});
+
+it("has no stage button once the order has its invoice, and shows delivered against ordered in red when it ended short", async () => {
+  const line = { id: ids.cash, productId: ids.qr, productCode: "SP000001", productName: "Hàu sữa", unitName: "kg", factor: 1, quantity: 100, deliveredQuantity: 90, unitPrice: 50000, listPrice: 50000, amount: 5000000, note: null };
+  state.detail.mockResolvedValue({ status: "success", data: { ...order, statusId: 4403, status: "Completed", allowedActions: [], lines: [line] } });
+  mountRow();
+  const cell = await screen.findByText("90/100");
+  expect(cell.getAttribute("title")).toBe("Giao chưa đủ số lượng đặt");
+  expect(screen.queryByRole("button", { name: /Tạo hóa đơn|Mở kế hoạch|Lập kế hoạch/ })).toBeNull();
+  expect(state.lots).not.toHaveBeenCalled();
 });
