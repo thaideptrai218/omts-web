@@ -62,6 +62,9 @@ function PhotoColumn({ groups, onAdd }: { groups: readonly RecordPhotoGroup[]; o
 }
 
 /** The "Người làm" table: the employee, the kind, and what attendance says about the day of the record (a dash where it says nothing). */
+/** The line that stands where the lane map would be, for a record that has no lanes (a nursery batch): the place it happened at. */
+export function RecordAreaLine({ children }: { children: ReactNode }) { return <p className={styles.area}>{children}</p>; }
+
 export function RecordCrewTable({ crew }: { crew: readonly Crew[] | undefined }) {
   const kindOf = useEmployeeKinds();
   return <div className={styles.scroll}><table className={styles.table} aria-label="Người làm">
@@ -86,8 +89,8 @@ export function RecordCrewTable({ crew }: { crew: readonly Crew[] | undefined })
  * Người làm (n): the crew table. Lịch sử: the history table of the record, mounted only when opened. One footer for all tabs: `footerLeft` (secondary actions), then `footerRight`, "Đóng" and the
  * primary "Chỉnh sửa" (only when `onEdit` is given).
  */
-export function RecordDetailBody({ label, tiles, map, source, sourceTitle = "Nguồn", facts, notices, photos, onAddPhoto, crew, history, footerLeft, footerRight, onEdit, editLabel = "Chỉnh sửa", onClose }: {
-  label: string; tiles: readonly RecordTile[]; map?: ReactNode; source: readonly RecordFact[]; sourceTitle?: string; facts: readonly RecordFact[]; notices?: ReactNode;
+export function RecordDetailBody({ label, tiles, map, source, sourceTitle = "Nguồn", facts, extra, notices, photos, onAddPhoto, crew, history, footerLeft, footerRight, onEdit, editLabel = "Chỉnh sửa", onClose }: {
+  label: string; tiles: readonly RecordTile[]; map?: ReactNode; source: readonly RecordFact[]; sourceTitle?: string; facts: readonly RecordFact[]; extra?: ReactNode; notices?: ReactNode;
   photos: readonly RecordPhotoGroup[]; onAddPhoto?(): void; crew: readonly Crew[] | undefined; history: ReactNode;
   footerLeft?: ReactNode; footerRight?: ReactNode; onEdit?(): void; editLabel?: string; onClose(): void;
 }) {
@@ -104,6 +107,7 @@ export function RecordDetailBody({ label, tiles, map, source, sourceTitle = "Ngu
           {map}
           <Facts title={sourceTitle} items={source} />
           <Facts title="Ghi nhận" items={facts} />
+          {extra}
         </div>
         <PhotoColumn groups={photos} onAdd={onEdit ? onAddPhoto : undefined} />
       </div>}
