@@ -34,15 +34,15 @@ afterEach(cleanup);
 const open = () => render(<ToastProvider><StaffSettingsScreen /></ToastProvider>);
 
 describe("Thiết lập nhân viên", () => {
-  it("lists the attendance rows like the KiotViet page and keeps the job types one click away", async () => {
+  it("lists the attendance rows like the KiotViet page, with no menu of its own beside the settings sidebar", async () => {
     open();
     await screen.findByText("Quy đổi giờ làm ra công");
-    expect(screen.getByRole("link", { name: /Loại công việc/ }).getAttribute("href")).toBe("/operations/job-types");
+    expect(screen.queryByRole("navigation", { name: "Thiết lập nhân viên" })).toBeNull();
     expect(screen.getByRole("button", { name: /Ca làm việc/ }).textContent).toContain("2 ca");
-    for (const title of ["Cách tính giờ", "Nghỉ chung và làm tròn", "Chấm công không cần KNL"]) expect(screen.getByText(title)).toBeTruthy();
+    for (const title of ["Cách tính giờ", "Nghỉ giữa giờ (việc không chọn ca)", "Làm tròn giờ làm", "Chấm công không cần KNL"]) expect(screen.getByText(title)).toBeTruthy();
     expect((screen.getByRole("radio", { name: /Giờ làm thực tế/ }) as HTMLInputElement).checked).toBe(true);
-    // The server's setting is shown and cannot be changed here.
-    expect((screen.getByRole("switch", { name: "Chấm công không cần KNL" }) as HTMLInputElement).disabled).toBe(true);
+    // The server's setting is shown as a state, with no control that looks editable.
+    expect(screen.queryByRole("switch", { name: "Chấm công không cần KNL" })).toBeNull();
   });
 
   it("works the example box through the table that is on screen", async () => {

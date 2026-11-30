@@ -1,9 +1,7 @@
 "use client";
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useApiWorkspace } from "@/features/api-workspace/api-workspace-shell";
 import { attendanceSettingsSchema, workPlanSettingsSchema, workShiftListSchema } from "@/features/operations/new-module-contracts";
-import { operationAllowed } from "@/features/operations/permissions";
 import { createOperationsRepository } from "@/features/operations/repository";
 import { ErrorNotice, Skeleton, useRemote } from "@/features/operations/ui";
 import { AttendanceSetup } from "./attendance-setup";
@@ -13,8 +11,8 @@ import styles from "./staff-settings.module.css";
 const repository = createOperationsRepository("workforce");
 
 /**
- * Cài đặt > Thiết lập nhân viên, laid out like the KiotViet page: a small menu on the left (Chấm công, Loại công việc & đơn giá) and the rows of the chosen item on the right.
- * Only the Cooperative Owner sets the attendance up; the job types open their own screen.
+ * Cài đặt > Thiết lập nhân viên: the attendance rows, laid out like the KiotViet page. The settings sidebar already lists "Loại công việc và đơn giá", so the page has no menu of its own.
+ * Only the Cooperative Owner sets the attendance up.
  */
 export function StaffSettingsScreen() {
   const owner = useApiWorkspace().identity.subjectType === "CooperativeOwner";
@@ -22,20 +20,11 @@ export function StaffSettingsScreen() {
 }
 
 function OwnerStaffSettings() {
-  const context = useApiWorkspace();
-  const jobTypes = operationAllowed("job-types", context.identity, context.permissions.functionPermissions);
   const [view, setView] = useState<"setup" | "shifts">("setup");
   const settings = useRemote(useMemo(() => (signal: AbortSignal) => repository.read("settings", {}, attendanceSettingsSchema, signal), []));
   const shifts = useRemote(useMemo(() => (signal: AbortSignal) => repository.read("work-shifts", {}, workShiftListSchema, signal), []));
   const plan = useRemote(useMemo(() => (signal: AbortSignal) => repository.read("work-plan-settings", {}, workPlanSettingsSchema, signal), []));
   return <div className={styles.layout}>
-    <nav className={styles.menu} aria-label="Thiết lập nhân viên">
-      <h2>Thiết lập nhân viên</h2>
-      <ul>
-        <li><button type="button" aria-current="page" onClick={() => setView("setup")}>Chấm công</button></li>
-        {jobTypes && <li><Link href="/operations/job-types">Loại công việc &amp; đơn giá</Link></li>}
-      </ul>
-    </nav>
     <section className={styles.pane} aria-label="Thiết lập chấm công">
       {view === "shifts"
         ? <WorkShiftList shifts={shifts.data} loading={shifts.loading} error={shifts.error} onBack={() => setView("setup")} onChanged={shifts.refresh} />

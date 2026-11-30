@@ -5,7 +5,6 @@ import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { DatePickerField } from "@/components/ui/management-screen/date-picker-field";
 import { TimePickerField } from "@/components/ui/management-screen/time-picker-field";
 import { SelectBox } from "@/components/ui/select-box";
-import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast-provider";
 import { attendanceRoundingMinutes, attendanceRoundingSchema, attendanceSettingsSavedSchema, saveAttendanceSettingsSchema, type workPlanSettingsSchema } from "@/features/operations/new-module-contracts";
 import { createOperationsRepository } from "@/features/operations/repository";
@@ -71,19 +70,22 @@ export function AttendanceSetup({ current, versions, rowVersion, plan, shiftCoun
           </label>)}
         </fieldset>
       </Row>
-      <Row title="Nghỉ chung và làm tròn" hint="Khoảng nghỉ trừ cho kế hoạch không có ca (kế hoạch có ca trừ phút nghỉ của ca) và làm tròn xuống số phút công của một việc.">
+      <Row title="Nghỉ giữa giờ (việc không chọn ca)" hint="Khoảng nghỉ cố định trong ngày, ví dụ nghỉ trưa 11:30–13:00, trừ khỏi giờ làm của việc không gắn ca. Việc có ca thì trừ số phút nghỉ của ca đó. Để trống nếu không trừ.">
         <div className={styles.rowControl}>
-          <TimePickerField prefix="Nghỉ từ" label="Nghỉ chung từ" allowClear disabled={editor.disabled} value={draft.breakStart} onChange={(breakStart) => set({ breakStart })} />
-          <TimePickerField prefix="đến" label="Nghỉ chung đến" allowClear disabled={editor.disabled} value={draft.breakEnd} onChange={(breakEnd) => set({ breakEnd })} />
+          <TimePickerField prefix="Từ" label="Nghỉ giữa giờ từ" allowClear disabled={editor.disabled} value={draft.breakStart} onChange={(breakStart) => set({ breakStart })} />
+          <TimePickerField prefix="Đến" label="Nghỉ giữa giờ đến" allowClear disabled={editor.disabled} value={draft.breakEnd} onChange={(breakEnd) => set({ breakEnd })} />
+        </div>
+      </Row>
+      <Row title="Làm tròn giờ làm" hint="Bỏ phần lẻ của giờ làm một việc trước khi quy ra công. Ví dụ làm tròn xuống 15 phút: 5 giờ 10 phút tính là 5 giờ.">
+        <div className={styles.rowControl}>
           <SelectBox aria-label="Làm tròn xuống (phút)" className="omts-control" disabled={editor.disabled} value={draft.rounding} onChange={(event) => set({ rounding: event.target.value })}>
             {[0, 15, 30, 60].map((minutes) => <option key={minutes} value={minutes}>{minutes ? `Làm tròn xuống ${minutes} phút` : "Không làm tròn"}</option>)}
           </SelectBox>
         </div>
       </Row>
-      <Row title="Chấm công không cần KNL" hint={plan?.requirePlan === false ? "Đang bật: người làm việc ngoài đồng được chấm công và ghi nhận mà không cần kế hoạch ngày làm." : "Đang tắt: việc thu hoạch, ươm giống và thả giống chỉ chấm công và ghi nhận từ kế hoạch ngày làm đủ người."}>
-        <div className={styles.rowControl}><Switch aria-label="Chấm công không cần KNL" checked={plan?.requirePlan === false} disabled readOnly /></div>
+      <Row title="Chấm công không cần KNL" hint={`${plan?.requirePlan === false ? "Đang bật: người làm ngoài đồng được chấm công và ghi nhận mà không cần kế hoạch ngày làm." : "Đang tắt: thu hoạch, ươm giống và thả giống chỉ chấm công và ghi nhận từ kế hoạch ngày làm đủ người."} Thiết lập này nằm trong cấu hình máy chủ, chưa đổi được ở đây.`}>
+        <div className={styles.rowControl}><span className={styles.stateTag}>{plan?.requirePlan === false ? "Đang bật" : "Đang tắt"}</span></div>
       </Row>
-      <p className={styles.note}>Chấm công không cần KNL đặt trong cấu hình máy chủ (WorkPlans:RequirePlan), chưa đổi được ở đây.</p>
     </div>
     {dirty && <footer className={styles.footer}>
       <span className={styles.spacer}>Thay đổi áp dụng từ ngày bạn chọn, các ngày cũ giữ nguyên.</span>
