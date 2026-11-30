@@ -24,12 +24,16 @@ export function useOrderProgress(order: OrderView, canInvoice: boolean) {
     if (!ref || !planAccess.view) return none<StripPlan>();
     return planRepository.detail(ref.id, signal);
   }, [ref, planAccess.view]));
-  const lots = useRemote<boolean | null>(useCallback(async (signal: AbortSignal) => {
-    if (!open || !canInvoice) return none<boolean>();
+  // The lots of the order (from the plan that serves it) lead the stage; any other weighed lot may still be sold (an invoice may take any lot), so it only unlocks "Tạo hóa đơn" beside the plan button.
+  const lots = useRemote<{ own: boolean; any: boolean } | null>(useCallback(async (signal: AbortSignal) => {
+    if (!open || !canInvoice) return none<{ own: boolean; any: boolean }>();
     const result = await invoiceEditorRepository.lots(order.id, signal);
-    return result.status === "success" ? { status: "success", data: result.data.lots.some((lot) => lot.remainingKg > 0) } : result;
+    if (result.status !== "success") return result;
+    const left = result.data.lots.filter((lot) => lot.remainingKg > 0);
+    return { status: "success", data: { own: left.some((lot) => lot.suggested === true), any: left.length > 0 } };
   }, [open, canInvoice, order.id]));
-  const hasWeighedLots = lots.error ? true : lots.data === true;
+  const hasWeighedLots = lots.error ? true : lots.data?.own === true;
+  const anyWeighedLots = lots.error ? true : lots.data?.any === true;
   const links = { plan: planHref, invoice: invoiceHref };
   return {
     steps: progressSteps(order, plan.data ?? undefined, links),
@@ -37,6 +41,8 @@ export function useOrderProgress(order: OrderView, canInvoice: boolean) {
     /** The weighed lots are still being looked up: the invoice button waits. */
     lotsLoading: open && canInvoice && lots.loading,
     hasWeighedLots,
+    /** Weighed lots with kg left anywhere: the invoice can be made before the order's own plan is harvested. */
+    anyWeighedLots,
     planAccess: planAccess.view,
   };
 }

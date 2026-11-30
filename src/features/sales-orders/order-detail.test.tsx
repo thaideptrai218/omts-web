@@ -114,13 +114,14 @@ it("leads with Mở kế hoạch once the order has a plan and nothing weighed y
   expect((screen.getByRole("button", { name: /Tạo hóa đơn/ }) as HTMLButtonElement).disabled).toBe(true);
 });
 
-it("leads with Tạo hóa đơn when weighed lots with kg left wait, also for an order with no plan (a purchase request's own harvest)", async () => {
+it("keeps Lập kế hoạch thu hoạch in the lead while only other weighed lots wait, and still lets the invoice take them", async () => {
   const user = userEvent.setup();
+  // A weighed lot of another raft or order: an invoice may take it, but it does not plan this order's harvest.
   state.lots.mockResolvedValue({ status: "success", data: { lots: [{ id: ids.qr, remainingKg: 300 }], message: null, messageCode: null } });
   state.detail.mockResolvedValue({ status: "success", data: open });
   mountRow();
   await waitFor(() => expect((screen.getByRole("button", { name: /Tạo hóa đơn/ }) as HTMLButtonElement).disabled).toBe(false));
-  expect(screen.queryByRole("button", { name: /Lập kế hoạch thu hoạch/ })).toBeNull();
+  expect(screen.getByRole("button", { name: /Lập kế hoạch thu hoạch/ })).toBeTruthy();
   await user.click(screen.getByRole("button", { name: /Tạo hóa đơn/ }));
   expect(state.push).toHaveBeenCalledWith(`/sales/invoices/new?order=${ids.order}`);
 });
