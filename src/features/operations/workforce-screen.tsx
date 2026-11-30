@@ -9,22 +9,20 @@ import { businessToday, ErrorNotice } from "./ui";
 import { AssignmentEditor } from "./workforce-assignment-editor";
 import { MAX_BULK } from "./workforce-bulk-actions";
 import { AttendanceCorrectionDialog } from "./workforce-correction-dialog";
-import { CrewStartDialog } from "./workforce-crew-start-dialog";
 import { StaffAttendanceTab } from "./workforce-staff-attendance";
 import { useWorkforceBoard } from "./workforce-board-state";
 import { workforceColumns } from "./workforce-columns";
 import { WorkforceFilterRail } from "./workforce-filter-rail";
-import { OwnerLeavesDialog, ReviewLeave } from "./workforce-leave-dialogs";
 import { attendanceActionLabel } from "./workforce-shared";
 import styles from "./workforce-screen.module.css";
 import { JobTypeCreateDialog } from "@/features/labor-api/job-types-create-dialog";
 import { WorkforceTable } from "./workforce-table";
 import { WorkforceToolbarActions } from "./workforce-toolbar-actions";
 
-// Dialogs live in their own modules; keep exporting them from here for existing importers.
-export { AssignmentEditor, ReviewLeave };
+// The editor lives in its own module; keep exporting it from here for existing importers.
+export { AssignmentEditor };
 
-const modes = [{ key: "assignments", label: "Phân công" }, { key: "attendance", label: "Chấm công" }, { key: "staff", label: "Nhân viên nội bộ" }] as const;
+const modes = [{ key: "assignments", label: "Phân công" }, { key: "staff", label: "Nhân viên nội bộ" }] as const;
 const allKeys = workforceColumns.map((column) => column.key).join(",");
 
 /** Daily assignment and attendance board for the zones the user may see. */
@@ -40,7 +38,7 @@ export function WorkforceScreen() {
   // Columns of the other view keep their saved choice while this view edits its own.
   const saveColumns = (keys: string[]) => store([...stored.split(",").filter((key) => !offered.some((column) => column.key === key)), ...keys].join(","));
 
-  return <ManagementLayout storageKey="workforce" icon="attendance" title="Phân công, chấm công" filterLabel="Bộ lọc phân công"
+  return <ManagementLayout storageKey="workforce" icon="attendance" title="Phân công" filterLabel="Bộ lọc phân công"
     filters={<WorkforceFilterRail board={board} />}
     footer={board.mode === "staff" ? undefined : <ManagementPagination page={board.currentPage} pageSize={board.pageSize} total={filteredRows?.length ?? 0} unit="phân công" disabled={rows.loading || editor.pending} onPage={board.setPage} onPageSize={board.setPageSize} />}
     search={<input type="search" aria-label="Tìm nhân viên, bè hoặc công việc" placeholder="Theo nhân viên, bè hoặc công việc" maxLength={200} value={board.search} onChange={(event) => board.setSearch(event.target.value)} />}
@@ -54,8 +52,7 @@ export function WorkforceScreen() {
     </div>}
     <ScreenGuide id="workforce" steps={[
       { title: "Chọn ngày và vùng", text: "Dùng bộ lọc bên trái để xem phân công của ngày và vùng cần làm.", target: "text:Bộ lọc" },
-      { title: "Mở một dòng", text: "Bấm vào dòng để xem chi tiết, ghi vào làm, ra về, sửa chấm công hoặc gỡ phân công.", target: "table tbody tr" },
-      { title: "Đổi việc và duyệt yêu cầu", text: "Dùng nút Đổi việc trong ngày và Duyệt yêu cầu ở thanh trên; thiết lập chấm công nay nằm trong Cài đặt.", target: "text:Đổi việc" },
+      { title: "Mở một dòng", text: "Bấm vào dòng để xem chi tiết, ghi vào làm, ra về, sửa chấm công hoặc gỡ phân công. Bảng chấm công theo tuần, tháng và duyệt yêu cầu nằm ở mục Chấm công.", target: "table tbody tr" },
     ]} />
     <div className={styles.modeTabs}><Subtabs label="Cách xem lịch làm việc" tabs={modes} value={board.mode} onChange={board.setMode} idPrefix="workforce" /></div>
     {board.mode === "staff" ? <StaffAttendanceTab board={board} /> : <>
@@ -71,15 +68,12 @@ export function WorkforceScreen() {
       </div>}
       <ManagementScroller busy={rows.loading}><WorkforceTable board={board} columns={columns} /></ManagementScroller>
     </>}
-    {(form === "assign" || form === "crew") && (
-      <AssignmentEditor mode={form} initialDay={board.day || businessToday()} onClose={() => setForm(undefined)}
+    {form === "assign" && (
+      <AssignmentEditor initialDay={board.day || businessToday()} onClose={() => setForm(undefined)}
         onSaved={() => { setForm(undefined); rows.refresh(); board.setNotice("Đã lưu phân công."); }} />
     )}
     {/* Job types live on /api/job-types: same dialog and repository as the "Loại công việc và đơn giá" screen. */}
     {form === "job" && <JobTypeCreateDialog onClose={() => setForm(undefined)} onCreated={job => { setForm(undefined); board.setNotice(`Đã thêm loại công việc ${job.name}.`); }} />}
-    {form === "leaves" && <OwnerLeavesDialog onClose={() => setForm(undefined)} onChanged={board.requests.refresh} />}
-    {form === "crew-start" && <CrewStartDialog rows={board.allRows ?? []} today={board.today} zoneName={board.zoneName} allowed={board.allowed} onClose={() => setForm(undefined)}
-      onSaved={(count) => { setForm(undefined); rows.refresh(); board.setNotice(`Đã ghi vào làm cho ${count} nhân viên.`); }} />}
     {board.correcting && <AttendanceCorrectionDialog employeeId={board.correcting.employeeId} day={board.correcting.day} onClose={() => board.setCorrecting(undefined)}
       onSaved={() => { board.setCorrecting(undefined); rows.refresh(); board.carry.refresh(); board.setNotice("Đã sửa chấm công."); }} />}
   </ManagementLayout>;

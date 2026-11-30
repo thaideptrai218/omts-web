@@ -45,9 +45,6 @@ export function WorkforceToolbarActions({ board, visibleKeys, onColumns }: { boa
   return <>
     {/* The internal-staff tab lists people, not assignments, so creating or swapping assignments is not offered there. */}
     {board.allowed("Create") && board.mode !== "staff" && <Button type="button" className="w-auto" disabled={board.editor.disabled} onClick={() => board.setForm("assign")}><InterfaceIcon name="add" className="mr-1 size-4" />Tạo phân công</Button>}
-    {board.allowed("AttendanceCreate") && board.mode !== "staff" && <Button type="button" className="w-auto" variant="secondary" disabled={board.editor.disabled || board.day !== board.today} title={board.day !== board.today ? "Chỉ vào làm cho ngày hôm nay" : undefined} onClick={() => board.setForm("crew-start")}>Vào làm cả tổ</Button>}
-    {board.allowed("Edit") && board.mode !== "staff" && <Button type="button" className="w-auto" variant="secondary" disabled={board.editor.disabled} onClick={() => board.setForm("crew")}>Đổi việc trong ngày</Button>}
-    {board.allowed("AttendanceEdit") && <Button type="button" className="w-auto" variant="secondary" disabled={board.editor.disabled} onClick={() => board.setForm("leaves")}>Duyệt yêu cầu{board.pendingRequests > 0 && <span className={styles.badge} aria-label={`${board.pendingRequests} yêu cầu chờ duyệt`}>{board.pendingRequests}</span>}</Button>}
     <MoreMenu board={board} />
     <ColumnPicker columns={offered} visible={visibleKeys} onChange={onColumns} />
     <HelpLink />

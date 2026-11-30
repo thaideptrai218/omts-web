@@ -104,7 +104,7 @@ describe("workforce day board in the management design", () => {
     expect(screen.queryByText("Chưa xác định")).toBeNull();
   });
 
-  it("lets a zone manager holding ATTENDANCE Edit correct attendance and review leave, but not open the setup", async () => {
+  it("lets a zone manager holding ATTENDANCE Edit correct attendance, but not open the setup", async () => {
     mocks.subjectType = "Staff";
     const grant = (action: string) => ({ functionCode: "ATTENDANCE", action, dataScope: "AssignedZone", scope: { kind: "zones", zoneIds: [ids.zone] } });
     mocks.permissions = [{ functionCode: "WORK_ASSIGNMENTS", action: "View", dataScope: "AssignedZone", scope: { kind: "zones", zoneIds: [ids.zone] } }, grant("Edit")];
@@ -113,11 +113,11 @@ describe("workforce day board in the management design", () => {
     await screen.findByText("Nhân viên An");
     fireEvent.click(screen.getByRole("button", { name: "Mở phân công Nhân viên An" }));
     expect(screen.getByRole("button", { name: "Sửa chấm công" })).toBeTruthy();
-    // "Duyệt yêu cầu" is a visible toolbar button now; the setup stays Owner-only inside the more menu (which this account does not get).
-    expect(screen.getByRole("button", { name: /Duyệt yêu cầu/ })).toBeTruthy();
+    // Reviewing requests moved to the attendance sheet; the setup stays Owner-only inside the more menu (which this account does not get).
+    expect(screen.queryByRole("button", { name: /Duyệt yêu cầu/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Thao tác khác" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Thiết lập nhân viên" })).toBeNull();
-    expect(mocks.read.mock.calls.some((call) => call[0] === "leaves")).toBe(true);
+    expect(mocks.read.mock.calls.some((call) => call[0] === "leaves")).toBe(false);
   });
 
   it("keeps the correction closed for a zone manager without ATTENDANCE Edit in the zone of the row", async () => {
@@ -142,8 +142,8 @@ describe("workforce day board in the management design", () => {
     await waitFor(() => expect(listed()).toContain(shiftDay(-1)));
     fireEvent.click(screen.getByRole("button", { name: "Hôm nay" }));
     await waitFor(() => expect(listed().filter((day) => day === businessToday()).length).toBeGreaterThan(1));
-    // The two daily actions are visible buttons; only the setup items are inside the more menu.
-    for (const name of ["Đổi việc trong ngày", "Duyệt yêu cầu"]) expect(screen.getByRole("button", { name })).toBeTruthy();
+    // The crew actions and the request review live on the attendance sheet now; only the setup items are inside the more menu.
+    for (const name of ["Đổi việc trong ngày", "Vào làm cả tổ", "Duyệt yêu cầu"]) expect(screen.queryByRole("button", { name: new RegExp(name) })).toBeNull();
     expect(screen.queryByRole("link", { name: "Thiết lập nhân viên" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Thao tác khác" }));
     expect(screen.getByRole("button", { name: "Thêm loại công việc" })).toBeTruthy();

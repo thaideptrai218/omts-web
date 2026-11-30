@@ -30,7 +30,8 @@ describe("shared API navigation shell", () => {
     const personnel = [...nav.querySelectorAll("summary")].find((item) => item.textContent?.trim() === "Nhân viên")!.closest("details")!;
     fireEvent.click(personnel.querySelector("summary")!);
     expect(within(personnel).getByRole("link", { name: "Danh sách nhân viên" }).getAttribute("href")).toBe("/workspace/employees");
-    expect(within(personnel).getByRole("link", { name: "Phân công và chấm công" }).getAttribute("href")).toBe("/operations/workforce");
+    expect(within(personnel).getByRole("link", { name: "Phân công" }).getAttribute("href")).toBe("/operations/workforce");
+    expect(within(personnel).getByRole("link", { name: "Chấm công" }).getAttribute("href")).toBe("/work/attendance-sheet");
   });
   it("opens with the most used group of each staff role, by the permission codes held", () => {
     const grant = (functionCode: string, actions: string[], scope: { kind: "all-zones" } | { kind: "zones"; zoneIds: string[] }) =>

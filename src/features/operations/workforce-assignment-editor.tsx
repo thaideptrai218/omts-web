@@ -15,17 +15,12 @@ import { useOperationEditor } from "./use-operation-editor";
 import { WorkforceFormSection } from "./workforce-layout";
 import { workforceRepository as repository } from "./workforce-shared";
 
-/**
- * "assign" creates assignments for a chosen day (today or later);
- * "crew" changes today's job/raft for already-assigned employees.
- */
+/** Creates assignments for a chosen day (today or later). */
 export function AssignmentEditor({
-  mode,
   initialDay,
   onClose,
   onSaved,
 }: {
-  mode: "assign" | "crew";
   initialDay: string;
   onClose(): void;
   onSaved(): void;
@@ -35,8 +30,8 @@ export function AssignmentEditor({
     zoneId: "",
     raftId: "",
     jobTypeId: "",
-    // Crew changes always apply to today; new assignments cannot start in the past.
-    date: mode === "crew" ? businessToday() : initialDay < businessToday() ? businessToday() : initialDay,
+    // New assignments cannot start in the past.
+    date: initialDay < businessToday() ? businessToday() : initialDay,
     moveExisting: false,
   });
   const [employeeIds, setEmployeeIds] = useState<string[]>([]);
@@ -67,45 +62,29 @@ export function AssignmentEditor({
         "workforce",
         context.identity,
         context.permissions.functionPermissions,
-        mode === "assign" ? "Create" : "Edit",
+        "Create",
         zone.id,
       ),
   );
 
   function confirmationMessage() {
-    const verb = mode === "assign" ? "Phân công" : "Đổi việc cho";
     const raftCode = values.raftId ? `bè ${String(rafts.data?.find((r) => r.id === values.raftId)?.code ?? "đã chọn")}` : "vùng (không có bè)";
     const jobName = options.data?.jobs.find((r) => r.id === values.jobTypeId)?.name ?? "công việc đã chọn";
     const moveNote = values.moveExisting ? "; chuyển phân công đã có" : "";
-    return `${verb} ${employeeIds.length} nhân viên, ngày ${formatVietnameseDate(values.date)}, ${raftCode}, ${jobName}${moveNote}?`;
+    return `Phân công ${employeeIds.length} nhân viên, ngày ${formatVietnameseDate(values.date)}, ${raftCode}, ${jobName}${moveNote}?`;
   }
 
   async function save() {
     // A raft when one is chosen; otherwise the zone alone (work without a raft, such as the nursery).
     const place = values.raftId ? { raftId: values.raftId } : { zoneId: values.zoneId };
-    const payload =
-      mode === "assign"
-        ? c.assignWorkSchema.safeParse({
-            ...place,
-            jobTypeId: values.jobTypeId,
-            date: values.date,
-            employeeIds,
-            moveExisting: values.moveExisting,
-          })
-        : c.crewWorkSchema.safeParse({ ...place, jobTypeId: values.jobTypeId, employeeIds });
-    if (!payload.success || !values.zoneId || (mode === "assign" && values.date < businessToday())) {
+    const payload = c.assignWorkSchema.safeParse({ ...place, jobTypeId: values.jobTypeId, date: values.date, employeeIds, moveExisting: values.moveExisting });
+    if (!payload.success || !values.zoneId || values.date < businessToday()) {
       setError("Chọn vùng, công việc, ngày hợp lệ và ít nhất một nhân viên (tối đa 100). Bè có thể để trống.");
       return;
     }
     setError(undefined);
     const result = await editor.submit(confirmationMessage(), () =>
-      repository.write<unknown>(
-        mode === "assign" ? "assign" : "crew",
-        payload.data,
-        mode === "assign" ? z.array(c.assignmentSchema) : z.object({ done: z.literal(true) }),
-        undefined,
-        values.zoneId,
-      ),
+      repository.write<unknown>("assign", payload.data, z.array(c.assignmentSchema), undefined, values.zoneId),
     );
     if (result) onSaved();
   }
@@ -114,7 +93,7 @@ export function AssignmentEditor({
     <Dialog
       open
       size="lg"
-      title={mode === "assign" ? "Tạo phân công" : "Đổi việc trong ngày"}
+      title="Tạo phân công"
       description="Chọn lịch, địa điểm làm việc và nhân viên trong vùng được cấp."
       dismissible={!editor.pending}
       onOpenChange={(open) => {
@@ -143,18 +122,14 @@ export function AssignmentEditor({
       >
         <fieldset disabled={editor.disabled} className="space-y-4">
           <WorkforceFormSection number="01" title="Lịch và địa điểm">
-            {/* Changing the job always applies to today: the same date picker as everywhere (dd/mm/yyyy), fixed. */}
-            {mode === "crew" && <Field label="Ngày đổi việc (luôn là hôm nay)" type="date" readOnly value={values.date} onChange={() => undefined} />}
-            {mode === "assign" && (
-              <Field
-                label="Ngày phân công *"
-                type="date"
-                min={businessToday()}
-                required
-                value={values.date}
-                onChange={(e) => setValues({ ...values, date: e.target.value })}
-              />
-            )}
+            <Field
+              label="Ngày phân công *"
+              type="date"
+              min={businessToday()}
+              required
+              value={values.date}
+              onChange={(e) => setValues({ ...values, date: e.target.value })}
+            />
             <Select
               label="Vùng phân công *"
               required
@@ -202,19 +177,17 @@ export function AssignmentEditor({
                 : <EmployeeTwoGroupPicker zoneIds={values.zoneId ? [values.zoneId] : undefined} name="assignment-employee" label="Nhân viên được phân công" values={employeeIds} onChange={setEmployeeIds}
                   people={(options.data?.employees ?? []).map((r) => ({ id: r.id, name: r.name, kind: kindOf(r.id), note: r.onLeave ? <small className="block text-text-muted">Đã duyệt nghỉ ngày này</small> : undefined }))} />}
             </fieldset>
-            {mode === "assign" && (
-              <label className="flex gap-3">
-                <input
-                  type="checkbox"
-                  checked={values.moveExisting}
-                  onChange={(e) => setValues({ ...values, moveExisting: e.target.checked })}
-                />
-                Chuyển phân công đã có của các nhân viên được chọn
-              </label>
-            )}
+            <label className="flex gap-3">
+              <input
+                type="checkbox"
+                checked={values.moveExisting}
+                onChange={(e) => setValues({ ...values, moveExisting: e.target.checked })}
+              />
+              Chuyển phân công đã có của các nhân viên được chọn
+            </label>
           </WorkforceFormSection>
           <Button type="submit" disabled={options.loading || zones.loading || rafts.loading}>
-            {mode === "assign" ? "Lưu phân công" : "Lưu đổi việc"}
+            Lưu phân công
           </Button>
         </fieldset>
       </form>

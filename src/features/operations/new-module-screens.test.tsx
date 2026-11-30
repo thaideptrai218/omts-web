@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 const mocks = vi.hoisted(() => ({ read: vi.fn(), subjectType: "Trader" }));
 vi.mock("./repository", () => ({ createOperationsRepository: () => ({ read: mocks.read }) }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => ({ identity: { subjectType: mocks.subjectType }, permissions: { functionPermissions: [] } }) }));
@@ -14,9 +14,9 @@ afterAll(() => { Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal"
 beforeEach(() => { vi.resetAllMocks(); mocks.subjectType = "Trader"; });
 afterEach(cleanup);
 describe("new API read screens", () => {
-  it("renders absent attendance truthfully in the attendance view of the workforce day", async () => {
+  it("renders an assignment with no check-in as not yet started in the workforce day", async () => {
     mocks.read.mockResolvedValue({ status: "success", data: [{ id: ids.receipt, employeeId: ids.item, employeeName: "QA nhân viên", zoneId: ids.zone, raftId: null, raftCode: null, jobTypeId: null, job: "Chăm sóc", date: "2026-10-31", checkedInAt: null, checkedOutAt: null }] });
-    render(<WorkforceScreen />); await screen.findByText("QA nhân viên"); fireEvent.click(screen.getByRole("tab",{name:"Chấm công"})); expect(screen.getAllByText("Chưa ghi nhận")).toHaveLength(2);
+    render(<WorkforceScreen />); await screen.findByText("QA nhân viên"); expect(screen.queryByRole("tab", { name: "Chấm công" })).toBeNull(); expect(screen.getAllByText("Chưa vào làm").length).toBeGreaterThan(0);
     // The day list, plus yesterday's list for the night shift still open.
     expect(mocks.read.mock.calls.filter((call) => call[0] === "list" && call[1]?.day)).toHaveLength(2);
   });
