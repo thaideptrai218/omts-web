@@ -321,3 +321,21 @@ input.omts-check:focus-visible { outline: 2px solid var(--omts-brand, var(--omts
 @keyframes omts-select-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @keyframes omts-select-in-up { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .omts-select-menu { animation: none; } }
+
+/* An action error already said by a toast: off the screen, still there for screen readers. */
+[data-toasted] {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: hidden !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+}
+
+/* Room under the page so the round guide button never sits on the last row, pager or save button. */
+body:has([data-guide-button]) main {
+  padding-bottom: 5rem;
+}
