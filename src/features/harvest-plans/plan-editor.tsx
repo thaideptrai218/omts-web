@@ -7,9 +7,7 @@ import { DatePickerField } from "@/components/ui/management-screen/date-picker-f
 import { ListStateMessage } from "@/components/ui/management-screen/management-table";
 import { useToast } from "@/components/ui/toast-provider";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
-import { useApiWorkspace } from "@/features/api-workspace/api-workspace-shell";
 import type { WorkspaceResult } from "@/features/api-workspace/workspace-repository";
-import { useKgPerCage } from "@/features/harvest-settings-lookup/use-kg-per-cage";
 import { ErrorNotice, Skeleton, useRemote } from "@/features/operations/ui";
 import { EditorFrame, SideRow, nowLocal, viDateTime, vnLocal } from "@/features/purchase-documents/document-parts";
 import purchaseStyles from "@/features/purchase-documents/purchases.module.css";
@@ -22,7 +20,7 @@ import { crewOf, crewProblem, lineStaffing, shortOfPeopleText, type CrewDrafts }
 import { sendCrews, type CrewProgress } from "./plan-crew-send";
 import { PlanCrewStep, type CrewEntry } from "./plan-crew-step";
 import { PLANS_PATH, planHref, planStatusLabel } from "./plan-labels";
-import { DEFAULT_KG_PER_CAGE, blankFormLine, buildPlanBody, coverage, formLineOf, formOf, ordersStepProblem, plannedCages, raftsStepProblem, shortageText, type FormLine, type PlanForm } from "./plan-logic";
+import { blankFormLine, buildPlanBody, coverage, formLineOf, formOf, ordersStepProblem, plannedCages, raftsStepProblem, shortageText, type FormLine, type PlanForm } from "./plan-logic";
 import { useOrderNeeds } from "./plan-order-needs";
 import { PlanOrderPicker } from "./plan-order-picker";
 import { PlanRaftStep } from "./plan-raft-step";
@@ -78,9 +76,7 @@ function initialForm(start: Start, plannedOn?: string, startRaft?: EligibleRaft)
 }
 
 function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: PlanAccess; start: Start; eligible: EligibleRaft[]; plannedOn?: string; startRaftId?: string }) {
-  const router = useRouter(), { notify } = useToast(), confirmation = useActionDialog(), plan = start.plan, { identity } = useApiWorkspace(), rights = usePlanRights();
-  const { kgPerCage: settingKgPerCage } = useKgPerCage(identity.subjectType === "CooperativeOwner" ? identity.accountId : undefined); // Owner-only read: others use the default kg of a cage.
-  const kgPerCage = settingKgPerCage ?? DEFAULT_KG_PER_CAGE;
+  const router = useRouter(), { notify } = useToast(), confirmation = useActionDialog(), plan = start.plan, rights = usePlanRights();
   const [form, setForm] = useState<PlanForm>(() => initialForm(start, plannedOn, startRaftId ? eligible.find((raft) => raft.raftId === startRaftId) : undefined));
   const [crews, setCrews] = useState<CrewDrafts>(new Map());
   const [step, setStep] = useState(0), [problem, setProblem] = useState<string>(), [pending, setPending] = useState(false);
@@ -96,7 +92,7 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
   }, [eligible, plan]);
   const raftOf = (raftId: string) => catalog.find((raft) => raft.raftId === raftId);
   const orders = useOrderNeeds(form.orderIds);
-  const rows = useMemo(() => coverage(orders.needs, plannedCages(form.lines, (raftId) => catalog.find((raft) => raft.raftId === raftId)?.product?.id), kgPerCage), [orders.needs, form.lines, catalog, kgPerCage]);
+  const rows = useMemo(() => coverage(orders.needs, plannedCages(form.lines, (raftId) => catalog.find((raft) => raft.raftId === raftId)?.product?.id)), [orders.needs, form.lines, catalog]);
   /**
    * With orders linked, a raft farming a product the orders still need can be chosen and the others stay listed, disabled with the reason, so the Owner sees why a raft does not fit instead of it vanishing. While
    * the orders load, when they cannot be read or when they need nothing, no raft is blocked.
@@ -122,7 +118,7 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
   /** A new raft's cages start from what the orders still lack of its product after the other lines (the user can overwrite it); its people start over with it, and the person in charge when its zone changes. */
   function pickRaft(line: FormLine, raftId: string) {
     const raft = raftOf(raftId), product = raft?.product?.id;
-    const lacking = product ? coverage(orders.needs, plannedCages(form.lines, (id) => raftOf(id)?.product?.id, line.key), kgPerCage).find((row) => row.productId === product)?.cagesShort : 0;
+    const lacking = product ? coverage(orders.needs, plannedCages(form.lines, (id) => raftOf(id)?.product?.id, line.key)).find((row) => row.productId === product)?.cagesShort : 0;
     patchLine(line.key, { raftId, zoneId: raft?.zone.id ?? "", ...(raft && raft.zone.id !== line.zoneId ? { responsibleId: "" } : {}), ...(lacking ? { cages: String(lacking) } : {}) });
     setCrews((current) => { const kept = new Map(current); kept.delete(line.key); return kept; });
     setProblem(undefined);

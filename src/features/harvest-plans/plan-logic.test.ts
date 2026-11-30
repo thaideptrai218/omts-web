@@ -64,19 +64,21 @@ describe("coverage of the linked orders", () => {
 
   it("converts cages to the kg unit of the order through kg per cage and rounds sensibly", () => {
     const kg = need({ unitName: "kg", unitId: id(8), factor: 1, quantity: 1000 });
-    const row = only(coverage([kg], planned(15), 50));
+    const row = only(coverage([{ ...kg, kgPerCage: 50 }], planned(15)));
     expect(row).toMatchObject({ unit: "kg", need: 1000, planned: 750, gap: -250, state: "short", cagesShort: 5 });
     expect(coverageText(row)).toBe("Thiếu 250 kg");
-    const box = need({ unitName: "Thùng", unitId: id(9), factor: 10, quantity: 33 });
-    expect(only(coverage([box], planned(7), 50))).toMatchObject({ unit: "Thùng", planned: 35, gap: 2, state: "over" });
-    expect(only(coverage([box], planned(2), 25))).toMatchObject({ planned: 5, gap: -28, cagesShort: 12 });
-    expect(only(coverage([kg], planned(20), 50))).toMatchObject({ state: "enough" });
-    expect(coverageText(only(coverage([need({ quantity: 10.25, unitName: "kg", unitId: id(8), factor: 1 })], planned(1), 3.3333)))).toBe("Thiếu 7 kg");
+    const box = need({ unitName: "Thùng", unitId: id(9), factor: 10, quantity: 33, kgPerCage: 50 });
+    // A cage is 5 boxes: 2 boxes over is less than one cage, so Đủ; 15 boxes over is Dư.
+    expect(only(coverage([box], planned(7)))).toMatchObject({ unit: "Thùng", planned: 35, gap: 2, state: "enough" });
+    expect(only(coverage([box], planned(10)))).toMatchObject({ planned: 50, gap: 17, state: "over" });
+    expect(only(coverage([{ ...box, kgPerCage: 25 }], planned(2)))).toMatchObject({ planned: 5, gap: -28, cagesShort: 11 });
+    expect(only(coverage([{ ...kg, kgPerCage: 50 }], planned(20)))).toMatchObject({ state: "enough" });
+    expect(coverageText(only(coverage([need({ quantity: 10.25, unitName: "kg", unitId: id(8), factor: 1, kgPerCage: 3.3333 })], planned(1))))).toBe("Thiếu 7 kg");
   });
 
   it("falls back to kg when orders mix units of one product, and cannot compare without kg per cage", () => {
     const mixed = [need({ quantity: 10, factor: 50 }), need({ unitName: "kg", unitId: id(8), factor: 1, quantity: 200 })];
-    const row = only(coverage(mixed, planned(12), 50));
+    const row = only(coverage(mixed.map((line) => ({ ...line, kgPerCage: 50 })), planned(12)));
     expect(row).toMatchObject({ unit: "kg", need: 700, planned: 600, gap: -100, state: "short" });
     expect(coverageText(row)).toBe("Thiếu 100 kg");
     // No Lồng line to say what a cage weighs and no ratio given: the quantities cannot be compared.
@@ -86,6 +88,23 @@ describe("coverage of the linked orders", () => {
     expect(shortageText([unknown])).toBeUndefined();
     // Cages need no ratio when every order asks in cages.
     expect(only(coverage([need()], planned(80)))).toMatchObject({ state: "enough" });
+  });
+
+  it("takes the kg of a cage from the order line and never rounds a cage up", () => {
+    // An order of 20 Lồng of 50 kg is 1.000 kg: 20 cages cover it, and a line from the API tells the same kg per cage.
+    const cages = need({ factor: 50, quantity: 20, kgPerCage: 50 });
+    expect(only(coverage([cages], planned(20)))).toMatchObject({ unit: "Lồng", state: "enough" });
+    expect(only(coverage([cages], planned(19)))).toMatchObject({ state: "short", cagesShort: 1 });
+    // 1.000 kg at 55 kg a cage is 18,2 cages: 18 cages is Đủ (less than one cage short), 17 is short by 1 cage, never 19.
+    const kg = need({ unitName: "kg", unitId: id(8), factor: 1, quantity: 1000, kgPerCage: 55 });
+    expect(only(coverage([kg], planned(18)))).toMatchObject({ planned: 990, gap: -10, state: "enough", cagesShort: 0 });
+    expect(only(coverage([kg], planned(17)))).toMatchObject({ gap: -65, state: "short", cagesShort: 1 });
+    expect(only(coverage([kg], new Map()))).toMatchObject({ state: "short", cagesShort: 18 });
+    expect(only(coverage([kg], planned(20)))).toMatchObject({ planned: 1100, state: "over" });
+    expect(only(coverage([kg], planned(19)))).toMatchObject({ planned: 1045, state: "enough" });
+    expect(shortageText(coverage([kg], planned(18)))).toBeUndefined();
+    // The factor of a Lồng line is the fallback when an older API sends no kg per cage.
+    expect(only(coverage([need({ factor: 50, quantity: 20 })], planned(20)))).toMatchObject({ kgPerCage: 50, state: "enough" });
   });
 
   it("keeps one row per product, sorted by name", () => {

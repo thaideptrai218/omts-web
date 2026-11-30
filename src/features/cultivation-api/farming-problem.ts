@@ -12,6 +12,8 @@ const guid = z.guid(), num = z.number().finite();
 export const farmingProblem = z.object({
   code: z.string().regex(/^(?:MSG-[A-Z]+-\d{2}|NURSERY_POOL_EXCEEDED)$/).optional().catch(undefined),
   reasonCode: z.string().max(100).optional().catch(undefined),
+  /** The lot a refusal names (MSG-GEN-09 of an invoice or a lot correction). */
+  lotCode: z.string().regex(/^[A-Za-z0-9\-_/.]{1,40}$/).optional().catch(undefined),
   hint: z.string().max(1000).optional().catch(undefined),
   laneNumber: num.optional().catch(undefined), remainingPercent: num.optional().catch(undefined),
   allocated: num.optional().catch(undefined), seeded: num.optional().catch(undefined), remaining: num.optional().catch(undefined),

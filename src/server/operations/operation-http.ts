@@ -21,7 +21,7 @@ export { localFileTarget } from "./evidence-target";
 
 const responseHeaders = { "Cache-Control": "private, no-store, max-age=0", Vary: "Cookie", "X-Content-Type-Options": "nosniff" };
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: responseHeaders });
-const farmingAreas = new Set<string>(["harvest", "seeding", "material-usages", "cultivation-cycles"]);
+const farmingAreas = new Set<string>(["harvest", "seeding", "material-usages", "cultivation-cycles", "lot-tracing"]);
 const hrAreas = new Set<string>(["payroll", "payroll-payments", "workforce"]);
 const uploadQuery = z.strictObject({ action: z.enum(["recognize", ...farmingRecordUploadActions, ...lotTracingUploadActions, ...claimUploadActions]), id: z.guid().optional(), zoneId: z.guid().optional() });
 
@@ -161,7 +161,9 @@ export async function handleOperationRequest(request: Request, areaName: string)
           const problem = farmingAreas.has(area.data) ? await readFarmingProblem(failedCopy) : undefined;
           // Payroll and attendance rules answer with the names, dates and amounts of their message (hr-backend-contracts.md).
           const hrProblem = await readHrProblem(hrCopy);
-          return json({ status: "rejected", code: result.code, ...(problem ? { problem } : {}), ...(hrProblem ? { hrProblem } : {}), ...(result.invoiceConfirmation ? { invoiceConfirmation: result.invoiceConfirmation } : {}) }, result.httpStatus);
+          // A refused sale of a lot (waiting for the trader's agreement, lot not for sale) names only its reason code and the lot code.
+          const saleProblem = problem ?? (area.data === "sales-invoices" ? result.saleLotProblem : undefined);
+          return json({ status: "rejected", code: result.code, ...(saleProblem ? { problem: saleProblem } : {}), ...(hrProblem ? { hrProblem } : {}), ...(result.invoiceConfirmation ? { invoiceConfirmation: result.invoiceConfirmation } : {}) }, result.httpStatus);
         }
         if (result.status !== "success" || ![200, 201, 202].includes(result.httpStatus)) return json({ status: "unavailable" }, 503);
         const parsed = plan.schema.safeParse(result.data);

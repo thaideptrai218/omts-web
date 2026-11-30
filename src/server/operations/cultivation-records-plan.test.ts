@@ -6,7 +6,7 @@ import { harvestCorrected, harvestCorrection, harvestSaved, harvestValues } from
 const raft = "529ec3ce-af8f-42f7-a08f-4bab36ba7e62", zone = "529ec3ce-af8f-42f7-a08f-4bab36ba7e63", cycle = "529ec3ce-af8f-42f7-a08f-4bab36ba7e64";
 const post = (area: "harvest" | "seeding", body: unknown) => cultivationRecordsPlan(area, "POST", new URLSearchParams(), body);
 const order = "529ec3ce-af8f-42f7-a08f-4bab36ba7e65";
-const trip = { laneNumbers: [1, 2], finishedLaneNumbers: [1], cageCount: 0.5, estimatedKg: null };
+const trip = { laneNumbers: [1, 2], finishedLaneNumbers: [1], cageCount: 1, estimatedKg: null };
 
 describe("finish the harvest of a raft (one call for all lanes)", () => {
   it("posts the lane numbers to the finish-harvest route of the raft and checks the answer covers them", () => {
@@ -24,7 +24,7 @@ describe("finish the harvest of a raft (one call for all lanes)", () => {
   });
 });
 
-describe("harvest values: purchase request, decimal cages, and no plan cap", () => {
+describe("harvest values: purchase request, whole cages, and no plan cap", () => {
   it("reads the crew suggestions of a raft for one day with the harvest View permission only", () => {
     const query = (extra: Record<string, string> = {}) => new URLSearchParams({ action: "crew-suggestions", id: raft, zoneId: zone, date: "2026-11-12", ...extra });
     expect(cultivationRecordsPlan("harvest", "GET", query())).toMatchObject({ method: "GET", permission: "View", zoneId: zone, path: `/api/rafts/${raft}/crew-suggestions?date=2026-11-12` });
@@ -38,11 +38,14 @@ describe("harvest values: purchase request, decimal cages, and no plan cap", () 
     expect(next?.body).toMatchObject({ crew: [cycle] });
     expect(post("harvest", { action: "record", id: raft, zoneId: zone, body: { ...trip, crew: [cycle, cycle] } })).toBeUndefined();
   });
-  it("accepts half a cage and an estimate", () => {
+  it("accepts whole cages with or without an estimate, and refuses a part of a cage", () => {
     expect(harvestValues.safeParse(trip).success).toBe(true);
-    expect(harvestValues.safeParse({ ...trip, cageCount: 12.25, estimatedKg: 612.5 }).success).toBe(true);
+    expect(harvestValues.safeParse({ ...trip, cageCount: 12, estimatedKg: 612.5 }).success).toBe(true);
+    expect(harvestValues.safeParse({ laneNumbers: [1], finishedLaneNumbers: [], cageCount: 12 }).success).toBe(true);
+    expect(harvestValues.safeParse({ ...trip, cageCount: 12.25 }).success).toBe(false);
+    expect(harvestValues.safeParse({ ...trip, cageCount: 0.5, productLines: [{ productId: cycle, cageCount: 0.5, kg: null }] }).success).toBe(false);
   });
-  it.each([0, -1, 100_000.01, 0.123, Number.NaN])("refuses cageCount %s", cageCount => expect(harvestValues.safeParse({ ...trip, cageCount }).success).toBe(false));
+  it.each([0, -1, 100_001, 0.123, 0.5, Number.NaN])("refuses cageCount %s", cageCount => expect(harvestValues.safeParse({ ...trip, cageCount }).success).toBe(false));
   it("refuses an estimate with more than 2 decimals or above 1e9", () => {
     expect(harvestValues.safeParse({ ...trip, estimatedKg: 10.005 }).success).toBe(false);
     expect(harvestValues.safeParse({ ...trip, estimatedKg: 1_000_000_001 }).success).toBe(false);
@@ -53,8 +56,8 @@ describe("harvest values: purchase request, decimal cages, and no plan cap", () 
     expect(harvestValues.safeParse({ ...trip, harvestPlanLineId: order }).success).toBe(true);
     expect(harvestValues.safeParse({ ...trip, harvestPlanLineId: "not-a-guid" }).success).toBe(false);
   });
-  it("sends the exact multipart fields the backend reads for a trip with decimal cages and a crew", () => {
-    const body = { laneNumbers: [1, 2], finishedLaneNumbers: [], cageCount: 14.5, estimatedKg: 700, crew: [cycle] };
+  it("sends the exact multipart fields the backend reads for a trip with whole cages and a crew", () => {
+    const body = { laneNumbers: [1, 2], finishedLaneNumbers: [], cageCount: 14, estimatedKg: 700, crew: [cycle] };
     const plan = post("harvest", { action: "record", id: raft, zoneId: zone, body });
     expect(plan?.body).toEqual(body);
     expect(plan).toMatchObject({ multipartFields: true, path: `/api/rafts/${raft}/harvest-lots` });
@@ -69,7 +72,7 @@ describe("harvest values: purchase request, decimal cages, and no plan cap", () 
     expect(harvestCorrection.safeParse({ ...fields, purchaseRequestId: order, keepPhotoKeys: [], reason: "đếm lại", rowVersion: "v" }).success).toBe(false);
   });
   it("keeps the JSON record plan on the same contract", () => {
-    const plan = post("harvest", { action: "record", id: raft, zoneId: zone, body: { ...trip, cageCount: 2.5 } });
+    const plan = post("harvest", { action: "record", id: raft, zoneId: zone, body: { ...trip, cageCount: 2 } });
     expect(plan).toMatchObject({ path: `/api/rafts/${raft}/harvest-lots`, multipartFields: true });
     expect(post("harvest", { action: "record", id: raft, zoneId: zone, body: { ...trip, cageCount: 0 } })).toBeUndefined();
   });

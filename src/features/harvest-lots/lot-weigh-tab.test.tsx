@@ -6,13 +6,14 @@ const repo = vi.hoisted(() => ({ cages: vi.fn(), addCage: vi.fn(), updateCage: v
 vi.mock("./repository", () => ({ lotRepository: repo }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => ({ identity: { subjectType: "CooperativeOwner" }, permissions: { functionPermissions: [] } }) }));
 import { ToastProvider } from "@/components/ui/toast-provider";
-import { LotWeighTab, weighComparison } from "./lot-weigh-tab";
+import { LotWeighTab } from "./lot-weigh-tab";
+import { resetCageQueues } from "./cage-write-queue";
 
 const p1 = "0f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d0b01", p2 = "0f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d0b02", lotId = "122bb318-a72e-49aa-a8d7-a6169f889007";
 const cageId = (n: number) => `0f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d1b0${n}`;
 const product = (id: string, name: string) => ({ productId: id, productCode: name.slice(0, 3), productName: name, harvestedCages: 4, weighedCages: 0, cagesKg: 0, weighedKg: null });
 const cage = (n: number, kg: number, productId = p1) => ({ id: cageId(n), number: n, productId, kg, weighedAt: "2026-11-17T09:00:00+07:00" });
-const sheet = (patch: object = {}) => ({ lotId, lotCode: "LTH000007", statusId: 2904, status: "AwaitingWeighing", rowVersion: "v1", harvestedCages: 4, estimatedKg: 200, cages: [], products: [product(p1, "Hàu sữa")],
+const sheet = (patch: object = {}) => ({ lotId, lotCode: "LTH000007", statusId: 2904, status: "AwaitingWeighing", rowVersion: "v1", harvestedCages: 4, estimatedKg: 200, cageSlots: 4, cages: [], products: [product(p1, "Hàu sữa")],
   cagesKg: 0, weighedKg: null, weighedAt: null, needsCompleting: false, canEdit: true, orderCodes: [], traderName: null, traderCages: [], traderCagesKg: null, agreement: null, needsAgreement: false, canAgree: false, ...patch });
 const ok = (data: unknown) => ({ status: "success", data });
 const lot = { id: lotId, lotCode: "LTH000007", raftCode: "B1", harvestedAt: "2026-11-17T08:00:00+07:00", cageCount: 4, estimatedKg: 200, rowVersion: "v1", productLines: [{ productId: p1, productName: "Hàu sữa" }] } as never;
@@ -24,13 +25,17 @@ beforeAll(() => {
   Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value(this: HTMLDialogElement) { this.removeAttribute("open"); } });
 });
 beforeEach(() => { repo.cages.mockResolvedValue(ok(sheet())); });
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); resetCageQueues(); });
 const next = () => screen.findByLabelText(/Kg của lồng tiếp theo/) as Promise<HTMLInputElement>;
 const type = (input: HTMLInputElement, value: string) => { fireEvent.change(input, { target: { value } }); fireEvent.submit(input.closest("form")!); };
 
-it("says no cage is weighed yet, with the quick-entry field ready", async () => {
+it("lists the four slots of the lot, none weighed yet, the first highlighted, with the quick-entry field ready", async () => {
   mount();
-  expect(await screen.findByText("Chưa cân lồng nào")).toBeTruthy();
+  const table = within(await screen.findByRole("table"));
+  expect(table.getAllByRole("row")).toHaveLength(5);
+  expect(table.getByText("Lồng tiếp theo")).toBeTruthy();
+  expect(document.querySelector("tr[data-target]")?.textContent).toContain("1");
+  expect(screen.getByText(/lồng số 1\)/)).toBeTruthy();
   expect((await next()).inputMode).toBe("decimal");
   expect((screen.getByRole("button", { name: /^Hoàn tất/ }) as HTMLButtonElement).disabled).toBe(true);
 });
@@ -40,9 +45,8 @@ it("adds a cage typed with a comma, empties the field and keeps the focus there"
   mount();
   const input = await next();
   type(input, "12,5");
-  await waitFor(() => expect(repo.addCage).toHaveBeenCalledWith(lotId, "z", { kg: 12.5, clientOperationId: expect.stringMatching(/^[0-9a-f-]{36}$/) }));
-  expect(await screen.findByText("Lồng")).toBeTruthy();
-  await waitFor(() => expect(input.value).toBe(""));
+  await waitFor(() => expect(repo.addCage).toHaveBeenCalledWith(lotId, "z", { kg: 12.5, number: 1, clientOperationId: expect.stringMatching(/^[0-9a-f-]{36}$/) }));
+  expect(input.value).toBe("");
   await waitFor(() => expect(document.activeElement).toBe(input));
   expect(screen.getAllByText("12,5").length).toBeGreaterThan(0);
   expect((screen.getByRole("button", { name: /^Hoàn tất/ }) as HTMLButtonElement).disabled).toBe(false);
@@ -55,20 +59,122 @@ it.each([["0", "lớn hơn 0"], ["1,2345", "3 số lẻ"], ["abc", "số kg"], [
   expect(repo.addCage).not.toHaveBeenCalled();
 });
 
-it("sends the same operation id again when an answer was lost, and a new one for another weight", async () => {
+it("keeps a cage whose save failed with its error, sends it again with the same operation id, and a new one for another weight", async () => {
   repo.addCage.mockResolvedValueOnce({ status: "error", httpStatus: 0, uncertain: true }).mockResolvedValueOnce({ status: "error", httpStatus: 0, uncertain: true }).mockResolvedValue(ok(sheet({ cages: [cage(1, 9)] })));
   mount();
   const input = await next();
   type(input, "9");
-  expect((await screen.findByRole("alert")).textContent).toContain("bấm lại để gửi");
-  expect(input.value).toBe("9");
-  type(input, "9");
+  expect((await screen.findByRole("alert")).textContent).toContain("mạng đang chập chờn");
+  expect(input.value).toBe("");
+  const again = screen.getByRole("button", { name: "Gửi lại lồng số 1 (9 kg)" });
+  expect(again.textContent).toBe("Lỗi · Gửi lại");
+  fireEvent.click(again);
   await waitFor(() => expect(repo.addCage).toHaveBeenCalledTimes(2));
-  type(input, "8");
+  fireEvent.click(await screen.findByRole("button", { name: "Gửi lại lồng số 1 (9 kg)" }));
   await waitFor(() => expect(repo.addCage).toHaveBeenCalledTimes(3));
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  type(input, "8");
+  await waitFor(() => expect(repo.addCage).toHaveBeenCalledTimes(4));
   const ids = repo.addCage.mock.calls.map((call) => call[2].clientOperationId);
-  expect(ids[0]).toBe(ids[1]);
-  expect(ids[2]).not.toBe(ids[0]);
+  expect(ids[0]).toBe(ids[1]); expect(ids[1]).toBe(ids[2]);
+  expect(ids[3]).not.toBe(ids[0]);
+});
+
+it("takes 20 cages typed one after the other without waiting: the field stays enabled, the saves go one at a time, each with its own slot and operation id", async () => {
+  repo.cages.mockResolvedValue(ok(sheet({ harvestedCages: 20, cageSlots: 20 })));
+  const resolvers: (() => void)[] = [];
+  let inFlight = 0, overlap = false;
+  repo.addCage.mockImplementation((_lot: string, _zone: string, body: { number: number }) => new Promise((resolve) => {
+    inFlight += 1; overlap ||= inFlight > 1;
+    resolvers.push(() => { inFlight -= 1; resolve(ok(sheet({ harvestedCages: 20, cageSlots: 20, cages: Array.from({ length: body.number }, (_, index) => cage(index + 1, 10 + index)) }))); });
+  }));
+  mount();
+  const input = await next();
+  for (let n = 1; n <= 20; n += 1) { type(input, String(10 + n - 1)); expect(input.disabled).toBe(false); if (n < 20) expect(input.value).toBe(""); }
+  // Every cage shows at once, the first one saving and the rest waiting; nothing is lost while the first call is still open.
+  expect(screen.getAllByText("đang lưu…")).toHaveLength(20);
+  await waitFor(() => expect(repo.addCage).toHaveBeenCalledTimes(1));
+  for (let n = 1; n <= 20; n += 1) { await waitFor(() => expect(resolvers).toHaveLength(n)); resolvers[n - 1](); }
+  await waitFor(() => expect(repo.addCage).toHaveBeenCalledTimes(20));
+  expect(overlap).toBe(false);
+  expect(repo.addCage.mock.calls.map((call) => call[2].number)).toEqual(Array.from({ length: 20 }, (_, index) => index + 1));
+  expect(repo.addCage.mock.calls.map((call) => call[2].kg)).toEqual(Array.from({ length: 20 }, (_, index) => 10 + index));
+  expect(new Set(repo.addCage.mock.calls.map((call) => call[2].clientOperationId)).size).toBe(20);
+  await waitFor(() => expect(screen.queryAllByText("đang lưu…")).toHaveLength(0));
+  expect(screen.getByText("Đã cân đủ 20 lồng.")).toBeTruthy();
+  expect(screen.queryByLabelText(/Kg của lồng tiếp theo/)).toBeNull();
+});
+
+it("sends the cage again without its slot, same operation id, when the API says the slot is taken", async () => {
+  repo.addCage.mockResolvedValueOnce({ status: "error", httpStatus: 400, code: "MSG-GEN-01", problem: { field: "Number" }, uncertain: false }).mockResolvedValue(ok(sheet({ cages: [cage(2, 7)] })));
+  mount();
+  type(await next(), "7");
+  await waitFor(() => expect(repo.addCage).toHaveBeenCalledTimes(2));
+  const [first, second] = repo.addCage.mock.calls.map((call) => call[2]);
+  expect(first.number).toBe(1);
+  expect(second).not.toHaveProperty("number");
+  expect(second.clientOperationId).toBe(first.clientOperationId);
+  await waitFor(() => expect(screen.queryByText("đang lưu…")).toBeNull());
+});
+
+it("keeps the queue when the tab is closed and opened again, and shows the cage that is still waiting", async () => {
+  let release: () => void = () => {};
+  repo.addCage.mockImplementation(() => new Promise((resolve) => { release = () => resolve(ok(sheet({ cages: [cage(1, 12)] }))); }));
+  const first = mount();
+  type(await next(), "12");
+  await waitFor(() => expect(repo.addCage).toHaveBeenCalledTimes(1));
+  first.unmount();
+  mount();
+  expect(await screen.findByText("đang lưu…")).toBeTruthy();
+  release();
+  await waitFor(() => expect(screen.queryByText("đang lưu…")).toBeNull());
+  expect(repo.addCage).toHaveBeenCalledTimes(1);
+});
+
+it("runs a correction after the cages typed before it, never alongside them", async () => {
+  repo.cages.mockResolvedValue(ok(sheet({ cages: [cage(1, 12)], needsCompleting: true })));
+  let release: () => void = () => {};
+  repo.addCage.mockImplementation(() => new Promise((resolve) => { release = () => resolve(ok(sheet({ cages: [cage(1, 12), cage(2, 5)] }))); }));
+  repo.updateCage.mockResolvedValue(ok(sheet({ cages: [cage(1, 13), cage(2, 5)] })));
+  mount();
+  type(await next(), "5");
+  await waitFor(() => expect(repo.addCage).toHaveBeenCalledTimes(1));
+  fireEvent.click(screen.getByRole("button", { name: "Sửa lồng số 1" }));
+  const edit = screen.getByLabelText("Kg lồng số 1");
+  fireEvent.change(edit, { target: { value: "13" } });
+  fireEvent.keyDown(edit, { key: "Enter" });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(repo.updateCage).not.toHaveBeenCalled();
+  release();
+  await waitFor(() => expect(repo.updateCage).toHaveBeenCalledTimes(1));
+});
+
+it("pairs the trader's cages by cage number: only the row of a cage he has not weighed says so", async () => {
+  repo.cages.mockResolvedValue(ok(sheet({ cages: [cage(1, 12), cage(2, 13), cage(3, 14)], traderName: "Anh Bảy", traderCages: [{ id: cageId(5), number: 2, kg: 13 }, { id: cageId(6), number: 3, kg: 14.5 }], traderCagesKg: 27.5, needsAgreement: true })));
+  mount();
+  const rows = within(await screen.findByRole("table")).getAllByRole("row").slice(1);
+  expect(rows[0].textContent).toContain("thương lái chưa cân");
+  expect(rows[1].textContent).toContain("Khớp");
+  expect(rows[1].textContent).not.toContain("thương lái chưa cân");
+  expect(rows[2].textContent).toContain("lệch +0,5 kg");
+  expect(rows[3].textContent).not.toContain("thương lái chưa cân");
+});
+
+it("lists every cage number that exists, even one above the slots of the lot, and counts it in the totals", async () => {
+  repo.cages.mockResolvedValue(ok(sheet({ harvestedCages: 2, cageSlots: 2, cages: [cage(1, 10), cage(2, 11), cage(5, 12)], traderName: "Anh Bảy", traderCages: [{ id: cageId(7), number: 7, kg: 9 }], needsCompleting: true })));
+  mount();
+  const rows = within(await screen.findByRole("table")).getAllByRole("row").slice(1);
+  expect(rows.map((row) => row.firstChild?.textContent)).toEqual(["1", "2", "5", "7"]);
+  expect(screen.getByLabelText("Tổng đã cân 33 kg")).toBeTruthy();
+});
+
+it("says every slot is entered but not saved while a cage is still waiting, and does not offer Hoàn tất yet", async () => {
+  repo.cages.mockResolvedValue(ok(sheet({ harvestedCages: 1, cageSlots: 1, needsCompleting: true, cages: [] })));
+  repo.addCage.mockResolvedValue({ status: "error", httpStatus: 0, uncertain: true });
+  mount();
+  type(await next(), "10");
+  expect(await screen.findByText("Đã nhập đủ 1 lồng, còn 1 lồng chưa lưu.")).toBeTruthy();
+  expect(screen.queryByText(/Đã cân đủ/)).toBeNull();
 });
 
 it("asks which product when the lot has several, and sends it", async () => {
@@ -81,14 +187,15 @@ it("asks which product when the lot has several, and sends it", async () => {
   await waitFor(() => expect(repo.addCage).toHaveBeenCalledWith(lotId, "z", expect.objectContaining({ kg: 5, productId: p2 })));
 });
 
-it("shows the running total, the sum per product and the difference with the estimate", async () => {
+it("shows the running total on top and the sum per product, without any estimate", async () => {
   repo.cages.mockResolvedValue(ok(sheet({ products: [product(p1, "Hàu sữa"), product(p2, "Hàu cồn")], cages: [cage(1, 90), cage(2, 100.5, p2)], needsCompleting: true })));
   mount();
   expect(await screen.findByLabelText("Tổng đã cân 190,5 kg")).toBeTruthy();
   const per = within(screen.getByRole("list", { name: "Tổng theo sản phẩm" }));
   expect(per.getByText(/Hàu sữa: 1/).parentElement?.textContent).toContain("90 kg");
   expect(per.getByText(/Hàu cồn: 1/).parentElement?.textContent).toContain("100,5 kg");
-  expect(screen.getByLabelText("So sánh với số mang lên").textContent).toContain("−9,5 kg (−4,7%)");
+  expect(screen.queryByLabelText("So sánh với số mang lên")).toBeNull();
+  expect(screen.queryByText(/So với số mang lên/)).toBeNull();
 });
 
 it("corrects a cage in place and saves it by its id", async () => {
@@ -111,7 +218,9 @@ it("removes a cage only after the confirmation", async () => {
   expect(repo.removeCage).not.toHaveBeenCalled();
   fireEvent.click(await screen.findByRole("button", { name: /Xác nhận|Đồng ý|Xóa$/ }));
   await waitFor(() => expect(repo.removeCage).toHaveBeenCalledWith(lotId, "z", cageId(1)));
-  expect(await screen.findByText("Chưa cân lồng nào")).toBeTruthy();
+  // The slot is free again and is the next one to weigh.
+  await waitFor(() => expect(document.querySelector("tr[data-target]")?.textContent).toContain("1"));
+  expect(screen.queryByRole("button", { name: "Sửa lồng số 1" })).toBeNull();
 });
 
 it("completes from the cages with the version of the sheet and tells the screen", async () => {
@@ -124,12 +233,15 @@ it("completes from the cages with the version of the sheet and tells the screen"
   expect(repo.weigh).toHaveBeenCalledWith(lotId, "z", { rowVersion: "v1" });
 });
 
-it("warns before completing with fewer cages than were harvested", async () => {
+it("completes with fewer cages than slots without a blocking question, and says how many are weighed", async () => {
   repo.cages.mockResolvedValue(ok(sheet({ harvestedCages: 4, cages: [cage(1, 90)], needsCompleting: true })));
-  mount();
-  fireEvent.click(await screen.findByRole("button", { name: /^Hoàn tất/ }));
-  expect(await screen.findByText(/Mới cân 1 trên 4 lồng/)).toBeTruthy();
-  expect(repo.weigh).not.toHaveBeenCalled();
+  repo.weigh.mockResolvedValue(ok({ lot: {} }));
+  const onSaved = vi.fn();
+  mount(onSaved);
+  expect(await screen.findByText(/Mới cân 1\/4 lồng/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: /^Hoàn tất/ }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(repo.weigh).toHaveBeenCalledWith(lotId, "z", { rowVersion: "v1" });
 });
 
 it("keeps the sheet and says why in Vietnamese when the lot is closed meanwhile", async () => {
@@ -137,6 +249,7 @@ it("keeps the sheet and says why in Vietnamese when the lot is closed meanwhile"
   mount();
   type(await next(), "10");
   expect((await screen.findByRole("alert")).textContent).toContain("Lô đã đóng");
+  expect(screen.getByRole("button", { name: "Gửi lại lồng số 1 (10 kg)" })).toBeTruthy();
 });
 
 it("shows the sheet read only when the API says the caller cannot edit, or the lot is closed", async () => {
@@ -156,8 +269,8 @@ it("shows the trader's cages beside ours, highlights the difference and waits fo
   repo.cages.mockResolvedValue(ok(sheet({ cages: [cage(1, 12), cage(2, 13)], traderName: "Anh Bảy", traderCages: [{ id: cageId(5), number: 1, kg: 12 }, { id: cageId(6), number: 2, kg: 12.5 }], traderCagesKg: 24.5, needsAgreement: true, weighedKg: 25, weighedAt: "2026-11-17T09:30:00+07:00" })));
   mount();
   expect(await screen.findByRole("columnheader", { name: "Thương lái cân" })).toBeTruthy();
-  expect(screen.getByText("Khớp")).toBeTruthy();
-  expect(within(screen.getByRole("table")).getByText(/−0,5/).className).toContain("text-danger");
+  expect(within(screen.getByRole("table")).getByText("Khớp")).toBeTruthy();
+  expect(within(screen.getByRole("table")).getByText("lệch −0,5 kg").className).toContain("text-danger");
   expect(screen.getByText("Chờ thương lái đồng ý")).toBeTruthy();
 });
 
@@ -172,7 +285,7 @@ it("lists the cages in the inner table with the footer on the right and the tota
   mount();
   const table = within(await screen.findByRole("table"));
   expect(table.getAllByRole("columnheader").map((head) => head.textContent)).toEqual(["Lồng", "Kg", "Giờ cân", "Thao tác"]);
-  expect(table.getAllByRole("row")).toHaveLength(3);
+  expect(table.getAllByRole("row")).toHaveLength(5);
   expect(screen.getByLabelText("Tổng đã cân 25 kg")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Hoàn tất · 25 kg" })).toBeTruthy();
 });
@@ -184,16 +297,29 @@ it("offers a way to retry when the sheet cannot be loaded", async () => {
   expect(await next()).toBeTruthy();
 });
 
-it("compares the weighed kg with the estimate of the cages brought up", () => {
-  expect(weighComparison(200, 190)).toEqual({ difference: -10, percent: -5 });
-  expect(weighComparison(0, 10)).toEqual({ difference: 10, percent: null });
+it("hides the field once every slot is weighed, and says so", async () => {
+  repo.cages.mockResolvedValue(ok(sheet({ harvestedCages: 2, cageSlots: 2, cages: [cage(1, 10), cage(2, 11)], needsCompleting: true })));
+  mount();
+  expect(await screen.findByText("Đã cân đủ 2 lồng.")).toBeTruthy();
+  expect(screen.queryByLabelText(/Kg của lồng tiếp theo/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Thêm lồng" })).toBeNull();
+  expect(screen.queryByText(/sửa số lồng/i)).toBeNull();
+  expect(screen.getByRole("button", { name: "Sửa lồng số 2" })).toBeTruthy();
 });
 
-it("stops adding cages once every harvested cage is weighed, and says so", async () => {
-  repo.cages.mockResolvedValue(ok(sheet({ harvestedCages: 2, cages: [cage(1, 10), cage(2, 11)], needsCompleting: true })));
+it("falls back to the cages harvested, rounded up, when an older API sends no slot count", async () => {
+  repo.cages.mockResolvedValue(ok(sheet({ harvestedCages: 2.5, cageSlots: null })));
   mount();
-  const input = await next();
-  expect(input.disabled).toBe(true);
-  expect((screen.getByRole("button", { name: "Thêm lồng" }) as HTMLButtonElement).disabled).toBe(true);
-  expect(screen.getByText(/Đã cân đủ 2\/2 lồng/)).toBeTruthy();
+  expect(within(await screen.findByRole("table")).getAllByRole("row")).toHaveLength(4);
+});
+
+it("counts a removal as done and reads the sheet again when the API no longer knows the cage", async () => {
+  repo.cages.mockResolvedValueOnce(ok(sheet({ cages: [cage(1, 12)], needsCompleting: true }))).mockResolvedValue(ok(sheet()));
+  repo.removeCage.mockResolvedValue({ status: "error", httpStatus: 404, uncertain: false });
+  mount();
+  fireEvent.click(await screen.findByRole("button", { name: "Xóa lồng số 1" }));
+  fireEvent.click(await screen.findByRole("button", { name: /Xác nhận|Đồng ý|Xóa$/ }));
+  await waitFor(() => expect(repo.cages).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Sửa lồng số 1" })).toBeNull());
+  expect(screen.queryByRole("alert")).toBeNull();
 });

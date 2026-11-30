@@ -48,10 +48,10 @@ describe("cages with their weight", () => {
     expect(cageWeightText(0, 50)).toBe("");
   });
   it("reads an order in tons as cages and an order in cages as kg", () => {
-    const [tons] = coverage([order({})], new Map(), 50);
+    const [tons] = coverage([order({ kgPerCage: 50 })], new Map());
     expect(coverageQuantityWithEquivalent(tons, tons.need)).toBe("3 Tấn (≈ 60 lồng)");
     expect(coverageQuantityWithEquivalent(tons, tons.planned ?? 0)).toBe("0 Tấn (≈ 0 lồng)");
-    const [cages] = coverage([order({ unitName: "Lồng", factor: 50, quantity: 72 })], new Map(), 50);
+    const [cages] = coverage([order({ unitName: "Lồng", factor: 50, quantity: 72, kgPerCage: 50 })], new Map());
     expect(coverageQuantityWithEquivalent(cages, cages.need)).toBe("72 Lồng (≈ 3,6 tấn)");
   });
 });

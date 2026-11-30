@@ -6,7 +6,7 @@ import { productLineRate } from "@/features/sales-pos/sales-vat";
 import { useVatCatalogue } from "@/features/vat-rates/use-vat-catalogue";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { DiscountInput } from "@/components/ui/management-screen/discount-input";
@@ -40,7 +40,7 @@ import type { z } from "zod";
 import type { InvoiceDraft } from "./contracts";
 import { InvoiceEditorLines } from "./invoice-editor-lines";
 import { InvoiceTransferPanel } from "./invoice-transfer-panel";
-import { withEstimatedKg, buildCreateBody, buildUpdateBody, capToLots, discountShare, firstProblem, groupLines, invoiceTotals, lineFromDraft, dropLot, lotKgLeft, savedTakes, takeLot, type EditorLine, type EditorUnit, type Form, type PaymentMode } from "./invoice-editor-logic";
+import { lotSurplus, sellWholeLot, withEstimatedKg, buildCreateBody, buildUpdateBody, capToLots, discountShare, firstProblem, groupLines, invoiceTotals, lineFromDraft, dropLot, lotKgLeft, savedTakes, takeLot, type EditorLine, type EditorUnit, type Form, type PaymentMode } from "./invoice-editor-logic";
 import { invoiceEditorRepository as repository } from "./repository";
 import { useInvoiceSubmit } from "./use-invoice-submit";
 
@@ -126,6 +126,8 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
   const lockedCode = !!invoice?.payments.some((payment) => payment.method === "VietQrInvoice" && payment.statusId !== PAYMENT_CANCELLED);
 
   const [lines, setLines] = useState<EditorLine[]>(() => initialLines(start, products));
+  // The answer to "Bán hết?" once it is given: undefined until then.
+  const sellAll = useRef<boolean | undefined>(undefined);
   // What the saved invoice already takes from each lot: an edit may take it again.
   const [savedLotTakes] = useState(() => savedTakes(lines));
   const [code, setCode] = useState(invoice?.code ?? ""), [note, setNote] = useState(invoice?.note ?? ""), [otherCharges, setOtherCharges] = useState(invoice?.otherCharges ?? 0);
@@ -167,9 +169,30 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
   }
   /** Ticks a lot for the goods of a product: its first line without a lot takes it, else another line of the same goods does. */
   function takeLotOf(groupKey: string, lotId: string) {
-    setLines((current) => takeLot(current, groupKey, start.lots.find((lot) => lot.id === lotId), crypto.randomUUID()));
+    const next = takeLot(lines, groupKey, start.lots.find((lot) => lot.id === lotId), crypto.randomUUID());
+    setLines(next);
     setError(undefined);
+    const taken = groupLines(next).find((group) => group.key === groupKey)?.lines.find((line) => line.lotId === lotId);
+    if (taken) void offerWholeLot(next, taken.key);
   }
+  /**
+   * A lot that weighed more than the order asks: the line is offered all of it. The question is asked once; the answer then holds for the lots chosen after it (Có: every such line takes the whole lot,
+   * Không: the line keeps what the order asks).
+   */
+  async function offerWholeLot(current: readonly EditorLine[], key: string) {
+    const line = current.find((row) => row.key === key), surplus = line && lotSurplus(line, current, start.lots, savedLotTakes);
+    if (!line || !surplus) return;
+    if (sellAll.current === undefined) sellAll.current = await confirmation.confirm(`Lô cân được ${fmt(surplus.lotKg)} kg, nhiều hơn đơn ${fmt(surplus.orderKg)} kg. Bán hết ${fmt(surplus.lotKg)} kg?`);
+    if (sellAll.current) setLines((rows) => rows.map((row) => row.key === key ? sellWholeLot(row, rows, start.lots, savedLotTakes) : row));
+  }
+  // Opened from a lot (Lô thu hoạch, "Lập hóa đơn"): the lines it holds start on it, and it may hold more than the order asks.
+  useEffect(() => {
+    const pickedLotId = start.kind === "new" ? start.pickedLotId : undefined;
+    if (!pickedLotId) return;
+    void (async () => { for (const line of lines.filter((row) => row.lotId === pickedLotId)) await offerWholeLot(lines, line.key); })();
+    // Only once, when the editor opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   function dropLotOf(key: string) { setLines((current) => dropLot(current, key)); setError(undefined); }
   function add(option: ItemOption) {
     const product = products.find((row) => row.id === option.id), unit = product && (product.units.find((row) => row.isBase) ?? product.units[0]);

@@ -1,5 +1,6 @@
 import "server-only";
 import { projectInvoiceConfirmation } from "../../features/sales-invoices/confirmation-problem";
+import { projectSaleLotProblem } from "../../features/sales-invoices/lot-problem";
 import { projectCatalogueProblem } from "@/features/api-workspace/catalogue-problem";
 import { isJsonContentType, readRetryAfterMs } from "../../shared/http/api-problem";
 import type { MessageCode } from "../../shared/messages/message-catalog";
@@ -56,15 +57,16 @@ export async function readBackendResponse(response: Response, endpoint: BackendR
     let catalogueProblem: ReturnType<typeof projectCatalogueProblem>;
     let employeeProblem: ReturnType<typeof projectEmployeeProblemMetadata>;
     let invoiceConfirmation: ReturnType<typeof projectInvoiceConfirmation>;
+    let saleLotProblem: ReturnType<typeof projectSaleLotProblem>;
     try {
       const data = await readBoundedJson(response);
       code = knownBackendMessageCode(data);
       if (catalogue) catalogueProblem = projectCatalogueProblem(response.status, code, data);
       employeeProblem = projectEmployeeProblemMetadata(endpoint, response.status, code, data);
-      if (invoiceQuestions) invoiceConfirmation = projectInvoiceConfirmation(response.status, data);
+      if (invoiceQuestions) { invoiceConfirmation = projectInvoiceConfirmation(response.status, data); saleLotProblem = projectSaleLotProblem(response.status, data); }
     } catch { /* Status is still authoritative. */ }
     return { status: "http-error", httpStatus: response.status, code, retryAfterMs,
-      ...(catalogueProblem ? { catalogueProblem } : {}), ...(employeeProblem ? { employeeProblem } : {}), ...(invoiceConfirmation ? { invoiceConfirmation } : {}) };
+      ...(catalogueProblem ? { catalogueProblem } : {}), ...(employeeProblem ? { employeeProblem } : {}), ...(invoiceConfirmation ? { invoiceConfirmation } : {}), ...(saleLotProblem ? { saleLotProblem } : {}) };
   }
   try {
     return { status: "success", httpStatus: response.status, data: await readBoundedJson(response) };

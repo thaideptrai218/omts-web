@@ -60,10 +60,11 @@ function HarvestSettingsForm({ record, onReload }: { record: z.infer<typeof harv
     <ErrorNotice error={error || preview.error || editor.mutation.error} />
     <form onSubmit={event => { event.preventDefault(); void save(); }}>
       <fieldset disabled={editor.disabled || preview.pending} className="grid gap-4 sm:grid-cols-2">
-        <UnitField label="Khối lượng trung bình mỗi lồng" unit="kg/lồng" decimals={2} required min={0.01} max={9999999.99} value={average} onChange={setAverage} />
+        <UnitField label="Khối lượng trung bình mỗi lồng" unit="kg/lồng" decimals={2} required min={0.01} max={9999999.99} value={average} onChange={setAverage}
+          hint="Sản phẩm có đơn vị Lồng dùng hệ số của sản phẩm; số này dùng cho sản phẩm chưa có đơn vị Lồng." />
         <UnitField label="Tự động đóng lô sau" unit="ngày" allowFraction={false} required min={1} max={365} value={days} onChange={setDays} />
       </fieldset>
-      <p className="mt-3 text-xs text-text-muted">Khối lượng dùng để tính kg ước tính cho lượt thu mới. Giảm số ngày tự động đóng lô sẽ được xem trước và xác nhận khi lưu.</p>
+      <p className="mt-3 text-xs text-text-muted">Giảm số ngày tự động đóng lô sẽ được xem trước và xác nhận khi lưu.</p>
       {editor.mutation.blocked && <p role="alert" className="mt-3 text-sm">Hãy tải lại thiết lập để đối chiếu kết quả trước khi lưu tiếp.</p>}
       <footer className="mt-5 flex flex-wrap justify-end gap-2 border-t border-border pt-4">
         <Button type="button" className="w-auto" variant="secondary" disabled={editor.pending || preview.pending} onClick={() => void editor.close()}>Bỏ qua</Button>
