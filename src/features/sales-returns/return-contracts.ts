@@ -24,6 +24,8 @@ export const returnView = z.object({
   id, code: text, invoiceId: id, invoiceCode: text, returnDate: z.iso.date(), recordedAt: opt, reason: text, value: money, statusId: z.number().int(), status: text, recordedBy: person,
   cancelledAt: opt, cancelledBy: person.nullish(), cancelReason: opt, lines: z.array(returnLine), lots: z.array(returnLotFigures).default([]), rowVersion: text,
   salesOrder: ref.nullish(), customer: z.object({ id, code: opt, name: text }).nullish(), zoneCode: opt, backForSaleKg: kg.nullish(), discardedKg: kg.nullish(), canCancel: z.boolean().default(false),
+  // A return recorded before the refund split has debtPart = value, refundPart = 0 and no voucher.
+  debtPart: money.nullish(), refundPart: money.nullish(), voucherId: id.nullish(), voucherCode: opt, qualityClaim: ref.nullish(),
   message: opt, messageCode: opt,
 });
 export type ReturnView = z.infer<typeof returnView>;
@@ -45,10 +47,12 @@ export const returnSorts = ["code", "returnDate", "value"] as const;
 export const previewLine = z.object({
   invoiceLineId: id, lineNumber: z.number().int(), productName: text, harvestLotId: id, lotCode: text, lotStatusId: z.number().int(), lotStatus: opt, kg, unitPrice: money, amount: money,
 });
-export const previewClaim = z.object({ id, code: text, sentAt: text, statusId: z.number().int(), status: opt, offer: z.string().nullish() });
+export const previewClaim = z.object({ id, code: text, sentAt: opt, statusId: z.number().int(), status: opt, offer: z.string().nullish() });
 export const returnPreview = z.object({
   invoiceId: id, invoiceCode: text, rowVersion: text, requiresCustomer: z.boolean(), customer: z.object({ id, name: text, phoneNumber: opt, code: opt }).nullish(),
   lines: z.array(previewLine), value: money, qualityClaims: z.array(previewClaim).default([]), customerDebt: money.nullish(), debtAfter: money.nullish(), owedBackAfter: money.default(0), ownerMustAgree: z.boolean(),
+  // How `value` is shared: taken off what the customer owes, and the rest paid back at once with a voucher. Null until a profile is chosen for a walk-in invoice.
+  debtPart: money.nullish(), refundPart: money.nullish(), defaultOutcome: z.enum(outcomes).default("ThrownAway"),
 });
 export type ReturnPreview = z.infer<typeof returnPreview>;
 export type PreviewLine = z.infer<typeof previewLine>;
@@ -64,11 +68,16 @@ export const thrownAwayAnswer = z.strictObject({
 export type ThrownAwayAnswer = z.infer<typeof thrownAwayAnswer>;
 
 const rowVersion = z.string().min(1).max(200), reason = z.string().trim().min(1).max(MAX_REASON);
-/** Body of POST sales-return: the reason, every invoice line once with its outcome, and the answers to the questions asked so far. */
+/** How the part paid back to the customer is paid: cash, or a bank transfer with the bank's reference. The API reads it only when that part is above 0. */
+export const refundMethods = ["Cash", "OtherTransfer"] as const;
+export const MAX_BANK_REFERENCE = 100;
+export const refundBody = z.strictObject({ method: z.enum(refundMethods), bankReference: z.string().trim().min(1).max(MAX_BANK_REFERENCE).optional(), cashAccountId: id.optional() });
+export type RefundBody = z.infer<typeof refundBody>;
+/** Body of POST sales-return: the reason, every invoice line once with its outcome, the claim it carries out, how the refund is paid, and the answers to the questions asked so far. */
 export const createReturnBody = z.strictObject({
   reason, rowVersion, lines: z.array(z.strictObject({ invoiceLineId: id, outcome: z.enum(outcomes) })).min(1).max(200)
     .refine((lines) => new Set(lines.map((line) => line.invoiceLineId)).size === lines.length),
-  customerId: id.optional(), ownerAgreed: z.boolean().optional(), thrownAwayLots: z.array(thrownAwayAnswer).max(200).optional(),
+  customerId: id.optional(), ownerAgreed: z.boolean().optional(), thrownAwayLots: z.array(thrownAwayAnswer).max(200).optional(), qualityClaimId: id.optional(), refund: refundBody.optional(),
 });
 export type CreateReturnBody = z.infer<typeof createReturnBody>;
 /** Body of POST cancel (Owner only). */

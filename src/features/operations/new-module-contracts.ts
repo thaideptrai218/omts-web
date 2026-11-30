@@ -2,7 +2,7 @@ import { z } from "zod";
 import { cagesSchema, ownerResponseSchema } from "@/features/trader-purchases/contracts";
 
 /** Trạng thái yêu cầu mua (StatusIds.PurchaseRequest): bộ lọc `statusId` của GET /api/purchase-requests. "Hoàn thành" chỉ là cờ `fulfilled`, không có mã riêng. */
-export const REQUEST_STATUS_FILTERS = ["3201", "3202", "3203", "3204", "3206"] as const;
+export const REQUEST_STATUS_FILTERS = ["3201", "3202", "3203", "3204", "3205", "3206", "3207"] as const;
 export const requestStatusFilterSchema = z.enum(REQUEST_STATUS_FILTERS);
 const customerSchema = z.object({ id: z.guid(), name: z.string(), phoneNumber: z.string().nullable(), currentDebt: z.number(), code: z.string().nullish() });
 /** Kế hoạch nhân lực Chủ HTX gửi trước khi nhận đơn (PurchaseStaffingView); chỉ đọc vài trường, mọi trường khác bị bỏ qua. */
@@ -21,18 +21,38 @@ export const staffingEmployeesSchema = z.array(staffingEmployeeSchema);
 export const staffingChosenSchema = z.array(z.object({ id: z.guid(), employeeId: z.guid(), employeeName: z.string() }).loose());
 export type StaffingEmployee = z.infer<typeof staffingEmployeeSchema>;
 export const requestSendingSchema = z.object({ channel: z.string(), phoneNumber: z.string().nullable(), deliveryStatusId: z.number().int().nullable(), deliveryStatus: z.string().nullable(), deliveryStatusAt: z.iso.datetime({ offset: true }).nullable() });
+const instant = z.iso.datetime({ offset: true });
+/** The Owner's proposal of other terms; `agreedAt` is set once the trader agreed. */
+export const requestProposalSchema = z.object({ cages: z.number().int(), pricePerKg: z.number(), pickupDate: z.iso.date(), note: z.string().nullish(), proposedAt: instant, agreedAt: instant.nullable() });
+/** The trader's last answer to a proposal: the terms they sent are the request's terms now. */
+export const requestCounterSchema = z.object({ note: z.string().nullish(), counteredAt: instant });
+/** The harvest work day plan made for the request itself (from the mobile app); `staffed` once it has enough people. */
+export const requestWorkPlanSchema = z.object({ id: z.guid(), code: z.string(), status: z.string(), workDate: z.iso.date(), requiredPeople: z.number().int(), staffed: z.boolean() });
+/** Estimated kg and amount of the cages the request is for now; `amount` is null without a price. */
+export const requestEstimateSchema = z.object({ kgPerCage: z.number(), kg: z.number(), amount: z.number().nullable() });
 /** PurchaseRequestView của backend: số lượng là lồng nguyên; Code/Staffing/Harvest... là trường thêm, đọc khoan dung (không làm hỏng danh sách). */
 export const purchaseRequestSchema = z.object({ id: z.guid(), customer: customerSchema, productId: z.guid(), productName: z.string(), requestedCages: z.number().int(), pickupDate: z.iso.date(), note: z.string().nullable(),
   code: z.string().nullish(), staffing: staffingSchema.nullish().catch(undefined), harvestCompletedAt: z.iso.datetime({ offset: true }).nullish(),
   sentAt: z.iso.datetime({ offset: true }), statusId: z.number().int(), status: z.string(), fulfilled: z.boolean(), response: ownerResponseSchema.nullable(), cancelReason: z.string().nullable(),
   cancelledAt: z.iso.datetime({ offset: true }).nullable(), sendings: z.array(requestSendingSchema), rowVersion: z.string(),
-  salesOrderId: z.guid().nullish(), salesOrderCode: z.string().nullish() });
+  salesOrderId: z.guid().nullish(), salesOrderCode: z.string().nullish(),
+  // Terms in force: `agreed*` is what the request is for now (the trader's, or an agreed proposal); the price is null on a request sent before per-kg prices.
+  pricePerKg: z.number().nullish(), agreedCages: z.number().int().nullish(), agreedPricePerKg: z.number().nullish(), agreedPickupDate: z.iso.date().nullish(),
+  estimate: requestEstimateSchema.nullish().catch(undefined), proposal: requestProposalSchema.nullish().catch(undefined), counter: requestCounterSchema.nullish().catch(undefined),
+  workPlan: requestWorkPlanSchema.nullish().catch(undefined), placedByCooperative: z.boolean().nullish(), canCancel: z.boolean().nullish() });
 export const purchaseRequestPageSchema = z.object({ items: z.array(purchaseRequestSchema), page: z.number().int().positive(), pageSize: z.number().int().positive(), total: z.number().int().nonnegative() });
 const requestText = z.string().max(1000);
-/** POST /api/purchase-requests/{id}/accept (AcceptPurchaseRequest): chỉ Chủ HTX; backend chỉ cần đã có kế hoạch nhân sự (400 "Staffing plan required" nếu chưa). */
+/** POST /api/purchase-requests/{id}/accept (AcceptPurchaseRequest): chỉ Chủ HTX; backend cần kế hoạch thu hoạch của yêu cầu (hoặc KHT của đơn) đã đủ người (400 "Work plan"). */
 export const acceptRequestSchema = z.strictObject({ acceptedCages: cagesSchema,pickupDate: z.iso.date(), payLaterAgreed: z.boolean(), note: requestText.nullable(), rowVersion: z.string().min(1) });
 /** POST /api/purchase-requests/{id}/decline (DeclinePurchaseRequest): lý do bắt buộc. */
 export const declineRequestSchema = z.strictObject({ note: requestText.refine((v) => v.trim().length > 0), rowVersion: z.string().min(1) });
+/** POST /api/purchase-requests/{id}/propose: fewer or as many cages as asked, a price per kg in whole VND, a pickup date (null keeps the current one). */
+export const proposeRequestSchema = z.strictObject({ cages: cagesSchema, pricePerKg: z.number().int().positive(), pickupDate: z.iso.date().nullable(), note: requestText.nullable(), rowVersion: z.string().min(1) });
+/** POST /api/purchase-requests/{id}/cancel: the Owner cancels a request the Owner placed; the reason is required. */
+export const ownerCancelRequestSchema = z.strictObject({ reason: requestText.refine((v) => v.trim().length > 0), rowVersion: z.string().min(1) });
+/** POST /api/purchase-requests: the Owner places a request for a customer who ordered by phone or in person (no price = the product's price per kg). */
+export const placeForCustomerSchema = z.strictObject({ customerId: z.guid(), productId: z.guid(), requestedCages: cagesSchema, pickupDate: z.iso.date(), pricePerKg: z.number().int().positive().nullable(), note: requestText.nullable(), clientOperationId: z.uuid() });
+export const requestPlacedSchema = z.object({ request: purchaseRequestSchema, message: z.string().nullish(), messageCode: z.string().nullish(), replayed: z.boolean().nullish() });
 
 export const salesProductSchema = z.object({ id: z.guid(), code: z.string(), name: z.string(), description: z.string().nullable(), inUse: z.boolean(), availableForPurchase: z.boolean(), rowVersion: z.string() });
 

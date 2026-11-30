@@ -85,6 +85,21 @@ describe("sales return writes", () => {
     expect(plan).toMatchObject({ method: "POST", permission: "Create", path: `/api/sales-invoices/${id(2)}/sales-return` });
     expect(plan!.schema.safeParse({ return: view, debtAfter: -1_000_000, owedBack: 1_000_000, message: "ok", messageCode: "MSG-CLAIM-05" }).success).toBe(true);
   });
+  it("carries a claim and the way the refund is paid", () => {
+    const withClaim = { ...body, qualityClaimId: id(8), refund: { method: "OtherTransfer", bankReference: "FT2611" } };
+    expect(post("create", withClaim, id(2))).toMatchObject({ permission: "Create", body: withClaim });
+    expect(post("create", { ...body, refund: { method: "Cash" } })).toBeDefined();
+    expect(post("create", { ...body, refund: { method: "Card" } })).toBeUndefined();
+    expect(post("create", { ...body, refund: { method: "Cash", extra: 1 } })).toBeUndefined();
+    expect(post("create", { ...body, qualityClaimId: "KN000001" })).toBeUndefined();
+  });
+  it("reads the split of the preview, whose claims carry no send time", () => {
+    const preview = { invoiceId: id(2), invoiceCode: "HD000001", rowVersion: "AAA", requiresCustomer: false, customer: null, value: 1_000_000, ownerMustAgree: false, lines: [],
+      qualityClaims: [{ id: id(8), code: "KN000001", statusId: 3703, offer: "ReturnAllGoods" }], customerDebt: 0, debtAfter: 0, owedBackAfter: 0, debtPart: 0, refundPart: 1_000_000, defaultOutcome: "ThrownAway" };
+    const schema = get(`action=preview&id=${id(2)}`)!.schema;
+    expect(schema.safeParse(preview).success).toBe(true);
+    expect(schema.safeParse({ ...preview, defaultOutcome: "Sold" }).success).toBe(false);
+  });
   it("saves a walk-in invoice with the chosen customer", () => {
     expect((post("create", { ...body, customerId: id(5) })?.body as { customerId: string }).customerId).toBe(id(5));
   });

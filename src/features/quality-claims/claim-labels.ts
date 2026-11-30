@@ -8,9 +8,9 @@ import { CLAIM_STATUS, type ClaimOffer } from "./claim-contracts";
 const NEUTRAL = "Chưa rõ";
 const lookup = (table: Record<string, string>, key: string | number | null) => (key === null ? "—" : table[String(key)] ?? NEUTRAL);
 
-/** STD-QUALITY-CLAIM: 3701 / 3702 / 3703. */
-export const claimStatus = (statusId: number) => lookup({ "3701": "Chờ phản hồi", "3702": "Đã từ chối", "3703": "Đã chấp nhận" }, statusId);
-export const claimTone = (statusId: number) => (statusId === CLAIM_STATUS.accepted ? "good" : statusId === CLAIM_STATUS.rejected ? "bad" : "warn");
+/** STD-QUALITY-CLAIM: 3701 chờ phản hồi, 3702 từ chối, 3703 khách chấp nhận đề nghị, 3704 đã đề nghị (chờ khách), 3705 khách từ chối đề nghị, 3706 đã xử lý (có phiếu trả hàng / giảm giá). */
+export const claimStatus = (statusId: number) => lookup({ "3701": "Chờ phản hồi", "3702": "Đã từ chối", "3703": "Đã chấp nhận", "3704": "Chờ khách trả lời", "3705": "Khách từ chối đề nghị", "3706": "Đã xử lý xong" }, statusId);
+export const claimTone = (statusId: number) => (statusId === CLAIM_STATUS.accepted || statusId === CLAIM_STATUS.resolved ? "good" : statusId === CLAIM_STATUS.rejected || statusId === CLAIM_STATUS.offerDeclined ? "bad" : "warn");
 export const offerLabel = (offer: ClaimOffer | null) => lookup({ ReturnAllGoods: "Trả lại toàn bộ hàng", PriceCutWholeInvoice: "Giảm giá cả hóa đơn" }, offer);
 /** Trạng thái hóa đơn: STD-SALES-INVOICE 3501 / 3502. */
 export const invoiceStatus = (statusId: number) => lookup({ "3501": "Hoàn thành", "3502": "Đã hủy" }, statusId);

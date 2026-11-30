@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { UnitInput } from "@/components/form/unit-input";
 import { Button } from "@/components/ui/button";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
@@ -52,7 +53,7 @@ export function PlanRaftStep({ lines, catalog, restrict, wanted, plannedDate, di
         return <tr key={line.key}>
           <td className={purchaseStyles.narrow}><button type="button" className={purchaseStyles.remove} aria-label={`Bỏ dòng ${position}`} title="Bỏ dòng" disabled={off} onClick={() => onRemoveLine(line.key)}><InterfaceIcon name="trash" /></button></td>
           <td><SelectBox aria-label={`Bè dòng ${position}`} className={purchaseStyles.cellSelect} value={line.raftId} disabled={off} onChange={(event) => onPickRaft(line, event.target.value)}>
-            <option value="">Chọn bè</option>
+            <option value="">{catalog.length ? "Chọn bè" : "Chưa có bè nào đang nuôi để thu"}</option>
             {options.map((item) => { const reason = raftBlockReason(item, restrict, wanted); return <option key={item.raftId} value={item.raftId} disabled={!!reason && item.raftId !== line.raftId}>{item.zone.code} · {item.raftCode}{reason ? ` — ${reason}` : ""}</option>; })}</SelectBox></td>
           <td className={styles.oneLine}>{raft?.product ? <>{raft.product.name} <ProductSizeChip size={raft.product} /></> : <span className={styles.muted}>{raft ? "Chưa có sản phẩm" : "—"}</span>}</td>
           <td className={purchaseStyles.num}><UnitInput label={`lồng dự kiến dòng ${position}`} unit="lồng" decimals={2} step={0.5} min={0.01} max={100000} disabled={off} value={line.cages.trim() === "" ? null : Number(line.cages.replace(",", "."))}
@@ -68,6 +69,8 @@ export function PlanRaftStep({ lines, catalog, restrict, wanted, plannedDate, di
       })}</tbody></table>
       {!lines.length && <div className={purchaseStyles.emptyLines}><InterfaceIcon name="raft" /><strong>Chưa có dòng nào</strong><span>Bấm Thêm bè để chọn bè thu hoạch.</span></div>}
     </div>
+    {/* Only a raft with an open farming cycle has oysters to harvest; say so instead of an empty list. */}
+    {!catalog.length && <p role="status" className={styles.noRafts}><InterfaceIcon name="raft" className="size-4" />Chưa có bè nào đang nuôi hàu nên chưa có bè để thu. Hãy mở chu kỳ nuôi (thả giống) cho bè ở <Link href="/farming/rafts">Bè nuôi</Link> trước, rồi quay lại lập kế hoạch.</p>}
     <div><Button className="w-auto" variant="secondary" disabled={disabled} onClick={onAddLine}><InterfaceIcon name="add" className="mr-1 size-4" />Thêm bè</Button></div>
   </div>;
 }

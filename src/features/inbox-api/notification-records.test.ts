@@ -41,7 +41,7 @@ describe("the primary action of a notification", () => {
     ["Raft", "B1", "Mở bè nuôi", "/farming/rafts?search=B1"],
     ["CultivationCycle", "B1", "Mở chu kỳ nuôi", "/farming/rafts?search=B1&tab=cycles"],
     ["CultivationLog", "B1", "Mở nhật ký chăm sóc", "/farming/rafts?search=B1&tab=logs"],
-    ["QualityClaim", "KN000001", "Mở khiếu nại chất lượng", "/operations/quality-claims?code=KN000001"],
+    ["QualityClaim", "KN000001", "Mở khiếu nại chất lượng", "/operations/sales-invoice-list?claims=open&claim=KN000001"],
     ["WorkDayPlan", "KNL000003", "Mở kế hoạch ngày làm", "/work/schedule?code=KNL000003"],
     ["EmployeeRequest", null, "Mở yêu cầu của nhân viên", "/operations/workforce"],
   ])("links %s straight to its screen", (relatedRecordType, relatedRecordCode, label, href) => {
@@ -55,7 +55,7 @@ describe("the primary action of a notification", () => {
     expect(notificationAction(row({ type: "WATER_ALERT", relatedRecordType: "WaterMeasurement", canOpenRecord: true }))).toEqual({ mode: "open", label: "Xem phép đo nước" });
     expect(notificationAction(row({ type: "ZONE_LICENSE_EXPIRY", relatedRecordType: "ZoneLicense", relatedRecordCode: "GP01", canOpenRecord: true }))).toEqual({ mode: "open", label: "Xem giấy phép vùng" });
     expect(notificationAction(row({ type: "PURCHASE_REQUEST_NEW", relatedRecordType: "PurchaseRequest", canOpenRecord: true }))).toEqual({ mode: "open", label: "Trả lời yêu cầu mua" });
-    expect(notificationAction(row({ type: "PURCHASE_REQUEST_NEW", relatedRecordType: "PurchaseRequest", canOpenRecord: false }))).toEqual({ mode: "link", label: "Trả lời yêu cầu mua", href: "/operations/purchase-requests" });
+    expect(notificationAction(row({ type: "PURCHASE_REQUEST_NEW", relatedRecordType: "PurchaseRequest", canOpenRecord: false }))).toEqual({ mode: "link", label: "Trả lời yêu cầu mua", href: "/sales/orders?requests=open" });
   });
   it("sends a trader request to the request list and gives a code or a login notice nothing to open", () => {
     expect(notificationAction(row({ type: "TRADER_ACCESS_REQUESTED", relatedRecordType: "Account", relatedRecordCode: "binh", canOpenRecord: true }))).toEqual({ mode: "link", label: "Xem yêu cầu thương lái", href: "/trader-requests" });

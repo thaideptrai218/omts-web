@@ -31,6 +31,10 @@ export function planNewModule(area: OperationArea, method: string, query: URLSea
       if (action === "submit" && !id) return write("/api/me/purchase-requests", t.placeRequestSchema, t.requestSavedSchema, "Submit");
       // The Owner's staffing plan: the backend assigns the chosen employees at once and the request stays "Chờ phản hồi".
       if (id && action === "staffing") return write(`/api/purchase-requests/${id}/staffing`, c.staffingPlanSchema, c.staffingSchema, "Respond");
+      // The Owner places a request for a customer who ordered by phone or in person, proposes other terms, and cancels a request the Owner placed.
+      if (action === "place" && !id) return write("/api/purchase-requests", c.placeForCustomerSchema, c.requestPlacedSchema, "Respond");
+      if (id && action === "propose") { const plan = write(`/api/purchase-requests/${id}/propose`, c.proposeRequestSchema, c.purchaseRequestSchema, "Respond"); return plan && { ...plan, expectedId: id }; }
+      if (id && action === "owner-cancel") { const plan = write(`/api/purchase-requests/${id}/cancel`, c.ownerCancelRequestSchema, c.purchaseRequestSchema, "Respond"); return plan && { ...plan, expectedId: id }; }
       if (id && ["accept", "decline", "cancel"].includes(action)) {
         // Chủ HTX trả lời bằng /accept hoặc /decline (đúng backend); thương lái hủy qua /api/me. Không có endpoint nhân lực/ca làm trong develop.
         const plan = action === "cancel" ? write(`/api/me/purchase-requests/${id}/cancel`, t.cancelRequestSchema, t.traderRequestSchema, "CancelMine")

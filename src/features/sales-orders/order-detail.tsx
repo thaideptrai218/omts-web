@@ -19,6 +19,7 @@ import { ErrorNotice, Skeleton, useRemote } from "@/features/operations/ui";
 import { ProductSizeChip } from "@/features/products/product-size";
 import { useApiWorkspace } from "@/features/api-workspace/api-workspace-shell";
 import { operationAllowed } from "@/features/operations/permissions";
+import { requestsHref } from "@/features/purchase-requests/request-links";
 import { fmt, viDateTime } from "@/features/purchase-documents/document-parts";
 import { planHref, planStatusLabel } from "@/features/harvest-plans/plan-labels";
 import { useProductAvailability } from "@/features/harvest-plans/use-product-availability";
@@ -74,7 +75,7 @@ function InfoTab({ order, progress }: { order: OrderView; progress: Progress }) 
       <div><span>Nguồn đặt:</span><strong>{sourceLabel[order.source]}</strong></div>
       <div><span>Người nhận đặt:</span><strong>{dash(order.receivedBy.name)}</strong></div>
       <div><span>Người tạo:</span><strong>{dash(order.createdBy?.name)}</strong></div>
-      {order.purchaseRequest && <div><span>Yêu cầu mua:</span><Link className={styles.link} href={`/operations/purchase-requests/${order.purchaseRequest.id}`}>Gửi lúc {viDateTime(order.purchaseRequest.sentAt)}</Link></div>}
+      {order.purchaseRequest && <div><span>Yêu cầu mua:</span><Link className={styles.link} href={requestsHref(order.purchaseRequest.id)}>Gửi lúc {viDateTime(order.purchaseRequest.sentAt)}</Link></div>}
       {order.harvestPlans.length > 0 && <div><span>Kế hoạch thu hoạch:</span><span className={styles.codeList}>{order.harvestPlans.map((plan) => <Link key={plan.id} className={styles.link} href={planHref(plan.code)} title={planStatusLabel[plan.statusId]}>{plan.code}</Link>)}</span></div>}
       {order.salesReturns.length > 0 && <div><span>Trả hàng bán:</span><span className={styles.codeList}>{order.salesReturns.map((item) => <Link key={item.id} className={styles.link} href={salesReturnHref(item.code)} title={returnStatusLabel[item.statusId]}>{item.code}</Link>)}</span></div>}
       {order.completedAt && <div><span>Hoàn thành lúc:</span><strong>{viDateTime(order.completedAt)}{order.completedManually ? " (kết thúc tay)" : ""}</strong></div>}
@@ -155,7 +156,7 @@ function Actions({ order, access, progress, onChanged }: { order: OrderView; acc
         {can("Finish") && <Button className="w-auto" variant="secondary" disabled={pending} onClick={() => void finish()}><InterfaceIcon name="check" className="size-4" />Kết thúc</Button>}
         {/* The button of the stage leads, on the right: Lập kế hoạch thu hoạch, then Mở kế hoạch, then Tạo hóa đơn (only once weighed lots wait to be invoiced). */}
         {stage === "invoice" && activePlan && progress.planAccess && <Button className="w-auto" variant="secondary" disabled={pending} onClick={() => router.push(planHref(activePlan.code))}><InterfaceIcon name="calendar" className="size-4" />Mở kế hoạch</Button>}
-        {canProcess && stage !== "invoice" && <Button className="w-auto" variant="secondary" disabled title="Chưa có lô đã cân còn hàng để lập hóa đơn"><InterfaceIcon name="receipt" className="size-4" />Tạo hóa đơn</Button>}
+        {canProcess && stage !== "invoice" && stage !== "none" && <Button className="w-auto" variant="secondary" disabled={pending || !progress.anyWeighedLots || !processHref} title={progress.anyWeighedLots ? "Lập hóa đơn từ lô đã cân khác (chưa có lô của kế hoạch đơn này)" : "Chưa có lô đã cân còn hàng để lập hóa đơn"} onClick={() => processHref && router.push(processHref)}><InterfaceIcon name="receipt" className="size-4" />Tạo hóa đơn</Button>}
         {stage === "plan-new" && can("PlanHarvest") && planHarvest && <Button className="w-auto" disabled={pending} onClick={() => router.push(planHarvest)}><InterfaceIcon name="calendar" className="size-4" />Lập kế hoạch thu hoạch</Button>}
         {stage === "plan-open" && activePlan && progress.planAccess && <Button className="w-auto" disabled={pending} onClick={() => router.push(planHref(activePlan.code))}><InterfaceIcon name="calendar" className="size-4" />Mở kế hoạch</Button>}
         {stage === "invoice" && canProcess && processHref && <Button className="w-auto" disabled={pending || progress.lotsLoading} onClick={() => router.push(processHref)}><InterfaceIcon name="receipt" className="size-4" />Tạo hóa đơn</Button>}

@@ -1,22 +1,37 @@
-/* Lot rows under a product row of the receipt-style line table: one row per weighed lot the product is taken from. The table itself is the one of the receipt editor. */
-.head td { border-bottom:0; }
-.lotRow td { height:40px; padding-top:3px; padding-bottom:3px; border-bottom:0; background:#fafbfd; }
-.lotRow.last td { border-bottom:1px solid var(--omts-color-border); }
-.lotCell { padding-left:14px; }
-.meta { display:flex; flex-wrap:wrap; align-items:center; gap:2px 12px; margin-top:2px; font-size:12px; color:var(--omts-color-text-muted); }
-.meta label { display:inline-flex; align-items:center; gap:5px; color:var(--omts-color-text); }
-.meta input[type="checkbox"] { width:14px; height:14px; accent-color:var(--omts-color-primary); }
-.left { padding:0 8px; border-radius:999px; background:var(--omts-color-primary-soft); color:var(--omts-color-primary); font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
-.leftNone { background:#fdecea; color:var(--omts-color-danger, #b42318); }
-.kgInput { width:84px; }
-.short { color:var(--omts-color-danger, #b42318); font-weight:650; }
-.over { color:var(--omts-color-warning, #b54708); font-weight:650; }
-.qtyCell { display:flex; align-items:center; justify-content:flex-end; gap:10px; }
-.kgField { display:inline-flex; align-items:center; gap:6px; color:var(--omts-color-text); }
-.kgField input { text-align:right; }
-.delivery { font-variant-numeric:tabular-nums; white-space:nowrap; }
-.unitName { margin-left:4px; font-size:12px; font-weight:400; color:var(--omts-color-text-muted); }
-.subAmount { font-size:12px; color:var(--omts-color-text-muted); font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap; }
-.addLot { display:inline-flex; align-items:center; gap:5px; height:26px; padding:0 4px; color:var(--omts-color-primary); font-size:12px; font-weight:600; }
+/* The lots of a product card of the invoice editor: a chip per chosen lot, "+ Chọn lô" and the popover table of the lots to take from. The card itself is the one of the sales screens. */
+.lots { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; min-width:0; }
+.lotGroup { display:inline-flex; align-items:center; gap:6px; }
+.chip { display:inline-flex; align-items:center; height:24px; border:1px solid var(--omts-color-border-strong); border-radius:999px; background:var(--omts-color-primary-soft); color:var(--omts-color-primary); font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.chip:hover { border-color:var(--omts-color-primary); }
+.chipMain { height:100%; padding:0 6px 0 10px; border-radius:999px 0 0 999px; color:inherit; font:inherit; }
+.chipDrop { height:100%; padding:0 9px 0 4px; border-radius:0 999px 999px 0; color:var(--omts-color-text-muted); font-size:11px; }
+.chipDrop:hover { color:var(--omts-color-danger, #b42318); }
+.noLot { color:var(--omts-color-warning, #b54708); font-weight:600; }
+.addLot { display:inline-flex; align-items:center; gap:4px; height:24px; padding:0 4px; color:var(--omts-color-primary); font-size:12px; font-weight:600; }
 .addLot:hover { text-decoration:underline; }
 .addLot svg { width:14px; height:14px; }
+
+/* "Giao 100/100 kg" in the facts of a card: red when short of the order, amber when over it. */
+.short { color:var(--omts-color-danger, #b42318); font-weight:650; }
+.over { color:var(--omts-color-warning, #b54708); font-weight:650; }
+.qtyCell { display:flex; align-items:center; justify-content:flex-end; }
+.unitName { margin-left:4px; font-size:12px; font-weight:400; color:var(--omts-color-text-muted); }
+.kgField { display:inline-flex; align-items:center; gap:6px; color:var(--omts-color-text); }
+.kgField input { width:76px; height:26px; text-align:right; }
+
+/* The popover of the lots. */
+.picker { display:grid; gap:10px; min-width:560px; max-width:calc(100vw - 48px); }
+.pickerTable { width:100%; border-collapse:collapse; font-size:13px; }
+.pickerTable th { padding:5px 8px; border-bottom:1px solid var(--omts-color-border); font-size:12px; font-weight:650; text-align:left; white-space:nowrap; color:var(--omts-color-text-muted); }
+.pickerTable td { padding:6px 8px; border-bottom:1px solid var(--omts-color-border); vertical-align:middle; }
+.pickerTable input[type="checkbox"] { width:16px; height:16px; accent-color:var(--omts-color-primary); }
+.picked td { background:var(--omts-color-primary-soft); }
+.num { text-align:right!important; font-variant-numeric:tabular-nums; }
+.lotName { display:flex; align-items:center; gap:6px; }
+.lotSub { display:block; font-size:11px; color:var(--omts-color-text-muted); }
+.plan { padding:0 6px; border-radius:4px; background:var(--omts-color-primary); color:#fff; font-size:10px; font-weight:700; letter-spacing:.03em; }
+.muted { color:var(--omts-color-text-muted); }
+.pickerEmpty { margin:0; padding:12px 0; text-align:center; color:var(--omts-color-text-muted); }
+.pickerFoot { display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:13px; font-variant-numeric:tabular-nums; }
+.done { height:30px; padding:0 18px; border-radius:6px; background:var(--omts-color-primary); color:#fff; font-size:13px; font-weight:600; }
+.done:hover { filter:brightness(.92); }

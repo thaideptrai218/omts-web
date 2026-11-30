@@ -79,14 +79,14 @@ export function buildMenuGroups({ identity, grants, resourceKeys, financeWorkspa
     { label: TRADE_GROUP, sections: [
       section("Bán hàng",
         when(holds("SALES_ORDERS", "View"), { href: "/sales/orders", label: "Đặt hàng", icon: "request" }),
-        operation("sales-invoice-list"), operation("sales-returns"),
-        // The request list has no button on the order screen yet, so it keeps its own entry.
-        operation("purchase-requests")),
+        operation("sales-invoice-list"),
+        // The cooperative answers purchase requests in the dialog of the Đặt hàng screen; only a trader keeps the entry "Đơn mua của tôi".
+        trader ? operation("purchase-requests") : []),
       section("Mua hàng", when(purchasing, { href: kindText.Seed.receiptsPath, label: kindText.Seed.receipt, icon: "receipt" }), when(purchasing, { href: kindText.Supply.receiptsPath, label: kindText.Supply.receipt, icon: "receipt" }),
         when(purchasing, { href: kindText.Seed.returnsPath, label: kindText.Seed.receiptReturn, icon: "upload" }), when(purchasing, { href: kindText.Supply.returnsPath, label: kindText.Supply.receiptReturn, icon: "upload" })),
     ] },
     // Thanh toán của khách is not an entry: it is made from the customer record. Supplier payments likewise live in the supplier record.
-    { label: PARTNER_GROUP, sections: [section(undefined, resource("customers"), resource("suppliers"), operation("quality-claims"), operation("claim-reports"))] },
+    { label: PARTNER_GROUP, sections: [section(undefined, resource("customers"), resource("suppliers"), operation("claim-reports"))] },
     { label: STAFF_GROUP, sections: [
       section("Nhân viên", resource("employees"), operation("workforce"), operation("my-work")),
       section("Tiền lương", operation("payroll"), operation("job-types")),

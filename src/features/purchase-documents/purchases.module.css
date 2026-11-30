@@ -201,3 +201,7 @@
 .stepperWide { width:auto; min-width:150px; }
 .stepperWide input { flex:none; width:48px; text-align:right; padding-right:1px; }
 .stepperSuffix { padding:0 6px 0 0; font-size:13px; white-space:nowrap; font-variant-numeric:tabular-nums; color:inherit; }
+.customerDebt { color:var(--omts-color-danger, #b42318); font-weight:600; font-variant-numeric:tabular-nums; }
+.sideTime { font-size:13px; font-variant-numeric:tabular-nums; color:var(--omts-color-text); padding:6px 0; }
+.finderDisabled { display:flex; justify-content:space-between; gap:12px; width:100%; padding:7px 9px; border-radius:5px; font-size:13px; color:var(--omts-color-text-muted); cursor:not-allowed; }
+.finderDisabled a { color:var(--omts-color-primary); }

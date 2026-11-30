@@ -35,6 +35,8 @@ export const invoiceDetail = salesInvoice.extend({
   priceCuts: z.array(priceCut).default([]),
   debtEffect: z.object({ isPaid: z.boolean().nullable(), covered: money, unpaid: money, countsInCustomerDebt: z.boolean(), customerDebt: money.nullable() }).optional(),
   allowedActions: z.array(z.string()).default([]),
+  // The returns of the invoice, cancelled ones included.
+  salesReturns: z.array(z.object({ id, code: z.string(), returnDate: day, value: money, statusId: z.number().int(), status: z.string().nullish() })).default([]),
   corrections: z.array(correction).optional(), cancelledAt: at.nullable().optional(), cancelReason: z.string().nullable().optional(),
 });
 export const invoiceSent = salesInvoiceSent.extend({ invoice: invoiceDetail });
