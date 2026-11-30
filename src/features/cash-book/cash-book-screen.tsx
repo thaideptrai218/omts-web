@@ -16,8 +16,7 @@ import { presetValue, type TimeRangeValue } from "@/components/ui/management-scr
 import { useStoredValue } from "@/components/ui/management-screen/use-stored-value";
 import { OpenableTableRow } from "@/components/ui/openable-table-row";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
-import { DatePickerField } from "@/components/ui/management-screen/date-picker-field";
-import { PersonPicker } from "@/components/ui/management-screen/person-picker";
+import { StampPerson, StampTime, useStampActor } from "@/features/api-workspace/document-stamp";
 import { ErrorNotice, Skeleton, useMutation, useRemote } from "@/features/operations/ui";
 import type { PaymentView } from "@/features/purchase-documents/contracts";
 import { errorText, fmt, nowLocal, viDateTime, vnLocal } from "@/features/purchase-documents/document-parts";
@@ -213,7 +212,7 @@ function PaymentInline({ row, canEdit, canCancel, onOpen, onChanged }: { row: Bo
   return <PaymentFields key={remote.data.rowVersion} row={row} payment={remote.data} canEdit={canEdit} canCancel={canCancel} onOpen={onOpen} onChanged={onChanged} />;
 }
 function PaymentFields({ row, payment, canEdit, canCancel, onOpen, onChanged }: { row: BookRow; payment: PaymentView; canEdit: boolean; canCancel: boolean; onOpen(): void; onChanged(message: string): void }) {
-  const confirmation = useActionDialog(), people = useRemote(useCallback((signal: AbortSignal) => listCollectors(signal), []));
+  const confirmation = useActionDialog(), actor = useStampActor(), people = useRemote(useCallback((signal: AbortSignal) => listCollectors(signal), []));
   const cancelled = payment.statusId === 1802, readOnly = cancelled || !canEdit, word = row.direction === "Receipt" ? "thu" : "chi";
   const initial = { paidAt: vnLocal(payment.paidAt ?? `${payment.paymentDate}T00:00:00+07:00`), paidById: payment.paidBy?.id ?? "", note: payment.note ?? "" };
   const [values, setValues] = useState(initial), [error, setError] = useState<string>(), [pending, setPending] = useState(false);
@@ -222,7 +221,7 @@ function PaymentFields({ row, payment, canEdit, canCancel, onOpen, onChanged }: 
   async function save() {
     setPending(true); setError(undefined);
     const method = payment.method === "Other" ? "Cash" : payment.method;
-    const result = await editPayment(payment.id, { rowVersion: payment.rowVersion, ...values, method, cashAccountId: payment.cashAccount?.id ?? "", bankReference: payment.bankReference ?? "", confirmDuplicateBankReference: true });
+    const result = await editPayment(payment.id, { rowVersion: payment.rowVersion, ...values, paidAt: actor.mayChoose ? values.paidAt : "", paidById: actor.mayChoose ? values.paidById : "", method, cashAccountId: payment.cashAccount?.id ?? "", bankReference: payment.bankReference ?? "", confirmDuplicateBankReference: true });
     setPending(false);
     if (result.status === "success") onChanged(`Đã lưu phiếu ${word} ${payment.code}.`); else setError(errorText(result));
   }
@@ -246,8 +245,8 @@ function PaymentFields({ row, payment, canEdit, canCancel, onOpen, onChanged }: 
     </dl>
     {!readOnly && <p className={styles.editLabel}>Có thể sửa</p>}
     <div className={`${styles.formGrid} ${styles.inlineGrid}`}>
-      <Field label="Thời gian"><DatePickerField label="Thời gian" withTime disabled={readOnly} value={values.paidAt} max={nowLocal()} onChange={(value) => setValues((current) => ({ ...current, paidAt: value }))} /></Field>
-      <Field label={row.direction === "Receipt" ? "Người thu" : "Người chi"}><PersonPicker label={row.direction === "Receipt" ? "Người thu" : "Người chi"} people={payers} value={values.paidById} disabled={readOnly} onChange={(value) => setValues((current) => ({ ...current, paidById: value }))} /></Field>
+      <Field label="Thời gian"><StampTime mayChoose={actor.mayChoose} label="Thời gian" disabled={readOnly} value={values.paidAt} max={nowLocal()} onChange={(value) => setValues((current) => ({ ...current, paidAt: value }))} /></Field>
+      <Field label={row.direction === "Receipt" ? "Người thu" : "Người chi"}><StampPerson mayChoose={actor.mayChoose} label={row.direction === "Receipt" ? "Người thu" : "Người chi"} name={payment.paidBy?.name ?? "—"} people={payers} value={values.paidById} disabled={readOnly} onChange={(value) => setValues((current) => ({ ...current, paidById: value }))} /></Field>
       <div />
       <Field label="Ghi chú" wide><textarea className={styles.textarea} readOnly={readOnly} maxLength={2000} placeholder="Nhập ghi chú" value={values.note} onChange={(event) => setValues((current) => ({ ...current, note: event.target.value }))} /></Field>
     </div>

@@ -6,10 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { StatusPill } from "@/components/ui/management-page";
-import { DatePickerField } from "@/components/ui/management-screen/date-picker-field";
 import { ListStateMessage, managementStyles } from "@/components/ui/management-screen/management-table";
-import { PersonPicker } from "@/components/ui/management-screen/person-picker";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
+import { useApiWorkspace } from "@/features/api-workspace/api-workspace-shell";
+import { StampPerson, StampTime, useMayChooseStamp } from "@/features/api-workspace/document-stamp";
 import { ErrorNotice, Skeleton, useRemote } from "@/features/operations/ui";
 import type { PaymentView } from "./contracts";
 import { MoneyInput, errorText, fmt, nowLocal, viDateTime, vnLocal } from "./document-parts";
@@ -47,8 +47,9 @@ function spread(amount: number, receipts: readonly { id: string; remaining: numb
 
 /** "Thanh toán": pays the supplier and sets the money against its unpaid receipts; what is left over stays an advance. */
 export function PaymentCreateDialog({ supplierId, onClose, onSaved }: { supplierId: string; onClose(): void; onSaved(): void }) {
+  const userName = useApiWorkspace().identity.username;
   const debt = useRemote(useCallback((signal: AbortSignal) => getSupplierDebt(supplierId, signal), [supplierId]));
-  const payers = usePayers(), bankAccounts = useBankAccounts(), confirmation = useActionDialog(), { notify } = useToast();
+  const payers = usePayers(), bankAccounts = useBankAccounts(), confirmation = useActionDialog(), { notify } = useToast(), mayChooseStamp = useMayChooseStamp();
   const [cashAccountId, setCashAccountId] = useState("");
   const [code, setCode] = useState(""), [paidAt, setPaidAt] = useState(nowLocal), [paidById, setPaidById] = useState(""), [method, setMethod] = useState<Method>("Cash"), [bankReference, setBankReference] = useState("");
   const [amount, setAmount] = useState(0), [discount, setDiscount] = useState(0), [note, setNote] = useState(""), [allocate, setAllocate] = useState(true);
@@ -73,7 +74,7 @@ export function PaymentCreateDialog({ supplierId, onClose, onSaved }: { supplier
     const over = receipts.find((receipt) => (applied[receipt.id] ?? 0) > receipt.remaining);
     if (allocate && over) { setError(`Phiếu ${over.code} chỉ còn cần trả ${fmt(over.remaining)} đ.`); return; }
     setPending(true); setError(undefined);
-    const result = await createPayment({ code, supplierId, paidAt, paidById, amount, discountAmount: discount, method, cashAccountId, bankReference, note, confirmAdvance, confirmDuplicateBankReference, deduplicationKey: key,
+    const result = await createPayment({ code, supplierId, paidAt: mayChooseStamp ? paidAt : "", paidById: mayChooseStamp ? paidById : "", amount, discountAmount: discount, method, cashAccountId, bankReference, note, confirmAdvance, confirmDuplicateBankReference, deduplicationKey: key,
       allocations: allocate ? receipts.filter((receipt) => (applied[receipt.id] ?? 0) > 0).map((receipt) => ({ receiptId: receipt.id, amount: applied[receipt.id] })) : null });
     setPending(false);
     if (result.status === "success") { notify({ tone: "success", title: `Đã tạo phiếu chi ${result.data.code}.` }); onSaved(); return; }
@@ -89,8 +90,8 @@ export function PaymentCreateDialog({ supplierId, onClose, onSaved }: { supplier
       <div className={styles.voucherGrid}>
         <Field label="Mã phiếu chi"><input className={styles.voucherInput} aria-label="Mã phiếu chi" maxLength={30} placeholder="Mã phiếu tự động" value={code} onChange={(event) => setCode(event.target.value.replace(/\s/g, ""))} /></Field>
         <div />
-        <Field label="Thời gian"><DatePickerField label="Thời gian chi" withTime value={paidAt} max={nowLocal()} onChange={setPaidAt} /></Field>
-        <Field label="Người chi"><PersonPicker label="Người chi" people={payers} value={paidById} placeholder="Người đang đăng nhập" onChange={setPaidById} /></Field>
+        <Field label="Thời gian"><StampTime mayChoose={mayChooseStamp} label="Thời gian chi" value={paidAt} max={nowLocal()} onChange={setPaidAt} /></Field>
+        <Field label="Người chi"><StampPerson mayChoose={mayChooseStamp} label="Người chi" name={userName} people={payers} value={paidById} placeholder="Người đang đăng nhập" onChange={setPaidById} /></Field>
         <Field label="Phương thức thanh toán"><MethodChoice value={method} onChange={setMethod} /></Field>
         {method === "BankTransfer" ? <Field label="Mã giao dịch ngân hàng *"><input className={styles.voucherInput} maxLength={100} value={bankReference} onChange={(event) => setBankReference(event.target.value)} /></Field> : <div />}
         {method === "BankTransfer" && <><Field label="Tài khoản trả *"><AccountPicker label="Tài khoản trả" accounts={bankAccounts} value={cashAccountId} onChange={setCashAccountId} /></Field><div /></>}
@@ -129,7 +130,7 @@ export function PaymentVoucherDialog({ id, onClose }: { id: string; onClose(chan
 }
 
 function Voucher({ payment, onClose }: { payment: PaymentView; onClose(changed?: boolean): void }) {
-  const payers = usePayers(), bankAccounts = useBankAccounts(), confirmation = useActionDialog(), { notify } = useToast();
+  const payers = usePayers(), bankAccounts = useBankAccounts(), confirmation = useActionDialog(), { notify } = useToast(), mayChooseStamp = useMayChooseStamp();
   const cancelled = payment.statusId === 1802, paidBack = payment.kind === "PaidBack";
   const editableMethod = payment.method === "Other" ? "Cash" : payment.method;
   const initial = { paidAt: vnLocal(payment.paidAt ?? `${payment.paymentDate}T00:00:00+07:00`), paidById: payment.paidBy?.id ?? "", method: editableMethod, cashAccountId: payment.cashAccount?.id ?? "", bankReference: payment.bankReference ?? "", note: payment.note ?? "" };
@@ -145,7 +146,7 @@ function Voucher({ payment, onClose }: { payment: PaymentView; onClose(changed?:
     if (values.method === "BankTransfer" && !values.bankReference.trim()) { setError("Nhập mã giao dịch ngân hàng."); return; }
     if (values.method === "BankTransfer" && !values.cashAccountId) { setError("Chọn tài khoản trả."); return; }
     setPending(true); setError(undefined);
-    const result = await editPayment(payment.id, { rowVersion: payment.rowVersion, ...values, confirmDuplicateBankReference });
+    const result = await editPayment(payment.id, { rowVersion: payment.rowVersion, ...values, paidAt: mayChooseStamp ? values.paidAt : "", paidById: mayChooseStamp ? values.paidById : "", confirmDuplicateBankReference });
     setPending(false);
     if (result.status === "success") { notify({ tone: "success", title: `Đã lưu ${paidBack ? "phiếu thu" : "phiếu chi"} ${payment.code}.` }); onClose(true); return; }
     if (result.code === "MSG-PURCHASE-06" && await confirmation.confirm("Mã giao dịch ngân hàng này đã được ghi trước đó. Đã đối chiếu và vẫn lưu?")) return save(true);
@@ -165,8 +166,8 @@ function Voucher({ payment, onClose }: { payment: PaymentView; onClose(changed?:
     <div className={styles.voucherGrid}>
       <Field label={paidBack ? "Mã phiếu thu" : "Mã phiếu chi"}><input className={styles.voucherInput} readOnly value={payment.code} /></Field>
       <Field label="Người tạo"><input className={styles.voucherInput} readOnly value={payment.recordedBy?.name ?? "—"} /></Field>
-      <Field label="Thời gian"><DatePickerField label="Thời gian" withTime disabled={cancelled} value={values.paidAt} max={nowLocal()} onChange={(value) => set("paidAt", value)} /></Field>
-      <Field label={paidBack ? "Người nhận" : "Nhân viên chi"}><PersonPicker label={paidBack ? "Người nhận" : "Nhân viên chi"} disabled={cancelled} people={people} value={values.paidById} onChange={(value) => set("paidById", value)} /></Field>
+      <Field label="Thời gian"><StampTime mayChoose={mayChooseStamp} label="Thời gian" disabled={cancelled} value={values.paidAt} max={nowLocal()} onChange={(value) => set("paidAt", value)} /></Field>
+      <Field label={paidBack ? "Người nhận" : "Nhân viên chi"}><StampPerson mayChoose={mayChooseStamp} label={paidBack ? "Người nhận" : "Nhân viên chi"} name={payment.paidBy?.name ?? "—"} disabled={cancelled} people={people} value={values.paidById} onChange={(value) => set("paidById", value)} /></Field>
       <Field label="Phương thức thanh toán">{cancelled ? <input className={styles.voucherInput} readOnly value={methods.find(([key]) => key === payment.method)?.[1] ?? "Khác"} /> : <MethodChoice value={values.method} onChange={(value) => set("method", value)} />}</Field>
       {values.method === "BankTransfer" ? <Field label="Mã giao dịch ngân hàng *"><input className={styles.voucherInput} readOnly={cancelled} maxLength={100} value={values.bankReference} onChange={(event) => set("bankReference", event.target.value)} /></Field> : <div />}
       {values.method === "BankTransfer" && <Field label={paidBack ? "Tài khoản nhận *" : "Tài khoản trả *"} wide><AccountPicker label={paidBack ? "Tài khoản nhận" : "Tài khoản trả"} disabled={cancelled} accounts={accountChoices} value={values.cashAccountId} onChange={(value) => set("cashAccountId", value)} /></Field>}

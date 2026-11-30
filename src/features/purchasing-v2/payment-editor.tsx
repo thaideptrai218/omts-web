@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { MoneyField } from "@/components/form/number-fields";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { stampText, useMayChooseStamp } from "@/features/api-workspace/document-stamp";
 import { loadOptions } from "@/features/operations/lookups";
 import { DataTable, ErrorNotice, Field, Money, Note, Select, businessTime, businessToday, toApiTime, useRemote } from "@/features/operations/ui";
 import { useOperationEditor } from "@/features/operations/use-operation-editor";
@@ -35,7 +36,7 @@ export function PaymentEditor({
   onSaved(): void;
   initialDraft?: SupplierPaymentDraft;
 }) {
-  const suppliers = useRemote(loadSuppliers);
+  const suppliers = useRemote(loadSuppliers), mayChooseStamp = useMayChooseStamp();
   const [supplier, setSupplier] = useState(record?.supplier.id ?? initialDraft?.supplierId ?? "");
   const [kind, setKind] = useState<PaymentKind>(record?.kind ?? initialDraft?.kind ?? "Payment");
   const [amount, setAmount] = useState(String(record?.amount ?? initialDraft?.amount ?? ""));
@@ -69,7 +70,7 @@ export function PaymentEditor({
       supplierId: supplier,
       kind,
       paymentDate: date.slice(0, 10),
-      ...(record ? {} : { paidAt: toApiTime(date) ?? undefined }),
+      ...(record || !mayChooseStamp ? {} : { paidAt: toApiTime(date) ?? undefined }),
       amount: Number(amount || 0),
       discountAmount: kind === "Payment" ? Number(discount || 0) : 0,
       method,
@@ -152,10 +153,12 @@ export function PaymentEditor({
             </Select>
             <Field
               label={record ? "Ngày thanh toán *" : "Thời gian thanh toán *"}
-              type={record ? "date" : "datetime-local"}
+              type={record ? "date" : mayChooseStamp ? "datetime-local" : "text"}
               max={record ? businessToday() : businessTime()}
               required
-              value={date}
+              readOnly={!record && !mayChooseStamp}
+              title={!record && !mayChooseStamp ? "Thời gian do hệ thống ghi, chỉ chủ hợp tác xã được sửa" : undefined}
+              value={!record && !mayChooseStamp ? stampText(date) : date}
               onChange={(e) => setDate(e.target.value)}
             />
             <MoneyField

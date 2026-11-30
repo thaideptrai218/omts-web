@@ -3,6 +3,7 @@ import { formatVndWithSymbol } from "@/shared/format/vnd";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { useMayChooseStamp } from "@/features/api-workspace/document-stamp";
 import { loadOptions } from "@/features/operations/lookups";
 import {
   ErrorNotice,
@@ -97,7 +98,7 @@ function ReceiptEditor({ record, onClose, onSaved }: { record: Receipt | null; o
     raftId: v.raft?.id ?? "",
   })) ?? [blankReceiptLine()];
   const [supplier, setSupplier] = useState(record?.supplier.id ?? "");
-  const [date, setDate] = useState(record?.receiptDate ?? businessToday());
+  const [date, setDate] = useState(record?.receiptDate ?? businessToday()), mayChooseStamp = useMayChooseStamp();
   const [notes, setNotes] = useState(record?.notes ?? "");
   const [lines, setLines] = useState(initial);
   // Shared reason for returns and cancellations.
@@ -120,7 +121,7 @@ function ReceiptEditor({ record, onClose, onSaved }: { record: Receipt | null; o
   async function save(complete: boolean) {
     const parsed = c.receiptValues.safeParse({
       supplierId: supplier,
-      receiptDate: date || null,
+      receiptDate: mayChooseStamp ? date || null : null,
       notes: notes || null,
       complete,
       rowVersion: record?.rowVersion ?? null,
@@ -196,6 +197,8 @@ function ReceiptEditor({ record, onClose, onSaved }: { record: Receipt | null; o
               label="Ngày nhập"
               type="date"
               max={businessToday()}
+              disabled={!mayChooseStamp}
+              title={mayChooseStamp ? undefined : "Ngày nhập do hệ thống ghi, chỉ chủ hợp tác xã được sửa"}
               value={date}
               onChange={(e) => setDate(e.target.value)}
             />
