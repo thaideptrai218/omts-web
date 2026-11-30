@@ -28,7 +28,7 @@ export function SalaryFields({ form, issues, readOnly, onChange }: { form: Salar
     </div>
     {form.type === "FixedMonthly" && <label className="flex items-center gap-2 text-sm [grid-column:1/-1]">
       <input type="checkbox" className="omts-check" checked={form.payFieldShifts} onChange={event => onChange({ payFieldShifts: event.target.checked })} />{PAY_FIELD_SHIFTS_LABEL}
-      <span className={styles.hint}>Ca làm ngoài hiện trường (thu hoạch, ươm, thả giống) được trả thêm theo đơn giá ca.</span>
+      <span className={styles.hint}>Công làm ngoài hiện trường (thu hoạch, ươm, thả giống) được trả thêm theo đơn giá công.</span>
     </label>}
   </fieldset>;
 }

@@ -8,7 +8,7 @@ const kindLabel: Record<string, string> = {
   PeriodNotEnded: "Kỳ làm việc chưa kết thúc",
   IncompleteAttendance: "Thiếu giờ vào hoặc giờ ra",
   NoRate: "Chưa có đơn giá giờ",
-  NoShiftRate: "Chưa có đơn giá ca",
+  NoShiftRate: "Chưa có đơn giá công",
   NoSalarySetup: "Chưa thiết lập lương",
   NegativePay: "Khấu trừ lớn hơn thu nhập của phiếu lương",
   NoHours: "Chưa có giờ công",
@@ -27,7 +27,7 @@ export type AttendanceTarget = { employeeId: string; employeeName: string; day: 
 export function FinalizeReasonList({ items, fixed, onFix }: { items: readonly HrProblemItem[]; fixed: ReadonlySet<string>; onFix(target: AttendanceTarget): void }) {
   return <ul className={s.reasonList} aria-label="Lý do chưa chốt được">
     {items.map((item, index) => <li key={`${item.kind}-${item.employeeId ?? ""}-${index}`} className={s.reasonItem}>
-      {item.kind === "NoShiftRate" ? <>Loại việc <strong>{item.jobName ?? "chưa rõ"}</strong> chưa có đơn giá ca{item.dates?.length ? ` ngày ${dayList(item.dates)}` : ""}.</>
+      {item.kind === "NoShiftRate" ? <>Loại việc <strong>{item.jobName ?? "chưa rõ"}</strong> chưa có đơn giá công{item.dates?.length ? ` ngày ${dayList(item.dates)}` : ""}.</>
       : <><strong>{item.employeeName ?? "Bảng lương"}</strong>: {kindLabel[item.kind] ?? "Chưa đủ điều kiện chốt"}
       {item.jobName ? ` (${item.jobName})` : ""}
       {item.kind === "NoSalarySetup" ? <a className={s.link} href={salarySetupHref(item.employeeId, item.employeeName ?? "")}>Thiết lập lương</a>

@@ -27,7 +27,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 it("the sheet lists one row per payslip with the salary type, the gross pay and what is still owed", () => {
   render(<PayrollSheetSlipsTab sheet={detail({ slips: [
     slip({ salaryType: "FixedMonthly", hours: 0, shifts: 2, mainPay: 8_000_000, shiftPay: 600_000, bonus: 500_000, manualDeduction: 200_000, advanceDeduction: 100_000, income: 8_900_000, net: 8_800_000, paid: 0, outstanding: 8_800_000, hourlyRateNote: null }),
-    slip({ id: ids.slipB, code: "PL000002", employeeId: ids.empB, employeeName: "Trần Thị B", salaryType: "PerShift", hours: 21, shifts: 7, hourlyRateNote: "300.000 đ/ca", mainPay: 2_100_000, income: 2_100_000, net: 2_100_000, paid: 0, outstanding: 2_100_000 }),
+    slip({ id: ids.slipB, code: "PL000002", employeeId: ids.empB, employeeName: "Trần Thị B", salaryType: "PerShift", hours: 21, shifts: 7, hourlyRateNote: "300.000 đ/công", mainPay: 2_100_000, income: 2_100_000, net: 2_100_000, paid: 0, outstanding: 2_100_000 }),
     slip({ id: "4b0a1c6e-5a1e-4f4b-9c5e-0a7f6a1c9d13", code: "PL000003", employeeId: "4b0a1c6e-5a1e-4f4b-9c5e-0a7f6a1c9d23", employeeName: "Lê Văn C", salaryType: null, hours: 0, mainPay: 0, income: 0, net: 0, paid: 0, outstanding: 0 }),
   ] })} />);
   const table = screen.getByRole("table", { name: "Phiếu lương" });
@@ -35,7 +35,7 @@ it("the sheet lists one row per payslip with the salary type, the gross pay and 
   const rows = within(table).getAllByRole("row");
   const fixed = rows.find((row) => row.textContent?.includes("PL000001"))!, perShift = rows.find((row) => row.textContent?.includes("PL000002"))!, unset = rows.find((row) => row.textContent?.includes("PL000003"))!;
   expect(fixed.textContent).toContain("Cố định tháng"); expect(fixed.textContent).toContain("8.900.000"); expect(fixed.textContent).toContain("8.800.000");
-  expect(perShift.textContent).toContain("Theo ca"); expect(perShift.textContent).toContain("2.100.000");
+  expect(perShift.textContent).toContain("Theo công"); expect(perShift.textContent).toContain("2.100.000");
   const link = within(unset).getByRole("link", { name: "Chưa thiết lập lương" });
   expect(link.getAttribute("href")).toBe("/workspace/employees?recordId=4b0a1c6e-5a1e-4f4b-9c5e-0a7f6a1c9d23&search=L%C3%AA%20V%C4%83n%20C");
   expect(screen.getByTestId("payroll-slips-total").textContent).toContain("Tổng (3 nhân viên)");
@@ -46,10 +46,10 @@ it("a payslip shows the fixed salary, field shifts with their shift rate and the
   const panel = await screen.findByRole("region", { name: "Chi tiết phiếu lương PL000001" });
   const lines = within(panel).getByRole("table", { name: "Thu nhập theo công việc" });
   expect(within(lines).getByText("Lương cố định tháng")).toBeTruthy();
-  expect(within(lines).getByText("Ca ngoài hiện trường")).toBeTruthy();
-  expect(within(lines).getByText("2 ca")).toBeTruthy();
+  expect(within(lines).getByText("Công ngoài hiện trường")).toBeTruthy();
+  expect(within(lines).getByText("2 công")).toBeTruthy();
   expect(lines.textContent).toContain("300.000");
-  for (const label of ["Loại lương chính", "Số ca", "Lương chính", "Tiền ca", "Thưởng", "Khấu trừ", "Trừ tạm ứng (dự kiến)", "Thực nhận", "Đã trả", "Còn cần trả"]) expect(within(panel).getByText(label, { selector: "dt" })).toBeTruthy();
+  for (const label of ["Loại lương chính", "Số công", "Lương chính", "Tiền công", "Thưởng", "Khấu trừ", "Trừ tạm ứng (dự kiến)", "Thực nhận", "Đã trả", "Còn cần trả"]) expect(within(panel).getByText(label, { selector: "dt" })).toBeTruthy();
 });
 
 const openEditor = async (user: ReturnType<typeof userEvent.setup>) => {
@@ -140,7 +140,7 @@ it("finalize problems: a missing salary links to the employee, a missing shift r
   const list = screen.getByRole("list", { name: "Lý do chưa chốt được" });
   expect(within(list).getByText("Chưa thiết lập lương", { exact: false }).textContent).toContain("Chưa thiết lập lương");
   expect(within(list).getByRole("link", { name: "Thiết lập lương" }).getAttribute("href")).toBe(`/workspace/employees?recordId=${ids.empA}&search=Nguy%E1%BB%85n%20V%C4%83n%20A`);
-  expect(list.textContent).toContain("Loại việc Thu hoạch chưa có đơn giá ca ngày 02/10/2026, 03/10/2026.");
+  expect(list.textContent).toContain("Loại việc Thu hoạch chưa có đơn giá công ngày 02/10/2026, 03/10/2026.");
   expect(list.textContent).toContain("Khấu trừ lớn hơn thu nhập của phiếu lương");
   expect(list.textContent).toContain("Chưa có đơn giá giờ (Vệ sinh): 05/10/2026");
 });

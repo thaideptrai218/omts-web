@@ -17,7 +17,7 @@ import { sortAssignments } from "./workforce-columns";
 import { attendanceState, isCarryOver, workforceRepository as repository, type Assignment, type AssignmentAction, type WorkforceTab } from "./workforce-shared";
 
 /** Which pop-up of the board is open, if any. */
-export type WorkforceForm = "assign" | "crew" | "crew-start" | "job" | "settings" | "leaves";
+export type WorkforceForm = "assign" | "crew" | "crew-start" | "job" | "leaves";
 
 const removeQuestion = (row: Assignment) => `Gỡ phân công của ${row.employeeName} ngày ${formatVietnameseDate(row.date)}?`;
 

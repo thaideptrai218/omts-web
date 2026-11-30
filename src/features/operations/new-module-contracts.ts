@@ -79,13 +79,26 @@ export const crewWorkSchema = z.strictObject({ raftId: z.guid().optional(), zone
 const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/).transform((v) => v.length === 5 ? `${v}:00` : v);
 export const attendanceRoundingSchema = z.enum(["None", "Minutes15", "Minutes30", "Hour1"]);
 export const attendanceRoundingMinutes = { None: 0, Minutes15: 15, Minutes30: 30, Hour1: 60 } as const;
-/** A shift is the number of minutes of actual work that count as one; the tolerance is how many minutes short of a shift still count. Bounds follow the backend: 30 to 720 and 0 up to half a shift. */
-export const SHIFT_MINUTES_MIN = 30, SHIFT_MINUTES_MAX = 720;
-export const attendanceSettingsVersionSchema = z.object({ effectiveFrom: z.iso.date(), breakStart: clockTime.nullable(), breakEnd: clockTime.nullable(), roundingUnit: attendanceRoundingSchema,
-  shiftMinutes: z.number().int(), shiftToleranceMinutes: z.number().int() });
+/** One row of the hours to công table: from the minutes (inclusive) to below `toMinutes`, which the last row leaves empty. */
+export const attendanceTierSchema = z.object({ fromMinutes: z.number().int().min(0), toMinutes: z.number().int().nullable(), shifts: z.number() });
+export const hoursCountedSchema = z.enum(["Actual", "InsideShift"]);
+/** `effectiveFrom` is empty only for the settings of a farm that has saved none yet (no break, no rounding, actual hours and the default table). */
+export const attendanceSettingsVersionSchema = z.object({ effectiveFrom: z.iso.date().nullable(), breakStart: clockTime.nullable(), breakEnd: clockTime.nullable(), roundingUnit: attendanceRoundingSchema,
+  hoursCounted: hoursCountedSchema, tiers: z.array(attendanceTierSchema) });
 export const attendanceSettingsSchema = z.object({ current: attendanceSettingsVersionSchema, versions: z.array(attendanceSettingsVersionSchema), rowVersion: z.string().min(1) });
 export const attendanceSettingsSavedSchema = z.object({ settings: attendanceSettingsSchema, message: z.string(), messageCode: z.string() });
 export const saveAttendanceSettingsSchema = z.strictObject({ effectiveFrom: z.iso.date(), breakStart: clockTime.nullable(), breakEnd: clockTime.nullable(), roundingUnit: attendanceRoundingSchema,
-  shiftMinutes: z.number().int().min(SHIFT_MINUTES_MIN).max(SHIFT_MINUTES_MAX), shiftToleranceMinutes: z.number().int().min(0), rowVersion: z.string().min(1) })
-  .refine((v) => v.breakStart === null && v.breakEnd === null || v.breakStart !== null && v.breakEnd !== null && v.breakStart < v.breakEnd)
-  .refine((v) => v.shiftToleranceMinutes * 2 <= v.shiftMinutes);
+  hoursCounted: hoursCountedSchema, tiers: z.array(attendanceTierSchema).min(1).max(60), rowVersion: z.string().min(1) })
+  .refine((v) => v.breakStart === null && v.breakEnd === null || v.breakStart !== null && v.breakEnd !== null && v.breakStart < v.breakEnd);
+
+const shiftTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/);
+/** A named work shift. `end` at or before `start` means it ends the next day (`endsNextDay`); no zones means every zone; `inUse`: a work-day plan names it, so it can be made inactive but not deleted. */
+export const workShiftSchema = z.object({ id: z.guid(), name: z.string(), start: shiftTime, end: shiftTime, endsNextDay: z.boolean(), durationMinutes: z.number().int(), breakMinutes: z.number().int(),
+  checkInFrom: shiftTime, checkInTo: shiftTime, zones: z.array(z.object({ id: z.guid(), code: z.string(), name: z.string() })), isActive: z.boolean(), inUse: z.boolean(), rowVersion: z.string().min(1) });
+export const workShiftListSchema = z.array(workShiftSchema);
+export const workShiftSavedSchema = z.object({ workShift: workShiftSchema, message: z.string(), messageCode: z.string() });
+export const SHIFT_BREAK_MAX = 480;
+export const saveWorkShiftSchema = z.strictObject({ name: z.string().trim().min(1).max(100), start: shiftTime, end: shiftTime, breakMinutes: z.number().int().min(0).max(SHIFT_BREAK_MAX), checkInFrom: shiftTime, checkInTo: shiftTime,
+  zoneIds: z.array(z.guid()).max(200), isActive: z.boolean(), rowVersion: z.string().min(1).optional() });
+/** `WorkPlans:RequirePlan` of the server, read only: a field job is checked in and recorded only from a work-day plan. */
+export const workPlanSettingsSchema = z.object({ requirePlan: z.boolean() });

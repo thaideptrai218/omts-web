@@ -12,7 +12,7 @@ import styles from "./job-types-screen.module.css";
 export function JobTypeRateEditor({ record, kind = "hourly", onSynced, onClose }: { record: Job; kind?: RateKind; onSynced(job: Job): void; onClose(): void }) {
   const [rate, setRate] = useState<number | null>(null), [date, setDate] = useState(businessToday()), [note, setNote] = useState("");
   const [errors, setErrors] = useState<RateFieldErrors>();
-  const shift = kind === "shift", unit = shift ? "ca" : "giờ", rateError = shift ? errors?.shiftRate : errors?.hourlyRate;
+  const shift = kind === "shift", unit = shift ? "công" : "giờ", rateError = shift ? errors?.shiftRate : errors?.hourlyRate;
   const write = useJobTypeWrite(record, onSynced), { mutation } = write, id = useId(), busy = mutation.pending || mutation.blocked;
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -22,7 +22,7 @@ export function JobTypeRateEditor({ record, kind = "hourly", onSynced, onClose }
     setErrors(undefined);
     if (await write.write(shift ? "shift-rate" : "rate", { ...checked.value, ...(!shift && note.trim() ? { note: note.trim() } : {}) })) onClose();
   }
-  return <form noValidate aria-label={shift ? "Đổi đơn giá ca" : "Đổi đơn giá giờ"} onSubmit={event => void save(event)}>
+  return <form noValidate aria-label={shift ? "Đổi đơn giá công" : "Đổi đơn giá giờ"} onSubmit={event => void save(event)}>
     <fieldset disabled={busy} className="grid min-w-0 gap-3 sm:grid-cols-2">
       <div><label htmlFor={id} className="text-xs font-medium text-text-muted">Đơn giá mới (₫/{unit}) *</label>
         <div className="flex items-center gap-2"><MoneyInput id={id} label={`Đơn giá mới (đồng/${unit})`} required autoThousands min={1} max={999999999} value={rate} invalid={!!rateError} autoFocus onChange={setRate} wrapperClassName="min-w-0 flex-1" /><span className="shrink-0 text-xs">/{unit}</span></div>

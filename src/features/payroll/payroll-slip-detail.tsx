@@ -27,7 +27,7 @@ export function incomeRows(slip: Pick<SlipDetail, "lines" | "fixedPay">): Income
   const fixed: IncomeRow[] = slip.fixedPay > 0 ? [{ id: "fixed", what: "Lương cố định tháng", kind: "Cố định tháng", quantity: "—", rate: "—", amount: slip.fixedPay }] : [];
   return [...fixed, ...slip.lines.map((line, index): IncomeRow => line.kind === "Hourly"
     ? { id: String(index), what: line.jobName, kind: lineKindLabel.Hourly, quantity: formatHours(line.hours), rate: <><Money value={line.hourlyRate} />/giờ</>, amount: line.amount }
-    : { id: String(index), what: line.jobName, kind: lineKindLabel[line.kind], quantity: formatShifts(line.shifts), rate: <><Money value={line.shiftRate} />/ca</>, amount: line.amount })];
+    : { id: String(index), what: line.jobName, kind: lineKindLabel[line.kind], quantity: formatShifts(line.shifts), rate: <><Money value={line.shiftRate} />/công</>, amount: line.amount })];
 }
 
 type MoneyRow = readonly [label: string, value: number, weight?: "total" | "sub", hint?: string, editable?: boolean];
@@ -47,7 +47,7 @@ export function PayrollSlipDetail({ slipId, initialTab = "payments", initialEdit
   if (remote.error || !slip) return <ListStateMessage error={remote.error ?? "Không tải được phiếu lương."} onRetry={remote.reload} retryLabel="Tải lại" />;
   const lines: DataColumn<IncomeRow>[] = [
     { key: "job", label: "Công việc", render: (line) => line.what }, { key: "kind", label: "Hình thức", render: (line) => line.kind },
-    { key: "quantity", label: "Giờ / ca", right: true, render: (line) => line.quantity },
+    { key: "quantity", label: "Giờ / công", right: true, render: (line) => line.quantity },
     { key: "rate", label: "Đơn giá", right: true, render: (line) => line.rate }, { key: "amount", label: "Thành tiền", right: true, render: (line) => <Money value={line.amount} /> },
   ];
   const asVoucher = (row: (typeof slip.payments)[number]): PaymentRow => ({ ...row, employeeId: slip.employeeId, employeeName: slip.employeeName, payrollId: slip.payrollId, payrollCode: slip.payrollCode });
@@ -61,13 +61,13 @@ export function PayrollSlipDetail({ slipId, initialTab = "payments", initialEdit
     [slip.employeeCode ?? "Nhân viên", <span key="name"><strong>{slip.employeeName}</strong><EmployeeKindBadgeById employeeId={slip.employeeId} /></span>],
     ["Loại lương chính", salaryTypeLabel(slip.salaryType)], ["Trạng thái", <SlipStatusPills key="status" status={slip.status} net={slip.net} paid={slip.paid} />],
     ["Bảng lương", <a key="sheet" className={s.link} href={sheetHref(slip.payrollId, slip.payrollCode)}>{slip.payrollCode}</a>], ["Kỳ làm việc", rangeLabel(slip.from, slip.to)],
-    ["Giờ công", formatHours(slip.hours)], ["Số ca", formatShifts(slip.shifts)],
+    ["Giờ công", formatHours(slip.hours)], ["Số công", formatShifts(slip.shifts)],
   ];
   const provisional = slip.status === "Provisional", editable = writer && provisional && slip.allowsAdjustments;
   // Thưởng and Khấu trừ stay two rows; the advance is its own row, "(dự kiến)" until the sheet is finalized and the advances are really taken off.
   const money: readonly MoneyRow[] = [
-    ["Lương chính", slip.mainPay], ["Tiền ca", slip.shiftPay], ["Thưởng", slip.bonus, undefined, undefined, editable], ["Khấu trừ", slip.manualDeduction, undefined, undefined, editable],
-    [provisional ? "Trừ tạm ứng (dự kiến)" : "Trừ tạm ứng", slip.advanceDeduction], ["Thực nhận", slip.net, "total", "= Lương chính + Tiền ca + Thưởng − Khấu trừ − Trừ tạm ứng"],
+    ["Lương chính", slip.mainPay], ["Tiền công", slip.shiftPay], ["Thưởng", slip.bonus, undefined, undefined, editable], ["Khấu trừ", slip.manualDeduction, undefined, undefined, editable],
+    [provisional ? "Trừ tạm ứng (dự kiến)" : "Trừ tạm ứng", slip.advanceDeduction], ["Thực nhận", slip.net, "total", "= Lương chính + Tiền công + Thưởng − Khấu trừ − Trừ tạm ứng"],
     ["Đã trả", slip.paid], ["Còn cần trả", slip.outstanding, "total"],
   ];
   return <section aria-label={`Chi tiết phiếu lương ${slip.code}`}>

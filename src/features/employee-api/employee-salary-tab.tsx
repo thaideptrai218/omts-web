@@ -49,7 +49,7 @@ function SalaryHistory({ salary }: { salary: EmployeeSalary }) {
   return <div className={styles.history}>
     <h4>Lịch sử thiết lập lương</h4>
     <table className={styles.historyTable}>
-      <thead><tr><th scope="col">Ngày áp dụng</th><th scope="col">Loại lương</th><th scope="col">Mức lương</th><th scope="col">Tiền ca</th><th scope="col">Ngày nhập</th></tr></thead>
+      <thead><tr><th scope="col">Ngày áp dụng</th><th scope="col">Loại lương</th><th scope="col">Mức lương</th><th scope="col">Tiền công</th><th scope="col">Ngày nhập</th></tr></thead>
       <tbody>{salary.history.map(setup => <tr key={`${setup.effectiveFrom}-${setup.enteredAt}`}>
         <td>{dateLabel(setup.effectiveFrom)}</td><td>{salaryTypeLabel(setup.type)}</td><td>{salaryAmountText(setup, null)}</td><td>{setup.type === "FixedMonthly" ? (setup.payFieldShifts === false ? "Không" : "Có") : "—"}</td><td>{formatVietnameseDateTime(setup.enteredAt)}</td>
       </tr>)}</tbody>

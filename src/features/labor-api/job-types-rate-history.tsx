@@ -16,12 +16,12 @@ export function JobTypeRateHistory({ record }: { record: Job }) {
         <td>{rate.changedByName || "—"}</td><td>{rate.note || "—"}{rate.usedInFinalizedPayroll && <p className={styles.hint}>{rate.lockedReason || "Đã dùng trong kỳ lương đã chốt; không thể chỉnh sửa phiên bản này."}</p>}</td>
       </tr>)}{!rates.length && <tr><td colSpan={5} className={styles.emptyCell}>Chưa có phiên bản đơn giá.</td></tr>}</tbody>
     </table></div>
-    <div className={styles.rateTable}><table aria-label="Lịch sử đơn giá ca">
-      <thead><tr><th scope="col">Đơn giá (₫/ca)</th><th scope="col">Từ ngày</th><th scope="col">Đến ngày</th></tr></thead>
+    <div className={styles.rateTable}><table aria-label="Lịch sử đơn giá công">
+      <thead><tr><th scope="col">Đơn giá (₫/công)</th><th scope="col">Từ ngày</th><th scope="col">Đến ngày</th></tr></thead>
       <tbody>{shiftRates.map(rate => <tr key={rate.effectiveFrom}>
-        <td><Money value={rate.shiftRate} />/ca{rate.effectiveFrom === record.currentShiftRate?.effectiveFrom && <span className={styles.currentTag}>Hiện tại</span>}</td>
+        <td><Money value={rate.shiftRate} />/công{rate.effectiveFrom === record.currentShiftRate?.effectiveFrom && <span className={styles.currentTag}>Hiện tại</span>}</td>
         <td>{formatVietnameseDate(rate.effectiveFrom)}</td><td>{rate.effectiveTo ? formatVietnameseDate(rate.effectiveTo) : "—"}</td>
-      </tr>)}{!shiftRates.length && <tr><td colSpan={3} className={styles.emptyCell}>Chưa có phiên bản đơn giá ca.</td></tr>}</tbody>
+      </tr>)}{!shiftRates.length && <tr><td colSpan={3} className={styles.emptyCell}>Chưa có phiên bản đơn giá công.</td></tr>}</tbody>
     </table></div>
   </div>;
 }

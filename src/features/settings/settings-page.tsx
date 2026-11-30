@@ -13,12 +13,11 @@ import { VatRateSettingsPanel } from "@/features/vat-rates/vat-rate-settings";
 import { SettingsFrame } from "./settings-frame";
 import { HarvestSettingsPanel } from "./harvest-settings-panel";
 import { WaterThresholdSettingsPanel } from "./water-threshold-settings-panel";
-import { AttendanceSettingsPanel } from "./attendance-settings-panel";
 import { filterSettingsGroups, pickSettingsItem, settingsItemKey, suggestSettingsItems } from "./settings-hub-filter";
 import styles from "./settings-page.module.css";
 
 /** Settings that open in place on this page; every other item opens its own page at once (inside the same sidebar). */
-const panels: Record<string, ComponentType> = { "cash-book": CashBookSettings, "input-inventory": InputInventorySettings, products: ProductSettings, customers: CustomerSettingsPanel, harvest: HarvestSettingsPanel, "water-thresholds": WaterThresholdSettingsPanel, attendance: AttendanceSettingsPanel, "vat-rates": VatRateSettingsPanel };
+const panels: Record<string, ComponentType> = { "cash-book": CashBookSettings, "input-inventory": InputInventorySettings, products: ProductSettings, customers: CustomerSettingsPanel, harvest: HarvestSettingsPanel, "water-thresholds": WaterThresholdSettingsPanel, "vat-rates": VatRateSettingsPanel };
 
 /**
  * Thiết lập hub: the groups and their items on the left (a select on phones), the chosen item on the right without leaving

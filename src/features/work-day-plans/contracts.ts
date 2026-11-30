@@ -52,6 +52,8 @@ export const workDayPlan = z.object({
   allowManualComplete: z.boolean().nullish(),
   /** Việc khác only: the job type of the plan (its shift rate pays the people on it). */
   jobType: z.object({ id, name: text }).nullish(),
+  /** The work shift of the plan, when it has one: its hours were the default of the plan, its break is taken off the worked time and a check-in by the plan code is accepted only in its window. */
+  workShift: z.object({ id, name: text, start: text, end: text, breakMinutes: count, checkInFrom: text, checkInTo: text }).nullish(),
   harvestPlan: z.object({ harvestPlanId: id, harvestPlanCode: text, lineId: id, lineNumber: count }).nullish(),
   responsible: z.object({ id, name: text }).nullish(), createdBy: opt, requiredPeople: count, staffing: planStaffing,
   note: opt, completedAt: instant.nullish(), cancelledAt: instant.nullish(), cancelReason: opt, allowed: planAllowed, createdAt: instant.nullish(), rowVersion: text,
@@ -64,6 +66,12 @@ export const outsiderHire = z.object({
   people: count, ratePerSession: z.number(), amount: z.number(), payeeName: opt, note: opt, paid: z.boolean(), cashVoucherId: id.nullish(), cashVoucherCode: opt, paidAt: instant.nullish(), paidBy: opt, rowVersion: text.nullish(),
 });
 export const outsiderHireList = z.array(outsiderHire);
+/** The work shifts to choose from for a plan: an inactive one is not offered; no zone means every zone. */
+export const workShiftOptions = z.array(z.object({ id, name: text, start: text, end: text, endsNextDay: z.boolean(), breakMinutes: count, isActive: z.boolean(), zones: z.array(z.object({ id })) }));
+export type WorkShiftOption = z.infer<typeof workShiftOptions>[number];
+/** The job type that pays each kind of field plan, with its pay of one công today when the caller may read pay rates. */
+export const fieldJobOptions = z.array(z.object({ kind: z.enum(["Harvest", "Nursery", "Seeding"]), jobTypeId: id, name: text, shiftRate: z.number().nullish() }));
+export type FieldJobOption = z.infer<typeof fieldJobOptions>[number];
 /** The job types a Việc khác plan can use (In Use, not one of the three field jobs). */
 export const otherJobOptions = z.array(z.object({ id, name: text }));
 export type OtherJobOption = z.infer<typeof otherJobOptions>[number];

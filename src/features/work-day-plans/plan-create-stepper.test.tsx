@@ -5,9 +5,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 const ids = vi.hoisted(() => ({ zone: "11111111-1111-4111-8111-111111111111", raftOk: "22222222-2222-4222-8222-222222222222", raftFull: "33333333-3333-4333-8333-333333333333", planId: "44444444-4444-4444-8444-444444444444",
   batchA: "66666666-6666-4666-8666-666666666666", batchB: "77777777-7777-4777-8777-777777777777", raftOther: "88888888-8888-4888-8888-888888888888" }));
 const { zone, raftOk, raftFull, planId, batchA, batchB, raftOther } = ids;
-const mocks = vi.hoisted(() => ({ zones: vi.fn(), responsibles: vi.fn(), create: vi.fn(), invite: vi.fn(), seedingOptions: vi.fn(), push: vi.fn(), harvestCreate: true, roster: vi.fn(), dayState: vi.fn(), seedLots: vi.fn(), nurseryBatches: vi.fn(), jobs: vi.fn() }));
+const mocks = vi.hoisted(() => ({ zones: vi.fn(), responsibles: vi.fn(), create: vi.fn(), invite: vi.fn(), seedingOptions: vi.fn(), push: vi.fn(), harvestCreate: true, roster: vi.fn(), dayState: vi.fn(), seedLots: vi.fn(), nurseryBatches: vi.fn(), jobs: vi.fn(), shifts: vi.fn(), fieldJobs: vi.fn() }));
 vi.mock("./invite-roster", () => ({ loadInviteRoster: mocks.roster, loadDayState: mocks.dayState }));
-vi.mock("./repository", async (original) => ({ ...(await original<typeof import("./repository")>()), planRepository: { create: mocks.create, invite: mocks.invite, seedingOptions: mocks.seedingOptions, seedLotOptions: mocks.seedLots, otherJobOptions: mocks.jobs, responsibles: mocks.responsibles, confirm: vi.fn(), addOutsider: vi.fn() } }));
+vi.mock("./repository", async (original) => ({ ...(await original<typeof import("./repository")>()), planRepository: { create: mocks.create, invite: mocks.invite, seedingOptions: mocks.seedingOptions, seedLotOptions: mocks.seedLots, otherJobOptions: mocks.jobs, workShifts: mocks.shifts, fieldJobOptions: mocks.fieldJobs, responsibles: mocks.responsibles, confirm: vi.fn(), addOutsider: vi.fn() } }));
 vi.mock("@/features/nursery-api/repository", () => ({ nurseryRepository: { read: mocks.nurseryBatches } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("@/features/api-workspace/selected-zones", () => ({ useSelectedZones: () => ({ allSelected: true, selectedIds: [] }) }));
@@ -46,6 +46,8 @@ beforeEach(() => {
   mocks.responsibles.mockResolvedValue({ status: "success", data: [] });
   mocks.seedingOptions.mockResolvedValue(options());
   mocks.jobs.mockResolvedValue({ status: "success", data: [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", name: "Vệ sinh bè" }] });
+  mocks.shifts.mockResolvedValue({ status: "success", data: [] });
+  mocks.fieldJobs.mockResolvedValue({ status: "success", data: [] });
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value(this: HTMLDialogElement) { this.setAttribute("open", ""); } });
   Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value(this: HTMLDialogElement) { this.removeAttribute("open"); } });
 });
@@ -275,3 +277,79 @@ describe("making a plan in steps", () => {
     expect(props.onCreated).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("the work shift and the job type of a plan", () => {
+  const day = { id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", name: "Sáng", start: "06:00:00", end: "12:00:00", endsNextDay: false, breakMinutes: 30, isActive: true, zones: [] };
+  const night = { id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", name: "Đêm", start: "22:00:00", end: "06:00:00", endsNextDay: true, breakMinutes: 60, isActive: true, zones: [] };
+  const otherZone = { id: "ffffffff-ffff-4fff-8fff-ffffffffffff", name: "Chiều khu 2", start: "13:00:00", end: "17:00:00", endsNextDay: false, breakMinutes: 0, isActive: true, zones: [{ id: "99999999-9999-4999-8999-999999999999" }] };
+  const off = { id: "12121212-1212-4121-8121-121212121212", name: "Ca cũ", start: "08:00:00", end: "09:00:00", endsNextDay: false, breakMinutes: 0, isActive: false, zones: [] };
+  const shiftSelect = () => screen.getByLabelText("Ca làm việc (không bắt buộc)") as HTMLSelectElement;
+  const time = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
+
+  it("offers the active shifts of the zone, and a shift fills the start and the end, which stay editable", async () => {
+    mocks.shifts.mockResolvedValue({ status: "success", data: [day, night, otherZone, off] });
+    setup();
+    await waitFor(() => expect([...shiftSelect().querySelectorAll("option")].length).toBeGreaterThan(1));
+    expect([...shiftSelect().querySelectorAll("option")].map((option) => option.textContent)).toEqual(["Không chọn ca", "Sáng · 06:00 - 12:00", "Đêm · 22:00 - 06:00 (hôm sau)"]);
+    fireEvent.change(shiftSelect(), { target: { value: day.id } });
+    expect([time("Giờ bắt đầu"), time("Giờ kết thúc dự kiến")]).toEqual(["06:00", "12:00"]);
+    expect(screen.getByText(/Giờ làm lấy từ ca Sáng/).textContent).toContain("Trừ 30 phút nghỉ giữa ca");
+    fireEvent.change(screen.getByLabelText("Giờ kết thúc dự kiến"), { target: { value: "11:30" } });
+    expect(time("Giờ kết thúc dự kiến")).toBe("11:30");
+  });
+
+  it("puts the end of an overnight shift on the next day and keeps it there when the day moves", async () => {
+    mocks.shifts.mockResolvedValue({ status: "success", data: [night] });
+    setup();
+    await waitFor(() => expect([...shiftSelect().querySelectorAll("option")].length).toBe(2));
+    fireEvent.change(shiftSelect(), { target: { value: night.id } });
+    expect([time("Giờ bắt đầu"), time("Giờ kết thúc dự kiến")]).toEqual(["22:00", "06:00"]);
+    next();
+    expect(screen.queryByText(/Giờ kết thúc dự kiến phải nằm trong ngày làm/)).toBeNull();
+  });
+
+  it("sends the shift with the plan and names it on the review step", async () => {
+    mocks.shifts.mockResolvedValue({ status: "success", data: [day] });
+    mocks.create.mockResolvedValue({ status: "success", data: made });
+    setup();
+    await waitFor(() => expect([...shiftSelect().querySelectorAll("option")].length).toBe(2));
+    fireEvent.change(shiftSelect(), { target: { value: day.id } });
+    next();
+    await waitFor(() => expect(screen.getByLabelText("Bè *").querySelectorAll("option").length).toBe(3));
+    pickBatch();
+    fireEvent.change(screen.getByLabelText("Số lượng dự kiến (mảnh) *"), { target: { value: "300" } });
+    fireEvent.change(screen.getByLabelText("Bè *"), { target: { value: raftOk } });
+    next(); next();
+    expect(screen.getByText("Ca làm việc").parentElement?.textContent).toContain("Sáng");
+    fireEvent.click(screen.getByRole("button", { name: "Tạo kế hoạch" }));
+    await waitFor(() => expect(mocks.create).toHaveBeenCalled());
+    expect(mocks.create.mock.calls[0][0]).toMatchObject({ workShiftId: day.id, kind: "Seeding" });
+  });
+
+  it("shows the job type that pays the people and its pay of one công on the review step", async () => {
+    mocks.fieldJobs.mockResolvedValue({ status: "success", data: [{ kind: "Seeding", jobTypeId: "abababab-abab-4bab-8bab-abababababab", name: "Treo giống", shiftRate: 150000 }] });
+    setup();
+    next();
+    await waitFor(() => expect(screen.getByLabelText("Bè *").querySelectorAll("option").length).toBe(3));
+    pickBatch();
+    fireEvent.change(screen.getByLabelText("Số lượng dự kiến (mảnh) *"), { target: { value: "300" } });
+    fireEvent.change(screen.getByLabelText("Bè *"), { target: { value: raftOk } });
+    next(); next();
+    expect(screen.getByText("Loại công việc").parentElement?.textContent).toContain("Treo giống · 150.000 đ/công");
+  });
+
+  it("shows no rate to someone who may not read pay rates", async () => {
+    mocks.fieldJobs.mockResolvedValue({ status: "success", data: [{ kind: "Seeding", jobTypeId: "abababab-abab-4bab-8bab-abababababab", name: "Treo giống" }] });
+    setup();
+    next();
+    await waitFor(() => expect(screen.getByLabelText("Bè *").querySelectorAll("option").length).toBe(3));
+    pickBatch();
+    fireEvent.change(screen.getByLabelText("Số lượng dự kiến (mảnh) *"), { target: { value: "300" } });
+    fireEvent.change(screen.getByLabelText("Bè *"), { target: { value: raftOk } });
+    next(); next();
+    const row = screen.getByText("Loại công việc").parentElement!;
+    expect(row.textContent).toContain("Treo giống");
+    expect(row.textContent).not.toContain("đ/công");
+  });
+});
+

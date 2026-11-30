@@ -2,11 +2,11 @@ import { formatVndWithSymbol } from "@/shared/format/vnd";
 import type { EmployeeSalary, SalarySetup, SalaryType, SaveSalaryRequest } from "./employee-salary-contract";
 import { maxMonthlySalary, saveSalaryRequestSchema } from "./employee-salary-contract";
 
-export const salaryTypeLabel = (type: SalaryType | null | undefined) => type === "FixedMonthly" ? "Cố định tháng" : type === "PerShift" ? "Theo ca" : type === "Hourly" ? "Theo giờ" : "Chưa thiết lập";
+export const salaryTypeLabel = (type: SalaryType | null | undefined) => type === "FixedMonthly" ? "Cố định tháng" : type === "PerShift" ? "Theo công" : type === "Hourly" ? "Theo giờ" : "Chưa thiết lập";
 export const salaryTypes: readonly SalaryType[] = ["FixedMonthly", "PerShift", "Hourly"];
 export const HOURLY_AMOUNT_TEXT = "Theo đơn giá giờ của loại công việc";
-export const PER_SHIFT_AMOUNT_TEXT = "Theo đơn giá ca của loại công việc";
-export const PAY_FIELD_SHIFTS_LABEL = "Tính tiền đi làm theo ca";
+export const PER_SHIFT_AMOUNT_TEXT = "Theo đơn giá công của loại công việc";
+export const PAY_FIELD_SHIFTS_LABEL = "Tính tiền đi làm theo công";
 
 /** The amount of a setup as the screen shows it: the money for a fixed salary, the rule for a per-shift or hourly one. */
 export const salaryAmountText = (setup: Pick<SalarySetup, "type" | "monthlyAmount"> | null, type: SalaryType | null) => {

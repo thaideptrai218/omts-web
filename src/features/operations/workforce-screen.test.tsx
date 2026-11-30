@@ -116,7 +116,7 @@ describe("workforce day board in the management design", () => {
     // "Duyệt yêu cầu" is a visible toolbar button now; the setup stays Owner-only inside the more menu (which this account does not get).
     expect(screen.getByRole("button", { name: /Duyệt yêu cầu/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Thao tác khác" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Thiết lập chấm công" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Thiết lập nhân viên" })).toBeNull();
     expect(mocks.read.mock.calls.some((call) => call[0] === "leaves")).toBe(true);
   });
 
@@ -144,9 +144,12 @@ describe("workforce day board in the management design", () => {
     await waitFor(() => expect(listed().filter((day) => day === businessToday()).length).toBeGreaterThan(1));
     // The two daily actions are visible buttons; only the setup items are inside the more menu.
     for (const name of ["Đổi việc trong ngày", "Duyệt yêu cầu"]) expect(screen.getByRole("button", { name })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Thiết lập chấm công" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Thiết lập nhân viên" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Thao tác khác" }));
-    for (const name of ["Thiết lập chấm công", "Thêm loại công việc"]) expect(screen.getByRole("button", { name })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Thêm loại công việc" })).toBeTruthy();
+    // The attendance setup is a page of its own now: the toolbar only links to it.
+    expect(screen.getByRole("link", { name: "Thiết lập nhân viên" }).getAttribute("href")).toBe("/settings/staff");
+    expect(screen.queryByRole("button", { name: "Thiết lập chấm công" })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: "Đổi việc trong ngày" })).toBeNull();
     expect(screen.getByRole("link", { name: /Loại công việc/ })).toBeTruthy();
   });

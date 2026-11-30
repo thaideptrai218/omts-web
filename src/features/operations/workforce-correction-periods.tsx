@@ -56,7 +56,7 @@ export function PeriodEditor({ day, drafts, checkIn, staff, onChange }: { day: s
   const zoneOptions = (zones.data ?? []).filter((zone) => zone.statusId === 101).map((zone) => ({ id: zone.id, name: String(zone.name) }));
   return <div aria-label="Các lần làm việc trong ngày" className="grid gap-2">
     <p className="text-sm font-semibold">Công việc trong ngày</p>
-    {staff && <p className="text-sm text-muted">Nhân viên nội bộ: chỉ nhập đoạn việc khi đi làm thu hoạch/ươm/thả để tính tiền ca.</p>}
+    {staff && <p className="text-sm text-muted">Nhân viên nội bộ: chỉ nhập đoạn việc khi đi làm thu hoạch/ươm/thả để tính tiền công.</p>}
     {(lookups.error || zones.error) && <p role="alert" className="text-sm text-danger">{lookups.error ?? zones.error}</p>}
     {drafts.map((draft, index) => <PeriodRow key={draft.key} draft={draft} index={index} jobs={lookups.data?.jobs ?? []} zones={zoneOptions} checkIn={checkIn}
       onChange={(next) => onChange(drafts.map((d) => (d.key === draft.key ? next : d)))} onRemove={() => onChange(drafts.filter((d) => d.key !== draft.key))} />)}

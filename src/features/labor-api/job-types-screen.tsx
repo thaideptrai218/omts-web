@@ -14,17 +14,17 @@ import { formatVietnameseDate } from "@/shared/format/date-only";
 import { jobsPage } from "./contracts";
 import { JobTypeCreateDialog } from "./job-types-create-dialog";
 import { JobTypeDetailPanel } from "./job-types-detail";
-import { IN_USE, NO_RATE, statusLabel, type Job } from "./job-types-model";
+import { IN_USE, NO_RATE, RATE_NOTE, statusLabel, type Job } from "./job-types-model";
 import { jobTypesRepository } from "./job-types-write";
 import styles from "./job-types-screen.module.css";
 import { DetailRow } from "@/components/ui/management-screen/detail-pane";
 
 type Column = { key: string; label: string; sort?: string; render(job: Job): ReactNode };
 const columns: readonly Column[] = [
-  { key: "name", label: "Loại công việc", sort: "name", render: job => <span className={styles.name}>{job.name}</span> },
-  { key: "rate", label: "Đơn giá hiện tại / giờ", sort: "rate", render: job => job.currentRate ? <Money value={job.currentRate.hourlyRate} /> : "—" },
-  { key: "shiftRate", label: "Đơn giá hiện tại / ca", render: job => job.currentShiftRate ? <Money value={job.currentShiftRate.shiftRate} /> : "—" },
-  { key: "from", label: "Hiệu lực từ", sort: "effectiveFrom", render: job => job.currentRate ? formatVietnameseDate(job.currentRate.effectiveFrom) : NO_RATE },
+  { key: "name", label: "Tên", sort: "name", render: job => <span className={styles.name}>{job.name}</span> },
+  { key: "shiftRate", label: "Đơn giá / công", render: job => job.currentShiftRate ? <Money value={job.currentShiftRate.shiftRate} /> : "—" },
+  { key: "rate", label: "Đơn giá / giờ (trường hợp đặc biệt)", sort: "rate", render: job => job.currentRate ? <Money value={job.currentRate.hourlyRate} /> : "—" },
+  { key: "from", label: "Áp dụng từ", sort: "effectiveFrom", render: job => job.currentShiftRate ? formatVietnameseDate(job.currentShiftRate.effectiveFrom) : job.currentRate ? formatVietnameseDate(job.currentRate.effectiveFrom) : NO_RATE },
   { key: "status", label: "Trạng thái", sort: "status", render: job => <StatusPill tone={job.statusId === IN_USE ? "success" : "neutral"}>{statusLabel(job.statusId)}</StatusPill> },
 ];
 const defaultColumns = columns.map(column => column.key).join(",");
@@ -76,6 +76,7 @@ export function JobTypesScreen({ helpHref }: { helpHref?: string }) {
       <HelpLink helpHref={helpHref} />
     </>}>
     {notice && <p role="status" className={styles.feedback}>{notice} <button type="button" className={managementStyles.linkButton} onClick={() => setNotice(undefined)}>Đóng</button></p>}
+    <p className={styles.feedback} data-testid="rate-note">{RATE_NOTE}</p>
     <ManagementScroller busy={remote.loading}>
       {remote.error ? <ListStateMessage error={remote.error} onRetry={remote.reload} retryLabel="Tải lại" />
         : remote.loading || !remote.data ? <div role="status" aria-label="Đang tải danh sách" className={styles.skeleton}>{[1, 2, 3, 4, 5].map(key => <div key={key} />)}</div>

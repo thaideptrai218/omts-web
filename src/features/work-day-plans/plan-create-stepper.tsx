@@ -96,7 +96,7 @@ export function PlanCreateStepper({ defaults = {}, thenInvite = [], rights, onCl
         </div>
         <ErrorNotice error={problem} />
         <fieldset disabled={pending || locked} className="min-w-0">
-          {step === 0 && <PlanJobFields values={values} set={set} kinds={planKinds} creating fixed={false} jobTypes={choices.jobTypes} />}
+          {step === 0 && <PlanJobFields values={values} set={set} kinds={planKinds} creating fixed={false} jobTypes={choices.jobTypes} shifts={choices.shifts} />}
           {step === 1 && <PlanPlaceFields values={values} set={set} fixed={false} choices={choices} />}
           {step === 2 && <PeopleStep date={values.workDate} zoneId={values.zoneId} people={people} setPeople={setPeople} rights={rights} staffing={staffing} onOutsider={(key) => setOutsider({ key })} />}
           {step === 3 && <Review values={values} choices={choices} people={people} staffing={staffing} />}
@@ -170,6 +170,10 @@ export function PeopleStep({ date, zoneId, people, setPeople, rights, staffing, 
 
 const timeOf = (value: string) => value.slice(11, 16);
 
+/** The job type that pays the people of a field plan, with its pay of one công when the caller may read rates: "Thu hoạch · 150.000 đ/công". */
+export const fieldJobText = (job: { name: string; shiftRate?: number | null } | undefined) =>
+  job ? `${job.name}${job.shiftRate != null ? ` · ${fmt(job.shiftRate)} đ/công` : ""}` : "Chưa có loại công việc đang dùng cho kế hoạch này";
+
 /** "Xem lại": what will be made, before "Tạo kế hoạch". */
 function Review({ values, choices, people, staffing }: { values: PlanValues; choices: ReturnType<typeof usePlaceChoices>; people: PeopleDraft; staffing: ReturnType<typeof draftStaffing> }) {
   const zone = choices.zoneOptions.find((item) => item.id === values.zoneId);
@@ -185,6 +189,8 @@ function Review({ values, choices, people, staffing }: { values: PlanValues; cho
   const rows: [string, string][] = [
     ["Loại kế hoạch", kindChoices.find((choice) => choice.value === choiceOf(values))?.label ?? kindLabel[values.kind]],
     ...(values.kind === "Other" ? [["Loại công việc", choices.jobTypes.data?.find((job) => job.id === values.jobTypeId)?.name ?? "—"]] as [string, string][] : []),
+    ...(values.kind === "Other" ? [] : [["Loại công việc", fieldJobText(choices.fieldJobs.data?.find((job) => job.kind === values.kind))]] as [string, string][]),
+    ["Ca làm việc", choices.shifts.data?.find((shift) => shift.id === values.workShiftId)?.name ?? "Không chọn ca"],
     ["Mã kế hoạch", values.code.trim() || "Mã tự động"],
     ["Ngày làm", `${values.workDate.split("-").reverse().join("/")}${timeOf(values.startsAt) ? `, ${timeOf(values.startsAt)}${timeOf(values.expectedEndAt) ? ` – ${timeOf(values.expectedEndAt)}` : ""}` : ""}`],
     ["Vùng", zone ? `${zone.code ? `${zone.code} · ` : ""}${String(zone.name)}` : "—"],
