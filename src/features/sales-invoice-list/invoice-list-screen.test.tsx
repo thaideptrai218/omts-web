@@ -4,9 +4,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { detail, ids, listResult, sent } from "./invoice-list-test-fixtures";
 import { HeaderZones, chooseHeaderZones, headerZoneIds } from "@/test/header-zones";
 
-const { read, write, download, workspace, zones, push, orderDetail, notify, customers } = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn(), download: vi.fn(), workspace: vi.fn(), zones: vi.fn(), push: vi.fn(), orderDetail: vi.fn(), notify: vi.fn(), customers: vi.fn() }));
+const { read, write, download, workspace, zones, push, orderDetail, notify, customers, search } = vi.hoisted(() => ({ search: { value: "" }, read: vi.fn(), write: vi.fn(), download: vi.fn(), workspace: vi.fn(), zones: vi.fn(), push: vi.fn(), orderDetail: vi.fn(), notify: vi.fn(), customers: vi.fn() }));
 vi.mock("@/components/ui/toast-provider", () => ({ useToast: () => ({ notify }) }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), useSearchParams: () => new URLSearchParams() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: push }), useSearchParams: () => new URLSearchParams(search.value) }));
 vi.mock("@/features/sales-orders/repository", () => ({ orderRepository: { detail: orderDetail } }));
 vi.mock("@/features/operations/repository", () => ({ createOperationsRepository: () => ({ read, write, download }) }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: workspace }));
@@ -16,10 +16,11 @@ vi.mock("@/features/customers/repository", async (original) => ({ ...(await orig
 import { SalesInvoiceListScreen } from "./invoice-list-screen";
 
 const owner = { identity: { subjectType: "CooperativeOwner" }, permissions: { functionPermissions: [] } };
-type Replies = { list?: unknown; detail?: unknown };
+type Replies = { list?: unknown; detail?: unknown; counts?: unknown };
+const noClaims = { total: 0, awaitingResponse: 0, offerMade: 0, accepted: 0, resolved: 0, offerDeclined: 0, rejected: 0 };
 /** Repository giả trả dữ liệu mẫu nhưng vẫn đi qua schema zod thật của hợp đồng. */
-function serve({ list = listResult(), detail: det = detail() }: Replies = {}) {
-  read.mockImplementation(async (action: string, _query: unknown, schema: { parse(v: unknown): unknown }) => ({ status: "success", data: schema.parse(action === "list" ? list : det) }));
+function serve({ list = listResult(), detail: det = detail(), counts = noClaims }: Replies = {}) {
+  read.mockImplementation(async (action: string, query: { statusId?: string; from?: string }, schema: { parse(v: unknown): unknown }) => ({ status: "success", data: schema.parse(action === "list" && query.statusId && !query.from ? { items: [], page: 1, pageSize: 100, total: 0, message: null, messageCode: null, counts } : action === "list" ? list : action === "counts" ? counts : det) }));
 }
 const rowButton = /^(Mở|Thu gọn) HD000123$/;
 const openRow = async () => { render(<SalesInvoiceListScreen />); fireEvent.click(await screen.findByRole("button", { name: rowButton })); await screen.findByRole("tablist"); };
@@ -32,7 +33,41 @@ beforeEach(() => {
   orderDetail.mockResolvedValue({ status: "error", httpStatus: 403, uncertain: false });
   customers.mockResolvedValue({ status: "success", data: { items: [{ id: ids.customer, code: "KH000001", name: "Nguyễn Văn Hùng", phoneNumber: "0912345678" }], page: 1, pageSize: 8, total: 1 } });
 });
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); search.value = ""; });
+
+describe("the claims of the invoice list", () => {
+  it("puts the button Khiếu nại with the red badge of the claims waiting for an answer in the toolbar of an account that may view claims", async () => {
+    serve({ counts: { ...noClaims, total: 3, awaitingResponse: 3 } }); render(<SalesInvoiceListScreen />);
+    const button = await screen.findByRole("button", { name: /^Khiếu nại/ });
+    await waitFor(() => expect(within(button).getByRole("status").textContent).toBe("3"));
+    expect(within(button).getByRole("status").getAttribute("aria-label")).toBe("3 khiếu nại chờ phản hồi");
+    expect(read.mock.calls.some((call) => call[0] === "counts")).toBe(true);
+  });
+  it("hides the button, and reads no count, from an account without the right to view claims", async () => {
+    workspace.mockReturnValue({ identity: { subjectType: "Staff" }, permissions: { functionPermissions: [{ functionCode: "SALES_INVOICES", action: "View", dataScope: "AssignedZone", scope: { kind: "all-zones" } }] } });
+    serve(); render(<SalesInvoiceListScreen />);
+    await screen.findByRole("button", { name: rowButton });
+    expect(screen.queryByRole("button", { name: /^Khiếu nại/ })).toBeNull();
+    expect(read.mock.calls.some((call) => call[0] === "counts")).toBe(false);
+  });
+  it("opens the dialog from the button and closes it with Xong", async () => {
+    serve(); render(<SalesInvoiceListScreen />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Khiếu nại/ }));
+    expect(await screen.findByRole("dialog", { name: "Khiếu nại chất lượng" })).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Khiếu nại chất lượng" })).getByRole("button", { name: "Xong" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Khiếu nại chất lượng" })).toBeNull());
+  });
+  it("opens the dialog on the link ?claims=open and goes back to the plain list when it is closed", async () => {
+    search.value = "claims=open&claim=KN000001"; serve(); render(<SalesInvoiceListScreen />);
+    const dialog = await screen.findByRole("dialog", { name: "Khiếu nại chất lượng" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Xong" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/operations/sales-invoice-list"));
+  });
+  it("opens the invoice of a link ?code=...&tab=returns on its tab Trả hàng & khiếu nại", async () => {
+    search.value = "code=HD000123&tab=returns"; serve(); render(<SalesInvoiceListScreen />);
+    expect((await screen.findByRole("tab", { name: "Trả hàng & khiếu nại" })).getAttribute("aria-selected")).toBe("true");
+  });
+});
 
 describe("SalesInvoiceListScreen", () => {
   it("lists invoices with Vietnamese labels only and the API totals", async () => {
@@ -42,11 +77,11 @@ describe("SalesInvoiceListScreen", () => {
     expect(screen.getByText(/Số hóa đơn/).textContent).toMatch(/Số hóa đơn 1 · Tổng tiền hóa đơn hoàn thành 15\.800\.000/);
     expect(within(row).getByText("15.800.000")).toBeTruthy(); expect(within(row).getByText("Còn 5.000.000")).toBeTruthy(); expect(within(row).getByText("09/11/2026 10:12")).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/Completed|Cancelled|Sent|PayLater/);
-    expect(read.mock.calls[0].slice(0, 2)).toMatchObject(["list", { from: expect.any(String), to: expect.any(String), page: "1", pageSize: "10" }]);
+    expect(read.mock.calls.find((call) => call[0] === "list")!.slice(0, 2)).toMatchObject(["list", { from: expect.any(String), to: expect.any(String), page: "1", pageSize: "10" }]);
   });
 
   it("shows an error with retry, and an empty state when nothing matches", async () => {
-    read.mockResolvedValueOnce({ status: "error", httpStatus: 503, uncertain: false }); render(<SalesInvoiceListScreen />);
+    read.mockImplementation(async (action: string, _query: unknown, schema: { parse(v: unknown): unknown }) => action === "counts" ? { status: "success", data: schema.parse(noClaims) } : { status: "error", httpStatus: 503, uncertain: false }); render(<SalesInvoiceListScreen />);
     expect((await screen.findByRole("alert")).textContent).toBeTruthy();
     serve({ list: { ...listResult([]), message: "No data", messageCode: "MSG-GEN-10" } }); fireEvent.click(screen.getByRole("button", { name: "Tải lại" }));
     expect(await screen.findByText(/Chưa có hóa đơn trong kỳ này/)).toBeTruthy(); expect(screen.queryByText("No data")).toBeNull();
@@ -57,13 +92,13 @@ describe("SalesInvoiceListScreen", () => {
     expect(screen.getByText("Bạn không có quyền xem chức năng này.")).toBeTruthy(); expect(read).not.toHaveBeenCalled();
   });
 
-  it("opens the detail in the row under the invoice, as an accessible disclosure with four tabs", async () => {
+  it("opens the detail in the row under the invoice, as an accessible disclosure with five tabs", async () => {
     serve(); await openRow();
     const button = screen.getByRole("button", { name: rowButton });
     expect(button.getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByRole("region", { name: "Chi tiết HD000123" }).closest("td")).toBeTruthy();
     expect(read.mock.calls.find((c) => c[0] === "detail")?.[1]).toEqual({ id: ids.invoice });
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Thông tin", "Lịch sử thanh toán", "Gửi hóa đơn", "Lịch sử chỉnh sửa"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Thông tin", "Lịch sử thanh toán", "Gửi hóa đơn", "Lịch sử chỉnh sửa", "Trả hàng & khiếu nại"]);
     expect(screen.getByRole("table", { name: "Dòng hàng của hóa đơn" })).toBeTruthy(); expect(within(screen.getByRole("region", { name: "Chi tiết HD000123" })).getByText("Hàu sữa")).toBeTruthy();
     // The order the invoice was made from: a link in the list and in the detail; each line shows its unit and quantity.
     expect(screen.getAllByRole("link", { name: "DH000010" }).every((link) => link.getAttribute("href") === "/sales/orders?code=DH000010")).toBe(true);
@@ -81,10 +116,10 @@ describe("SalesInvoiceListScreen", () => {
 
   it("opens the return editor for the invoice, resends with an empty body, prints one invoice", async () => {
     serve(); await openRow();
-    const create = screen.getByRole("button", { name: "Tạo phiếu trả hàng bán" }) as HTMLButtonElement;
+    const create = screen.getByRole("button", { name: "Trả hàng" }) as HTMLButtonElement;
     expect(create.disabled).toBe(false);
     fireEvent.click(create);
-    expect(push).toHaveBeenCalledWith("/sales/returns/new?invoice=HD000123");
+    expect(push).toHaveBeenCalledWith("/sales/invoices/HD000123/return");
     write.mockResolvedValue({ status: "success", data: sent(detail()) });
     write.mockImplementation(async (_a: string, _b: unknown, schema: { parse(v: unknown): unknown }) => ({ status: "success", data: schema.parse(sent(detail())) }));
     fireEvent.click(screen.getByRole("button", { name: "Gửi lại" }));
@@ -95,12 +130,12 @@ describe("SalesInvoiceListScreen", () => {
   it("hides the return button from an account that may not create a sales return", async () => {
     workspace.mockReturnValue({ identity: { subjectType: "Staff" }, permissions: { functionPermissions: [{ functionCode: "SALES_INVOICES", action: "View", dataScope: "AssignedZone", scope: { kind: "all-zones" } }] } });
     serve(); await openRow();
-    expect(screen.queryByRole("button", { name: "Tạo phiếu trả hàng bán" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Trả hàng" })).toBeNull();
   });
 
   it("offers only the actions the API allows", async () => {
     serve({ detail: detail({ allowedActions: ["Print"] }) }); await openRow();
-    expect(screen.queryByRole("button", { name: "Gửi lại" })).toBeNull(); expect(screen.queryByRole("button", { name: "Tạo phiếu trả hàng bán" })).toBeNull(); expect(screen.getByRole("button", { name: "In" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Gửi lại" })).toBeNull(); expect(screen.queryByRole("button", { name: "Trả hàng" })).toBeNull(); expect(screen.getByRole("button", { name: "In" })).toBeTruthy();
   });
 
   it("follows the header zones for the list and the file, and the rail widens the header", async () => {

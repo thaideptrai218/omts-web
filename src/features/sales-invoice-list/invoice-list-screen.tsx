@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { FilterGroup, FilterPills, HelpLink, ManagementLayout } from "@/components/ui/management-screen/management-layout";
@@ -10,14 +10,19 @@ import { TimeRangeFilter } from "@/components/ui/management-screen/time-range-fi
 import { allTime, presetValue, type TimeRangeValue } from "@/components/ui/management-screen/time-range-model";
 import { useStoredValue } from "@/components/ui/management-screen/use-stored-value";
 import { OpenableTableRow } from "@/components/ui/openable-table-row";
+import { useApiWorkspace } from "@/features/api-workspace/api-workspace-shell";
 import { ZoneFilterField, useZoneFilter } from "@/features/api-workspace/zone-filter";
 import { customerHref } from "@/features/customers/customer-links";
+import { operationAllowed } from "@/features/operations/permissions";
 import { ErrorNotice, businessToday, operationError, useMutation } from "@/features/operations/ui";
+import { ClaimsDialog } from "@/features/quality-claims/claims-dialog";
+import { useAwaitingClaimCount } from "@/features/quality-claims/use-claim-counts";
+import requestStyles from "@/features/purchase-requests/purchase-requests.module.css";
 import { fmt, viDate, viDateTime } from "@/features/purchase-documents/document-parts";
 import styles from "@/features/purchase-documents/purchases.module.css";
 import { orderHref } from "@/features/sales-orders/order-labels";
 import listStyles from "@/features/suppliers-api/suppliers.module.css";
-import { InvoiceDetailPanel } from "./invoice-detail";
+import { InvoiceDetailPanel, type InvoiceTab } from "./invoice-detail";
 import { searchResult, type ListRow, type SearchResult } from "./invoice-list-contracts";
 import { paymentTerm } from "./invoice-labels";
 import { emptyFilters, timeProblem, toQuery, type Filters } from "./invoice-list-logic";
@@ -53,21 +58,28 @@ const pageSizes = [10, 30, 50, 100];
 
 /** SCR-SALE-05 Hóa đơn bán: danh sách hóa đơn của các vùng bạn được xem, lọc theo kỳ/vùng/khách/lô/trạng thái, chi tiết mở dưới dòng và các lệnh theo quyền (SALE-09). Cùng khung với màn Nhập hàng. */
 export function SalesInvoiceListScreen(props: { helpHref?: string }) {
-  const linkedCode = useSearchParams()?.get("code") ?? "";
-  return <InvoiceList key={linkedCode} linkedCode={linkedCode} {...props} />;
+  const params = useSearchParams(), linkedCode = params?.get("code") ?? "";
+  // `?claims=open` opens the dialog of the quality claims, on one claim when `claim=<code>` names it; `?tab=returns` opens the invoice of `code` on its tab "Trả hàng & khiếu nại".
+  return <InvoiceList key={linkedCode} linkedCode={linkedCode} linkedTab={params?.get("tab") === "returns" ? "returns" : undefined}
+    claimsLink={params?.get("claims") === "open" ? { reference: params.get("claim") ?? undefined } : undefined} {...props} />;
 }
 
 /**
  * A link opens this list on one invoice by its code (`?code=HD000123`). The list is keyed by that code so a link followed while the list is already open
  * starts it again: the search box shows the code, the longest period is searched and the invoice with exactly that code opens.
  */
-function InvoiceList({ helpHref, linkedCode }: { helpHref?: string; linkedCode: string }) {
-  const access = useInvoiceAccess(), zone = useZoneFilter(), zoneIds = zone.apiZoneIds, exportFile = useMutation(), [today] = useState(businessToday), linkPending = useRef(linkedCode);
+function InvoiceList({ helpHref, linkedCode, linkedTab, claimsLink }: { helpHref?: string; linkedCode: string; linkedTab?: InvoiceTab; claimsLink?: { reference?: string } }) {
+  const access = useInvoiceAccess(), router = useRouter(), { identity, permissions } = useApiWorkspace(), zone = useZoneFilter(), zoneIds = zone.apiZoneIds, exportFile = useMutation(), [today] = useState(businessToday), linkPending = useRef(linkedCode);
   const [search, setSearch] = useState(linkedCode), [filters, setFilters] = useState<Filters>(emptyFilters), [time, setTime] = useState<TimeRangeValue>(() => linkedCode ? allTime : presetValue("thisMonth"));
   const [page, setPage] = useState(1), [pageSize, setPageSize] = useState(pageSizes[0]), [refresh, setRefresh] = useState(0);
   const [data, setData] = useState<SearchResult>(), [loading, setLoading] = useState(true), [error, setError] = useState<string>(), [expanded, setExpanded] = useState<string>();
   const [stored, store] = useStoredValue("omts-columns-sales-invoice-list", defaults);
   const visible = useMemo(() => { const keys = stored.split(","), shown = columns.filter((column) => keys.includes(column.key)); return shown.length ? shown : columns; }, [stored]);
+  const canClaims = access.view && operationAllowed("quality-claims", identity, permissions.functionPermissions, "View"), awaiting = useAwaitingClaimCount(canClaims);
+  const [claimsOpen, setClaimsOpen] = useState(!!claimsLink), [claimRef, setClaimRef] = useState(claimsLink?.reference);
+  // A link followed while the list is already open opens the dialog too (state adjusted while rendering, once per link).
+  const claimsKey = claimsLink ? `open:${claimsLink.reference ?? ""}` : "", [handledClaims, setHandledClaims] = useState(claimsKey);
+  if (claimsKey !== handledClaims) { setHandledClaims(claimsKey); if (claimsLink) { setClaimsOpen(true); setClaimRef(claimsLink.reference); } }
   const problem = timeProblem(time), query = useMemo(() => toQuery({ search, time, filters, zoneIds }, today), [search, time, filters, zoneIds, today]);
 
   useEffect(() => {
@@ -92,7 +104,13 @@ function InvoiceList({ helpHref, linkedCode }: { helpHref?: string; linkedCode: 
   if (seenZones !== zoneIds) { setSeenZones(zoneIds); setPage(1); setExpanded(undefined); }
   function changed<T>(apply: (value: T) => void) { return (value: T) => { apply(value); setPage(1); setExpanded(undefined); }; }
   const setFilter = <K extends keyof Filters>(key: K) => changed<Filters[K]>((value) => setFilters((current) => ({ ...current, [key]: value })));
-  const reload = () => setRefresh((value) => value + 1);
+  const reload = useCallback(() => setRefresh((value) => value + 1), []);
+  // After anything done in the claims dialog the badge and the invoices behind it are read again.
+  const claimsChanged = useCallback(() => { reload(); awaiting.refresh(); }, [reload, awaiting.refresh]); // eslint-disable-line react-hooks/exhaustive-deps
+  const closeClaims = useCallback(() => {
+    setClaimsOpen(false); setClaimRef(undefined);
+    if (claimsLink) router.replace(linkedCode ? `/operations/sales-invoice-list?code=${encodeURIComponent(linkedCode)}` : "/operations/sales-invoice-list");
+  }, [claimsLink, router, linkedCode]);
   const defaultTime = linkedCode ? allTime : presetValue("thisMonth");
   const hasFilter = JSON.stringify(filters) !== JSON.stringify(emptyFilters) || !!zoneIds || time.from !== defaultTime.from || time.to !== defaultTime.to;
   const open = (id: string) => setExpanded((value) => value === id ? undefined : id);
@@ -114,11 +132,13 @@ function InvoiceList({ helpHref, linkedCode }: { helpHref?: string; linkedCode: 
     footer={<ManagementPagination page={data?.page.page ?? page} pageSize={pageSize} total={data?.page.total ?? 0} pageSizes={pageSizes} unit="hóa đơn" disabled={loading} onPage={(next) => { setPage(next); setExpanded(undefined); }} onPageSize={changed<number>(setPageSize)} />}
     search={<input type="search" aria-label="Tìm hóa đơn" placeholder="Theo mã hóa đơn" maxLength={50} value={search} onChange={(event) => changed<string>(setSearch)(event.target.value)} />}
     actions={<>
+      {canClaims && <Button className="w-auto" variant="secondary" onClick={() => setClaimsOpen(true)}><InterfaceIcon name="request" className="mr-1 size-4" />Khiếu nại{awaiting.count > 0 && <span className={requestStyles.badge} role="status" aria-label={`${awaiting.count} khiếu nại chờ phản hồi`}>{awaiting.count}</span>}</Button>}
       {access.exportFile && <Button className="w-auto" variant="secondary" isPending={exportFile.pending} onClick={() => void exportFile.run(() => invoiceRepository.download(query), true)}><InterfaceIcon name="download" className="mr-1 size-4" />Xuất file</Button>}
       <ColumnPicker columns={columns} visible={visible.map((column) => column.key)} onChange={(keys) => store(keys.join(","))} />
       <HelpLink helpHref={helpHref} />
     </>}>
     {exportFile.error && <div className={listStyles.feedback}><ErrorNotice error={exportFile.error} /></div>}
+    {claimsOpen && canClaims && <ClaimsDialog key={claimRef ?? ""} reference={claimRef} onClose={closeClaims} onChanged={claimsChanged} />}
     {data && !failure && <p className={styles.summary}>Số hóa đơn <strong>{data.page.total}</strong> · Tổng tiền hóa đơn hoàn thành <strong>{fmt(data.completedTotal)}</strong> <span>(kỳ xem {data.from === data.to ? viDate(data.from) : `${viDate(data.from)} – ${viDate(data.to)}`})</span></p>}
     <ManagementScroller busy={loading}>
       {failure ? <ListStateMessage error={failure} onRetry={problem ? undefined : reload} retryLabel="Tải lại" />
@@ -133,7 +153,7 @@ function InvoiceList({ helpHref, linkedCode }: { helpHref?: string; linkedCode: 
               <td className={listStyles.expandCell}><button type="button" aria-expanded={expanded === row.id} aria-label={`${expanded === row.id ? "Thu gọn" : "Mở"} ${row.code}`} onClick={() => open(row.id)}><InterfaceIcon name={expanded === row.id ? "chevron-down" : "chevron-right"} /></button></td>
               {visible.map((column) => <td key={column.key} className={column.numeric ? styles.num : undefined}>{column.render(row)}</td>)}
             </OpenableTableRow>
-            {expanded === row.id && <DetailRow colSpan={visible.length + 1} className={listStyles.detailCell}><div className={managementStyles.viewWidth}><InvoiceDetailPanel id={row.id} canExport={access.exportFile} onChanged={reload} /></div></DetailRow>}
+            {expanded === row.id && <DetailRow colSpan={visible.length + 1} className={listStyles.detailCell}><div className={managementStyles.viewWidth}><InvoiceDetailPanel id={row.id} canExport={access.exportFile} onChanged={reload} initialTab={row.code.toLowerCase() === linkedCode.toLowerCase() ? linkedTab : undefined} /></div></DetailRow>}
           </Fragment>)}
         </tbody></table>}
     </ManagementScroller>

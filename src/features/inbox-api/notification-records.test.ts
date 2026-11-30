@@ -41,7 +41,7 @@ describe("the primary action of a notification", () => {
     ["Raft", "B1", "Mở bè nuôi", "/farming/rafts?search=B1"],
     ["CultivationCycle", "B1", "Mở chu kỳ nuôi", "/farming/rafts?search=B1&tab=cycles"],
     ["CultivationLog", "B1", "Mở nhật ký chăm sóc", "/farming/rafts?search=B1&tab=logs"],
-    ["QualityClaim", "KN000001", "Mở khiếu nại chất lượng", "/operations/quality-claims?code=KN000001"],
+    ["QualityClaim", "KN000001", "Mở khiếu nại chất lượng", "/operations/sales-invoice-list?claims=open&claim=KN000001"],
     ["WorkDayPlan", "KNL000003", "Mở kế hoạch ngày làm", "/work/schedule?code=KNL000003"],
     ["EmployeeRequest", null, "Mở yêu cầu của nhân viên", "/operations/workforce"],
   ])("links %s straight to its screen", (relatedRecordType, relatedRecordCode, label, href) => {
