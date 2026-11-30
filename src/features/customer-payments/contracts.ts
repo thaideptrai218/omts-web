@@ -7,7 +7,8 @@ import { z } from "zod";
  */
 const id = z.guid(), money = z.number(), date = z.iso.date(), at = z.iso.datetime({ offset: true });
 const ref = z.object({ id, name: z.string() });
-const customer = z.object({ id, name: z.string(), phoneNumber: z.string().nullable() });
+/** `code` is the customer code (KH000123) the backend sends with the customer of a payment: links open the customer list by it. */
+const customer = z.object({ id, name: z.string(), phoneNumber: z.string().nullable(), code: z.string().nullish() });
 
 export const method = z.enum(["Cash", "OtherTransfer", "VietQrInvoice"]);
 export const unpaidInvoice = z.object({ id, code: z.string(), invoiceDate: date, total: money, covered: money, unpaid: money, ageDays: z.number() });

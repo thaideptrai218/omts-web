@@ -15,7 +15,8 @@ const zoneManager: FunctionPermission[] = [
 ];
 const accountant: FunctionPermission[] = [
   ...["CUSTOMER_PAYMENTS", "SUPPLIER_PAYMENTS", "CASH_BOOK", "SALES_REPORTS"].flatMap((code) => grant(code, full, all)),
-  ...grant("PAYROLL", ["View", "Export"], all),
+  ...["SUPPLIERS", "CUSTOMERS", "CUSTOMER_DEBTS"].flatMap((code) => grant(code, ["View", "Create", "Edit"], all)),
+  ...grant("PAYROLL", ["View", "Create", "Edit", "Export"], all),
 ];
 const groups = ["Kế hoạch", "Nuôi trồng", "Hàng hóa", "Giao dịch", "Đối tác", "Nhân viên", "Báo cáo"].map((label) => ({ label }));
 const labels = (profile: Parameters<typeof orderGroups>[1]) => orderGroups(groups, profile).map((group) => group.label);
@@ -48,9 +49,18 @@ describe("home blocks by permission", () => {
     expect(fieldBlocks({ subjectType: "Staff" }, noWater)).not.toContain("water");
     expect(fieldBlocks({ subjectType: "Staff" }, noPlans)).not.toContain("plans");
   });
-  it("shows the accountant only money blocks, never payroll", () => {
-    expect(moneyBlocks({ subjectType: "Staff" }, accountant)).toEqual(["supplier-debts", "customer-awaiting"]);
+  it("shows the accountant the five money blocks and no field block", () => {
+    expect(moneyBlocks({ subjectType: "Staff" }, accountant)).toEqual(["supplier-debts", "customer-debts", "customer-awaiting", "cash-today", "payroll-due"]);
     expect(fieldBlocks({ subjectType: "Staff" }, accountant)).toEqual([]);
+  });
+  it("hides a money block whose data the account may not read", () => {
+    const without = (...codes: string[]) => moneyBlocks({ subjectType: "Staff" }, accountant.filter((item) => !codes.includes(item.functionCode)));
+    expect(without("SUPPLIERS")).not.toContain("supplier-debts");
+    expect(without("CUSTOMERS")).not.toContain("customer-debts");
+    expect(without("CUSTOMER_DEBTS")).not.toContain("customer-debts");
+    expect(without("CASH_BOOK")).toEqual(["supplier-debts", "customer-debts", "customer-awaiting", "payroll-due"]);
+    expect(without("PAYROLL")).not.toContain("payroll-due");
+    expect(without("CUSTOMER_PAYMENTS")).not.toContain("customer-awaiting");
   });
   it("gives the owner neither role block (the owner has the approvals block of the overview)", () => {
     expect(fieldBlocks({ subjectType: "CooperativeOwner" }, [])).toEqual([]);
