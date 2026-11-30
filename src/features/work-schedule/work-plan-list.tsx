@@ -10,6 +10,7 @@ import { TimeRangeFilter } from "@/components/ui/management-screen/time-range-fi
 import { isAllTime, presetValue, type TimeRangeValue } from "@/components/ui/management-screen/time-range-model";
 import { useStoredValue } from "@/components/ui/management-screen/use-stored-value";
 import { OpenableTableRow } from "@/components/ui/openable-table-row";
+import { ScreenGuide } from "@/components/ui/screen-guide";
 import { SelectBox } from "@/components/ui/select-box";
 import { useToast } from "@/components/ui/toast-provider";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
@@ -116,6 +117,14 @@ export function WorkPlanList({ view, onView }: { view: ScheduleView; onView(view
   </>;
 
   return <>
+    <ScreenGuide id="work-plan-list" onlyPresent steps={[
+      { title: "Kế hoạch ngày làm", text: "Mỗi dòng là một việc của một ngày: loại, vùng hoặc bè, người phụ trách và trạng thái.", target: "main h1" },
+      { title: "Thêm kế hoạch", text: "Tạo kế hoạch qua bốn bước: công việc, địa điểm, người tham gia và xem lại.", target: "text:Thêm kế hoạch" },
+      { title: "Cách xem", text: "Đổi giữa danh sách và lịch tuần.", target: "text:Lịch tuần" },
+      { title: "Tìm nhanh", text: "Tìm theo mã kế hoạch, bè hoặc người phụ trách.", target: "main input[type='search']" },
+      { title: "Bộ lọc", text: "Lọc theo loại việc, trạng thái, thời gian, vùng và bè.", target: "text:Đặt lại" },
+      { title: "Xem chi tiết", text: "Bấm một dòng để xem kế hoạch, mời người và xác nhận.", target: "main table" },
+    ]} />
     <ManagementLayout storageKey="work-day-plans" icon="calendar" title="Lịch làm việc vùng" filters={rail} filterLabel="Bộ lọc kế hoạch ngày làm"
       footer={<ManagementPagination page={current} pageSize={pageSize} total={rows.length} unit="kế hoạch" disabled={period.loading} onPage={(next) => { setPage(next); setExpanded(undefined); setSelected(new Set()); }} onPageSize={changed<number>(setPageSize)} />}
       search={<input type="search" aria-label="Tìm kế hoạch ngày làm" placeholder="Theo mã KNL, bè hoặc người phụ trách" maxLength={200} value={search} onChange={(event) => changed<string>(setSearch)(event.target.value)} />}

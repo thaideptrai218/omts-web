@@ -334,3 +334,8 @@ input.omts-check:focus-visible { outline: 2px solid var(--omts-brand, var(--omts
   clip-path: inset(50%) !important;
   white-space: nowrap !important;
 }
+
+/* Room under the page so the round guide button never sits on the last row, pager or save button. */
+body:has([data-guide-button]) main {
+  padding-bottom: 5rem;
+}
