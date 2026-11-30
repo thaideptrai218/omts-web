@@ -38,8 +38,8 @@ type ToastContextValue = Readonly<{
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
-/** Errors stay longer so they can be read; a success only confirms what the user just did. */
-const defaultDuration: Record<ToastTone, number> = { danger: 6000, warning: 5000, info: 4000, success: 3500 };
+/** Errors and warnings stay longer so they can be read (hovering pauses them); a success only confirms what the user just did. */
+const defaultDuration: Record<ToastTone, number> = { danger: 5000, warning: 5000, info: 4000, success: 3500 };
 
 function ToneIcon({ tone }: { tone: ToastTone }) {
   if (tone === "success") return <InterfaceIcon name="check" className="" />;
@@ -100,6 +100,17 @@ function ToastItem({
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [messages, setMessages] = useState<readonly ToastMessage[]>([]);
   const nextId = useRef(0);
+  const regionRef = useRef<HTMLDivElement>(null);
+
+  // A modal <dialog> sits in the top layer, above any z-index. As a popover the region joins that layer, and showing
+  // it again for each new message keeps it above a dialog opened since.
+  useEffect(() => {
+    const region = regionRef.current;
+    if (!region || typeof region.showPopover !== "function") return;
+    region.popover = "manual";
+    if (region.matches(":popover-open")) region.hidePopover();
+    if (messages.length) region.showPopover();
+  }, [messages]);
 
   const dismiss = useCallback((id: number) => {
     setMessages((current) => current.filter((message) => message.id !== id));
@@ -117,7 +128,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={value}>
       <VietnameseValidationMessages />
       {children}
-      <div aria-label="Thông báo hệ thống" className={styles.region}>
+      <div ref={regionRef} aria-label="Thông báo hệ thống" className={styles.region} data-toast-region="">
         {messages.map((message) => (
           <ToastItem key={message.id} message={message} onDismiss={dismiss} />
         ))}

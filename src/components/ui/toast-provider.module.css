@@ -2,12 +2,19 @@
    status colours here to stay recognisable at a glance. */
 .region {
   position: fixed;
-  bottom: 16px;
-  right: 16px;
+  /* Top right, where it is seen even when the button pressed is at the bottom of a long form. */
+  inset: 16px 16px auto auto;
+  /* The next lines undo the browser's popover box. */
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: transparent;
+  height: fit-content;
   z-index: 60;
   display: grid;
   gap: 8px;
-  width: min(360px, calc(100vw - 32px));
+  width: min(400px, calc(100vw - 32px));
   pointer-events: none;
 }
 
@@ -52,7 +59,7 @@
 
 .body { min-width: 0; flex: 1; }
 .title { margin: 0; color: #0f172a; font-weight: 600; overflow-wrap: anywhere; }
-.description { margin: 2px 0 0; color: #475569; }
+.description { margin: 2px 0 0; color: #334155; white-space: pre-line; overflow-wrap: anywhere; }
 
 .close {
   display: grid;
