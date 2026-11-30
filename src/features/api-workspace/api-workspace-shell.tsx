@@ -9,6 +9,8 @@ import { operationModules, operationAllowed } from "@/features/operations/permis
 import { OwnerOverview } from "./owner-overview";
 import { DashboardWaterOverview } from "@/features/water-overview/dashboard-water-overview";
 import { RoleToday } from "@/features/workspace-home/role-today";
+import { FinanceHome } from "@/features/workspace-home/finance-home";
+import { moneyBlocks } from "@/features/workspace-home/home-blocks";
 import { cashBookFirst, orderGroups, roleProfile } from "@/features/workspace-home/role-profile";
 import { canSeeOverview } from "./overview-access";
 import { InboxBell } from "@/features/inbox-api/inbox-bell";
@@ -108,8 +110,10 @@ export function ApiWorkspaceShell({ context, children }: { context: Context; chi
 export function ApiWorkspaceHome() {
   const context = useApiWorkspace();
   if (context.identity.subjectType === "SystemAdministrator") return <section><ManagementHeading title="Quản trị hệ thống" description="Quản lý truy cập của các tài khoản trên hệ thống." icon="roles" />{!SYSTEM_ADMIN_ACCOUNTS_ENABLED ? <p className="mt-6 text-sm text-text-muted">Chức năng quản trị tài khoản chưa có trên hệ thống.</p> : <Link href="/system/accounts" className="mt-6 flex items-center justify-between rounded-card border border-border bg-surface p-5 font-semibold hover:border-primary">Tài khoản và nhật ký quản trị<span aria-hidden="true">→</span></Link>}</section>;
-  // Chủ HTX: số liệu tổng quan, khối "Chờ chủ duyệt" nằm trong OwnerOverview. Kế toán không qua màn đó (xem overview-access.ts): nó vào màn dưới với "Việc tiền hôm nay".
+  // Chủ HTX: số liệu tổng quan, khối "Chờ chủ duyệt" nằm trong OwnerOverview. Kế toán không qua màn đó (xem overview-access.ts): nó có Tổng quan tài chính riêng,
+  // không kèm danh sách chức năng vì thanh menu đã có đủ.
   if (canSeeOverview(context.identity)) return <div className="grid gap-6"><RoleToday /><OwnerOverview /></div>;
+  if (moneyBlocks(context.identity, context.permissions.functionPermissions).length) return <FinanceHome />;
   const farmFree = roleProfile(context.identity, context.permissions.functionPermissions) === "finance";
   const hiddenOnHome = farmFree ? [...HIDDEN_FROM_HOME, ...FARMING_AREAS] : HIDDEN_FROM_HOME;
   const visible = resourceKeys.filter((key) => resourceAllowed(key, context.identity, context.permissions.functionPermissions) && !(farmFree && (key === "zones" || key === "rafts")));
