@@ -21,11 +21,13 @@
 .toast {
   --tone: #2563eb;
   --tone-soft: #eff6ff;
+  position: relative;
+  overflow: hidden;
   pointer-events: auto;
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 10px 10px 10px 12px;
+  padding: 10px 10px 13px 12px;
   border: 1px solid color-mix(in srgb, var(--tone) 30%, transparent);
   border-left: 4px solid var(--tone);
   border-radius: 8px;
@@ -34,6 +36,17 @@
   font-size: 13px;
   line-height: 18px;
   animation: enter 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* The time left: it shrinks towards the left, and stops while the toast is pointed at. */
+.countdown {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: var(--tone);
+  transform-origin: left;
 }
 
 .success { --tone: #16a34a; --tone-soft: #f0fdf4; }
