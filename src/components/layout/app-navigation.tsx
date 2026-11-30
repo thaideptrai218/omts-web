@@ -69,7 +69,7 @@ export const navigationGroups: readonly Readonly<{
       {
         href: "/operations/workforce",
         icon: "attendance",
-        label: "Phân công và chấm công",
+        label: "Phân công",
         requiredPermission: "workforce.assign",
       },
       {

@@ -55,7 +55,7 @@ it("lists the Owner every group in the chosen order, with the cash book before t
   // Thanh toán của khách is made from the customer record, so it has no entry anywhere in the bar.
   expect(group("Đối tác").links).toEqual(["Khách hàng", "Nhà cung cấp"]);
   expect(group("Nhân viên").columns).toEqual([
-    { column: "Nhân viên", links: ["Danh sách nhân viên", "Phân công và chấm công"] },
+    { column: "Nhân viên", links: ["Danh sách nhân viên", "Chấm công", "Phân công"] },
     { column: "Tiền lương", links: ["Bảng lương", "Loại công việc và đơn giá"] },
   ]);
   expect(group("Sổ quỹ").links).toEqual(["Sổ quỹ"]);
@@ -71,7 +71,7 @@ it("opens the Zone Manager with the field groups and gives no selling, customer,
   expect(group("Hàng hóa").links).toEqual(["Sản phẩm", "Xuất hủy hàu", "Giống", "Lô giống", "Vật tư", "Xuất dùng"]);
   expect(group("Giao dịch").columns).toEqual([{ column: "Mua hàng", links: ["Nhập giống", "Nhập vật tư", "Trả giống nhập", "Trả vật tư nhập"] }]);
   expect(group("Đối tác").links).toEqual(["Nhà cung cấp"]);
-  expect(group("Nhân viên").links).toEqual(["Phân công và chấm công", "Công việc và nghỉ phép"]);
+  expect(group("Nhân viên").links).toEqual(["Chấm công", "Phân công", "Công việc và nghỉ phép"]);
   expect(group("Báo cáo").links).toEqual(["Truy xuất lô hàng", "Sản lượng nuôi"]);
 });
 

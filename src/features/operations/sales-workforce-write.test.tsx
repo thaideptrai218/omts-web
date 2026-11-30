@@ -61,7 +61,7 @@ describe("approved sales/workforce writes and draft safety", () => {
   it("keeps assignment input and selected employees when lookup recovery runs", async () => {
     mocks.subjectType = "CooperativeOwner"; mocks.read.mockResolvedValue({ status: "success", data: { jobs: [{ id: ids.item, name: "QA job" }], employees: [{ id: ids.receipt, name: "QA staff", onLeave: true }] } });
     mocks.options.mockImplementation(async (area) => ({ status: "success", data: area === "zones" ? [{ id: ids.zone, name: "Vùng QA", statusId: 101 }] : [{ id: raftId, code: "B-QA" }] }));
-    render(<AssignmentEditor mode="assign" initialDay={businessToday()} onClose={vi.fn()} onSaved={vi.fn()} />);
+    render(<AssignmentEditor initialDay={businessToday()} onClose={vi.fn()} onSaved={vi.fn()} />);
     fireEvent.change(await screen.findByLabelText("Vùng phân công *"), { target: { value: ids.zone } }); await screen.findByRole("option", { name: "B-QA" });
     fireEvent.change(screen.getByLabelText("Bè làm việc (bỏ trống nếu làm ở vùng, ví dụ ươm)"), { target: { value: raftId } }); fireEvent.click(screen.getByLabelText(/^QA staff/));
     fireEvent.click(screen.getByRole("button", { name: "Tải lại danh mục phân công" })); await waitFor(() => expect(mocks.read).toHaveBeenCalledTimes(2));
@@ -69,7 +69,7 @@ describe("approved sales/workforce writes and draft safety", () => {
   });
   it("lists nội bộ and thời vụ people in two groups, each with its own count and Chọn tất cả", async () => {
     mocks.subjectType = "CooperativeOwner"; mocks.read.mockResolvedValue({ status: "success", data: { jobs: [], employees: [{ id: ids.receipt, name: "An nội bộ", onLeave: false, type: "Staff" }, { id: ids.item, name: "Bình thời vụ", onLeave: false, type: "SeasonalWorker" }] } });
-    render(<AssignmentEditor mode="assign" initialDay={businessToday()} onClose={vi.fn()} onSaved={vi.fn()} />);
+    render(<AssignmentEditor initialDay={businessToday()} onClose={vi.fn()} onSaved={vi.fn()} />);
     const staff = await screen.findByRole("region", { name: "Nội bộ, 1 người" }), seasonal = screen.getByRole("region", { name: "Thời vụ, 1 người" });
     expect(within(staff).getByLabelText(/^An nội bộ/)).toBeTruthy(); expect(within(staff).queryByLabelText(/^Bình thời vụ/)).toBeNull();
     expect(within(seasonal).getByLabelText(/^Bình thời vụ/)).toBeTruthy();

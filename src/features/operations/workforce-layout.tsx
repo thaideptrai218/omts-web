@@ -24,7 +24,7 @@ export function WorkforceHero({
   return <header className={styles.hero}>
     <div className={styles.heroContent}>
       <p className={styles.eyebrow}>Nhân sự <span aria-hidden="true" /> Vận hành</p>
-      <h1>Phân công và chấm công</h1>
+      <h1>Phân công</h1>
       <p className={styles.heroDescription}>Theo dõi công việc và giờ làm trong phạm vi vùng được cấp.</p>
       <div className={styles.heroActions}>{actions}</div>
     </div>

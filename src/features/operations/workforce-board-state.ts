@@ -17,7 +17,7 @@ import { sortAssignments } from "./workforce-columns";
 import { attendanceState, isCarryOver, workforceRepository as repository, type Assignment, type AssignmentAction, type WorkforceTab } from "./workforce-shared";
 
 /** Which pop-up of the board is open, if any. */
-export type WorkforceForm = "assign" | "crew" | "crew-start" | "job" | "leaves";
+export type WorkforceForm = "assign" | "job";
 
 const removeQuestion = (row: Assignment) => `Gỡ phân công của ${row.employeeName} ngày ${formatVietnameseDate(row.date)}?`;
 
@@ -73,12 +73,6 @@ export function useWorkforceBoard() {
   );
   const allowed = (action: string, zone?: string) =>
     operationAllowed("workforce", context.identity, context.permissions.functionPermissions, action, zone);
-  // Requests awaiting review (Owner, or Staff holding ATTENDANCE Edit; the backend limits them to the zones of the caller): the number on the menu entry "Duyệt yêu cầu".
-  const canReview = allowed("AttendanceEdit");
-  const requests = useRemote(
-    useMemo(() => (signal: AbortSignal) => canReview ? repository.read("leaves", {}, z.array(c.leaveSchema), signal) : Promise.resolve({ status: "success" as const, data: [] as z.infer<typeof c.leaveSchema>[] }), [canReview]),
-  );
-  const pendingRequests = requests.data?.filter((request) => request.approved === null && !request.cancelledAt).length ?? 0;
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [bulkResults, setBulkResults] = useState<{ action: BulkAction; items: BulkResult[] }>();
   const [correcting, setCorrecting] = useState<{ employeeId: string; day: string }>();
@@ -152,7 +146,7 @@ export function useWorkforceBoard() {
 
   return {
     context, day, form, setForm, notice, setNotice, zoneFilter, search, status, mode, sort, pageSize, expanded, pendingId,
-    zones, rows, carry, allRows, requests, pendingRequests, editor, allowed, today, selected, setSelected, bulkResults, clearBulkResults: () => setBulkResults(undefined), bulk, correcting, setCorrecting, zoneName, scopedRows, filteredRows, visibleRows, currentPage,
+    zones, rows, carry, allRows, editor, allowed, today, selected, setSelected, bulkResults, clearBulkResults: () => setBulkResults(undefined), bulk, correcting, setCorrecting, zoneName, scopedRows, filteredRows, visibleRows, currentPage,
     typeFilter, hasFilter: !!search || !!status || !!typeFilter,
     setDay: changed(setDay), setSearch: changed(setSearch), setStatus: changed(setStatus), setTypeFilter: changed(setTypeFilter),
     setMode: changed<WorkforceTab>(setMode), setSort: changed<SortState>(setSort), setPageSize: changed<number>(setPageSize),

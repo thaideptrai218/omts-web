@@ -88,7 +88,8 @@ export function buildMenuGroups({ identity, grants, resourceKeys, financeWorkspa
     // Thanh toán của khách is not an entry: it is made from the customer record. Supplier payments likewise live in the supplier record.
     { label: PARTNER_GROUP, sections: [section(undefined, resource("customers"), resource("suppliers"), operation("claim-reports"))] },
     { label: STAFF_GROUP, sections: [
-      section("Nhân viên", resource("employees"), operation("workforce"), operation("my-work")),
+      // Chấm công is the attendance sheet, a page of its own (full width); Phân công keeps the day board and the internal staff.
+      section("Nhân viên", resource("employees"), when(holds("ATTENDANCE", "View"), { href: "/work/attendance-sheet", label: "Chấm công", icon: "attendance" }), operation("workforce"), operation("my-work")),
       section("Tiền lương", operation("payroll"), operation("job-types")),
     ] },
     // The KiotViet order (Cuối ngày, Bán hàng, Hàng hóa, Khách hàng, Nhà cung cấp, Tài chính), then the specific reports.

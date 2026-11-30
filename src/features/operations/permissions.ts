@@ -33,7 +33,7 @@ export const operationModules: readonly { key: OperationArea; title: string; fun
   { key: "supplier-report", title: "Nhà cung cấp", functionCode: "SALES_REPORTS" },
   { key: "financial-report", title: "Tài chính", functionCode: "SALES_REPORTS" },
   { key: "purchase-requests", title: "Yêu cầu mua hàu", functionCode: "PURCHASE_REQUESTS" },
-  { key: "workforce", title: "Phân công và chấm công", functionCode: "WORK_ASSIGNMENTS" },
+  { key: "workforce", title: "Phân công", functionCode: "WORK_ASSIGNMENTS" },
   { key: "my-work", title: "Công việc và nghỉ phép", functionCode: "" },
   { key: "seed-lots", title: "Lô giống", functionCode: "PURCHASE_RECEIPTS" },
   { key: "labor-costs", title: "Chi phí nhân công", functionCode: "PAYROLL" },
