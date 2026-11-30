@@ -25,7 +25,7 @@ function MoreMenu({ board }: { board: WorkforceBoard }) {
   const isOwner = context.identity.subjectType === "CooperativeOwner";
   const dialogs: [WorkforceForm, string][] = [];
   const jobTypes = operationAllowed("job-types", context.identity, context.permissions.functionPermissions);
-  if (operationAllowed("job-types", context.identity, context.permissions.functionPermissions, "Create")) dialogs.push(["job", "Thêm loại công việc"]);
+  // Job types are added and priced only in Cài đặt > Loại công việc và đơn giá; this menu links there.
   if (!dialogs.length && !jobTypes && !isOwner) return null;
   return <div ref={root} className={managementStyles.picker} onKeyDown={(event) => { if (event.key === "Escape") setOpen(false); }}>
     <button type="button" className={managementStyles.iconButton} aria-label="Thao tác khác" title="Thao tác khác" aria-haspopup="true" aria-expanded={open} aria-controls={panel} onClick={() => setOpen((value) => !value)}>

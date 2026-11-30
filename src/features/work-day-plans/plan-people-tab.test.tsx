@@ -78,9 +78,10 @@ describe("Người tham gia", () => {
     renderTab();
     fireEvent.click(within(screen.getByRole("row", { name: /Lan/ })).getByRole("button", { name: "Xác nhận thay" }));
     fireEvent.change(await screen.findByLabelText("Lý do"), { target: { value: "Gọi điện" } });
-    fireEvent.click(screen.getByRole("button", { name: "Đồng ý" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Đồng ý" }));
+    // The first answer closes its dialog before the move question opens: wait for the question, then for its own button.
     expect(await screen.findByText("Lan đã được phân công ở bè B02 ngày 30/11/2026. Chuyển Lan sang bè B01?")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Đồng ý" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Đồng ý" }));
     await waitFor(() => expect(mocks.confirm).toHaveBeenLastCalledWith(base.id, "m1", "Gọi điện", true));
   });
 

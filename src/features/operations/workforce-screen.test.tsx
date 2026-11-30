@@ -146,7 +146,8 @@ describe("workforce day board in the management design", () => {
     for (const name of ["Đổi việc trong ngày", "Vào làm cả tổ", "Duyệt yêu cầu"]) expect(screen.queryByRole("button", { name: new RegExp(name) })).toBeNull();
     expect(screen.queryByRole("link", { name: "Thiết lập nhân viên" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Thao tác khác" }));
-    expect(screen.getByRole("button", { name: "Thêm loại công việc" })).toBeTruthy();
+    // Job types are added in Cài đặt only; the menu keeps the link there.
+    expect(screen.queryByRole("button", { name: "Thêm loại công việc" })).toBeNull();
     // The attendance setup is a page of its own now: the toolbar only links to it.
     expect(screen.getByRole("link", { name: "Thiết lập nhân viên" }).getAttribute("href")).toBe("/settings/staff");
     expect(screen.queryByRole("button", { name: "Thiết lập chấm công" })).toBeNull();

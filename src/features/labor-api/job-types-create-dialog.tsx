@@ -2,6 +2,7 @@
 import { formatVndWithSymbol } from "@/shared/format/vnd";
 import { useState, type FormEvent } from "react";
 import { MoneyField } from "@/components/form/number-fields";
+import { DatePickerField } from "@/components/ui/management-screen/date-picker-field";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { ErrorNotice, Field, businessToday } from "@/features/operations/ui";
@@ -38,7 +39,7 @@ export function JobTypeCreateDialog({ onClose, onCreated }: { onClose(): void; o
         </label>
         <div><MoneyField label="Đơn giá mỗi công (không bắt buộc)" min={1} max={999999999} autoThousands value={shiftRate} invalid={!!errors?.shiftRate} onChange={setShiftRate} />{errors?.shiftRate && <p role="alert" className={styles.fieldError}>{errors.shiftRate}</p>}</div>
         <div><MoneyField label="Đơn giá mỗi giờ (trường hợp đặc biệt) *" min={1} max={999999999} autoThousands required value={rate} invalid={!!errors?.hourlyRate} onChange={setRate} />{errors?.hourlyRate && <p role="alert" className={styles.fieldError}>{errors.hourlyRate}</p>}</div>
-        <div><Field label="Ngày hiệu lực *" type="date" required value={date} onChange={event => setDate(event.target.value)} />{errors?.effectiveFrom && <p role="alert" className={styles.fieldError}>{errors.effectiveFrom}</p>}</div>
+        <div><DatePickerField label="Ngày hiệu lực *" value={date} onChange={setDate} />{errors?.effectiveFrom && <p role="alert" className={styles.fieldError}>{errors.effectiveFrom}</p>}</div>
       </fieldset>
       <div className="mt-5 flex flex-wrap justify-end gap-3">
         <Button className="w-auto" variant="secondary" disabled={editor.pending} onClick={() => void editor.close()}>Bỏ qua</Button>
