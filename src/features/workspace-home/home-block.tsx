@@ -1,6 +1,5 @@
 "use client";
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { OverviewCard, type RemoteView } from "@/features/api-workspace/overview-card";
 import styles from "@/features/api-workspace/owner-overview.module.css";
 
@@ -22,15 +21,5 @@ export function HomeBlock<T>({ title, remote, rows, empty, moreHref, moreLabel =
           : <p className={styles.empty}>{empty}</p>;
       }}
     </OverviewCard>
-  );
-}
-
-/** Lưới các khối của một vai trò. */
-export function HomeBlockGrid({ title, hint, children }: Readonly<{ title: string; hint: string; children: ReactNode }>) {
-  return (
-    <section className={styles.page} aria-label={title}>
-      <header className={styles.heading}><div><h2>{title}</h2><p>{hint}</p></div></header>
-      <div className={styles.tiles} style={{ gridTemplateColumns: "repeat(auto-fit, minmax(18rem, 1fr))", alignItems: "start" }}>{children}</div>
-    </section>
   );
 }

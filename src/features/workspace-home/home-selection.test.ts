@@ -1,32 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { FunctionPermission } from "@/features/access/domain/function-permission";
 import type { NurseryRow } from "@/features/nursery-api/contracts";
-import { attendanceAccess, attendanceSummary, todayPeople } from "@/features/attendance-today/attendance-today-model";
-import { assignment, ids, snapshot, staff } from "@/features/attendance-today/attendance-today.fixtures";
-import { approvalItems, debtSummary, homeAttendance, nursingBatches, planHomeStep, plansToHandle } from "./home-selection";
-
-const day = "2026-11-20";
-const grant = (action: FunctionPermission["action"]): FunctionPermission => ({ functionCode: "ATTENDANCE", action, dataScope: "AssignedZone", scope: { kind: "zones", zoneIds: [ids.zone] } });
-const allowed = attendanceAccess({ subjectType: "Staff" }, [grant("View"), grant("Create")]);
+import { approvalItems, debtSummary, nursingBatches, planHomeStep, plansToHandle } from "./home-selection";
 
 describe("home selection", () => {
-  it("counts who has not checked in from the same source and numbers as the screen Chấm công hôm nay", () => {
-    // One assignment plus one internal staff member, nobody checked in: the old block saw only the assignment.
-    const data = snapshot(day, { assignments: [assignment(day)], staff: [staff(day)] });
-    const home = homeAttendance(data, day, allowed);
-    const screen = attendanceSummary(todayPeople(data, day, "", allowed), day);
-    expect(home.total).toBe(2);
-    expect(home.waiting).toBe(screen.waiting);
-    expect(home.total).toBe(screen.total);
-    expect(home.names).toHaveLength(2);
-  });
-  it("does not list people who are already working or outside the granted zones", () => {
-    const data = snapshot(day, { assignments: [assignment(day), assignment(day, { id: "foreign", zoneId: ids.other, employeeId: "other-worker" })],
-      staff: [staff(day, { checkedInAt: `${day}T08:00:00+07:00` })] });
-    const home = homeAttendance(data, day, allowed);
-    expect(home).toMatchObject({ total: 2, waiting: 1, working: 1 });
-    expect(home.names).toHaveLength(1);
-  });
   it("lists nursing batches only, longest first", () => {
     const row = (id: string, statusId: number, daysNursing: number) => ({ id, statusId, daysNursing }) as NurseryRow;
     expect(nursingBatches([row("a", 4001, 3), row("b", 4002, 40), row("c", 4001, 9)]).map((item) => item.id)).toEqual(["c", "a"]);

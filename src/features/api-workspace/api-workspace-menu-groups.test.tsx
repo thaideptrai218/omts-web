@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, render, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { ApiWorkspaceShell } from "./api-workspace-shell";
 
@@ -91,4 +91,9 @@ it("opens the Accountant with the cash book first, hides the farm entries and ke
     { column: "Tiền lương", links: ["Bảng lương", "Loại công việc và đơn giá"] },
   ]);
   expect(group("Báo cáo").links).toEqual(["Cuối ngày", "Bán hàng", "Hàng hóa", "Khách hàng", "Nhà cung cấp", "Tài chính", "Xu hướng giá", "Vấn đề sau bán", "Chi phí nhân công"]);
+  // The Accountant holds the water View grant (a view of the farm records) yet gets no water entry, nor any other farming one.
+  expect(accountant.some((item) => item.functionCode === "WATER_MEASUREMENTS" && item.action === "View")).toBe(true);
+  expect(names).not.toContain("Nuôi trồng");
+  for (const href of ["/operations/water", "/farming/harvest-lots", "/farming/nursery", "/farming/logs"]) expect(document.querySelector(`a[href="${href}"]`)).toBeNull();
+  expect(screen.queryByRole("link", { name: "Chất lượng nước" })).toBeNull();
 });

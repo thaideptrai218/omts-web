@@ -8,7 +8,9 @@ import { resources, resourceKeys, resourceAllowed } from "./resources";
 import { operationModules, operationAllowed } from "@/features/operations/permissions";
 import { OwnerOverview } from "./owner-overview";
 import { DashboardWaterOverview } from "@/features/water-overview/dashboard-water-overview";
-import { RoleToday } from "@/features/workspace-home/role-today";
+import { FieldHome } from "@/features/workspace-home/field-home";
+import { FinanceHome } from "@/features/workspace-home/finance-home";
+import { fieldAccess, moneyBlocks } from "@/features/workspace-home/home-blocks";
 import { cashBookFirst, orderGroups, roleProfile } from "@/features/workspace-home/role-profile";
 import { canSeeOverview } from "./overview-access";
 import { InboxBell } from "@/features/inbox-api/inbox-bell";
@@ -32,6 +34,8 @@ import { SYSTEM_ADMIN_ACCOUNTS_ENABLED } from "@/features/admin-api/availability
 
 /** Areas without a screen of their own: they open from the raft record (seeding, harvest, cycles) or from the customer record (payments). */
 const HIDDEN_FROM_HOME: readonly OperationArea[] = ["customer-payments", "cultivation-cycles", "seeding", "harvest"];
+/** The Accountant may read the farm records, but its home shows no farming work: these areas stay off its "Công việc" list as they stay off its menu. */
+const FARMING_AREAS: readonly OperationArea[] = ["water", "material-usages", "harvest-yield", "lot-tracing"];
 type Context = Readonly<{ identity: BrowserIdentityDto; permissions: PermissionProjection }>;
 const WorkspaceContext = createContext<Context | null>(null);
 export function useApiWorkspace() {
@@ -106,16 +110,22 @@ export function ApiWorkspaceShell({ context, children }: { context: Context; chi
 export function ApiWorkspaceHome() {
   const context = useApiWorkspace();
   if (context.identity.subjectType === "SystemAdministrator") return <section><ManagementHeading title="Quản trị hệ thống" description="Quản lý truy cập của các tài khoản trên hệ thống." icon="roles" />{!SYSTEM_ADMIN_ACCOUNTS_ENABLED ? <p className="mt-6 text-sm text-text-muted">Chức năng quản trị tài khoản chưa có trên hệ thống.</p> : <Link href="/system/accounts" className="mt-6 flex items-center justify-between rounded-card border border-border bg-surface p-5 font-semibold hover:border-primary">Tài khoản và nhật ký quản trị<span aria-hidden="true">→</span></Link>}</section>;
-  // Kế toán: "Việc tiền hôm nay" (RoleToday) đứng trước số liệu tổng quan; Chủ HTX không có khối này, khối "Chờ chủ duyệt" nằm trong OwnerOverview.
-  if (canSeeOverview(context.identity)) return <div className="grid gap-6"><RoleToday /><OwnerOverview /></div>;
-  const visible = resourceKeys.filter((key) => resourceAllowed(key, context.identity, context.permissions.functionPermissions));
+  // Chủ HTX: số liệu tổng quan, khối "Chờ chủ duyệt" nằm trong OwnerOverview. Kế toán không qua màn đó (xem overview-access.ts): nó có Tổng quan tài chính riêng,
+  // không kèm danh sách chức năng vì thanh menu đã có đủ.
+  if (canSeeOverview(context.identity)) return <OwnerOverview />;
+  if (moneyBlocks(context.identity, context.permissions.functionPermissions).length) return <FinanceHome />;
+  // Quản lý vùng (nhân viên hiện trường): việc trong vùng hôm nay, không kèm biểu đồ nước hay danh sách chức năng vì thanh menu đã có đủ.
+  const field = fieldAccess(context.identity, context.permissions.functionPermissions);
+  if (field) return <FieldHome access={field} />;
+  const farmFree = roleProfile(context.identity, context.permissions.functionPermissions) === "finance";
+  const hiddenOnHome = farmFree ? [...HIDDEN_FROM_HOME, ...FARMING_AREAS] : HIDDEN_FROM_HOME;
+  const visible = resourceKeys.filter((key) => resourceAllowed(key, context.identity, context.permissions.functionPermissions) && !(farmFree && (key === "zones" || key === "rafts")));
   return <section><ManagementHeading title="Tổng quan hoạt động" description="Chọn công việc trong phạm vi được cấp." icon="dashboard" />
-    <div className="mt-7 empty:hidden"><RoleToday /></div>
-    <div className="mt-7 empty:hidden"><DashboardWaterOverview /></div>
+    <div className="mt-7 empty:hidden">{!farmFree && <DashboardWaterOverview />}</div>
     <div className="mt-7 grid gap-6 xl:grid-cols-2"><section className="min-w-0"><h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-text-muted">Danh mục quản lý</h2><div className="divide-y divide-border overflow-hidden rounded-card border border-border bg-surface">{visible.map((key) => <a key={key} href={`/workspace/${key}`}
       className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 text-sm font-semibold hover:bg-surface-subtle hover:text-primary">{resources[key].title}<span aria-hidden="true">↗</span></a>)}</div></section>
-    <section className="min-w-0"><h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-text-muted">Công việc</h2><div className="divide-y divide-border overflow-hidden rounded-card border border-border bg-surface">{operationModules.filter((entry) => !HIDDEN_FROM_HOME.includes(entry.key) && operationAllowed(entry.key, context.identity, context.permissions.functionPermissions)).map((entry) => <a key={entry.key} href={`/operations/${entry.key}`} className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 text-sm font-semibold hover:bg-surface-subtle hover:text-primary">{entry.title}<span aria-hidden="true">↗</span></a>)}</div></section></div>
-    {!visible.length && !operationModules.some((entry) => !HIDDEN_FROM_HOME.includes(entry.key) && operationAllowed(entry.key, context.identity, context.permissions.functionPermissions)) && <p className="mt-6 rounded-card border border-border bg-surface p-6">Tài khoản hiện chưa được cấp chức năng nghiệp vụ. Bạn có thể xem hồ sơ cá nhân.</p>}
+    <section className="min-w-0"><h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-text-muted">Công việc</h2><div className="divide-y divide-border overflow-hidden rounded-card border border-border bg-surface">{operationModules.filter((entry) => !hiddenOnHome.includes(entry.key) && operationAllowed(entry.key, context.identity, context.permissions.functionPermissions)).map((entry) => <a key={entry.key} href={`/operations/${entry.key}`} className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 text-sm font-semibold hover:bg-surface-subtle hover:text-primary">{entry.title}<span aria-hidden="true">↗</span></a>)}</div></section></div>
+    {!visible.length && !operationModules.some((entry) => !hiddenOnHome.includes(entry.key) && operationAllowed(entry.key, context.identity, context.permissions.functionPermissions)) && <p className="mt-6 rounded-card border border-border bg-surface p-6">Tài khoản hiện chưa được cấp chức năng nghiệp vụ. Bạn có thể xem hồ sơ cá nhân.</p>}
   </section>;
 }
 

@@ -3,6 +3,7 @@ import { operationAllowed } from "@/features/operations/permissions";
 import { formatVietnameseDate } from "@/shared/format/date-only";
 import { DashboardWaterOverview } from "@/features/water-overview/dashboard-water-overview";
 import { OwnerPendingApprovals } from "@/features/workspace-home/owner-pending-approvals";
+import { roleProfile } from "@/features/workspace-home/role-profile";
 import { useApiWorkspace } from "./api-workspace-shell";
 import { OverviewNotifications } from "./overview-notifications";
 import { OverviewRecentActivity } from "./overview-recent-activity";
@@ -13,7 +14,7 @@ import { useOverviewData } from "./use-overview-data";
 import styles from "./owner-overview.module.css";
 
 /**
- * Tổng quan của Chủ hợp tác xã và Kế toán: kết quả bán hàng hôm nay so với hôm qua, doanh thu thuần tháng này,
+ * Tổng quan của Chủ hợp tác xã (`canSeeOverview`; một tài khoản làm tiền, nếu sau này được thấy màn này, không có khối chất lượng nước): kết quả bán hàng hôm nay so với hôm qua, doanh thu thuần tháng này,
  * top 10 hàng và khách, thông báo cần chú ý và hoạt động gần đây. Theo vùng đang chọn ở thanh trên.
  */
 export function OwnerOverview() {
@@ -40,7 +41,7 @@ export function OwnerOverview() {
         </div>
         <div className={styles.column}>
           {isOwner && <OwnerPendingApprovals remote={dashboard} />}
-          <DashboardWaterOverview />
+          {roleProfile(identity, grants) !== "finance" && <DashboardWaterOverview />}
           <OverviewNotifications remote={dashboard} identity={identity} permissions={grants} withTasks={!isOwner} />
           {isOwner && <OverviewRecentActivity remote={data.activity} />}
         </div>
