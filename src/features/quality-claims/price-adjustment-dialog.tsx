@@ -7,6 +7,7 @@ import { ErrorNotice, Note, Skeleton, money, useMutation, useRemote } from "@/fe
 import { SideRow } from "@/features/purchase-documents/document-parts";
 import { RefundFields, emptyRefund, refundOf, type RefundForm } from "@/features/sales-returns/refund-fields";
 import { claimApi } from "./claim-repositories";
+import { PriceCutSummary } from "./price-cut-input";
 import { MAX_ADJUSTMENT_REASON, createAdjustmentBody } from "./price-adjustment-contracts";
 import s from "@/features/purchase-requests/purchase-requests.module.css";
 
@@ -38,7 +39,8 @@ export function PriceAdjustmentDialog({ claimId, claimCode, onClose, onDone }: P
   return <Dialog open mobileLayout="compact" dismissible={!mutation.pending} title={`Ghi nhận giảm giá · ${claimCode}`} onOpenChange={(open) => { if (!open && !mutation.pending) onClose(); }}>
     {preview.loading ? <Skeleton /> : preview.error || !data ? <div role="alert"><ErrorNotice error={preview.error ?? "Chưa tải được thông tin giảm giá."} /><Button className="w-auto" variant="secondary" onClick={preview.reload}>Tải lại</Button></div>
       : <form className={s.form} noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-        <p className={s.note}>Hóa đơn {data.invoiceCode} · tổng tiền {money(data.invoiceTotal)}. Số tiền giảm là đề nghị thương lái đã chấp nhận, không sửa được.</p>
+        <p className={s.note}>Hóa đơn {data.invoiceCode}. Số tiền giảm là đề nghị thương lái đã chấp nhận, không sửa được.</p>
+        <PriceCutSummary total={data.invoiceTotal} amount={data.amount} />
         <div className="grid gap-2">
           <SideRow label="Số tiền giảm" strong>{money(data.amount)}</SideRow>
           <SideRow label="Nợ hiện tại của khách">{money(data.customerDebt)}</SideRow>

@@ -44,3 +44,6 @@ export function claimSteps(claim: Pick<StaffClaim, "statusId" | "offer" | "offer
 
 /** The lot of an invoice line as the quantity the invoice sold, when the invoice can be read: "44 lồng". */
 export const lineKey = (productName: string, lotCode: string) => `${productName}|${lotCode}`;
+
+/** A long lot code as a short label for a narrow place ("LH2611…8A3F"); the full code goes in the tooltip. Codes up to 14 characters are shown whole. */
+export const shortLot = (code: string) => code.length > 14 ? `${code.slice(0, 6)}…${code.slice(-5)}` : code;

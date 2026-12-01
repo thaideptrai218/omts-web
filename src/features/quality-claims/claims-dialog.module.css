@@ -1,4 +1,4 @@
-/* Extras of the dialog "Khiếu nại chất lượng": photos, the delivered goods table and the result card. The layout (rail, table, strip, cards) is the one of the purchase-request dialog. */
+/* Extras of the dialog "Khiếu nại chất lượng": the cards of the list, photos, the delivered goods and the result card. The frame (toolbar, panes, strip, cards) is the one of the purchase-request dialog. */
 .muted { color:var(--omts-color-text-muted); font-size:12px; }
 .thumbs { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin:0; padding:0; list-style:none; }
 .thumb { display:block; width:44px; height:36px; overflow:hidden; border:1px solid var(--omts-color-border-strong); border-radius:6px; background:var(--omts-color-surface-subtle, #f1f4f8); cursor:zoom-in; }
@@ -7,18 +7,37 @@
 .detailPhotos .thumb { width:72px; height:56px; }
 .lightbox { display:grid; place-items:center; max-height:70dvh; overflow:auto; background:#0b1620; border-radius:8px; }
 .lightbox img { display:block; max-width:100%; max-height:70dvh; object-fit:contain; }
-.goods { width:100%; border-collapse:collapse; font-size:13px; }
-.goods th { padding:4px 8px; border-bottom:1px solid var(--omts-color-border); font-size:12px; font-weight:650; text-align:left; color:var(--omts-color-text-muted); white-space:nowrap; }
-.goods td { padding:5px 8px; border-bottom:1px solid var(--omts-color-border); vertical-align:top; }
-.goods .num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
-.lotLine { display:inline-flex; align-items:center; height:22px; padding:0 9px; border:1px solid var(--omts-color-border-strong); border-radius:999px; background:var(--omts-color-primary-soft); color:var(--omts-color-primary); font-size:12px; font-weight:600; white-space:nowrap; }
-.result { display:grid; gap:4px; padding:10px 12px; border:1px solid var(--omts-color-border); border-left:3px solid var(--omts-color-success); border-radius:8px; background:var(--omts-color-surface); font-size:13px; }
+
+.cardThumb { position:relative; display:inline-flex; flex:none; width:36px; height:30px; overflow:hidden; border:1px solid var(--omts-color-border-strong); border-radius:5px; background:var(--omts-color-surface-subtle, #f1f4f8); }
+.cardThumb img { display:block; width:100%; height:100%; object-fit:cover; }
+.cardThumb small { position:absolute; right:0; bottom:0; padding:0 3px; border-top-left-radius:4px; background:#0b1620b3; color:#fff; font-size:10px; line-height:14px; }
+.emptyList { display:grid; place-items:center; min-height:160px; padding:16px; color:var(--omts-color-text-muted); font-size:13px; text-align:center; }
+
+.section { display:grid; gap:6px; min-width:0; }
+.section h4 { margin:0; font-size:13px; font-weight:700; }
+.goods { display:grid; gap:0; margin:0; padding:0; list-style:none; border:1px solid var(--omts-color-border); border-radius:8px; }
+.goods li { display:grid; gap:2px; padding:8px 10px; border-bottom:1px solid var(--omts-color-border); font-size:13px; min-width:0; }
+.goods li:last-child { border-bottom:0; }
+.goodsMain { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:2px 12px; min-width:0; }
+.goodsMain strong { overflow-wrap:anywhere; }
+.goodsQty { font-variant-numeric:tabular-nums; white-space:nowrap; }
+.goodsMeta { display:flex; flex-wrap:wrap; align-items:center; gap:2px 12px; min-width:0; color:var(--omts-color-text-muted); font-size:12px; }
+.lotLink { display:inline-block; max-width:100%; overflow:hidden; text-overflow:ellipsis; vertical-align:bottom; white-space:nowrap; }
+.total { margin:0; font-size:13px; text-align:right; }
+.result { display:grid; gap:4px; padding:10px 12px; border:1px solid var(--omts-color-border); border-left:3px solid var(--omts-color-success); border-radius:8px; background:var(--omts-color-surface); font-size:13px; overflow-wrap:anywhere; }
 .result h4 { margin:0 0 2px; font-size:13px; font-weight:700; }
-.cardsThree { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:10px; }
-.wide { grid-column:1 / -1; }
 .text { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.45; }
 .badgeChip { display:inline-block; padding:1px 8px; border:1px solid currentColor; border-radius:999px; font-size:12px; font-weight:600; white-space:nowrap; color:var(--omts-color-text-muted); }
 .badgeChip[data-tone="good"] { color:var(--omts-color-success); }
 .badgeChip[data-tone="warn"] { color:#b25e00; }
 .badgeChip[data-tone="bad"] { color:var(--omts-color-danger); }
-@media (max-width:900px) { .cardsThree { grid-template-columns:minmax(0,1fr); } }
+
+/* The price cut: quick percentages and the summary under the amount. */
+.chips { display:flex; flex-wrap:wrap; gap:6px; }
+.chip { height:28px; padding:0 10px; border:1px solid var(--omts-color-border-strong); border-radius:999px; background:var(--omts-color-surface); font-size:13px; cursor:pointer; }
+.chip:hover:not(:disabled) { border-color:var(--omts-color-primary); }
+.chip[aria-pressed="true"] { border-color:var(--omts-color-primary); background:var(--omts-color-primary-soft); color:var(--omts-color-primary); font-weight:650; }
+.chip:disabled { opacity:.5; cursor:not-allowed; }
+.cutSummary { margin:0; font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
+.cutSummary strong { font-variant-numeric:tabular-nums; }
+.cutSummary [data-over] { color:var(--omts-color-danger); }

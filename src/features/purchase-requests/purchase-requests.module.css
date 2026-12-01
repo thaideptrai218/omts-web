@@ -35,11 +35,11 @@
 
 /* The detail of a request: five steps, two cards, the history of the agreement and the buttons the status allows. */
 .strip { display:flex; flex-wrap:wrap; margin:0 0 10px; padding:0; list-style:none; border:1px solid var(--omts-color-border); border-radius:8px; background:var(--omts-color-surface); overflow:hidden; }
-.step { position:relative; flex:1 1 140px; display:grid; gap:1px; padding:8px 12px 8px 30px; font-size:12px; border-right:1px solid var(--omts-color-border); }
+.step { position:relative; flex:1 1 120px; min-width:0; display:grid; gap:1px; padding:8px 12px 8px 30px; font-size:12px; border-right:1px solid var(--omts-color-border); }
 .step:last-child { border-right:0; }
 .step::before { content:""; position:absolute; left:12px; top:12px; width:10px; height:10px; border-radius:50%; border:2px solid var(--omts-color-border-strong); background:var(--omts-color-surface); }
-.stepLabel { font-weight:650; color:var(--omts-color-text); }
-.stepNote { color:var(--omts-color-text-muted); }
+.stepLabel { font-weight:650; color:var(--omts-color-text); overflow-wrap:anywhere; }
+.stepNote { color:var(--omts-color-text-muted); overflow-wrap:anywhere; }
 .stepDone::before { border-color:var(--omts-color-primary); background:var(--omts-color-primary); }
 .stepCurrent { background:var(--omts-color-primary-soft); }
 .stepCurrent::before { border-color:var(--omts-color-primary); }
@@ -53,7 +53,7 @@
 .facts { display:grid; gap:4px; margin:0; font-size:13px; }
 .facts > div { display:grid; grid-template-columns:110px minmax(0,1fr); gap:8px; }
 .facts dt { color:var(--omts-color-text-muted); }
-.facts dd { margin:0; font-weight:600; overflow-wrap:anywhere; }
+.facts dd { margin:0; min-width:0; font-weight:600; overflow-wrap:anywhere; }
 .history { margin:10px 0 0; padding:0; list-style:none; display:grid; gap:0; border-left:2px solid var(--omts-color-border); }
 .history li { position:relative; padding:2px 0 8px 14px; font-size:13px; }
 .history li::before { content:""; position:absolute; left:-6px; top:7px; width:10px; height:10px; border-radius:50%; background:var(--omts-color-primary); }
@@ -74,3 +74,6 @@
   .cards, .formRow { grid-template-columns:minmax(0,1fr); }
 }
 .detailPanel { min-width:0; padding:10px 14px 14px; border-left:3px solid var(--omts-color-primary); white-space:normal; }
+
+/* The status of a request in the header of its pane and on its card. */
+.statusChip { display:inline-block; padding:1px 8px; border:1px solid currentColor; border-radius:999px; font-size:12px; font-weight:600; white-space:nowrap; color:var(--omts-color-text-muted); }
