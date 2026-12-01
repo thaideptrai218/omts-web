@@ -17,7 +17,6 @@
 .qtyCell { display:flex; align-items:center; justify-content:flex-end; }
 .unitName { margin-left:4px; font-size:12px; font-weight:400; color:var(--omts-color-text-muted); }
 .kgField { display:inline-flex; align-items:center; gap:6px; color:var(--omts-color-text); }
-.kgField input { width:76px; height:26px; text-align:right; }
 
 /* The popover of the lots. */
 .picker { display:grid; gap:10px; min-width:560px; max-width:calc(100vw - 48px); }
