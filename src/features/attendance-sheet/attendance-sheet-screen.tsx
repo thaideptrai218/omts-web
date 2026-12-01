@@ -43,7 +43,7 @@ function Sheet({ canEdit }: { canEdit: boolean }) {
   const { from, to, days } = useMemo(() => rangeOf(period, anchor), [period, anchor]);
   useEffect(() => { const timer = setTimeout(() => setSearch(term), 300); return () => clearTimeout(timer); }, [term]);
 
-  const sheet = useRemote(useCallback((signal: AbortSignal) => sheetRepository.sheet({ from, to, zoneIds: zoneKey ? zoneKey.split(",") : undefined, search }, signal), [from, to, zoneKey, search]));
+  const sheet = useRemote(useCallback((signal: AbortSignal) => sheetRepository.sheet({ from, to, zoneIds: zoneKey ? zoneKey.split(",") : undefined, search, suspiciousOnly: !!filter.suspiciousOnly }, signal), [from, to, zoneKey, search, filter.suspiciousOnly]));
   const data = sheet.data;
   // The card of the open dialog is read from the sheet as it is now, so a refresh never leaves the dialog on an old copy.
   const found = useMemo(() => {

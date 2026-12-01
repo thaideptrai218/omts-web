@@ -5,6 +5,7 @@ import { attendanceSettingsSchema, workPlanSettingsSchema, workShiftListSchema }
 import { createOperationsRepository } from "@/features/operations/repository";
 import { ErrorNotice, Skeleton, useRemote } from "@/features/operations/ui";
 import { AttendanceSetup } from "./attendance-setup";
+import { LocationSettingsSection } from "./location-settings";
 import { WorkShiftList } from "./work-shift-list";
 import styles from "./staff-settings.module.css";
 
@@ -28,11 +29,14 @@ function OwnerStaffSettings() {
     <section className={styles.pane} aria-label="Thiết lập chấm công">
       {view === "shifts"
         ? <WorkShiftList shifts={shifts.data} loading={shifts.loading} error={shifts.error} onBack={() => setView("setup")} onChanged={shifts.refresh} />
-        : settings.loading ? <Skeleton />
-          : settings.data
-            ? <AttendanceSetup key={settings.data.rowVersion} current={settings.data.current} versions={settings.data.versions} rowVersion={settings.data.rowVersion} plan={plan.data} shiftCount={shifts.data?.length}
-              onOpenShifts={() => setView("shifts")} onSaved={settings.reload} />
-            : <div className="p-5"><ErrorNotice error={settings.error} /><button type="button" className="mt-3 text-sm underline" onClick={settings.reload}>Tải lại thiết lập</button></div>}
+        : <>
+          {settings.loading ? <Skeleton />
+            : settings.data
+              ? <AttendanceSetup key={settings.data.rowVersion} current={settings.data.current} versions={settings.data.versions} rowVersion={settings.data.rowVersion} plan={plan.data} shiftCount={shifts.data?.length}
+                onOpenShifts={() => setView("shifts")} onSaved={settings.reload} />
+              : <div className="p-5"><ErrorNotice error={settings.error} /><button type="button" className="mt-3 text-sm underline" onClick={settings.reload}>Tải lại thiết lập</button></div>}
+          <LocationSettingsSection />
+        </>}
     </section>
   </div>;
 }

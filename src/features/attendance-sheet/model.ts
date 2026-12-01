@@ -92,11 +92,12 @@ export const filterStatusLabel: Record<FilterStatus, string> = { Complete: "Đ�
 /** Nội bộ = `Staff`, Thời vụ = `SeasonalWorker`. */
 export type KindFilter = "all" | SheetEmployee["type"];
 export const kindFilters: readonly { key: KindFilter; label: string }[] = [{ key: "all", label: "Tất cả" }, { key: "Staff", label: "Nội bộ" }, { key: "SeasonalWorker", label: "Thời vụ" }];
-export type SheetFilter = Readonly<{ kind: KindFilter; statuses: readonly FilterStatus[] }>;
-export const noFilter: SheetFilter = { kind: "all", statuses: [] };
+/** `suspiciousOnly` keeps the people with a "Nghi vấn" card in the period (a scan refused, then the time recorded some other way). */
+export type SheetFilter = Readonly<{ kind: KindFilter; statuses: readonly FilterStatus[]; suspiciousOnly?: boolean }>;
+export const noFilter: SheetFilter = { kind: "all", statuses: [], suspiciousOnly: false };
 
-/** What the filter button shows: the chosen kind counts one, each ticked status one. */
-export const filterCount = (filter: SheetFilter) => (filter.kind === "all" ? 0 : 1) + filter.statuses.length;
+/** What the filter button shows: the chosen kind counts one, each ticked status one, "Chỉ có nghi vấn" one. */
+export const filterCount = (filter: SheetFilter) => (filter.kind === "all" ? 0 : 1) + filter.statuses.length + (filter.suspiciousOnly ? 1 : 0);
 
 const statusGroup = (status: SheetStatus): FilterStatus | undefined => isLeave(status) ? "Leave" : status === "Upcoming" ? undefined : status;
 
@@ -104,5 +105,34 @@ const statusGroup = (status: SheetStatus): FilterStatus | undefined => isLeave(s
 export function applySheetFilter(employees: readonly SheetEmployee[], filter: SheetFilter): readonly SheetEmployee[] {
   if (!filterCount(filter)) return employees;
   return employees.filter((employee) => (filter.kind === "all" || employee.type === filter.kind)
+    && (!filter.suspiciousOnly || employee.days.some((day) => day.cards.some((card) => card.suspicious)))
     && (!filter.statuses.length || employee.days.some((day) => day.cards.some((card) => { const group = statusGroup(card.status); return !!group && filter.statuses.includes(group); }))));
+}
+
+const methodText: Record<string, string> = { QR: "QR", Manual: "Ghi tay", Request: "Yêu cầu", Correction: "Điều chỉnh", CrewStart: "Cả tổ" };
+/** How a time was recorded, in the words of the sheet; a method the web does not know is shown as the backend named it. */
+export const methodLabel = (method?: string | null) => method ? methodText[method] ?? method : "";
+/** The ways the times of a card were recorded, once each ("QR", or "QR · Ghi tay" when the in and the out differ); empty while nothing is recorded. */
+export const cardMethods = (card: Pick<SheetCard, "checkInMethod" | "checkOutMethod">) => [...new Set([card.checkInMethod, card.checkOutMethod].filter(Boolean).map(methodLabel))].join(" · ");
+/** A card has something to show in the evidence tab: a scan behind a time or a refused scan. */
+export const hasEvidence = (card: Pick<SheetCard, "checkInEvidence" | "checkOutEvidence" | "refusedScans">) => !!(card.checkInEvidence || card.checkOutEvidence || card.refusedScans?.length);
+/** Where the session got its position; the browser one is less reliable than Zalo's. */
+export const locationSourceText = (source?: string | null) => source === "Zalo" ? "Zalo" : source === "Browser" ? "Trình duyệt (kém tin cậy hơn Zalo)" : "Không dùng vị trí";
+export const distanceText = (meters?: number | null) => meters == null ? "—" : `${number.format(meters)} m`;
+
+const scanReasonText: Record<string, string> = {
+  TOO_FAR: "Quá xa nơi điểm danh", LOCATION_REQUIRED: "Không lấy được vị trí", DEVICE_USED: "Máy này đã quét cho người khác trong phiên", SESSION_CLOSED: "Phiên đã đóng hoặc đã hết hạn", CODE_EXPIRED: "Mã QR đã hết hạn",
+};
+/** Why a scan was refused, in the words of the screen; the sentence the API sent wins, a code the web does not know is shown as it came. */
+export const scanReasonLabel = (code?: string | null, sentence?: string | null) => sentence || (code ? scanReasonText[code] ?? code : "");
+/** "Vào" or "Ra" for the action of a scan. */
+export const scanActionLabel = (action: string) => action === "CheckIn" ? "Vào" : action === "CheckOut" ? "Ra" : action;
+
+/**
+ * The reason of a time typed after a refused scan is required (the API answers 400 without it): a typed in or out that differs from the recorded one, for an action the person had a scan refused for.
+ * Checked here so the form asks before it sends.
+ */
+export function needsRefusalReason(card: Pick<SheetCard, "checkInAt" | "checkOutAt" | "refusedScans">, checkIn: string, checkOut: string) {
+  const refused = (action: string) => !!card.refusedScans?.some((scan) => scan.action === action);
+  return refused("CheckIn") && !!checkIn && checkIn !== timeOf(card.checkInAt) || refused("CheckOut") && !!checkOut && checkOut !== timeOf(card.checkOutAt);
 }
