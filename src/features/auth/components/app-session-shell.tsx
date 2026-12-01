@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { useAuth } from "@/features/auth/state/auth-provider";
+import { clearCageQueues } from "@/features/harvest-lots/cage-write-queue";
 
 function getInitials(displayName: string): string {
   return displayName
@@ -30,6 +31,8 @@ export function AppSessionShell({ children }: { children: ReactNode }) {
     if (isLoggingOut) return;
 
     setIsLoggingOut(true);
+    // Cages typed for the weighing sheet belong to the account that signed out.
+    clearCageQueues();
     router.replace("/login");
     try {
       await logout();

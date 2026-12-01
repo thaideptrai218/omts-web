@@ -24,6 +24,6 @@ export function useOrderNeeds(orderIds: readonly string[]) {
   }, [key]));
   const needs = useMemo<OrderNeedLine[]>(() => [...(remote.data?.values() ?? [])]
     .filter((order) => order.statusId === ORDER.draft || order.statusId === ORDER.delivering)
-    .flatMap((order) => order.lines.map((line) => ({ productId: line.productId, productName: line.productName, unitId: line.unitId, unitName: line.unitName, factor: line.factor, quantity: line.quantity, deliveredQuantity: line.deliveredQuantity }))), [remote.data]);
+    .flatMap((order) => order.lines.map((line) => ({ productId: line.productId, productName: line.productName, unitId: line.unitId, unitName: line.unitName, factor: line.factor, quantity: line.quantity, deliveredQuantity: line.deliveredQuantity, kgPerCage: line.kgPerCage ?? null }))), [remote.data]);
   return { needs, byOrder: remote.data, loading: !!key && remote.loading, error: key ? remote.error : undefined, reload: remote.reload };
 }

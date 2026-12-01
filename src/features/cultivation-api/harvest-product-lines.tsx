@@ -32,7 +32,9 @@ export function useHarvestProducts(saved: readonly Pick<SavedLine, "productId" |
 }
 
 /** What is wrong with the lines, in the user's words; undefined when they can be sent. */
-export function linesProblem(lines: readonly HarvestLine[], required: boolean): string | undefined {
+export const WHOLE_CAGES_MESSAGE = "Nhập số lồng nguyên; lồng vơi vẫn tính là 1 lồng.";
+/** `whole`: a new harvest takes whole cages only (a half-full cage still counts as one); a correction of an older lot may keep its halves. */
+export function linesProblem(lines: readonly HarvestLine[], required: boolean, whole = false): string | undefined {
   if (required && !lines.length) return "Thêm ít nhất một sản phẩm thu hoạch.";
   const seen = new Set<string>();
   for (const [index, line] of lines.entries()) {
@@ -40,6 +42,7 @@ export function linesProblem(lines: readonly HarvestLine[], required: boolean): 
     if (!line.productId) return `Dòng ${position}: chọn sản phẩm.`;
     if (seen.has(line.productId)) return `Dòng ${position}: mỗi sản phẩm chỉ có một dòng.`;
     seen.add(line.productId);
+    if (whole && (cages === null || !Number.isInteger(cages) || cages < 1 || cages > 100_000)) return WHOLE_CAGES_MESSAGE;
     if (cages === null || cages <= 0 || cages > 100_000 || !isTwoDecimals(cages)) return `Dòng ${position}: số lồng phải lớn hơn 0 và có tối đa 2 số lẻ (được nhập 0,5).`;
     if (line.kg.trim() && (kg === null || kg <= 0)) return `Dòng ${position}: số kg phải lớn hơn 0.`;
   }
@@ -53,9 +56,10 @@ export const linesTotals = (lines: readonly HarvestLine[]) => ({ cages: round2(l
  * which follow cages × the product's Lồng factor until they are typed over. A product without a Lồng unit leaves the kg to the lot's kg per cage when empty.
  * A line that has no product yet (a cycle that has none) offers the product to pick; there is no way to add a second line or to remove one. A lot made before this rule that
  * still has several lines shows them all, so a correction does not drop one.
+ * `showKg` false is the form of a new harvest: only the cages, whole numbers (`whole`), never an estimate of kg. `lockCages` shows the cages as they were recorded and does not let them change.
  */
-export function HarvestProductLines({ lines, products, loading, error, disabled, onChange }: {
-  lines: HarvestLine[]; products: readonly ProductRow[]; loading?: boolean; error?: string; disabled?: boolean; onChange(lines: HarvestLine[]): void;
+export function HarvestProductLines({ lines, products, loading, error, disabled, onChange, showKg = true, whole = false, lockCages = false }: {
+  lines: HarvestLine[]; products: readonly ProductRow[]; loading?: boolean; error?: string; disabled?: boolean; onChange(lines: HarvestLine[]): void; showKg?: boolean; whole?: boolean; lockCages?: boolean;
 }) {
   const factorOf = (productId: string) => cageUnitOf(products.find((product) => product.id === productId)?.units ?? [])?.factor;
   const autoKg = (productId: string, cages: string) => { const factor = factorOf(productId), count = number(cages); return factor && count && count > 0 ? String(round2(count * factor)) : ""; };
@@ -66,7 +70,7 @@ export function HarvestProductLines({ lines, products, loading, error, disabled,
   const setCages = (line: HarvestLine, cages: string) => patch(line.key, { cages, kg: refill(line, line.productId, cages) });
   const totals = linesTotals(lines);
   return <div className={styles.productLines}>
-    <table><thead><tr><th>Sản phẩm</th><th>Số lồng</th><th>Số kg</th></tr></thead>
+    <table><thead><tr><th>Sản phẩm</th><th>Số lồng</th>{showKg && <th>Số kg</th>}</tr></thead>
       <tbody>{lines.map((line, index) => {
         const position = index + 1, factor = factorOf(line.productId), product = products.find((row) => row.id === line.productId);
         return <tr key={line.key}>
@@ -76,13 +80,14 @@ export function HarvestProductLines({ lines, products, loading, error, disabled,
               <option value="">{loading ? "Đang tải…" : "Chọn sản phẩm"}</option>
               {products.map((row) => <option key={row.id} value={row.id}>{row.name} ({row.code})</option>)}
             </SelectBox>}</td>
-          <td className={styles.cageCell}><UnitInput label={`Số lồng dòng ${position}`} unit="lồng" decimals={2} step={0.5} min={0.01} max={100000} disabled={disabled} value={number(line.cages)} onChange={(cages) => setCages(line, cages === null ? "" : String(cages))} /></td>
-          <td><input aria-label={`Số kg dòng ${position}`} className={`omts-control ${styles.kgInput}`} inputMode="decimal" disabled={disabled} value={line.kg}
+          <td className={styles.cageCell}><UnitInput label={`Số lồng dòng ${position}`} unit="lồng" decimals={whole ? 0 : 2} step={whole ? 1 : 0.5} min={whole ? 1 : 0.01} max={100000} disabled={disabled} readOnly={lockCages}
+            value={number(line.cages)} onChange={(cages) => setCages(line, cages === null ? "" : String(cages))} /></td>
+          {showKg && <td><input aria-label={`Số kg dòng ${position}`} className={`omts-control ${styles.kgInput}`} inputMode="decimal" disabled={disabled} value={line.kg}
             placeholder={factor ? undefined : "Theo kg/lồng của lô"} title={factor ? `1 lồng = ${fmt(factor)} kg; sửa được` : undefined}
-            onChange={(event) => { const text = event.target.value.replace(/[^\d.,]/g, ""); patch(line.key, { kg: text }); }} /></td>
+            onChange={(event) => { const text = event.target.value.replace(/[^\d.,]/g, ""); patch(line.key, { kg: text }); }} /></td>}
         </tr>;
       })}</tbody>
-      {lines.length > 1 && <tfoot><tr><th>Tổng</th><th>{fmt(totals.cages)} lồng</th><th>{fmt(Math.round(totals.kg * 100) / 100)} kg</th></tr></tfoot>}
+      {lines.length > 1 && <tfoot><tr><th>Tổng</th><th>{fmt(totals.cages)} lồng</th>{showKg && <th>{fmt(Math.round(totals.kg * 100) / 100)} kg</th>}</tr></tfoot>}
     </table>
     {error && <p role="alert" className={styles.harvestHint}>Không tải được danh sách sản phẩm. {error}</p>}
   </div>;

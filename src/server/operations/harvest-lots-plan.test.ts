@@ -81,10 +81,11 @@ describe("cage weighing", () => {
   it("reads the sheet of the lot", () => expect(get({ action: "cages", id: lot, zoneId: zone })).toMatchObject({ method: "GET", path: `/api/harvest-lots/${lot}/cages`, permission: "View", zoneId: zone }));
   it("needs the lot and its zone to read", () => { expect(get({ action: "cages", id: lot })).toBeUndefined(); expect(get({ action: "cages", id: "../x", zoneId: zone })).toBeUndefined(); });
   it("weighs one more cage with the retry key", () => expect(post("cage-add", { kg: 12.5, productId: product, clientOperationId: op })).toMatchObject({ method: "POST", path: `/api/harvest-lots/${lot}/cages`, permission: "Edit", body: { kg: 12.5, productId: product, clientOperationId: op } }));
+  it("weighs a cage for a slot of the sheet", () => expect(post("cage-add", { kg: 12.5, number: 3, clientOperationId: op })).toMatchObject({ permission: "Edit", body: { kg: 12.5, number: 3, clientOperationId: op } }));
   it("corrects a cage by id, the cage id only in the path", () => expect(post("cage-update", { cageId: cage, kg: 10 })).toMatchObject({ method: "PUT", path: `/api/harvest-lots/${lot}/cages/${cage}`, permission: "Edit", body: { kg: 10 } }));
   it("takes a cage off the sheet", () => expect(post("cage-remove", { cageId: cage })).toMatchObject({ method: "DELETE", path: `/api/harvest-lots/${lot}/cages/${cage}`, permission: "Edit" }));
   it.each([
-    ["cage-add", { kg: 0 }], ["cage-add", { kg: 1.2345 }], ["cage-add", { kg: 5, extra: 1 }], ["cage-add", { kg: 5, productId: "x" }],
+    ["cage-add", { kg: 0 }], ["cage-add", { kg: 1.2345 }], ["cage-add", { kg: 5, extra: 1 }], ["cage-add", { kg: 5, productId: "x" }], ["cage-add", { kg: 5, number: 0 }], ["cage-add", { kg: 5, number: 1.5 }],
     ["cage-update", { kg: 5 }], ["cage-update", { cageId: "../x", kg: 5 }], ["cage-remove", {}], ["cage-remove", { cageId: "a/b" }],
   ])("refuses %s with %j", (action, body) => expect(post(action, body)).toBeUndefined());
   it("is not offered for seeding", () => expect(post("cage-add", { kg: 5 }, "seeding")).toBeUndefined());

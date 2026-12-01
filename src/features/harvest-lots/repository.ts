@@ -17,7 +17,7 @@ export const lotRepository = {
   /** The weighing sheet: the cages weighed at the port, the sums, and the trader's cages beside them. */
   cages: (id: string, zoneId: string, signal?: AbortSignal) => repository.read("cages", { id, zoneId }, cageSheet, signal),
   /** `clientOperationId` makes an add safe to send again after a lost answer. Each cage write answers the whole sheet. */
-  addCage: (id: string, zoneId: string, body: { kg: number; productId?: string; clientOperationId: string }) => repository.write("cage-add", body, cageSheet, id, zoneId),
+  addCage: (id: string, zoneId: string, body: { kg: number; productId?: string; clientOperationId: string; number?: number }) => repository.write("cage-add", body, cageSheet, id, zoneId),
   updateCage: (id: string, zoneId: string, body: { cageId: string; kg: number; productId?: string }) => repository.write("cage-update", body, cageSheet, id, zoneId),
   removeCage: (id: string, zoneId: string, cageId: string) => repository.write("cage-remove", { cageId }, cageSheet, id, zoneId),
   /** "Hoàn tất": the kg of the lot become the sum of its cages. */

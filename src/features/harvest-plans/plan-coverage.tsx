@@ -25,5 +25,5 @@ export function PlanCoverage({ rows, loading, error, onRetry }: { rows: readonly
       <td className={purchaseStyles.num}>{row.planned == null ? "—" : coverageQuantityWithEquivalent(row, row.planned)}</td>
       <td className={purchaseStyles.num}><span className={styles.coverageState} data-state={row.state}>{gapText(row)}</span></td>
     </tr>)}</tbody>
-  </table>{rows.some((row) => row.state === "unknown") && <p className={purchaseStyles.sub}>Chưa có số kg/lồng trung bình nên chưa quy đổi lồng ra đơn vị của đơn.</p>}</div>;
+  </table>{rows.some((row) => row.state === "unknown") && <p className={purchaseStyles.sub}>Chưa biết một lồng nặng bao nhiêu kg nên chưa quy đổi lồng ra đơn vị của đơn.</p>}</div>;
 }

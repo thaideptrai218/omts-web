@@ -358,6 +358,28 @@ export function takeLot(lines: readonly EditorLine[], groupKey: string, lot: Lot
   return blank ? lines.map((line) => line.key === blank.key ? filled : line) : [...lines, filled];
 }
 
+/**
+ * When the lot of a line holds more weighed kg of the product than the order still asks of it: the two figures, in kg. Undefined for goods outside the order, for a line without a lot the API lists,
+ * or when the lot holds no more than the order asks (a difference under a gram is no difference).
+ */
+export function lotSurplus(line: EditorLine, lines: readonly EditorLine[], lots: readonly LotForSale[], saved: ReadonlyMap<string, number>): { lotKg: number; orderKg: number } | undefined {
+  if (!line.lotId || line.orderLineId === null) return undefined;
+  const group = groupLines(lines).find((row) => row.lines.some((other) => other.key === line.key));
+  const asked = group && stillNeeded(group, line), lotKg = kgLeftForLine(line, lines, lots, saved);
+  if (asked === undefined || lotKg === null) return undefined;
+  const orderKg = Math.round(asked * (line.factor || 1) * 1000) / 1000;
+  return orderKg > 0 && lotKg > orderKg + 0.0005 ? { lotKg, orderKg } : undefined;
+}
+
+/** The line takes all the weighed kg its lot has left (the quantity is that many kg, or as many of its unit as they make, rounded down). */
+export function sellWholeLot(line: EditorLine, lines: readonly EditorLine[], lots: readonly LotForSale[], saved: ReadonlyMap<string, number>): EditorLine {
+  const lotKg = kgLeftForLine(line, lines, lots, saved);
+  if (lotKg === null || !(lotKg > 0)) return line;
+  if (countsInKg(line)) return withQuantity(line, kgText(lotKg));
+  const quantity = quantityForKg(lotKg, line.factor);
+  return quantity > 0 ? { ...withQuantity(line, kgText(quantity)), kg: kgText(lotKg) } : line;
+}
+
 /** Unticks the lot of a line: a product with other lots loses the line, a product with one lot keeps it with no lot and nothing taken. */
 export function dropLot(lines: readonly EditorLine[], key: string): EditorLine[] {
   const line = lines.find((row) => row.key === key);
