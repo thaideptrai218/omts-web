@@ -96,7 +96,7 @@ export function groupByDay(plans: readonly WorkDayPlan[]) {
 export function statusSentence(plan: Pick<WorkDayPlan, "status" | "staffing" | "kind" | "cancelReason">): string {
   switch (plan.status) {
     case "Staffing": return `Còn thiếu ${plan.staffing.missing} người (chỉ cảnh báo, vẫn chốt lịch và làm việc được). Mời thêm nhân viên hoặc thêm người ngoài ở tab Người tham gia.`;
-    case "Ready": return "Đủ người. Bấm Chốt lịch để mở điểm danh và ghi nhận.";
+    case "Ready": return "Đủ người. Bấm Chốt lịch để mở điểm danh.";
     case "Locked": return plan.kind === "Nursery" || plan.kind === "Other" ? "Đã chốt lịch: điểm danh đã mở, không mời thêm người được. Muốn thêm người, bấm Mở lại lịch." : "Đã chốt lịch: điểm danh và ghi nhận đã mở, không mời thêm người được. Muốn thêm người, bấm Mở lại lịch.";
     case "InProgress": return plan.kind === "Other" ? "Đang làm việc. Bấm Hoàn thành khi xong việc." : "Đang làm việc. Ghi nhận khi xong việc.";
     case "Completed": return "Kế hoạch đã hoàn thành.";

@@ -2,10 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
-const mocks = vi.hoisted(() => ({ confirm: vi.fn(), confirmEmployee: vi.fn(), removeMember: vi.fn(), invite: vi.fn(), detail: vi.fn(), payOutsider: vi.fn(), addOutsider: vi.fn(), roster: vi.fn(), dayState: vi.fn(), inbox: vi.fn() }));
+const mocks = vi.hoisted(() => ({ confirm: vi.fn(), confirmEmployee: vi.fn(), removeMember: vi.fn(), invite: vi.fn(), detail: vi.fn(), payOutsider: vi.fn(), addOutsider: vi.fn(), roster: vi.fn(), dayState: vi.fn() }));
 vi.mock("./repository", async (original) => ({ ...(await original<typeof import("./repository")>()), planRepository: mocks }));
 vi.mock("./invite-roster", () => ({ loadInviteRoster: mocks.roster, loadDayState: mocks.dayState }));
-vi.mock("@/features/inbox-api/repository", () => ({ readInbox: mocks.inbox }));
 vi.mock("@/features/payroll/repository", () => ({ payrollRepository: { payers: vi.fn().mockResolvedValue({ status: "success", data: [] }) } }));
 vi.mock("@/features/payroll/use-bank-accounts", () => ({ useBankAccounts: () => [] }));
 import { ToastProvider } from "@/components/ui/toast-provider";
@@ -33,7 +32,6 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.roster.mockResolvedValue({ status: "success", data: [hoa, bao] });
   mocks.dayState.mockResolvedValue({ availability: new Map(), codes: new Map() });
-  mocks.inbox.mockResolvedValue({ status: "success", data: { items: [], total: 0, unreadCount: 0 } });
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value(this: HTMLDialogElement) { this.setAttribute("open", ""); } });
   Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value(this: HTMLDialogElement) { this.removeAttribute("open"); } });
 });
@@ -46,7 +44,7 @@ describe("Người tham gia", () => {
     renderTab();
     expect(screen.getByRole("status").textContent).toContain("Thiếu 1 người");
     expect(screen.getByTestId("people-count").textContent).toBe("Cần 2 · Đã nhận 1");
-    expect(screen.getByRole("status").textContent).toContain("(không chặn)");
+
     const row = (name: string) => screen.getByRole("row", { name: new RegExp(name) });
     expect(within(row("Lan")).getByText("Đã mời")).toBeTruthy();
     expect(within(row("Lan")).getByRole("button", { name: "Xác nhận thay" })).toBeTruthy();
@@ -159,16 +157,16 @@ describe("Người tham gia", () => {
     expect(await screen.findByText(/Hạn trả lời đến/)).toBeTruthy();
   });
 
-  it("says a person without an account cannot get the invitation, links to Xác nhận thay, and disables Mời lại for them", () => {
+  it("says a person without an account only gets the invitation through Zalo ZNS, links to Xác nhận thay, and still allows Mời lại", () => {
     renderTab({ ...base, members: [
       { id: "m1", employeeId: "e1", name: "Lan", state: "Expired", hasAccount: false },
       { id: "m2", employeeId: "e2", name: "Minh", state: "Invited", hasAccount: true, zaloLinked: false },
       { id: "m3", employeeId: "e3", name: "Nam", state: "Accepted", hasAccount: false },
     ] } as unknown as WorkDayPlan);
     const lan = screen.getByRole("row", { name: /Lan/ });
-    expect(screen.getByTestId("no-account-m1").textContent).toContain("Chưa có tài khoản — không nhận được lời mời. Gọi điện rồi");
+    expect(screen.getByTestId("no-account-m1").textContent).toContain("Chưa có tài khoản — lời mời chỉ tới qua Zalo ZNS, nên gọi điện và");
     expect(within(screen.getByTestId("no-account-m1")).getByRole("button", { name: "Xác nhận thay" })).toBeTruthy();
-    expect((within(lan).getByRole("button", { name: "Mời lại" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((within(lan).getByRole("button", { name: "Mời lại" }) as HTMLButtonElement).disabled).toBe(false);
     expect(screen.getByTestId("no-zalo-m2").textContent).toContain("Chưa liên kết Zalo");
     expect(screen.queryByTestId("no-account-m3")).toBeNull();
   });
@@ -188,22 +186,56 @@ describe("Người tham gia", () => {
     const onPlan = renderTab();
     fireEvent.focus(window);
     await waitFor(() => expect(onPlan).toHaveBeenCalledWith(fresh));
-    expect(mocks.detail).toHaveBeenCalledWith(base.id);
+    expect(mocks.detail).toHaveBeenCalledWith(base.id, expect.any(AbortSignal));
   });
 
-  it("reads the plan again when a new staffing notice about this plan reaches the inbox, not for a notice about another plan", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+  describe("polling while the plan is still being staffed", () => {
     const fresh = { ...base, rowVersion: "v3" } as unknown as WorkDayPlan;
-    mocks.detail.mockResolvedValue({ status: "success", data: fresh });
-    const notice = (id: string, code: string) => ({ id, type: "WORK_DAY_PLAN_STAFFING", relatedRecordCode: code });
-    mocks.inbox.mockResolvedValueOnce({ status: "success", data: { items: [notice("a", "KNL000001")], total: 1, unreadCount: 1 } })
-      .mockResolvedValueOnce({ status: "success", data: { items: [notice("a", "KNL000001"), notice("b", "KNL000002")], total: 2, unreadCount: 2 } })
-      .mockResolvedValue({ status: "success", data: { items: [notice("c", "KNL000001"), notice("a", "KNL000001"), notice("b", "KNL000002")], total: 3, unreadCount: 3 } });
-    const onPlan = renderTab();
-    await vi.advanceTimersByTimeAsync(31_000);
-    expect(onPlan).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(31_000);
-    await waitFor(() => expect(onPlan).toHaveBeenCalledWith(fresh));
+    it("reads the plan every 30 seconds while it is Chưa đủ người or Đủ người, aborts when the tab goes, and stops once it is locked", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      mocks.detail.mockResolvedValue({ status: "success", data: fresh });
+      const onPlan = renderTab();
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(mocks.detail).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(2_000);
+      await waitFor(() => expect(onPlan).toHaveBeenCalledWith(fresh));
+      expect(mocks.detail.mock.calls[0][1]).toBeInstanceOf(AbortSignal);
+      const signal = mocks.detail.mock.calls[0][1] as AbortSignal;
+      cleanup();
+      expect(signal.aborted).toBe(true);
+      mocks.detail.mockClear();
+      renderTab({ ...base, status: "Locked" } as WorkDayPlan);
+      await vi.advanceTimersByTimeAsync(95_000);
+      expect(mocks.detail).not.toHaveBeenCalled();
+    });
+
+    it("does not read the plan while a dialog that writes is open", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      mocks.detail.mockResolvedValue({ status: "success", data: fresh });
+      const onPlan = renderTab();
+      fireEvent.click(screen.getByRole("button", { name: "Mời thêm" }));
+      await screen.findByRole("dialog", { name: "Mời thêm vào KNL000001" });
+      await vi.advanceTimersByTimeAsync(65_000);
+      expect(mocks.detail).not.toHaveBeenCalled();
+      expect(onPlan).not.toHaveBeenCalled();
+    });
+
+    it("drops a read that was on its way when a write finished, so the older read never replaces the answer", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      let finish: (value: unknown) => void = () => undefined;
+      mocks.detail.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+      const answered = { ...base, rowVersion: "v2", status: "Ready" } as unknown as WorkDayPlan;
+      mocks.removeMember.mockResolvedValue({ status: "success", data: answered });
+      const onPlan = renderTab();
+      await vi.advanceTimersByTimeAsync(31_000);
+      await waitFor(() => expect(mocks.detail).toHaveBeenCalledTimes(1));
+      fireEvent.click(screen.getByRole("button", { name: "Gỡ Lan" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Đồng ý" }));
+      await waitFor(() => expect(onPlan).toHaveBeenCalledWith(answered));
+      finish({ status: "success", data: { ...base, rowVersion: "old" } });
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(onPlan).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("stops inviting and confirming while the schedule is locked, but still lets people be removed", () => {

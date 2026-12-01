@@ -38,9 +38,22 @@ const tone = (name: string) => within(screen.getByRole("table", { name: "Chấm 
 beforeEach(() => { polyfillDialog(); state.repo.slip.mockResolvedValue(ok(slipDetail({ status: "Provisional", days }))); });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
+/** The list opens on "Có việc" (days without a schedule are hidden); these tests look at the whole period. */
+const showAll = async () => { await userEvent.setup().click(screen.getByRole("button", { name: "Tất cả" })); };
+
+it("opens on the days with work or leave and hides the days without a schedule until Tất cả is chosen", async () => {
+  mount();
+  await grid();
+  expect(screen.getByRole("button", { name: "Có việc", pressed: true })).toBeTruthy();
+  expect(within(screen.getByRole("table", { name: "Chấm công chi tiết" })).queryByText("Không có lịch")).toBeNull();
+  expect(within(screen.getByRole("table", { name: "Chấm công chi tiết" })).getByText("Nghỉ có phép")).toBeTruthy();
+});
+
 it("lists every day of the period with the columns of the design and a status for each", async () => {
   mount();
-  const table = within(await grid());
+  await grid();
+  await showAll();
+  const table = within(screen.getByRole("table", { name: "Chấm công chi tiết" }));
   expect(table.getAllByRole("columnheader").map((head) => head.textContent)).toEqual(["Ngày", "Bè", "Loại việc", "Vào - ra", "Giờ công", "Số công", "Đơn giá", "Thành tiền", "Trạng thái"]);
   expect(table.getAllByRole("row")).toHaveLength(1 + days.length);
   for (const label of ["Dưới mức tính công", "Chấm công thiếu", "Chưa chấm công", "Chưa có đơn giá", "Nghỉ có phép", "Không có lịch"]) expect(table.getAllByText(label)).toHaveLength(1);
@@ -50,6 +63,7 @@ it("lists every day of the period with the columns of the design and a status fo
 it("colours the status dot like the attendance sheet legend and explains the status in a tooltip", async () => {
   mount();
   await grid();
+  await showAll();
   const dot = (name: string) => tone(name).querySelector("i")!.getAttribute("data-tone");
   expect([dot("Chấm công thiếu"), dot("Chưa chấm công"), dot("Dưới mức tính công"), dot("Chưa có đơn giá"), dot("Nghỉ có phép"), dot("Không có lịch")])
     .toEqual(["missing", "todo", "todo", "todo", "leave", "none"]);
@@ -58,7 +72,9 @@ it("colours the status dot like the attendance sheet legend and explains the sta
 
 it("mutes the amount of a day that adds no pay", async () => {
   mount();
-  const table = within(await grid());
+  await grid();
+  await showAll();
+  const table = within(screen.getByRole("table", { name: "Chấm công chi tiết" }));
   expect(table.getAllByTestId("unpaid-amount")).toHaveLength(6);
 });
 
@@ -77,7 +93,7 @@ it("offers Sửa chấm công on a day short of a check-out or a check-in and op
 
 it("links a job without a rate to the job rates", async () => {
   mount();
-  expect(within(await grid()).getByRole("link", { name: "Đặt đơn giá" }).getAttribute("href")).toBe("/operations/job-types");
+  expect(within(await grid()).getByRole("link", { name: "Đặt đơn giá" }).getAttribute("href")).toBe("/operations/job-types?search=Thu%20ho%E1%BA%A1ch");
 });
 
 it("filters the days: all, with work, with pay", async () => {
@@ -85,9 +101,8 @@ it("filters the days: all, with work, with pay", async () => {
   mount();
   await grid();
   const rows = () => within(screen.getByRole("table", { name: "Chấm công chi tiết" })).getAllByRole("row").length - 1;
-  expect(screen.getByRole("button", { name: "Tất cả", pressed: true })).toBeTruthy();
-  await user.click(screen.getByRole("button", { name: "Có việc" }));
-  expect(rows()).toBe(6);
+  expect(screen.getByRole("button", { name: "Có việc", pressed: true })).toBeTruthy();
+  expect(rows()).toBe(7);
   await user.click(screen.getByRole("button", { name: "Có tính lương" }));
   expect(rows()).toBe(2);
   await user.click(screen.getByRole("button", { name: "Tất cả" }));

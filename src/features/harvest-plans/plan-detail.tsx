@@ -9,7 +9,6 @@ import { useToast } from "@/components/ui/toast-provider";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
 import { farmingReferenceHref } from "@/features/farming-management/farming-reference-href";
 import { ErrorNotice, Skeleton, useRemote } from "@/features/operations/ui";
-import { lockFirstHint } from "@/features/work-day-plans/plan-model";
 import { viDateTime } from "@/features/purchase-documents/document-parts";
 import docStyles from "@/features/purchase-documents/purchases.module.css";
 import { productHref } from "@/features/products/product-helpers";
@@ -22,6 +21,7 @@ import type { PlanAccess } from "./plan-access";
 import { PLANS_PATH, PlanStatus } from "./plan-labels";
 import { planNextStepHint, planTotals } from "./plan-logic";
 import { PlanLineActions } from "./plan-line-actions";
+import { lockRaftsQuestion, lockRafts, raftsToLock } from "./plan-lock-rafts";
 import { PlanWorkPlansTab, unlockedRaftsText } from "./plan-work-plans-tab";
 import styles from "./plans.module.css";
 import { errorText, planRepository, type Result } from "./repository";
@@ -69,13 +69,28 @@ function Body({ plan, access, onChanged }: { plan: PlanView; access: PlanAccess;
     if (reason) await run(() => planRepository.cancel(plan.id, reason, plan.rowVersion), `Đã hủy kế hoạch thu hoạch ${plan.code}.`);
   }
   async function confirmPlan() {
+    const rafts = raftsToLock(plan);
+    if (rafts.length) {
+      // The rafts whose work-day plan is not locked are locked first, one question for all of them, then the KHT is confirmed.
+      if (!await confirmation.confirm(lockRaftsQuestion(rafts.length))) return;
+      setPending(true); setError(undefined);
+      const locked = await lockRafts(rafts, confirmation.confirm);
+      setPending(false);
+      if (locked.status !== "locked") {
+        if (locked.status === "failed") setError(locked.message);
+        onChanged();
+        return;
+      }
+      await run(() => planRepository.confirm(plan.id), `Đã chốt kế hoạch ${plan.code}.`);
+      return;
+    }
     if (await confirmation.confirm(`Chốt kế hoạch thu hoạch ${plan.code}? Sau khi chốt, các bè ghi nhận thu hoạch theo kế hoạch ngày làm đã chốt lịch.`)) await run(() => planRepository.confirm(plan.id, plan.rowVersion), `Đã chốt kế hoạch ${plan.code}.`);
   }
 
   return <div className={listStyles.tabBody}>{confirmation.dialog}
     <header className={docStyles.head}><div><h3>{plan.code}</h3><PlanStatus statusId={plan.statusId} /></div></header>
     {hint && <p className="text-sm text-text-muted" data-testid="plan-next-step">{hint}</p>}
-    {unlocked && can("Confirm") && <p className="text-sm text-warning" role="status" data-testid="plan-not-locked">{unlocked}. {lockFirstHint}: mở tab Bè và nhân công, mở kế hoạch của bè rồi bấm Chốt lịch.</p>}
+    {unlocked && can("Confirm") && <p className="text-sm text-warning" role="status" data-testid="plan-not-locked">{unlocked}. Bấm Chốt kế hoạch để chốt lịch các bè trước, hoặc chốt từng bè ở tab Bè và nhân công.</p>}
     <div className={`${docStyles.headFacts} ${styles.planFacts}`}>
       <div><span>Thời gian dự kiến:</span><strong>{viDateTime(plan.plannedAt)}</strong></div>
       <div><span>Vùng:</span>{plan.zones.length ? <strong className="flex flex-wrap gap-x-2">{plan.zones.map((zone) => <Link key={zone.id} className={docStyles.link} href={farmingReferenceHref("zone", { recordId: zone.id, search: zone.code })}>{zone.code}</Link>)}</strong> : <strong>—</strong>}</div>
@@ -113,7 +128,7 @@ function Body({ plan, access, onChanged }: { plan: PlanView; access: PlanAccess;
       </div>
       <div>
         {can("Edit") && access.edit && <Button className="w-auto" disabled={pending} onClick={() => router.push(`${PLANS_PATH}/${plan.id}/edit`)}><InterfaceIcon name="pencil" className="size-4" />Chỉnh sửa</Button>}
-        {can("Confirm") && access.edit && <Button className="w-auto" disabled={pending || !!unlocked} title={unlocked ? lockFirstHint : undefined} onClick={() => void confirmPlan()}><InterfaceIcon name="check" className="size-4" />Chốt kế hoạch</Button>}
+        {can("Confirm") && access.edit && <Button className="w-auto" disabled={pending} onClick={() => void confirmPlan()}><InterfaceIcon name="check" className="size-4" />Chốt kế hoạch</Button>}
       </div>
     </footer>
   </div>;

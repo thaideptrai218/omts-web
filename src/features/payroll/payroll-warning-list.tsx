@@ -23,7 +23,7 @@ export function PayrollWarningList({ items, fixed, onFix, label }: { items: read
     {items.map((item, index) => <li key={`${item.kind}-${item.employeeId ?? ""}-${item.jobName ?? ""}-${index}`}>
       <span>{textOf(item)}</span>
       {item.kind === "NoSalarySetup" && <a className={s.link} href={salarySetupHref(item.employeeId, item.employeeName ?? "")}>Thiết lập lương</a>}
-      {(item.kind === "NoRate" || item.kind === "NoShiftRate") && <a className={s.link} href={jobRatesHref}>Đặt đơn giá</a>}
+      {(item.kind === "NoRate" || item.kind === "NoShiftRate") && <a className={s.link} href={jobRatesHref(item.jobName)}>Đặt đơn giá</a>}
       {item.kind === "IncompleteAttendance" && item.employeeId && item.dates?.map((day) => <button key={day} type="button" className={s.link}
         onClick={() => onFix({ employeeId: item.employeeId!, employeeName: item.employeeName ?? "", day })}>
         {fixed.has(`${item.employeeId}|${day}`) ? `Đã sửa ${formatVietnameseDate(day)}, sửa lại` : `Sửa chấm công ${formatVietnameseDate(day)}`}</button>)}
@@ -45,7 +45,7 @@ export function PayrollWarningFixer({ items, label }: { items: readonly PayWarni
 /** The orange strip under the code of a provisional sheet, above its tabs; nothing when no payslip is short of pay. */
 export function PayrollWarningStrip({ warnings }: { warnings: readonly PayWarning[] | null | undefined }) {
   if (!warnings?.length) return null;
-  return <div className={s.warnStrip} role="alert" data-testid="payroll-warning-strip">
+  return <div className={s.warnStrip} role="status" data-testid="payroll-warning-strip">
     <strong>⚠ {warnings.length} vấn đề làm thiếu tiền lương — sửa trước khi chốt</strong>
     <PayrollWarningFixer items={warnings} label="Vấn đề làm thiếu tiền lương" />
   </div>;

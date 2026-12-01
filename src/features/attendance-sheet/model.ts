@@ -43,11 +43,11 @@ export const weekdayOf = (day: string) => weekdayLabels[(new Date(`${day}T12:00:
 export const dayNumber = (day: string) => String(Number(day.slice(8)));
 
 export const statusLabel: Record<SheetStatus, string> = {
-  Complete: "Đủ vào–ra", Missing: "Chấm công thiếu", NotChecked: "Chưa chấm công", ExcusedLeave: "Nghỉ có phép", UnexcusedLeave: "Nghỉ không phép", Upcoming: "Sắp tới",
+  Complete: "Đủ vào-ra", Missing: "Chấm công thiếu", NotChecked: "Chưa chấm công", ExcusedLeave: "Nghỉ có phép", UnexcusedLeave: "Nghỉ không phép", Upcoming: "Sắp tới",
 };
 /** The legend: leave has one grey pill for both kinds. */
 export const legend: readonly { status: SheetStatus; label: string }[] = [
-  { status: "Complete", label: "Đủ vào–ra" }, { status: "Missing", label: "Chấm công thiếu" }, { status: "NotChecked", label: "Chưa chấm công" },
+  { status: "Complete", label: "Đủ vào-ra" }, { status: "Missing", label: "Chấm công thiếu" }, { status: "NotChecked", label: "Chưa chấm công" },
   { status: "ExcusedLeave", label: "Nghỉ có phép / không phép" }, { status: "Upcoming", label: "Sắp tới" },
 ];
 
@@ -88,7 +88,7 @@ export function needsReason(card: Pick<SheetCard, "plannedStart" | "plannedEnd" 
 /** The kinds of status a filter can ask for; "leave" covers both kinds of nghỉ. The sheet's own "Sắp tới" is not a filter. */
 export const filterStatuses = ["Complete", "Missing", "NotChecked", "Leave"] as const;
 export type FilterStatus = (typeof filterStatuses)[number];
-export const filterStatusLabel: Record<FilterStatus, string> = { Complete: "Đủ vào–ra", Missing: "Chấm công thiếu", NotChecked: "Chưa chấm công", Leave: "Nghỉ" };
+export const filterStatusLabel: Record<FilterStatus, string> = { Complete: "Đủ vào-ra", Missing: "Chấm công thiếu", NotChecked: "Chưa chấm công", Leave: "Nghỉ" };
 /** Nội bộ = `Staff`, Thời vụ = `SeasonalWorker`. */
 export type KindFilter = "all" | SheetEmployee["type"];
 export const kindFilters: readonly { key: KindFilter; label: string }[] = [{ key: "all", label: "Tất cả" }, { key: "Staff", label: "Nội bộ" }, { key: "SeasonalWorker", label: "Thời vụ" }];

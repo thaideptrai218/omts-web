@@ -23,8 +23,8 @@ export const dayStatusInfo = (day: Pick<SlipDay, "status" | "statusName">): DayS
   known[day.status] ?? { label: day.statusName || day.status, tone: "todo", hint: "" };
 
 const isLeave = (day: SlipDay) => day.status === "LeaveExcused" || day.status === "LeaveUnexcused";
-/** A day with work in it: planned, checked in or paid (not a day without a schedule nor a leave day). */
-export const hasWork = (day: SlipDay) => day.status !== "NoSchedule" && !isLeave(day);
+/** A day that has something in it: planned, checked in, paid or a leave day (not a day without a schedule). */
+export const hasWork = (day: SlipDay) => day.status !== "NoSchedule";
 /** A day that adds money to the payslip. */
 export const isPaidDay = (day: SlipDay) => (day.amount ?? 0) > 0;
 

@@ -12,13 +12,14 @@ import { ErrorNotice, Skeleton, useRemote } from "@/features/operations/ui";
 import { EditorFrame, SideRow, nowLocal, viDateTime, vnLocal } from "@/features/purchase-documents/document-parts";
 import purchaseStyles from "@/features/purchase-documents/purchases.module.css";
 import type { SendFailure } from "@/features/work-day-plans/plan-draft";
-import { lockFirstHint } from "@/features/work-day-plans/plan-model";
+import { fromLocalValue } from "@/features/work-day-plans/plan-model";
 import { usePlanRights } from "@/features/work-day-plans/use-plan-rights";
 import workStyles from "@/features/work-day-plans/work-day-plans.module.css";
 import { PLAN, type EligibleRaft, type PlanDraft, type PlanView } from "./contracts";
 import { usePlanAccess, type PlanAccess } from "./plan-access";
 import { crewOf, crewProblem, lineStaffing, notLockedText, type CrewDrafts } from "./plan-crew-model";
 import { sendCrews, type CrewProgress } from "./plan-crew-send";
+import { lockRafts, lockRaftsQuestion, raftsToLock } from "./plan-lock-rafts";
 import { PlanCrewStep, type CrewEntry } from "./plan-crew-step";
 import { PLANS_PATH, planHref, planStatusLabel } from "./plan-labels";
 import { blankFormLine, buildPlanBody, coverage, formLineOf, formOf, ordersStepProblem, plannedCages, raftsStepProblem, shortageText, type FormLine, type PlanForm } from "./plan-logic";
@@ -107,7 +108,7 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
   const labelOf = (line: FormLine) => { const raft = raftOf(line.raftId); return raft ? `${raft.zone.code} · ${raft.raftCode}` : "Bè chưa chọn"; };
   const entries: CrewEntry[] = form.lines.filter((line) => line.raftId).map((line) => ({ line, label: labelOf(line), zoneId: line.zoneId, existing: existingOf(line) }));
   const staffed = entries.map((entry) => ({ ...entry, staffing: lineStaffing(entry.line, entry.existing, crewOf(crews, entry.line.key)) }));
-  // A KHT is confirmed only once the work-day plan of every raft is locked ("Chốt lịch"); a raft short of people is a warning, not a block.
+  // A KHT is confirmed only once the work-day plan of every raft is locked ("Chốt lịch"): "Chốt kế hoạch" locks the rafts first, after one question; a raft short of people is a warning, not a block.
   const notLocked = notLockedText(staffed.map((entry) => ({ label: raftOf(entry.line.raftId)?.raftCode ?? entry.label, existing: entry.existing })));
   // The problem of each step, so a step is open once every step before it is fine.
   const problems = [ordersStepProblem(form), raftsStepProblem(form), crewProblem(entries, crews), undefined];
@@ -131,7 +132,6 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
     if (pending) return;
     const bad = problems.findIndex((item) => item !== undefined);
     if (bad >= 0) { setStep(bad); setProblem(problems[bad]); return; }
-    if (confirm && notLocked) { setProblem(`${notLocked}. ${lockFirstHint}.`); return; }
     if (!saved) {
       const lacking = shortageText(rows);
       if (lacking && !(await confirmation.confirm(`KHT còn thiếu ${lacking} so với đơn đặt hàng. Vẫn ${confirm ? "lưu và chốt" : "lưu"}?`))) return;
@@ -150,6 +150,15 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
     setFailures(failed);
     if (failed.length) { setPending(false); return; }
     if (confirm) {
+      // The plan is saved by now (its rafts have their work-day plans): lock the ones still open, then confirm.
+      const rafts = raftsToLock(written);
+      const stopped = async (reason: string, tone: "warning" | "danger") => { setPending(false); notify({ tone, title: `Đã lưu ${written.code} nhưng chưa chốt được: ${reason}` }); router.push(planHref(written.code)); };
+      if (rafts.length) {
+        if (!await confirmation.confirm(lockRaftsQuestion(rafts.length))) return stopped("các bè chưa được chốt lịch.", "warning");
+        const locked = await lockRafts(rafts, confirmation.confirm);
+        if (locked.status === "stopped") return stopped("chưa chốt lịch hết các bè.", "warning");
+        if (locked.status === "failed") return stopped(locked.message, "danger");
+      }
       const confirmed = await planRepository.confirm(written.id);
       if (confirmed.status !== "success") {
         setPending(false);
@@ -200,7 +209,7 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
           coverage={{ rows, loading: orders.loading, error: orders.error, reload: orders.reload, linked: form.orderIds.length > 0 }}
           responsiblesOf={(zoneId) => responsibles.ofZone(zoneId)} responsibleNameOf={(line) => existingOf(line)?.responsible?.name}
           onPickRaft={pickRaft} onPatchLine={patchLine} onAddLine={() => patch({ lines: [...form.lines, blankFormLine()] })} onRemoveLine={removeLine} />}
-        {step === 2 && <PlanCrewStep entries={entries} crews={crews} plannedDate={plannedDate} rights={rights} disabled={pending}
+        {step === 2 && <PlanCrewStep entries={entries} crews={crews} plannedDate={plannedDate} startsAt={fromLocalValue(form.plannedAt)} rights={rights} disabled={pending}
           onCrew={(key, change) => setCrews((current) => new Map(current).set(key, change(crewOf(current, key))))} />}
         {step === 3 && <PlanReviewStep form={form} orderCodes={orderCodes} entries={review} crews={crews} coverage={rows} notLocked={givenOut ? undefined : notLocked} saved={saved} failures={failures} />}
       </fieldset>
@@ -216,7 +225,7 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
             ? <Button className="w-auto" isPending={pending} onClick={() => void submit(false)}>Lưu</Button>
             : <>
               <Button className="w-auto" variant="secondary" disabled={pending} onClick={() => void submit(false)}>Lưu nháp</Button>
-              <Button className="w-auto" isPending={pending} disabled={pending || !!notLocked} title={notLocked ? `${notLocked}. ${lockFirstHint}.` : undefined} onClick={() => void submit(true)}>Chốt kế hoạch</Button>
+              <Button className="w-auto" isPending={pending} disabled={pending} onClick={() => void submit(true)}>Chốt kế hoạch</Button>
             </>)}
         </div>
       </footer>

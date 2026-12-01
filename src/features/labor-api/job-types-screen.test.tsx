@@ -3,7 +3,8 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn() }));
+const state = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn(), query: "" }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(state.query) }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => ({ identity: { subjectType: "CooperativeOwner" }, permissions: { functionPermissions: [] } }) }));
 vi.mock("@/features/operations/repository", () => ({ createOperationsRepository: () => ({ read: state.read, write: state.write }) }));
 import { businessToday } from "@/features/operations/ui";
@@ -22,7 +23,7 @@ beforeEach(() => {
   state.read.mockImplementation(async (action: string) => action === "list" ? page() : { status: "success", data: job(1, { name: "Bản mới", rowVersion: "v9" }) });
   state.write.mockResolvedValue({ status: "success", data: job(1, { name: "Đã lưu", rowVersion: "v2" }) });
 });
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); state.query = ""; });
 
 async function open(user: ReturnType<typeof userEvent.setup>, name = "Công việc 1") {
   render(<JobTypesScreen />);
@@ -44,6 +45,14 @@ it("shows only the chevron button on closed rows and keeps one row open at a tim
   screen.getByRole("button", { name: "Thu gọn Công việc 2" }).focus();
   await user.keyboard("{Enter}");
   expect(screen.queryByRole("tablist")).toBeNull();
+});
+
+it("opens already searching the job named by a link (?search=), as the payslip and payroll warnings do", async () => {
+  state.query = "search=Treo%20gi%E1%BB%91ng";
+  render(<JobTypesScreen />);
+  await screen.findByText("Công việc 1");
+  expect(lastList()).toMatchObject({ search: "Treo giống" });
+  expect((screen.getByRole("searchbox") as HTMLInputElement).value).toBe("Treo giống");
 });
 
 it("sends the status pill and the page to the list query", async () => {

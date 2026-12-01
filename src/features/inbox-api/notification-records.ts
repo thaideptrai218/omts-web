@@ -41,6 +41,7 @@ const kinds: Readonly<Record<RecordKind, { noun: string; open: string; href?: (c
   certification: { noun: "Chứng nhận", open: "Xem chứng nhận HTX", href: () => "/cooperative/certifications" },
   account: { noun: "Tài khoản", open: "Mở tài khoản" },
   traderRequest: { noun: "Yêu cầu thương lái", open: "Xem yêu cầu thương lái", href: () => "/trader-requests" },
+  employee: { noun: "Nhân viên", open: "Mở hồ sơ nhân viên", href: (code) => farmingReferenceHref("employee", { code }) },
 };
 
 /** Where a code of this kind opens, or undefined when the screen needs more than the code (an account is opened by its id). */

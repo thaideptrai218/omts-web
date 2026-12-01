@@ -197,6 +197,8 @@ export const typeWording: Readonly<Record<string, { title: string; body: string 
   COOPERATIVE_CERTIFICATION_EXPIRY: { title: "Chứng nhận HTX đến hạn", body: "Có chứng nhận của HTX sắp hết hạn hoặc đã hết hạn. Vui lòng kiểm tra và cập nhật." },
   STAFF_ACCOUNT_LOCK_REMINDER: { title: "Nhắc khóa tài khoản nhân viên", body: "Một nhân viên đã thôi việc. Hãy khóa tài khoản của họ nếu không còn cần." },
   EMPLOYEE_LOGIN_CODE: { title: "Mã đăng nhập của nhân viên", body: "Có thông báo về mã đăng nhập của một nhân viên." },
+  ZALO_ZNS_AUTH_FAILED: { title: "Zalo ZNS mất kết nối — cập nhật token OA", body: "Zalo từ chối tài khoản OA nên chưa gửi được tin ZNS. Hãy cập nhật token OA của hợp tác xã." },
+  EMPLOYEE_ACCOUNT_CREATED_VIA_ZALO: { title: "Tài khoản nhân viên được tạo qua Zalo", body: "Một nhân viên vừa đăng nhập bằng Zalo và được tạo tài khoản. Mở hồ sơ để kiểm tra." },
   EMPLOYEE_REQUEST_NEW: { title: "Yêu cầu mới của nhân viên", body: "Có một nhân viên vừa gửi yêu cầu cần xét duyệt." },
   PURCHASE_REQUEST_NEW: { title: "Yêu cầu mua hàng mới", body: "Có thương lái vừa gửi yêu cầu mua hàu. Hãy phản hồi yêu cầu." },
   PURCHASE_REQUEST_CANCELLED: { title: "Thương lái hủy yêu cầu mua", body: "Một thương lái đã hủy yêu cầu mua hàu." },
@@ -251,7 +253,7 @@ export const typeWording: Readonly<Record<string, { title: string; body: string 
  * The notices the backend sends as one finished sentence (message code `MINI_APP_NOTIFICATION`, parameter `text`). The work-day and
  * purchase-shift sentences are already Vietnamese and shown as written; the English ones are re-worded here from their fixed templates.
  */
-const vietnameseSentence = new Set(["WORK_DAY_PLAN_INVITED", "WORK_DAY_PLAN_UNSUCCESSFUL", "WORK_DAY_PLAN_CHANGED", "WORK_DAY_PLAN_ORDER", "WORK_DAY_PLAN_STAFFING", "WORK_PLAN_STAFF_RESPONDED", "PURCHASE_SHIFT_INVITED", "PURCHASE_SHIFT_ASSIGNED", "PURCHASE_SHIFT_RESPONDED", "PURCHASE_SHIFT_CLOSED", "PURCHASE_SHIFT_CONFIRMED"]);
+const vietnameseSentence = new Set(["ZALO_ZNS_AUTH_FAILED", "EMPLOYEE_ACCOUNT_CREATED_VIA_ZALO", "WORK_DAY_PLAN_INVITED", "WORK_DAY_PLAN_UNSUCCESSFUL", "WORK_DAY_PLAN_CHANGED", "WORK_DAY_PLAN_ORDER", "WORK_DAY_PLAN_STAFFING", "WORK_PLAN_STAFF_RESPONDED", "PURCHASE_SHIFT_INVITED", "PURCHASE_SHIFT_ASSIGNED", "PURCHASE_SHIFT_RESPONDED", "PURCHASE_SHIFT_CLOSED", "PURCHASE_SHIFT_CONFIRMED"]);
 const variableTitle = new Set(["WORK_DAY_PLAN_INVITED", "WORK_DAY_PLAN_UNSUCCESSFUL", "WORK_DAY_PLAN_CHANGED", "WORK_DAY_PLAN_ORDER", "WORK_DAY_PLAN_STAFFING"]);
 const pieces = (value: string) => amount(Number(value));
 const percentText = (value: string) => value === "not entered" ? "chưa nhập" : value;

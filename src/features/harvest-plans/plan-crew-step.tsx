@@ -36,11 +36,11 @@ function ExistingPeople({ plan, loading, error }: { plan?: WorkDayPlan; loading:
   </section>;
 }
 
-type Props = { entries: readonly CrewEntry[]; crews: CrewDrafts; onCrew(key: string, next: (current: PeopleDraft) => PeopleDraft): void; plannedDate: string; rights: PlanRights; disabled: boolean };
+type Props = { entries: readonly CrewEntry[]; crews: CrewDrafts; onCrew(key: string, next: (current: PeopleDraft) => PeopleDraft): void; plannedDate: string; /** The planned time of the KHT (instant): an invitation answer is never wanted after it. */ startsAt?: string | null; rights: PlanRights; disabled: boolean };
 
 /** One raft's people: its head, the people it already has (a saved raft) and the people step of a new work-day plan. */
-function RaftCrew({ entry, draft, onDraft, plannedDate, rights, disabled, workPlanId }: {
-  entry: CrewEntry; draft: PeopleDraft; onDraft(next: (current: PeopleDraft) => PeopleDraft): void; plannedDate: string; rights: PlanRights; disabled: boolean; workPlanId?: string;
+function RaftCrew({ entry, draft, onDraft, plannedDate, startsAt, rights, disabled, workPlanId }: {
+  entry: CrewEntry; draft: PeopleDraft; onDraft(next: (current: PeopleDraft) => PeopleDraft): void; plannedDate: string; startsAt?: string | null; rights: PlanRights; disabled: boolean; workPlanId?: string;
 }) {
   const [outsider, setOutsider] = useState<{ key?: string }>();
   const existing = useRemote(useCallback((signal: AbortSignal) => workPlanId ? workPlans.detail(workPlanId, signal) : Promise.resolve({ status: "success" as const, data: undefined }), [workPlanId]));
@@ -58,7 +58,7 @@ function RaftCrew({ entry, draft, onDraft, plannedDate, rights, disabled, workPl
     </div>
     <fieldset disabled={disabled} className="grid min-w-0 gap-3">
       {workPlanId && <ExistingPeople plan={existing.data} loading={existing.loading} error={existing.error} />}
-      <PeopleStep date={plannedDate} zoneId={entry.zoneId} people={draft} setPeople={onDraft} rights={rights} staffing={added} skip={skip} onOutsider={(lineKey) => setOutsider({ key: lineKey })} />
+      <PeopleStep date={plannedDate} startsAt={startsAt} zoneId={entry.zoneId} people={draft} setPeople={onDraft} rights={rights} staffing={added} skip={skip} onOutsider={(lineKey) => setOutsider({ key: lineKey })} />
     </fieldset>
     {outsider && <OutsiderDraftDialog line={editing} onClose={() => setOutsider(undefined)} onSaved={(line) => { saveOutsider(outsider.key, line); setOutsider(undefined); }} />}
     {!workPlanId && <p className={styles.muted}>Kế hoạch ngày làm của bè được tạo khi lưu kế hoạch; người ở đây được mời hoặc xác nhận thay ngay sau đó.</p>}
@@ -70,7 +70,7 @@ function RaftCrew({ entry, draft, onDraft, plannedDate, rights, disabled, workPl
  * Nothing is sent here: the people go to the raft's work-day plan once the harvest plan is saved. A subtab names its raft and its people against the people needed; the people a saved raft already has
  * are listed and left out of the picker.
  */
-export function PlanCrewStep({ entries, crews, onCrew, plannedDate, rights, disabled }: Props) {
+export function PlanCrewStep({ entries, crews, onCrew, plannedDate, startsAt, rights, disabled }: Props) {
   const [active, setActive] = useState(entries[0]?.line.key ?? "");
   const current = entries.find((entry) => entry.line.key === active) ?? entries[0];
   const tabs = useMemo(() => entries.map((entry) => {
@@ -81,6 +81,6 @@ export function PlanCrewStep({ entries, crews, onCrew, plannedDate, rights, disa
   const key = current.line.key;
   return <div className={styles.stepStack}>
     <Subtabs<string> label="Nhân công theo bè" tabs={tabs} value={key} onChange={setActive} />
-    <RaftCrew key={key} entry={current} draft={crewOf(crews, key)} onDraft={(next) => onCrew(key, next)} plannedDate={plannedDate} rights={rights} disabled={disabled} workPlanId={current.existing?.id} />
+    <RaftCrew key={key} entry={current} draft={crewOf(crews, key)} onDraft={(next) => onCrew(key, next)} plannedDate={plannedDate} startsAt={startsAt} rights={rights} disabled={disabled} workPlanId={current.existing?.id} />
   </div>;
 }

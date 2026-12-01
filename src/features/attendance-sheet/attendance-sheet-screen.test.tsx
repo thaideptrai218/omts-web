@@ -59,8 +59,8 @@ describe("Bảng chấm công", () => {
     renderScreen();
     await screen.findByText("Nguyễn Văn An");
     fireEvent.change(screen.getByRole("combobox", { name: "Xem theo" }), { target: { value: "month" } });
-    expect(await screen.findByRole("button", { name: /Đủ vào–ra/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Đủ vào–ra/ }).textContent).toBe("1,5");
+    expect(await screen.findByRole("button", { name: /Đủ vào-ra/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Đủ vào-ra/ }).textContent).toBe("1,5");
     expect((mocks.sheet.mock.calls.at(-1)![0] as { from: string }).from.endsWith("-01")).toBe(true);
   });
 
@@ -236,7 +236,7 @@ describe("Bảng chấm công", () => {
       await screen.findByText("Trần Bình");
       openFilter();
       const panel = await screen.findByRole("dialog", { name: "Bộ lọc bảng chấm công" });
-      fireEvent.click(within(panel).getByRole("checkbox", { name: "Đủ vào–ra" }));
+      fireEvent.click(within(panel).getByRole("checkbox", { name: "Đủ vào-ra" }));
       fireEvent.click(within(panel).getByRole("button", { name: "Áp dụng" }));
       expect(await screen.findByText("Không tìm thấy nhân viên phù hợp.")).toBeTruthy();
     });

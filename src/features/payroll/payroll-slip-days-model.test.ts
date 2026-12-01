@@ -28,9 +28,11 @@ const period = [
 
 it("filters the days to those with work and to those that add pay", () => {
   expect(filterDays(period, "all")).toHaveLength(6);
-  expect(filterDays(period, "work").map((item) => item.date)).toEqual(["2026-09-01", "2026-09-02", "2026-09-03", "2026-09-06"]);
+  // "Có việc" is every day that has something in it: work, a day short of check-ins, or a leave day (only a day without a schedule is left out).
+  expect(filterDays(period, "work").map((item) => item.date)).toEqual(["2026-09-01", "2026-09-02", "2026-09-03", "2026-09-04", "2026-09-06"]);
   expect(filterDays(period, "paid").map((item) => item.date)).toEqual(["2026-09-01", "2026-09-02"]);
-  expect(hasWork(day("LeaveUnexcused"))).toBe(false);
+  expect(hasWork(day("LeaveUnexcused"))).toBe(true);
+  expect(hasWork(day("NoSchedule"))).toBe(false);
 });
 
 it("sums the shifts that are paid, the days of 0 công and the leave days, with the amount", () => {

@@ -81,8 +81,8 @@ export const leftOutLines = (left: readonly LeftOutEmployee[] | null | undefined
 /** Link to the payroll sheet, opened on that sheet in the Bảng lương screen. */
 export const sheetHref = (payrollId: string, code: string) => `/operations/payroll?recordId=${payrollId}&search=${encodeURIComponent(code)}`;
 
-/** Where the rate of a job type is set (the screen "Loại công việc và đơn giá"). */
-export const jobRatesHref = "/operations/job-types";
+/** Where the rate of a job type is set (the screen "Loại công việc và đơn giá"), searched by the name of the job when it is known. */
+export const jobRatesHref = (jobName?: string | null) => `/operations/job-types${jobName?.trim() ? `?search=${encodeURIComponent(jobName.trim())}` : ""}`;
 
 /** The short name of what is wrong with a payslip, for the "Cảnh báo" column; the full sentence of the API goes in the tooltip. */
 export function warningLabel(warning: Pick<PayrollWarning, "kind" | "dates">): string {

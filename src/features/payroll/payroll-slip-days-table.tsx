@@ -22,7 +22,7 @@ const rowsOf = (days: readonly SlipDay[]): Row[] => days.flatMap((day) => {
  * is of the whole period, whatever the filter shows. `fixed` = "employeeId|day" already corrected from here.
  */
 export function PayrollSlipDaysTable({ employeeId, days, fixed, onFix }: { employeeId: string; days: readonly SlipDay[]; fixed: ReadonlySet<string>; onFix(target: AttendanceTarget): void }) {
-  const [filter, setFilter] = useState<DayFilter>("all");
+  const [filter, setFilter] = useState<DayFilter>("work");
   const shown = filterDays(days, filter), summary = daysSummary(days);
   const columns: DataColumn<Row>[] = [
     { key: "date", label: "Ngày", render: (row) => row.first ? formatVietnameseDate(row.day.date) : "" },
@@ -31,7 +31,7 @@ export function PayrollSlipDaysTable({ employeeId, days, fixed, onFix }: { emplo
     { key: "time", label: "Vào - ra", render: (row) => !row.first ? "" : row.day.checkInAt ? `${formatClock(row.day.checkInAt)} - ${formatClock(row.day.checkOutAt) || "…"}` : "—" },
     { key: "hours", label: "Giờ công", right: true, render: (row) => row.job ? formatHours(row.job.hours) : row.day.hours ? formatHours(row.day.hours) : "—" },
     { key: "shifts", label: "Số công", right: true, render: (row) => row.job ? (row.job.kind === "Hourly" ? "—" : formatShifts(row.job.shifts)) : row.day.status === "BelowThreshold" ? formatShifts(row.day.shifts ?? 0) : "—" },
-    { key: "rate", label: "Đơn giá", right: true, render: (row) => !row.job ? "—" : row.job.unrated ? <a className={s.link} href={jobRatesHref}>Đặt đơn giá</a> : <><Money value={row.job.rate} />{row.job.kind === "Hourly" ? "/giờ" : "/công"}</> },
+    { key: "rate", label: "Đơn giá", right: true, render: (row) => !row.job ? "—" : row.job.unrated ? <a className={s.link} href={jobRatesHref(row.job.jobName)}>Đặt đơn giá</a> : <><Money value={row.job.rate} />{row.job.kind === "Hourly" ? "/giờ" : "/công"}</> },
     { key: "amount", label: "Thành tiền", right: true, render: (row) => {
       const value = row.job ? row.job.amount : row.first ? row.day.amount ?? 0 : undefined;
       return value === undefined ? "" : isPaidDay(row.day) ? <Money value={value} /> : <span className={s.mutedAmount} data-testid="unpaid-amount"><Money value={value} /></span>;

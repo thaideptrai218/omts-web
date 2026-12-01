@@ -13,7 +13,7 @@ const backendTypes = ["WORK_ASSIGNMENT", "NEW_ORDER", "TRACE_QR_SENT", "WORK_PLA
   "PURCHASE_REQUEST_PROPOSAL", "PURCHASE_REQUEST_PROPOSAL_ANSWERED", "PURCHASE_REQUEST_COUNTERED", "CYCLE_SEEDING_COMPLETED", "HARVEST_LOT_RECORDED", "LANE_DAMAGED", "LANE_OUT_OF_SERVICE", "LANE_PROGRESS_CHANGED",
   "NURSERY_RECORDED", "HARVEST_LOT_AUTO_CLOSE_WARNING", "CYCLE_CLOSE_REMINDER", "CYCLE_CLOSED", "PURCHASE_RECEIPT_COMPLETED", "PURCHASE_RECEIPT_CANCELLED_ADVANCE", "SUPPLIER_TRANSACTION", "SUPPLIER_SMS_BUDGET",
   "CULTIVATION_LOG_RECORDED", "SALE_COMPLETED", "PENDING_SALE_STOPPED", "CUSTOMER_PAYMENT_TRANSACTION", "PROVENANCE_WITHDRAWN", "HARVEST_PLAN_ASSIGNED", "HARVEST_PLAN_LANES_SKIPPED", "HARVEST_PLAN_HANDED_OVER",
-  "WORK_DAY_PLAN_INVITED", "WORK_DAY_PLAN_UNSUCCESSFUL", "WORK_DAY_PLAN_CHANGED", "WORK_DAY_PLAN_ORDER", "WORK_DAY_PLAN_STAFFING", "CUSTOMER_MONEY_OWED_BACK", "TRADER_ACCESS_REQUESTED", "TRADER_ACCESS_APPROVED", "QUALITY_CLAIM_NEW", "QUALITY_CLAIM_RESPONSE", "SALES_RETURN_RECORDED",
+  "WORK_DAY_PLAN_INVITED", "WORK_DAY_PLAN_UNSUCCESSFUL", "WORK_DAY_PLAN_CHANGED", "WORK_DAY_PLAN_ORDER", "ZALO_ZNS_AUTH_FAILED", "EMPLOYEE_ACCOUNT_CREATED_VIA_ZALO", "WORK_DAY_PLAN_STAFFING", "CUSTOMER_MONEY_OWED_BACK", "TRADER_ACCESS_REQUESTED", "TRADER_ACCESS_APPROVED", "QUALITY_CLAIM_NEW", "QUALITY_CLAIM_RESPONSE", "SALES_RETURN_RECORDED",
   "SALES_INVOICE_MESSAGE", "SALES_INVOICE_CANCELLED_MESSAGE"];
 
 type Case = { type: string; code: string; params: unknown; title: string; body: string[]; refs?: [string, string][]; serverTitle?: string };
@@ -96,6 +96,8 @@ const cases: Case[] = [
   // Notices already written in Vietnamese are shown as the backend wrote them.
   { type: "WORK_DAY_PLAN_INVITED", code: "MINI_APP_NOTIFICATION", params: sentence("Kế hoạch thu hoạch KNL000003 ngày 02/12/2026, bè B1: bạn được mời tham gia."), title: "Lời mời làm việc", serverTitle: "Lời mời làm việc", body: ["KNL000003", "bạn được mời tham gia"] },
   { type: "WORK_DAY_PLAN_STAFFING", code: "MINI_APP_NOTIFICATION", params: sentence("Kế hoạch thu hoạch KNL000003 đã đủ người (4/4)."), title: "Kế hoạch ngày làm: Đã đủ người", serverTitle: "Kế hoạch ngày làm: Đã đủ người", body: ["đã đủ người (4/4)"] },
+  { type: "ZALO_ZNS_AUTH_FAILED", code: "MINI_APP_NOTIFICATION", params: sentence("Zalo từ chối token OA, hãy cập nhật."), title: "Zalo ZNS mất kết nối — cập nhật token OA", body: ["Zalo từ chối token OA"] },
+  { type: "EMPLOYEE_ACCOUNT_CREATED_VIA_ZALO", code: "MINI_APP_NOTIFICATION", params: sentence("Tài khoản nhân viên được tạo qua Zalo: Lan, SĐT 09****12."), title: "Tài khoản nhân viên được tạo qua Zalo", body: ["Lan, SĐT 09****12"] },
   { type: "WORK_DAY_PLAN_ORDER", code: "MINI_APP_NOTIFICATION", params: sentence("Kế hoạch KNL000003 ngày 02/12/2026, bè B1: hãy có mặt lúc 07:00."), title: "Lệnh làm việc KNL000003", serverTitle: "Lệnh làm việc KNL000003", body: ["KNL000003", "hãy có mặt lúc 07:00"] },
   { type: "WORK_DAY_PLAN_UNSUCCESSFUL", code: "MINI_APP_NOTIFICATION", params: sentence("Kế hoạch KNL000003 đã đủ người nên lời mời không thành công."), title: "Lời mời không thành công", serverTitle: "Lời mời không thành công", body: ["lời mời không thành công"] },
   { type: "WORK_DAY_PLAN_CHANGED", code: "MINI_APP_NOTIFICATION", params: sentence("Kế hoạch KNL000003 đã chốt lịch."), title: "Lịch đã chốt", serverTitle: "Lịch đã chốt", body: ["đã chốt lịch"] },
@@ -137,7 +139,7 @@ describe("notification wording", () => {
 
   it("sorts every backend type into a category, with the rest left to the system", () => {
     const outside = backendTypes.filter((type) => !categorizedTypes.includes(type));
-    expect(outside.sort()).toEqual(["COOPERATIVE_CERTIFICATION_EXPIRY", "TRADER_ACCESS_APPROVED", "TRADER_ACCESS_REQUESTED", "ZONE_LICENSE_EXPIRY"]);
+    expect(outside.sort()).toEqual(["COOPERATIVE_CERTIFICATION_EXPIRY", "TRADER_ACCESS_APPROVED", "TRADER_ACCESS_REQUESTED", "ZALO_ZNS_AUTH_FAILED", "ZONE_LICENSE_EXPIRY"]);
     for (const type of outside) expect(categoryOf(type)).toBe("system");
     expect(categoryOf("WATER_ALERT")).toBe("water"); expect(categoryOf("SALE_COMPLETED")).toBe("sales"); expect(categoryOf("FUTURE_TYPE")).toBe("system");
   });

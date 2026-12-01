@@ -7,7 +7,7 @@ import { z } from "zod";
 export const recordKinds = [
   "salesInvoice", "salesOrder", "salesReturn", "customerPayment", "supplierPayment", "purchaseReceipt", "harvestPlan", "harvestLot",
   "raft", "zone", "nurseryBatch", "cultivationCycle", "cultivationLog", "qualityClaim", "purchaseRequest", "workDayPlan", "employeeRequest",
-  "waterMeasurement", "zoneLicense", "certification", "account", "traderRequest",
+  "waterMeasurement", "zoneLicense", "certification", "account", "traderRequest", "employee",
 ] as const;
 export type RecordKind = (typeof recordKinds)[number];
 
@@ -18,12 +18,12 @@ export type RecordReference = z.infer<typeof recordReferenceSchema>;
 const kindByRecordType: Readonly<Record<string, RecordKind>> = {
   SalesInvoice: "salesInvoice", CustomerPayment: "customerPayment", SupplierPayment: "supplierPayment", PurchaseReceipt: "purchaseReceipt",
   HarvestPlan: "harvestPlan", HarvestLot: "harvestLot", Raft: "raft", FarmingZone: "zone", NurseryBatch: "nurseryBatch", CultivationCycle: "cultivationCycle",
-  CultivationLog: "cultivationLog", QualityClaim: "qualityClaim", PurchaseRequest: "purchaseRequest", WorkDayPlan: "workDayPlan", EmployeeRequest: "employeeRequest",
+  CultivationLog: "cultivationLog", QualityClaim: "qualityClaim", PurchaseRequest: "purchaseRequest", WorkDayPlan: "workDayPlan", EmployeeRequest: "employeeRequest", Employee: "employee",
   WaterMeasurement: "waterMeasurement", ZoneLicense: "zoneLicense", ZoneComplianceDocument: "zoneLicense", CooperativeCertification: "certification", Account: "account",
 };
 
 /** Types whose record is not the one the row names: an Owner reviews a trader request in its list, and a trader or a login code has nothing to open. */
-const kindByType: Readonly<Record<string, RecordKind | null>> = { TRADER_ACCESS_REQUESTED: "traderRequest", TRADER_ACCESS_APPROVED: null, EMPLOYEE_LOGIN_CODE: null };
+const kindByType: Readonly<Record<string, RecordKind | null>> = { TRADER_ACCESS_REQUESTED: "traderRequest", TRADER_ACCESS_APPROVED: null, EMPLOYEE_LOGIN_CODE: null, EMPLOYEE_ACCOUNT_CREATED_VIA_ZALO: "employee", ZALO_ZNS_AUTH_FAILED: null };
 
 /** The kind of record a notification opens, or undefined when it opens none. The notification type wins over the record type. */
 export function recordKindOf(type: string, relatedRecordType: string | null): RecordKind | undefined {

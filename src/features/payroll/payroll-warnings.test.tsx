@@ -46,7 +46,7 @@ it("links each warning to where it is fixed", async () => {
   mountPanel();
   const strip = within(await screen.findByTestId("payroll-warning-strip"));
   expect(strip.getByRole("link", { name: "Thiết lập lương" }).getAttribute("href")).toBe(`/workspace/employees?recordId=${ids.empB}&search=Tr%E1%BA%A7n%20Th%E1%BB%8B%20B`);
-  expect(strip.getByRole("link", { name: "Đặt đơn giá" }).getAttribute("href")).toBe("/operations/job-types");
+  expect(strip.getByRole("link", { name: "Đặt đơn giá" }).getAttribute("href")).toBe("/operations/job-types?search=Treo%20gi%E1%BB%91ng");
   await user.click(strip.getByRole("button", { name: "Sửa chấm công 09/09/2026" }));
   expect((await screen.findByRole("dialog", { name: "Sửa chấm công" })).textContent).toBe(`${ids.empA}/2026-09-09`);
 });
