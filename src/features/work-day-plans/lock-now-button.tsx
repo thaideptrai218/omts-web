@@ -24,10 +24,11 @@ export function notLockedPlanOf(failure: object | undefined): Named | undefined 
  * "Chốt lịch ngay" for a refused call whose failure names an unlocked plan; nothing for any other failure. `onLocked` clears the failure so the person can send the call again. Only the person in charge and the Owner may
  * lock: when the form's `plan` says the caller may not (`allowed.canLock` false) the button is replaced by whom to ask.
  */
-export function LockNowForFailure({ failure, plan, onLocked }: { failure: object | undefined; plan?: Pick<WorkDayPlan, "allowed" | "responsible">; onLocked(plan: WorkDayPlan): void }) {
+export function LockNowForFailure({ failure, plan, onLocked }: { failure: object | undefined; plan?: Pick<WorkDayPlan, "id" | "allowed" | "responsible">; onLocked(plan: WorkDayPlan): void }) {
   const named = notLockedPlanOf(failure);
   if (!named) return null;
-  if (plan?.allowed?.canLock === false) return <p className="text-sm" role="status" data-testid="ask-to-lock">{askToLockText(plan)}</p>;
+  // The form's plan speaks only for the plan the refusal names; for any other plan the API decides.
+  if (plan?.id === named.planId && plan.allowed?.canLock === false) return <p className="text-sm" role="status" data-testid="ask-to-lock">{askToLockText(plan)}</p>;
   return <LockNowButton {...named} onLocked={onLocked} />;
 }
 

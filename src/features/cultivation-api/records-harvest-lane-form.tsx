@@ -111,7 +111,7 @@ export function HarvestLaneForm({ zoneId, raftId, data, target, workPlan, onClos
       </div>
     </div>
   </EditorFrame>;
-  return <EditorFrame size="xl" title={`Thu hoạch bè ${target.raftCode}`} editor={editor} plan={workPlan} error={error}>
+  return <EditorFrame size="xl" title={`Thu hoạch bè ${target.raftCode}`} editor={editor} lockNow plan={workPlan} error={error}>
     <form onSubmit={event => { event.preventDefault(); void save(); }}>
       <fieldset disabled={editor.disabled} className="grid gap-3">
         <dl className="grid gap-x-6 gap-y-2 rounded-control border border-border bg-surface-subtle p-3 text-sm sm:grid-cols-2" aria-label="Kế hoạch thu hoạch">

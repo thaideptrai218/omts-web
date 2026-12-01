@@ -69,6 +69,18 @@ describe("a seeding refused because its plan is not locked", () => {
     expect(screen.queryByText(/Đã lưu lần thả giống/)).toBeNull();
   });
 
+  it("offers the lock when the refusal names another plan than the form's, whatever the form's plan allows", async () => {
+    upload.mockResolvedValueOnce({ status: "error", httpStatus: 409, code: "MSG-GEN-09", uncertain: false, problem: { reasonCode: "PLAN_NOT_LOCKED", planId: "00000000-0000-4000-8000-000000000055", planCode: "KNL000099" } });
+    const limited = { ...plan, allowed: { canLock: false } } as unknown as WorkDayPlan;
+    render(<ToastProvider><SeedingForm zoneId="z" raftId={raftId} data={fresh} record={null} fromPlan={limited} source={source} allowed={() => true} onClose={vi.fn()} onSaved={vi.fn()} /></ToastProvider>);
+    await selectLane(1);
+    await attachPhoto();
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Đồng ý" }));
+    expect(await screen.findByRole("button", { name: "Chốt lịch ngay" })).toBeTruthy();
+    expect(screen.queryByTestId("ask-to-lock")).toBeNull();
+  });
+
   it("does not offer the lock to someone who may not lock the plan: it says whom to ask", async () => {
     upload.mockResolvedValueOnce({ status: "error", httpStatus: 409, code: "MSG-GEN-09", uncertain: false, problem: { reasonCode: "PLAN_NOT_LOCKED", planId, planCode: "KNL000040" } });
     const limited = { ...plan, allowed: { canLock: false } } as unknown as WorkDayPlan;

@@ -3,13 +3,14 @@ import Link from "next/link";
 import { useCallback, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { LockNowButton } from "./lock-now-button";
 import { StatusPill } from "@/components/ui/management-page";
 import { managementStyles } from "@/components/ui/management-screen/management-table";
 import { ErrorNotice, Skeleton, businessToday, useRemote } from "@/features/operations/ui";
 import { viDate } from "@/features/purchase-documents/document-parts";
 import { shiftDay } from "@/features/work-schedule/schedule-model";
 import type { PlanKind, WorkDayPlan } from "./contracts";
-import { isClosed, kindLabel, lockFirstHint, notYetDay, notYetDayHint, nurseryActionOf, peopleRatio, planPlace, planTimeText, recordNeedsLock, statusLabel, statusTone } from "./plan-model";
+import { askToLockText, isClosed, kindLabel, lockFirstHint, notYetDay, notYetDayHint, nurseryActionOf, peopleRatio, planPlace, planTimeText, recordNeedsLock, statusLabel, statusTone } from "./plan-model";
 import { planError, planRepository } from "./repository";
 import s from "./work-day-plans.module.css";
 
@@ -20,6 +21,25 @@ export function plansForRecord(plans: readonly WorkDayPlan[], kind: PlanKind, ra
 /** Why a plan cannot be chosen yet: a plan of a later day has not come ("Chưa đến ngày làm"), a plan still being staffed today waits for "Chốt lịch"; a past day keeps the old rule (a plan short of people is not offered). */
 const notChoosable = (plan: WorkDayPlan, today: string) => notYetDay(plan, today) ? notYetDayHint : recordNeedsLock(plan, today) ? lockFirstHint : plan.status === "Staffing" ? "Kế hoạch chưa đủ người" : undefined;
 const WINDOW_DAYS = 30;
+
+/**
+ * One plan of the list. A plan of today that waits for "Chốt lịch" offers it right here to whoever may lock it (the person in charge and the Owner), and tells anyone else whom to ask; the hint stands under "Chọn".
+ */
+function PlanRow({ plan, today, pickingId, onPick, onLocked }: { plan: WorkDayPlan; today: string; pickingId?: string; onPick(plan: WorkDayPlan): void; onLocked(): void }) {
+  const why = notChoosable(plan, today), needsLock = recordNeedsLock(plan, today);
+  return <tr>
+    <td><strong>{plan.code}</strong></td>
+    <td>{viDate(plan.workDate)}<small className={s.sub}>{planTimeText(plan)}</small></td>
+    <td>{planPlace(plan)}</td>
+    <td>{peopleRatio(plan.staffing)}</td>
+    <td><StatusPill tone={statusTone[plan.status]}>{statusLabel[plan.status]}</StatusPill></td>
+    <td className={s.actions}><div className="grid justify-items-end gap-1">
+      <Button className="w-auto" disabled={!!why || !!pickingId} isPending={pickingId === plan.id} title={why} onClick={() => onPick(plan)}>Chọn</Button>
+      {why && <small className={s.sub}>{why}</small>}
+      {needsLock && (plan.allowed?.canLock ? <LockNowButton planId={plan.id} planCode={plan.code} onLocked={onLocked} /> : <small className={s.sub}>{askToLockText(plan)}</small>)}
+    </div></td>
+  </tr>;
+}
 
 /**
  * "Chọn kế hoạch ngày làm": the entry of a record that cannot be made without a plan. It lists the open plans of the kind and place (around today); the ones short of people are shown but cannot be
@@ -51,14 +71,7 @@ export function PlanChooserDialog({ kind, zoneIds, raftId, onPick, onClose }: {
       {remote.loading ? <Skeleton /> : remote.error ? <Button className="w-auto" variant="secondary" onClick={remote.reload}>Tải lại kế hoạch</Button>
         : plans.length ? <div className={s.subTable}><table className={s.table}>
           <thead><tr><th>Kế hoạch</th><th>Ngày</th><th>Nơi làm</th><th>Người</th><th>Trạng thái</th><th aria-label="Thao tác" /></tr></thead>
-          <tbody>{plans.map((plan) => <tr key={plan.id}>
-            <td><strong>{plan.code}</strong></td>
-            <td>{viDate(plan.workDate)}<small className={s.sub}>{planTimeText(plan)}</small></td>
-            <td>{planPlace(plan)}</td>
-            <td>{peopleRatio(plan.staffing)}</td>
-            <td><StatusPill tone={statusTone[plan.status]}>{statusLabel[plan.status]}</StatusPill></td>
-            <td className={s.actions}><Button className="w-auto" disabled={!!notChoosable(plan, today) || !!pickingId} isPending={pickingId === plan.id} title={notChoosable(plan, today)} onClick={() => void pick(plan)}>Chọn</Button>{notChoosable(plan, today) && <small className={s.sub}>{notChoosable(plan, today)}</small>}</td>
-          </tr>)}</tbody>
+          <tbody>{plans.map((plan) => <PlanRow key={plan.id} plan={plan} today={today} pickingId={pickingId} onPick={(chosen) => void pick(chosen)} onLocked={remote.refresh} />)}</tbody>
         </table></div>
           : <div role="status" className={s.block}><strong>Cần kế hoạch ngày làm</strong>
             <p className={s.muted}>Chưa có kế hoạch {kindLabel[kind].toLowerCase()} của {place} trong khoảng 30 ngày quanh hôm nay. Hãy tạo kế hoạch và xếp đủ người ở Lịch làm việc vùng.</p>

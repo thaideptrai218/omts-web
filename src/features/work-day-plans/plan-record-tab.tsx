@@ -34,7 +34,7 @@ import s from "./work-day-plans.module.css";
 /** One record made from a plan, as a row of the "Ghi nhận" table: what it is, a line about it and the button that opens it in a popup. */
 export type RecordRow = { key: string; type: string; text: string; openLabel: string; open(): void };
 /** The button a plan offers to record its work (or to weigh a harvested lot). `disabledReason` is why it cannot be pressed yet: the plan is not locked ("Chốt lịch trước") or its day has not come ("Chưa đến ngày làm"); `askToLock` tells someone who may not lock whom to ask. */
-export type RecordAction = { label: string; run(): void; disabledReason?: string; askToLock?: string };
+export type RecordAction = { label: string; run(): void; disabledReason?: string; askToLock?: string; /** The reason is the missing lock, not a later day: "Chốt lịch" would help. */ needsLock?: boolean };
 
 /** The record button of a plan; while it waits for "Chốt lịch" it is disabled and the reason stands next to it. */
 export function RecordActionButton({ action, busy = false }: { action: RecordAction; busy?: boolean }) {
@@ -104,7 +104,7 @@ export function usePlanRecord(plan: WorkDayPlan, onPlan: (plan: WorkDayPlan) => 
   // A plan still being staffed today records nothing until its schedule is locked, and a plan of a later day records nothing at all yet; the API refuses both. Only its person in charge and the Owner may lock.
   const today = businessToday(), needsLock = recordNeedsLock(plan, today), future = notYetDay(plan, today);
   const recordAction = (label: string): RecordAction => ({ label, run: () => setPopup("record"),
-    ...(future ? { disabledReason: notYetDayHint } : needsLock ? { disabledReason: lockFirstHint, ...(plan.allowed.canLock ? {} : { askToLock: askToLockText(plan) }) } : {}) });
+    ...(future ? { disabledReason: notYetDayHint } : needsLock ? { disabledReason: lockFirstHint, needsLock: true, ...(plan.allowed.canLock ? {} : { askToLock: askToLockText(plan) }) } : {}) });
   let action: RecordAction | undefined, blocked: string | undefined;
   if (plan.kind === "Seeding" && !seeding) {
     if (!running) blocked = notRunning(plan); else if (!canSeed) blocked = "Bạn chưa có quyền ghi nhận thả giống ở vùng này."; else action = recordAction("Ghi nhận thả giống");
@@ -162,7 +162,7 @@ export function PlanRecordPanel({ plan, onPlan }: { plan: WorkDayPlan; onPlan(pl
     {record.popups}
     <footer className={listStyles.tabFooter}><div>
       {careDay && <Button className="w-auto" isPending={lifecycle.pending} onClick={() => void lifecycle.complete()}>Hoàn thành</Button>}
-      {record.action?.disabledReason === lockFirstHint && plan.allowed.canLock && <Button className="w-auto" variant="secondary" isPending={lifecycle.pending} onClick={() => void lifecycle.lock()}><InterfaceIcon name="lock" className="size-4" />Chốt lịch</Button>}
+      {record.action?.needsLock && plan.allowed.canLock && <Button className="w-auto" variant="secondary" isPending={lifecycle.pending} onClick={() => void lifecycle.lock()}><InterfaceIcon name="lock" className="size-4" />Chốt lịch</Button>}
       {record.action && <RecordActionButton action={record.action} />}
       {record.confirm && <Button className="w-auto" isPending={record.confirm.pending} disabled={!!record.confirm.disabledReason} title={record.confirm.disabledReason} onClick={record.confirm.run}>{record.confirm.label}</Button>}
     </div></footer>

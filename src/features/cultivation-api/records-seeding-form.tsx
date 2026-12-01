@@ -148,7 +148,7 @@ export function SeedingForm({ zoneId, raftId, cycleId, cycleStartDate, data, rec
     const saved = await editor.mutation.run(() => send(parsed.data));
     if (saved) { setAsked(false); done(saved); }
   }
-  return <EditorFrame size="xl" inline={!!record} title={record ? "Bản ghi thả giống" : "Ghi nhận thả giống"} editor={editor} lockNow={false} error={error || stockError || lots.error}>
+  return <EditorFrame size="xl" inline={!!record} title={record ? "Bản ghi thả giống" : "Ghi nhận thả giống"} editor={editor} error={error || stockError || lots.error}>
     {record && !record.canCorrect && <p className="mb-4 text-sm text-text-muted">Bản ghi đang được khóa theo trạng thái chu kỳ hoặc lô thu hoạch. Không thể sửa hoặc xóa ở trạng thái này.</p>}
     <form onSubmit={event => { event.preventDefault(); void save(); }}>
       <fieldset disabled={!editable || editor.disabled} className="grid min-w-0 items-start gap-4 md:grid-cols-[minmax(0,1fr)_232px]"><div className="grid min-w-0 items-start gap-4 sm:grid-cols-2">

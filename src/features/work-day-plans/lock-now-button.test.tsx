@@ -7,6 +7,7 @@ vi.mock("./repository", async (original) => ({ ...(await original<typeof import(
 import { ToastProvider } from "@/components/ui/toast-provider";
 import type { WorkDayPlan } from "./contracts";
 import { LockNowButton, notLockedPlanOf } from "./lock-now-button";
+import { PlanLockedProvider } from "./plan-locked-context";
 import { planError } from "./repository";
 import { hrProblemMessage } from "@/shared/messages/hr-problem";
 
@@ -67,5 +68,21 @@ describe("a check-in refused because the plan is not locked", () => {
     fireEvent.click(screen.getByRole("button", { name: "Chốt lịch ngay" }));
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(onLocked).not.toHaveBeenCalled();
+  });
+
+  it("tells the plan behind a form only about the plan it records from, not about another plan locked inside it", async () => {
+    mocks.detail.mockResolvedValue({ status: "success", data: plan() });
+    mocks.lock.mockResolvedValue({ status: "success", data: plan(0, { status: "Locked" }) });
+    const same = vi.fn(), other = vi.fn();
+    for (const [id, told] of [[planId, same], ["50000000-0000-4000-8000-000000000002", other]] as const) {
+      render(<ToastProvider><PlanLockedProvider planId={id} onLocked={told}><LockNowButton planId={planId} planCode="KNL000007" /></PlanLockedProvider></ToastProvider>);
+      fireEvent.click(screen.getByRole("button", { name: "Chốt lịch ngay" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Đồng ý" }));
+      await waitFor(() => expect(mocks.lock).toHaveBeenCalledTimes(told === same ? 1 : 2));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      cleanup();
+    }
+    expect(same).toHaveBeenCalledTimes(1);
+    expect(other).not.toHaveBeenCalled();
   });
 });
