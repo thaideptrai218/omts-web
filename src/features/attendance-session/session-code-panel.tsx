@@ -17,14 +17,14 @@ function CodeRing({ fraction, seconds }: { fraction: number; seconds: number }) 
 }
 
 /**
- * The left side of the screen: the QR of the session, big, with the ring of its 30 seconds; the radius; the time the session has left with "Gia hạn" (at most 4 hours in all)
+ * The left side of the screen: the QR of the session, big, with the ring of its 30 seconds; how far a scan may be; the time the session has left with "Gia hạn" (the API says when it still can: at most 4 hours in all)
  * and "Đóng phiên". Once the session ended or was closed the QR gives way to a plain sentence.
  */
 export function SessionCodePanel({ live, now, gone, lost, busy, onExtend, onClose }: {
   live: SessionLive; now: number; gone: boolean; lost: boolean; busy: boolean; onExtend(): void; onClose(): void;
 }) {
   const { session, code } = live;
-  const left = Date.parse(session.expiresAt) - now, ended = gone || !!session.closedAt, expired = !ended && (!session.isOpen || left <= 0), running = !ended && !expired && !!code;
+  const left = Date.parse(session.expiresAt) - now, ended = gone || !!session.closedAt, expired = !ended && !session.isOpen, running = !ended && !expired && !!code;
   const fraction = code ? ringFraction(code, now) : 0, seconds = Math.max(0, Math.ceil(fraction * (code?.lifetimeSeconds ?? 0)));
   return <section className={styles.codePane} aria-label="Mã QR điểm danh">
     <div className={styles.qrFrame} data-live={running || undefined}>
@@ -34,11 +34,11 @@ export function SessionCodePanel({ live, now, gone, lost, busy, onExtend, onClos
       </> : <p className={styles.qrGone} role="status">{ended ? "Phiên đã đóng. Mã không còn dùng được." : expired ? "Phiên đã hết hạn. Gia hạn để tiếp tục hoặc đóng phiên." : "Đang lấy mã mới…"}</p>}
     </div>
     {lost && <p className={styles.warning} role="alert">Mất kết nối. Danh sách có thể chưa mới; mã QR có thể đã hết hạn.</p>}
-    <p className={styles.sessionLine}>{ended ? "Phiên đã đóng" : expired ? "Phiên đã hết hạn" : <>Phiên còn <strong>{clockText(left)}</strong></>} · bán kính {session.radiusMeters} m</p>
+    <p className={styles.sessionLine}>{ended ? "Phiên đã đóng" : expired ? "Phiên đã hết hạn" : <>Phiên còn <strong>{clockText(left)}</strong></>} · quét trong khoảng {session.allowedMeters ?? session.radiusMeters} m</p>
     {!ended && <div className={styles.sessionActions}>
-      <Button className="w-auto" variant="secondary" disabled={busy || !canExtend(session)} title={canExtend(session) ? undefined : "Phiên đã kéo dài tối đa 4 giờ"} onClick={onExtend}>Gia hạn</Button>
+      <Button className="w-auto" variant="secondary" disabled={busy || !canExtend(session)} title={canExtend(session) ? undefined : "Không gia hạn thêm được: phiên đã hết hạn hoặc đã đủ 4 giờ"} onClick={onExtend}>Gia hạn</Button>
       <Button className="w-auto" variant="secondary" disabled={busy} onClick={onClose}>Đóng phiên</Button>
     </div>}
-    {!ended && !canExtend(session) && <p className={styles.hint}>Phiên đã kéo dài tối đa 4 giờ. Đóng phiên rồi mở phiên mới nếu cần.</p>}
+    {!ended && !canExtend(session) && <p className={styles.hint}>Không gia hạn thêm được (phiên đã hết hạn hoặc đã đủ 4 giờ). Đóng phiên rồi mở phiên mới nếu cần.</p>}
   </section>;
 }

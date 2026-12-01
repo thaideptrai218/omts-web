@@ -17,6 +17,7 @@ export function sessionError(result: Failure): string {
     if (problem?.field === "Browser location") return "Vị trí của trình duyệt không hợp lệ. Hãy thử lấy vị trí lại.";
     if (problem?.field === "Date (today only)") return "Chỉ điểm danh được trong ngày làm của kế hoạch.";
   }
-  if (result.httpStatus === 503) return "Chưa mở được điểm danh vì dịch vụ chưa trả lời. Hãy thử lại sau ít phút.";
+  if (result.httpStatus === 429) return "Thao tác quá nhanh. Hãy đợi một phút rồi thử lại.";
+  if (result.httpStatus === 503) return "Dịch vụ vị trí (Zalo) chưa trả lời, chưa có thay đổi nào được lưu. Hãy thử lại sau ít phút.";
   return planError(result);
 }

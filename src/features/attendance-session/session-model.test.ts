@@ -2,23 +2,24 @@ import { describe, expect, it } from "vitest";
 import type { PlanMember } from "@/features/work-day-plans/contracts";
 import { canExtend, canRunSession, clockText, distanceText, maxSessionMs, nextPollDelay, ringFraction, sessionPollMs, sourceBadge, timeText, waitingMembers } from "./session-model";
 
-const who = { owner: false, accountId: "acc-1" };
-const plan = (patch: object = {}) => ({ status: "Locked" as const, workDate: "2026-12-02", responsible: { id: "acc-1", name: "A" }, ...patch });
+const plan = (patch: object = {}) => ({ status: "Locked" as const, workDate: "2026-12-02", allowed: { canTakeAttendance: true }, ...patch }) as Parameters<typeof canRunSession>[0];
 
 describe("who may open an attendance session", () => {
-  it("is the person in charge or the Owner, on the day of a locked or running plan", () => {
-    expect(canRunSession(plan(), "2026-12-02", who)).toBe(true);
-    expect(canRunSession(plan({ status: "InProgress" }), "2026-12-02", who)).toBe(true);
-    expect(canRunSession(plan({ responsible: { id: "other", name: "B" } }), "2026-12-02", who)).toBe(false);
-    expect(canRunSession(plan({ responsible: { id: "other", name: "B" } }), "2026-12-02", { owner: true, accountId: "owner" })).toBe(true);
-    expect(canRunSession(plan({ responsible: null }), "2026-12-02", who)).toBe(false);
-    expect(canRunSession(plan(), "2026-12-02", { owner: false, accountId: undefined })).toBe(false);
+  it("is who the API allows (the person in charge or the Owner), on the day of a locked or running plan", () => {
+    expect(canRunSession(plan(), "2026-12-02")).toBe(true);
+    expect(canRunSession(plan({ status: "InProgress" }), "2026-12-02")).toBe(true);
+  });
+
+  it("is nobody the API does not allow, whatever the plan", () => {
+    expect(canRunSession(plan({ allowed: { canTakeAttendance: false } }), "2026-12-02")).toBe(false);
+    expect(canRunSession(plan({ allowed: { canTakeAttendance: null } }), "2026-12-02")).toBe(false);
+    expect(canRunSession(plan({ allowed: {} }), "2026-12-02")).toBe(false);
   });
 
   it("is nobody before the plan is locked, after it closed, or on another day", () => {
-    for (const status of ["Staffing", "Ready", "Completed", "Cancelled"] as const) expect(canRunSession(plan({ status }), "2026-12-02", { owner: true }), status).toBe(false);
-    expect(canRunSession(plan(), "2026-12-03", { owner: true })).toBe(false);
-    expect(canRunSession(plan({ workDate: "2026-12-01" }), "2026-12-02", { owner: true })).toBe(false);
+    for (const status of ["Staffing", "Ready", "Completed", "Cancelled"] as const) expect(canRunSession(plan({ status }), "2026-12-02"), status).toBe(false);
+    expect(canRunSession(plan(), "2026-12-03")).toBe(false);
+    expect(canRunSession(plan({ workDate: "2026-12-01" }), "2026-12-02")).toBe(false);
   });
 });
 
@@ -64,7 +65,12 @@ describe("the clocks of the screen", () => {
 
 describe("extending a session", () => {
   const opened = "2026-12-02T06:00:00+07:00";
-  it("is allowed while the end is less than 4 hours after the opening", () => {
+  it("follows the flag of the API when it sends one", () => {
+    expect(canExtend({ openedAt: opened, expiresAt: "2026-12-02T06:15:00+07:00", canExtend: false })).toBe(false);
+    expect(canExtend({ openedAt: opened, expiresAt: new Date(Date.parse(opened) + maxSessionMs).toISOString(), canExtend: true })).toBe(true);
+  });
+
+  it("is allowed while the end is less than 4 hours after the opening, for an API without the flag", () => {
     expect(canExtend({ openedAt: opened, expiresAt: "2026-12-02T06:15:00+07:00" })).toBe(true);
     expect(canExtend({ openedAt: opened, expiresAt: new Date(Date.parse(opened) + maxSessionMs - 1000).toISOString() })).toBe(true);
     expect(canExtend({ openedAt: opened, expiresAt: new Date(Date.parse(opened) + maxSessionMs).toISOString() })).toBe(false);

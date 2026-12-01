@@ -13,7 +13,7 @@ function TimeFacts({ title, at, method, evidence }: { title: string; at?: string
       <dt>Cách ghi</dt><dd>{methodLabel(method) || "—"}</dd>
       {evidence ? <>
         <dt>Lần quét lúc</dt><dd>{viDateTime(evidence.at)}</dd>
-        <dt>Cách điểm điểm danh</dt><dd>{distanceText(evidence.distanceMeters)}</dd>
+        <dt>Cách nơi điểm danh</dt><dd>{distanceText(evidence.distanceMeters)}</dd>
         <dt>Vị trí lấy từ</dt><dd>{locationSourceText(evidence.locationSource)}</dd>
         <dt>Thiết bị</dt><dd>{evidence.deviceLabel ?? "—"}</dd>
         <dt>Người mở phiên</dt><dd>{evidence.sessionOpenedBy ?? "—"}</dd>
@@ -37,7 +37,7 @@ export function ScanEvidencePanel({ card }: { card: SheetCard }) {
     {refused.length > 0 && <section aria-label="Các lần quét bị từ chối">
       <h3>Lần quét bị từ chối ({refused.length})</h3>
       <div className={styles.bulkTable}><table className={styles.table}>
-        <thead><tr><th scope="col">Thời gian</th><th scope="col">Quét</th><th scope="col">Lý do</th><th scope="col">Cách điểm điểm danh</th><th scope="col">Thiết bị</th></tr></thead>
+        <thead><tr><th scope="col">Thời gian</th><th scope="col">Quét</th><th scope="col">Lý do</th><th scope="col">Cách nơi điểm danh</th><th scope="col">Thiết bị</th></tr></thead>
         <tbody>{refused.map((scan) => <tr key={scan.id}><td>{viDateTime(scan.at)}</td><td>{scanActionLabel(scan.action)}</td><td>{scanReasonLabel(scan.reasonCode, scan.reason)}</td><td>{distanceText(scan.distanceMeters)}</td><td>{scan.deviceLabel ?? "—"}</td></tr>)}</tbody>
       </table></div>
     </section>}

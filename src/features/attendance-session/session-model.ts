@@ -9,10 +9,10 @@ export const actionLabel: Record<AttendanceAction, string> = { CheckIn: "Điểm
 /** "vào" or "ra" inside a sentence. */
 export const actionWord = (action: AttendanceAction) => action === "CheckIn" ? "vào" : "ra";
 
-/** The person in charge of the plan or the Owner, on the day of a plan that is locked or running: the only case the API opens a session in (it checks again). */
-export function canRunSession(plan: Pick<WorkDayPlan, "status" | "workDate" | "responsible">, today: string, who: { owner: boolean; accountId?: string | null }) {
+/** The API says who may take attendance (`allowed.canTakeAttendance`: the person in charge or the Owner); the screen adds the day of the plan and its status, the only case a session opens in (the API checks again). */
+export function canRunSession(plan: Pick<WorkDayPlan, "status" | "workDate" | "allowed">, today: string) {
   if (plan.status !== "Locked" && plan.status !== "InProgress") return false;
-  return plan.workDate === today && (who.owner || (!!who.accountId && plan.responsible?.id === who.accountId));
+  return plan.workDate === today && plan.allowed.canTakeAttendance === true;
 }
 
 /** "mm:ss", or "h:mm:ss" from one hour on. */
@@ -28,8 +28,8 @@ export function ringFraction(code: Pick<AttendanceCode, "expiresAt" | "lifetimeS
   return Math.min(1, Math.max(0, (Date.parse(code.expiresAt) - now) / total));
 }
 
-/** The session may be lengthened while its end is less than 4 hours after it opened (the API refuses an extension past that with SESSION_TOO_LONG). */
-export const canExtend = (session: Pick<AttendanceSession, "openedAt" | "expiresAt">) => Date.parse(session.expiresAt) - Date.parse(session.openedAt) < maxSessionMs;
+/** "Gia hạn" is offered when the API says so (`canExtend`: the session is open and another extension stays within 4 hours of its opening); an API without the flag is judged by the 4 hours alone. */
+export const canExtend = (session: Pick<AttendanceSession, "openedAt" | "expiresAt" | "canExtend">) => session.canExtend ?? Date.parse(session.expiresAt) - Date.parse(session.openedAt) < maxSessionMs;
 
 /** When to read the session again: after the poll interval, or just after the code runs out when that comes first (the next read carries a fresh code). */
 export function nextPollDelay(code: Pick<AttendanceCode, "expiresAt"> | null | undefined, now: number) {

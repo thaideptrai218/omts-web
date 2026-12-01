@@ -121,7 +121,7 @@ export const locationSourceText = (source?: string | null) => source === "Zalo" 
 export const distanceText = (meters?: number | null) => meters == null ? "—" : `${number.format(meters)} m`;
 
 const scanReasonText: Record<string, string> = {
-  TOO_FAR: "Quá xa điểm điểm danh", LOCATION_REQUIRED: "Không lấy được vị trí", DEVICE_USED: "Máy này đã quét cho người khác trong phiên", SESSION_CLOSED: "Phiên đã đóng hoặc đã hết hạn", CODE_EXPIRED: "Mã QR đã hết hạn",
+  TOO_FAR: "Quá xa nơi điểm danh", LOCATION_REQUIRED: "Không lấy được vị trí", DEVICE_USED: "Máy này đã quét cho người khác trong phiên", SESSION_CLOSED: "Phiên đã đóng hoặc đã hết hạn", CODE_EXPIRED: "Mã QR đã hết hạn",
 };
 /** Why a scan was refused, in the words of the screen; the sentence the API sent wins, a code the web does not know is shown as it came. */
 export const scanReasonLabel = (code?: string | null, sentence?: string | null) => sentence || (code ? scanReasonText[code] ?? code : "");

@@ -3,7 +3,6 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
-import { useApiWorkspace } from "@/features/api-workspace/api-workspace-shell";
 import { businessToday } from "@/features/operations/ui";
 import type { AttendanceAction, SessionLive, WorkDayPlan } from "@/features/work-day-plans/contracts";
 import { planRepository, type Result } from "@/features/work-day-plans/repository";
@@ -12,18 +11,18 @@ import { locationProblemText, readBrowserLocation } from "./browser-location";
 import { sessionError } from "./session-error";
 import { actionLabel, actionWord, canRunSession } from "./session-model";
 
-const why = (action: AttendanceAction) => `Mở điểm danh ${actionWord(action)}? Hệ thống lấy vị trí của thiết bị này làm điểm điểm danh: nhân viên chỉ điểm danh được khi đang ở gần điểm này. `
+const why = (action: AttendanceAction) => `Mở điểm danh ${actionWord(action)}? Hệ thống lấy vị trí của thiết bị này làm nơi điểm danh: nhân viên chỉ điểm danh được khi đang ở gần điểm này. `
   + "Trình duyệt sẽ hỏi quyền vị trí, hãy chọn Cho phép. Vị trí chỉ được lưu cùng phiên điểm danh, không theo dõi liên tục.";
 
 /**
- * "Điểm danh vào" and "Điểm danh ra" of an opened plan: only for the person in charge or the Owner, on the day of a plan that is locked or running. A session already open is shown again without asking for the
+ * "Điểm danh vào" and "Điểm danh ra" of an opened plan: only when the API allows it (`allowed.canTakeAttendance`: the person in charge or the Owner), on the day of a plan that is locked or running. A session already open is shown again without asking for the
  * position; otherwise the person is told why the position is asked, the browser gives it, and the session opens with it (the API refuses a position it cannot use). Render `buttons` in the footer, `dialog`
  * anywhere in the panel and `error` with the other errors; `error` is the failure of the last try.
  */
 export function useAttendanceLauncher(plan: WorkDayPlan, onPlan: (plan: WorkDayPlan) => void) {
-  const { identity } = useApiWorkspace(), confirmation = useActionDialog();
+  const confirmation = useActionDialog();
   const [shown, setShown] = useState<{ action: AttendanceAction; first: SessionLive }>(), [pending, setPending] = useState<AttendanceAction>(), [error, setError] = useState<string>();
-  const canRun = canRunSession(plan, businessToday(), { owner: identity.subjectType === "CooperativeOwner", accountId: identity.accountId });
+  const canRun = canRunSession(plan, businessToday());
 
   async function openWithPosition(action: AttendanceAction): Promise<Result<SessionLive> | { status: "stopped" }> {
     if (!await confirmation.confirm(why(action))) return { status: "stopped" };

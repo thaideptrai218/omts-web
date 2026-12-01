@@ -65,8 +65,10 @@ export type ReviewOutcome = z.infer<typeof reviewOutcomes>[number];
 export const requestStatusIds = { awaiting: 3801, approved: 3802, rejected: 3803 } as const;
 
 /** Settings of the attendance by position (Owner): the radius, how long a session lasts and whether a position is required. */
-export const locationSettings = z.object({ radiusMeters: z.number().int(), sessionMinutes: z.number().int(), requireLocation: z.boolean(), rowVersion: text });
+export const locationSettings = z.object({ radiusMeters: z.number().int(), gpsAllowanceMeters: z.number().int(), sessionMinutes: z.number().int(), requireLocation: z.boolean(), rowVersion: text });
 export type LocationSettings = z.infer<typeof locationSettings>;
 export const locationSettingsSaved = z.object({ settings: locationSettings, message: text, messageCode: opt });
 export const radiusLimits = { min: 10, max: 5000 } as const;
-export const sessionMinuteLimits = { min: 1, max: 240 } as const;
+export const gpsAllowanceLimits = { min: 0, max: 100 } as const;
+/** A session never runs past 4 hours from its opening, so one session lasts at most 239 minutes. */
+export const sessionMinuteLimits = { min: 1, max: 239 } as const;

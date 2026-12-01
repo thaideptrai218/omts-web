@@ -15,7 +15,7 @@ import { AttendanceSheetScreen } from "./attendance-sheet-screen";
 const ids = { an: "10000000-0000-4000-8000-000000000001", plan: "50000000-0000-4000-8000-000000000001", zone: "30000000-0000-4000-8000-000000000001", scan: "70000000-0000-4000-8000-000000000001", session: "70000000-0000-4000-8000-000000000002" };
 const today = businessToday();
 const evidence = { scanAttemptId: ids.scan, accepted: true, at: `${today}T06:15:30+07:00`, distanceMeters: 35, locationSource: "Browser", deviceLabel: "#a1b2c3", sessionOpenedBy: "Trần Quản Lý", sessionId: ids.session, reasonCode: null };
-const refused = { id: ids.scan, at: `${today}T06:10:00+07:00`, action: "CheckIn", reasonCode: "TOO_FAR", reason: "Quá xa điểm điểm danh", distanceMeters: 820, deviceLabel: "#d4e5f6" };
+const refused = { id: ids.scan, at: `${today}T06:10:00+07:00`, action: "CheckIn", reasonCode: "TOO_FAR", reason: "Quá xa nơi điểm danh", distanceMeters: 820, deviceLabel: "#d4e5f6" };
 const card = (patch: object = {}) => ({
   key: `${ids.an}:${today}:plan`, employeeId: ids.an, date: today, planId: ids.plan, planCode: "KNL000001", planKind: "Harvest", job: "Thu hoạch", raftCode: "B03", zoneId: ids.zone, shiftName: null, planNote: null,
   plannedStart: `${today}T06:00:00+07:00`, plannedEnd: `${today}T23:59:00+07:00`, checkInAt: `${today}T06:15:00+07:00`, checkOutAt: null, status: "Missing", cong: 0, minutes: 0, ...patch,
@@ -65,7 +65,7 @@ describe("Bảng chấm công: bằng chứng điểm danh QR", () => {
     expect(within(entry).getByText("#a1b2c3")).toBeTruthy();
     expect(within(entry).getByText("Trần Quản Lý")).toBeTruthy();
     const scans = within(dialog).getByLabelText("Các lần quét bị từ chối");
-    expect(within(scans).getByText("Quá xa điểm điểm danh")).toBeTruthy();
+    expect(within(scans).getByText("Quá xa nơi điểm danh")).toBeTruthy();
     expect(within(scans).getByText("820 m")).toBeTruthy();
     expect(within(scans).getByText("#d4e5f6")).toBeTruthy();
   });
@@ -75,7 +75,7 @@ describe("Bảng chấm công: bằng chứng điểm danh QR", () => {
     renderScreen();
     fireEvent.click(await screen.findByRole("button", { name: /Chấm công thiếu: Nguyễn Văn An/ }));
     const dialog = await screen.findByRole("dialog", { name: "Chấm công" });
-    expect(within(dialog).getByText(/Yêu cầu của nhân viên sau lần quét bị từ chối \(Quá xa điểm điểm danh\)/)).toBeTruthy();
+    expect(within(dialog).getByText(/Yêu cầu của nhân viên sau lần quét bị từ chối \(Quá xa nơi điểm danh\)/)).toBeTruthy();
     expect(within(dialog).getByText("Không có: giờ này không ghi từ lần quét QR.")).toBeTruthy();
   });
 
@@ -128,7 +128,7 @@ describe("Bảng chấm công: bằng chứng điểm danh QR", () => {
     mocks.requests.mockResolvedValue({ status: "success", data: [{
       id: ids.scan, employeeId: ids.an, employeeCode: "NV001", employeeName: "Nguyễn Văn An", phoneNumber: null, type: "MissedCheckIn", from: today, to: today, requestedTime: "06:15:00", reason: "Tôi có mặt nhưng quét không được",
       statusId: 3801, status: "Chờ duyệt", sentAt: `${today}T06:20:00+07:00`, reviewedAt: null, reviewNote: null, rowVersion: "v1", plans: [],
-      scan: { scanAttemptId: ids.scan, planId: ids.plan, planCode: "KNL000001", at: `${today}T06:15:00+07:00`, distanceMeters: 820, reasonCode: "TOO_FAR", reason: "Quá xa điểm điểm danh", locationSource: "Zalo", deviceLabel: "#a1b2c3" },
+      scan: { scanAttemptId: ids.scan, planId: ids.plan, planCode: "KNL000001", at: `${today}T06:15:00+07:00`, distanceMeters: 820, reasonCode: "TOO_FAR", reason: "Quá xa nơi điểm danh", locationSource: "Zalo", deviceLabel: "#a1b2c3" },
     }, {
       id: ids.session, employeeId: ids.an, employeeCode: "NV001", employeeName: "Trần Bình", phoneNumber: null, type: "Leave", from: today, to: today, requestedTime: null, reason: "Nghỉ ốm",
       statusId: 3801, status: "Chờ duyệt", sentAt: `${today}T06:21:00+07:00`, reviewedAt: null, reviewNote: null, rowVersion: "v1", plans: [], scan: null,
@@ -138,8 +138,8 @@ describe("Bảng chấm công: bằng chứng điểm danh QR", () => {
     fireEvent.click(screen.getByRole("button", { name: /Duyệt yêu cầu/ }));
     const evidenceRows = await screen.findAllByTestId("request-scan-evidence");
     expect(evidenceRows).toHaveLength(1);
-    expect(evidenceRows[0].textContent).toContain("Quá xa điểm điểm danh");
-    expect(evidenceRows[0].textContent).toContain("cách điểm điểm danh 820 m");
+    expect(evidenceRows[0].textContent).toContain("Quá xa nơi điểm danh");
+    expect(evidenceRows[0].textContent).toContain("cách nơi điểm danh 820 m");
     expect(evidenceRows[0].textContent).toContain("vị trí: Zalo");
     expect(evidenceRows[0].textContent).toContain("thiết bị #a1b2c3");
   });

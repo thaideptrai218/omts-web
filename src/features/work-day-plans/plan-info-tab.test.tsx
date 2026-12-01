@@ -185,14 +185,17 @@ describe("Thông tin of an opened plan", () => {
     });
 
     it("puts Điểm danh vào and Điểm danh ra in the footer of a locked plan on its day, before Chỉnh sửa", () => {
-      view(plan({ status: "Locked", workDate: businessToday(), allowed: lockable }));
+      view(plan({ status: "Locked", workDate: businessToday(), allowed: { ...lockable, canTakeAttendance: true } }));
       const buttons = [...document.querySelectorAll("footer button")].map((button) => button.textContent);
       expect(buttons.slice(0, 3)).toEqual(["Hủy kế hoạch", "Điểm danh vào", "Điểm danh ra"]);
       expect(buttons).toContain("Chỉnh sửa");
     });
 
-    it("has no attendance buttons on a locked plan of another day", () => {
-      view(plan({ status: "Locked", workDate: "2020-01-01", allowed: lockable }));
+    it("has no attendance buttons on a locked plan of another day, or when the API does not allow them", () => {
+      view(plan({ status: "Locked", workDate: "2020-01-01", allowed: { ...lockable, canTakeAttendance: true } }));
+      expect(screen.queryByRole("button", { name: "Điểm danh vào" })).toBeNull();
+      cleanup();
+      view(plan({ status: "Locked", workDate: businessToday(), allowed: { ...lockable, canTakeAttendance: false } }));
       expect(screen.queryByRole("button", { name: "Điểm danh vào" })).toBeNull();
     });
 

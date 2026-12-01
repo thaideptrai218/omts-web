@@ -23,7 +23,7 @@ describe("work-day plans BFF: attendance sessions", () => {
     setup([["WORK_ASSIGNMENTS", "View"]]);
     const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({
       session: view, code, scanned: [{ scanAttemptId: member, employeeId: member, code: "NV001", name: "Lan", at: "2026-12-02T06:01:00+07:00", distanceMeters: 35, deviceHash: "secret" }],
-      refused: [{ scanAttemptId: session, employeeId: plan, code: "NV002", name: "Bảo", phoneNumber: "0912", at: "2026-12-02T06:02:00+07:00", reasonCode: "TOO_FAR", reason: "Quá xa điểm điểm danh", distanceMeters: 820 }],
+      refused: [{ scanAttemptId: session, employeeId: plan, code: "NV002", name: "Bảo", phoneNumber: "0912", at: "2026-12-02T06:02:00+07:00", reasonCode: "TOO_FAR", reason: "Quá xa nơi điểm danh", distanceMeters: 820 }],
     }));
     const response = await handleWorkDayPlans(get(`action=session-current&id=${plan}&attendanceAction=CheckIn`));
     expect(response.status).toBe(200);

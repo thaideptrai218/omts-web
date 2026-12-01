@@ -83,7 +83,7 @@ describe("filter of the attendance sheet", () => {
 });
 
 describe("scan evidence of the attendance sheet", () => {
-  const refused = { id: "r1", at: "2026-11-20T06:10:00+07:00", action: "CheckIn", reasonCode: "TOO_FAR", reason: "Quá xa điểm điểm danh", distanceMeters: 820, deviceLabel: "#d4e5f6" };
+  const refused = { id: "r1", at: "2026-11-20T06:10:00+07:00", action: "CheckIn", reasonCode: "TOO_FAR", reason: "Quá xa nơi điểm danh", distanceMeters: 820, deviceLabel: "#d4e5f6" };
 
   it("names how a time was recorded, once each, and shows an unknown method as the backend named it", () => {
     expect(methodLabel("QR")).toBe("QR");
@@ -116,7 +116,7 @@ describe("scan evidence of the attendance sheet", () => {
     expect(locationSourceText(null)).toBe("Không dùng vị trí");
     expect(distanceText(1250)).toBe("1.250 m");
     expect(distanceText(null)).toBe("—");
-    expect(scanReasonLabel("TOO_FAR")).toBe("Quá xa điểm điểm danh");
+    expect(scanReasonLabel("TOO_FAR")).toBe("Quá xa nơi điểm danh");
     expect(scanReasonLabel("TOO_FAR", "Câu của API")).toBe("Câu của API");
     expect(scanReasonLabel("NEW_CODE")).toBe("NEW_CODE");
   });

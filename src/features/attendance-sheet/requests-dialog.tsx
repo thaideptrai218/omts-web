@@ -32,7 +32,7 @@ function Content({ row }: { row: RequestRow }) {
       : <span><b>{row.type === "MissedCheckIn" ? "Chấm công vào" : "Chấm công ra"}</b> lúc {time} ngày {shortDay(row.from)}</span>}
     <span><b>Lý do:</b> {row.reason}</span>
     {row.scan && <span className={styles.scanEvidence} data-testid="request-scan-evidence"><b>Lần quét bị từ chối:</b> {[`lúc ${timeOf(row.scan.at)}`, scanReasonLabel(row.scan.reasonCode, row.scan.reason),
-      row.scan.distanceMeters != null && `cách điểm điểm danh ${distanceText(row.scan.distanceMeters)}`, row.scan.locationSource && `vị trí: ${locationSourceText(row.scan.locationSource)}`, row.scan.deviceLabel && `thiết bị ${row.scan.deviceLabel}`].filter(Boolean).join(" · ")}</span>}
+      row.scan.distanceMeters != null && `cách nơi điểm danh ${distanceText(row.scan.distanceMeters)}`, row.scan.locationSource && `vị trí: ${locationSourceText(row.scan.locationSource)}`, row.scan.deviceLabel && `thiết bị ${row.scan.deviceLabel}`].filter(Boolean).join(" · ")}</span>}
     {row.plans.map((plan) => <span key={plan.planId}><b>KNL:</b> {planTitle({ planCode: plan.code, job: plan.job, raftCode: plan.raftCode })}</span>)}
     {row.reviewNote && <span className={styles.muted}><b>Phản hồi:</b> {row.reviewNote}</span>}
   </div>;

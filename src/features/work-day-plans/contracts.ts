@@ -39,6 +39,8 @@ export const planAllowed = z.object({
   canEdit: z.boolean(), canCancel: z.boolean(), canComplete: z.boolean(), canStaff: z.boolean(), canSetRequiredPeople: z.boolean(), canPayOutsiders: z.boolean(),
   /** "Chốt lịch" / "Mở lại lịch": absent on an API that has no lock step. */
   canLock: z.boolean().nullish(), canUnlock: z.boolean().nullish(),
+  /** "Điểm danh vào / ra": the person in charge or the Owner, on the day of a locked or running plan (the Mini App reads the same flag). */
+  canTakeAttendance: z.boolean().nullish(),
 });
 
 /** The seeding session or nursery batch a plan produced (only the detail carries it): a session has no code and names its cycle, a batch has a code. */
@@ -122,7 +124,9 @@ export type AttendanceAction = (typeof attendanceActions)[number];
 /** An attendance session as the screen of the person in charge reads it; `locationSource` is Zalo or Browser (null when the cooperative needs no position). */
 export const attendanceSession = z.object({
   id, planId: id, planCode: text, action: z.enum(attendanceActions), openedAt: instant, expiresAt: instant, closedAt: instant.nullish(), isOpen: z.boolean(), openedBy: opt, locationSource: opt,
-  accuracyMeters: count.nullish(), radiusMeters: count, requireLocation: z.boolean(), memberCount: count, scannedCount: count,
+  accuracyMeters: count.nullish(), radiusMeters: count, gpsAllowanceMeters: count.nullish(), requireLocation: z.boolean(), memberCount: count, scannedCount: count,
+  /** Whether another extension stays within 4 hours of the opening, and how far from the point of the session a scan may be (radius plus the accuracy or the GPS allowance). */
+  canExtend: z.boolean().nullish(), allowedMeters: count.nullish(),
 });
 export type AttendanceSession = z.infer<typeof attendanceSession>;
 /** The QR code of a session: it works `lifetimeSeconds` and is drawn as it is, never parsed. */

@@ -68,7 +68,7 @@ const write = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("location-settings"),
     body: z.strictObject({
-      radiusMeters: z.number().int().min(c.radiusLimits.min).max(c.radiusLimits.max), sessionMinutes: z.number().int().min(c.sessionMinuteLimits.min).max(c.sessionMinuteLimits.max), requireLocation: z.boolean(), rowVersion,
+      radiusMeters: z.number().int().min(c.radiusLimits.min).max(c.radiusLimits.max), gpsAllowanceMeters: z.number().int().min(c.gpsAllowanceLimits.min).max(c.gpsAllowanceLimits.max), sessionMinutes: z.number().int().min(c.sessionMinuteLimits.min).max(c.sessionMinuteLimits.max), requireLocation: z.boolean(), rowVersion,
     }),
   }),
   z.strictObject({

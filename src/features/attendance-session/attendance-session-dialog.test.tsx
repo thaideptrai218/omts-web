@@ -15,12 +15,12 @@ const iso = (offsetMs: number) => new Date(NOW + offsetMs).toISOString();
 const member = (n: number, name: string, patch: object = {}) => ({ id: `20000000-0000-4000-8000-00000000000${n}`, employeeId: emp(n), code: `NV00${n}`, name, state: "Accepted", ...patch });
 const plan = (patch: object = {}) => ({ id: ids.plan, code: "KNL000123", status: "Locked", workDate: "2026-12-02", rowVersion: "v1", members: [member(1, "Lan"), member(2, "Bảo"), member(3, "Cúc"), member(4, "Dũng", { state: "Declined" })], ...patch }) as unknown as WorkDayPlan;
 const session = (patch: object = {}) => ({ id: ids.session, planId: ids.plan, planCode: "KNL000123", action: "CheckIn", openedAt: iso(0), expiresAt: iso(15 * 60_000), closedAt: null, isOpen: true, openedBy: "Trần Quản Lý",
-  locationSource: "Browser", accuracyMeters: 12, radiusMeters: 150, requireLocation: true, memberCount: 3, scannedCount: 1, ...patch });
+  locationSource: "Browser", accuracyMeters: 12, radiusMeters: 150, gpsAllowanceMeters: 50, allowedMeters: 162, canExtend: true, requireLocation: true, memberCount: 3, scannedCount: 1, ...patch });
 const code = (patch: object = {}) => ({ planId: ids.plan, planCode: "KNL000123", action: "CheckIn", code: "OMTS-PLAN.abc.def.IN.1764630000.mac", expiresAt: iso(30_000), lifetimeSeconds: 30, sessionId: ids.session, sessionExpiresAt: iso(15 * 60_000), ...patch });
 const live = (patch: object = {}): SessionLive => ({
   session: session(), code: code(),
   scanned: [{ scanAttemptId: "s1", employeeId: emp(1), code: "NV001", name: "Lan", at: iso(60_000), distanceMeters: 35 }],
-  refused: [{ scanAttemptId: "s2", employeeId: emp(2), code: "NV002", name: "Bảo", phoneNumber: null, at: iso(90_000), reasonCode: "TOO_FAR", reason: "Quá xa điểm điểm danh", distanceMeters: 820 }],
+  refused: [{ scanAttemptId: "s2", employeeId: emp(2), code: "NV002", name: "Bảo", phoneNumber: null, at: iso(90_000), reasonCode: "TOO_FAR", reason: "Quá xa nơi điểm danh", distanceMeters: 820 }],
   ...patch,
 }) as SessionLive;
 const answer = (data: unknown) => ({ status: "success", data });
@@ -47,12 +47,12 @@ describe("full-screen attendance session", () => {
     expect(within(dialog).getByRole("timer").getAttribute("aria-label")).toMatch(/Mã đổi sau \d+ giây/);
     expect(within(dialog).getByText("Vị trí trình duyệt · sai số 12 m")).toBeTruthy();
     expect(within(dialog).getByText("15:00")).toBeTruthy();
-    expect(within(dialog).getByText(/bán kính 150 m/)).toBeTruthy();
+    expect(within(dialog).getByText(/quét trong khoảng 162 m/)).toBeTruthy();
     expect(screen.getByRole("heading", { name: /Đã quét/ }).textContent).toContain("1/3");
     expect(list("Đã quét").getByText("Lan")).toBeTruthy();
     expect(list("Đã quét").getByText(/cách 35 m/)).toBeTruthy();
     expect(list("Bị từ chối").getByText("Bảo")).toBeTruthy();
-    expect(list("Bị từ chối").getByText(/Quá xa điểm điểm danh · cách 820 m/)).toBeTruthy();
+    expect(list("Bị từ chối").getByText(/Quá xa nơi điểm danh · cách 820 m/)).toBeTruthy();
     // Bảo is listed once, under the refusals; Dũng declined and is not on the screen at all.
     expect(list("Chưa quét").getByText("Cúc")).toBeTruthy();
     expect(list("Chưa quét").queryByText("Bảo")).toBeNull();
@@ -106,9 +106,9 @@ describe("full-screen attendance session", () => {
   });
 
   it("does not offer to extend a session that already ran 4 hours, and shows the API's refusal of an extension", async () => {
-    view(live({ session: session({ expiresAt: iso(4 * 3600_000) }) }));
+    view(live({ session: session({ expiresAt: iso(4 * 3600_000), canExtend: false }) }));
     expect((screen.getByRole("button", { name: "Gia hạn" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText(/tối đa 4 giờ/)).toBeTruthy();
+    expect(screen.getByText(/đã đủ 4 giờ/)).toBeTruthy();
     cleanup();
     view();
     mocks.extendSession.mockResolvedValue(failure(409, { reasonCode: "SESSION_TOO_LONG", message: "Phiên điểm danh đã kéo dài tối đa 4 giờ. Hãy đóng phiên rồi mở phiên mới." }));
@@ -126,11 +126,17 @@ describe("full-screen attendance session", () => {
     expect(screen.queryByRole("img", { name: /Mã QR/ })).toBeNull();
   });
 
+  it("follows the server, not the clock of the browser, on whether the session is open", () => {
+    // The end time has passed on this clock, but the API still says the session is open and gives a code: the QR stays.
+    view(live({ session: session({ expiresAt: iso(-60_000) }) }));
+    expect(screen.getByRole("img", { name: "Mã QR điểm danh KNL000123" })).toBeTruthy();
+  });
+
   it("offers to extend or close a session that ended without being closed", () => {
-    view(live({ session: session({ isOpen: false, expiresAt: iso(-1000) }), code: null }));
+    view(live({ session: session({ isOpen: false, expiresAt: iso(-1000), canExtend: false }), code: null }));
     expect(screen.getByText("Phiên đã hết hạn. Gia hạn để tiếp tục hoặc đóng phiên.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Gia hạn" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Đóng phiên" })).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Đóng phiên" }) as HTMLButtonElement).disabled).toBe(false);
     expect(screen.queryByRole("img", { name: /Mã QR/ })).toBeNull();
   });
 
@@ -156,7 +162,7 @@ describe("full-screen attendance session", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ghi tay cho Bảo" }));
     const agree = await screen.findByRole("button", { name: "Đồng ý" });
     expect((agree as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText(/Nhân viên có lần quét bị từ chối \(Quá xa điểm điểm danh\)/)).toBeTruthy();
+    expect(screen.getByText(/Nhân viên có lần quét bị từ chối \(Quá xa nơi điểm danh\)/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Lý do"), { target: { value: "Điện thoại hết pin" } });
     fireEvent.click(agree);
     await waitFor(() => expect(mocks.recordMember).toHaveBeenCalledWith(ids.plan, member(2, "Bảo").id, "CheckIn", "Điện thoại hết pin"));
