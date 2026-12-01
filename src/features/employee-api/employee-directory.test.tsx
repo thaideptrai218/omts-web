@@ -56,6 +56,15 @@ it("hides the pay columns from a viewer without payroll access, and leaves out a
   render(<EmployeeDirectory access={owner} />); await screen.findByText(first().fullName);
   expect(screen.queryByRole("columnheader", { name: "Số CMND/CCCD" })).toBeNull(); expect(screen.queryByRole("columnheader", { name: "Ghi chú" })).toBeNull();
 });
+it("shows every column ticked in the picker at once, even a narrow pane or a field the list rows do not carry", async () => {
+  const bare: Partial<ReturnType<typeof first>> = first();
+  delete bare.birthday; delete bare.gender; delete bare.address; delete bare.startDate;
+  repository.read.mockImplementation(async (_action, query) => ({ status: "success", data: { items: [bare], page: Number(query.page), pageSize: Number(query.pageSize), total: 1 } }));
+  render(<EmployeeDirectory access={owner} />); await screen.findByText(first().fullName);
+  fireEvent.click(screen.getByRole("button", { name: "Chọn trường hiển thị" }));
+  for (const name of ["Ngày sinh", "Giới tính", "Địa chỉ", "Ngày bắt đầu làm việc", "Ngày làm cuối", "Tài khoản đăng nhập"]) fireEvent.click(screen.getByRole("checkbox", { name }));
+  for (const name of ["Ngày sinh", "Giới tính", "Địa chỉ", "Ngày bắt đầu làm việc", "Ngày làm cuối", "Tài khoản đăng nhập"]) expect(screen.getByRole("columnheader", { name })).toBeTruthy();
+});
 it("closed rows expose only the native chevron; click and keyboard toggle one open row", async () => {
   const user = userEvent.setup();
   render(<EmployeeDirectoryTable items={[first(), second()]} disabled={false} cache={new Map()} access={owner} {...noop} />);
