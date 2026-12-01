@@ -25,6 +25,8 @@ const ref = z.object({ id, code: text });
 export const planMember = z.object({
   id, employeeId: id, code: opt, name: text, phoneNumber: opt, state: z.enum(memberStates), invitedAt: instant.nullish(), deadline: instant.nullish(), respondedAt: instant.nullish(),
   reason: opt, confirmedBy: opt, hasAccount: z.boolean().nullish(), zaloLinked: z.boolean().nullish(), assignmentId: id.nullish(), rowVersion: text.nullish(),
+  /** The times recorded for the person on the day of the plan, scanned or by hand, and how (the person in charge's "Chưa quét" list is the confirmed people without one). */
+  checkInAt: instant.nullish(), checkOutAt: instant.nullish(), checkInMethod: opt, checkOutMethod: opt,
 });
 export const planOutsider = z.object({
   id, people: count, ratePerSession: z.number(), amount: z.number(), payeeName: opt, note: opt, paid: z.boolean(), cashVoucherId: id.nullish(), cashVoucherCode: opt,
@@ -37,6 +39,8 @@ export const planAllowed = z.object({
   canEdit: z.boolean(), canCancel: z.boolean(), canComplete: z.boolean(), canStaff: z.boolean(), canSetRequiredPeople: z.boolean(), canPayOutsiders: z.boolean(),
   /** "Chốt lịch" / "Mở lại lịch": absent on an API that has no lock step. */
   canLock: z.boolean().nullish(), canUnlock: z.boolean().nullish(),
+  /** "Điểm danh vào / ra": the person in charge or the Owner, on the day of a locked or running plan (the Mini App reads the same flag). */
+  canTakeAttendance: z.boolean().nullish(),
 });
 
 /** The seeding session or nursery batch a plan produced (only the detail carries it): a session has no code and names its cycle, a batch has a code. */
@@ -113,3 +117,25 @@ export type PlanAvailability = z.infer<typeof availability>[number];
 
 /** A refusal of "Chốt kế hoạch" for the plans still short of people (409 `PLAN_SHORT_OF_PEOPLE`). */
 export const shortPlans = z.array(z.object({ planId: id, code: text, raftCode: opt, required: count, present: count })).max(100);
+
+/** Điểm danh QR: the direction of a session. */
+export const attendanceActions = ["CheckIn", "CheckOut"] as const;
+export type AttendanceAction = (typeof attendanceActions)[number];
+/** An attendance session as the screen of the person in charge reads it; `locationSource` is Zalo or Browser (null when the cooperative needs no position). */
+export const attendanceSession = z.object({
+  id, planId: id, planCode: text, action: z.enum(attendanceActions), openedAt: instant, expiresAt: instant, closedAt: instant.nullish(), isOpen: z.boolean(), openedBy: opt, locationSource: opt,
+  accuracyMeters: count.nullish(), radiusMeters: count, gpsAllowanceMeters: count.nullish(), requireLocation: z.boolean(), memberCount: count, scannedCount: count,
+  /** Whether another extension stays within 4 hours of the opening, and how far from the point of the session a scan may be (radius plus the accuracy or the GPS allowance). */
+  canExtend: z.boolean().nullish(), allowedMeters: count.nullish(),
+});
+export type AttendanceSession = z.infer<typeof attendanceSession>;
+/** The QR code of a session: it works `lifetimeSeconds` and is drawn as it is, never parsed. */
+export const attendanceCode = z.object({ planId: id, planCode: text, action: z.enum(attendanceActions), code: z.string().min(1).max(400), expiresAt: instant, lifetimeSeconds: count, sessionId: id, sessionExpiresAt: instant });
+export type AttendanceCode = z.infer<typeof attendanceCode>;
+export const sessionOpened = z.object({ session: attendanceSession, code: attendanceCode });
+export const scannedPerson = z.object({ scanAttemptId: id, employeeId: id, code: opt, name: text, at: instant, distanceMeters: count.nullish() });
+export const refusedScan = z.object({ scanAttemptId: id, employeeId: id, code: opt, name: text, phoneNumber: opt, at: instant, reasonCode: text, reason: text, distanceMeters: count.nullish() });
+export const sessionLive = z.object({ session: attendanceSession, code: attendanceCode.nullish(), scanned: z.array(scannedPerson), refused: z.array(refusedScan) });
+export type SessionLive = z.infer<typeof sessionLive>;
+export type ScannedPerson = z.infer<typeof scannedPerson>;
+export type RefusedScan = z.infer<typeof refusedScan>;

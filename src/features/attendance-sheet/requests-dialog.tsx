@@ -13,7 +13,7 @@ import { viDateTime } from "@/features/purchase-documents/document-parts";
 import listStyles from "@/features/suppliers-api/suppliers.module.css";
 import { formatVietnameseDate } from "@/shared/format/date-only";
 import { requestStatusIds, requestTypes, type RequestRow, type RequestType, type ReviewOutcome } from "./contracts";
-import { planTitle } from "./model";
+import { distanceText, locationSourceText, planTitle, scanReasonLabel, timeOf } from "./model";
 import { sheetRepository } from "./repository";
 import { useSheetCall } from "./use-sheet-call";
 import s from "@/features/purchase-requests/purchase-requests.module.css";
@@ -31,6 +31,8 @@ function Content({ row }: { row: RequestRow }) {
       ? <span><b>Xin nghỉ</b> {row.from === row.to ? `ngày ${shortDay(row.from)}` : `từ ${shortDay(row.from)} đến ${shortDay(row.to)}`}</span>
       : <span><b>{row.type === "MissedCheckIn" ? "Chấm công vào" : "Chấm công ra"}</b> lúc {time} ngày {shortDay(row.from)}</span>}
     <span><b>Lý do:</b> {row.reason}</span>
+    {row.scan && <span className={styles.scanEvidence} data-testid="request-scan-evidence"><b>Lần quét bị từ chối:</b> {[`lúc ${timeOf(row.scan.at)}`, scanReasonLabel(row.scan.reasonCode, row.scan.reason),
+      row.scan.distanceMeters != null && `cách nơi điểm danh ${distanceText(row.scan.distanceMeters)}`, row.scan.locationSource && `vị trí: ${locationSourceText(row.scan.locationSource)}`, row.scan.deviceLabel && `thiết bị ${row.scan.deviceLabel}`].filter(Boolean).join(" · ")}</span>}
     {row.plans.map((plan) => <span key={plan.planId}><b>KNL:</b> {planTitle({ planCode: plan.code, job: plan.job, raftCode: plan.raftCode })}</span>)}
     {row.reviewNote && <span className={styles.muted}><b>Phản hồi:</b> {row.reviewNote}</span>}
   </div>;

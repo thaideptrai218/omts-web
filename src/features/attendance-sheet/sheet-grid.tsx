@@ -1,7 +1,7 @@
 "use client";
 import { EmployeeTypeBadge } from "@/features/employee-api/employee-type-badge";
 import type { SheetCard, SheetEmployee } from "./contracts";
-import { cardsOn, congText, dayNumber, dayOf, hoursText, initials, isLeave, statusLabel, timeOf, timesText, weekdayOf } from "./model";
+import { cardMethods, cardsOn, congText, dayNumber, dayOf, hoursText, initials, isLeave, statusLabel, timeOf, timesText, weekdayOf } from "./model";
 import styles from "./attendance-sheet.module.css";
 
 export type CardHandlers = Readonly<{
@@ -32,7 +32,8 @@ function Card({ employee, card, handlers }: { employee: SheetEmployee; card: She
   const { selecting, selected, today } = handlers;
   const future = card.date > today, leave = isLeave(card.status), on = selected.has(card.key);
   const disabled = selecting && future;
-  const label = `${statusLabel[card.status]}: ${employee.name}${card.planCode ? `, ${card.planCode}` : ""} ngày ${card.date}`;
+  const methods = leave ? "" : cardMethods(card);
+  const label = `${statusLabel[card.status]}: ${employee.name}${card.planCode ? `, ${card.planCode}` : ""} ngày ${card.date}${methods ? `, ${methods}` : ""}${card.suspicious ? ", nghi vấn" : ""}`;
   return <div className={styles.card} data-status={card.status} data-selected={on || undefined}>
     {card.planId && card.planCode && <button type="button" className={styles.code} onClick={() => handlers.onPlan(card.planId!)}>{card.planCode}</button>}
     <button type="button" className={styles.cardBody} aria-label={label} aria-pressed={selecting ? on : undefined} disabled={disabled} onClick={() => handlers.onOpen(employee, card)}>
@@ -41,6 +42,8 @@ function Card({ employee, card, handlers }: { employee: SheetEmployee; card: She
         : <span className={styles.times}>{card.status === "Upcoming" && !card.checkInAt ? timesTextPlanned(card) : timesText(card)}</span>}
       {!leave && card.status === "Complete" && <span className={styles.cong}>{congText(card.cong)} công</span>}
       {!leave && card.status !== "Complete" && card.status !== "Upcoming" && <span>{statusLabel[card.status]}</span>}
+      {(methods || card.suspicious) && <span className={styles.meta}>{methods && <span className={styles.method}>{methods}</span>}
+        {card.suspicious && <b className={styles.suspect} title="Có lần quét QR bị từ chối trong kế hoạch này; bấm để xem bằng chứng">Nghi vấn</b>}</span>}
     </button>
     {selecting && !disabled && <input type="checkbox" className={styles.pick} tabIndex={-1} aria-hidden="true" checked={on} readOnly />}
   </div>;
@@ -81,8 +84,9 @@ export function MonthGrid({ days, employees, handlers }: { days: readonly string
         if (!entry?.status) return <td key={day} />;
         const first = entry.cards[0];
         const text = entry.status === "Complete" ? congText(entry.cong) : isLeave(entry.status) ? "N" : entry.status === "Missing" ? "!" : entry.status === "NotChecked" ? "?" : "·";
-        const title = `${employee.name} · ${day}: ${statusLabel[entry.status]}${entry.cards.length > 1 ? ` (${entry.cards.length} kế hoạch)` : first?.planCode ? ` · ${first.planCode}` : ""}`;
-        return <td key={day}><button type="button" className={styles.dayCell} data-status={entry.status} title={title} aria-label={title} onClick={() => handlers.onOpen(employee, first)}>{text}</button></td>;
+        const suspicious = entry.cards.some((card) => card.suspicious);
+        const title = `${employee.name} · ${day}: ${statusLabel[entry.status]}${entry.cards.length > 1 ? ` (${entry.cards.length} kế hoạch)` : first?.planCode ? ` · ${first.planCode}` : ""}${suspicious ? " · nghi vấn" : ""}`;
+        return <td key={day}><button type="button" className={styles.dayCell} data-status={entry.status} data-suspicious={suspicious || undefined} title={title} aria-label={title} onClick={() => handlers.onOpen(employee, first)}>{text}</button></td>;
       })}
       <TotalCell employee={employee} compact />
     </tr>)}</tbody>

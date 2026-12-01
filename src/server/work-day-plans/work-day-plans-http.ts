@@ -29,6 +29,8 @@ const payroll: Access = { any: [["PAYROLL", "Create"]] };
 /** The Accountant reads the plans and the outsider lines to pay with PAYROLL View; the API still answers for the zones and the plan. */
 const readers: Access = { any: [["WORK_ASSIGNMENTS", "View"], ["PAYROLL", "View"]] };
 const payrollView: Access = { any: [["PAYROLL", "View"]] };
+/** Opening the attendance code of a plan and recording a person by hand is the person in charge's and the Owner's; the API still checks who that is. */
+const plansView: Access = { any: [["WORK_ASSIGNMENTS", "View"]] };
 
 type Query = Record<string, string>;
 type Plan = { path: string; method: "GET" | "POST" | "PUT" | "DELETE"; access: Access; schema: z.ZodType; body?: unknown; expectedId?: string };
@@ -58,9 +60,10 @@ const reads: Record<string, Read> = {
   "other-job-options": () => ({ path: `${P}/other-job-options`, method: "GET", access: assignments("Create"), schema: c.otherJobOptions }),
   "field-job-options": () => ({ path: `${P}/field-job-options`, method: "GET", access: assignments("Create"), schema: c.fieldJobOptions }),
   "work-shifts": () => ({ path: "/api/work-shifts", method: "GET", access: assignments("Create"), schema: c.workShiftOptions }),
+  "session-current": (q) => ({ path: `${P}/${q.id}/attendance-sessions/current?action=${q.attendanceAction}`, method: "GET", access: plansView, schema: c.sessionLive }),
   availability: (q) => ({ path: `${P}/availability${forward(q, ["date", "employeeIds"])}`, method: "GET", access: assignments("Create"), schema: c.availability }),
 };
-const readNames = new Set(["action", "id", "planId", "from", "to", "zoneIds", "zoneId", "kind", "status", "date", "employeeIds", "paid"]);
+const readNames = new Set(["action", "id", "planId", "from", "to", "zoneIds", "zoneId", "kind", "status", "date", "employeeIds", "paid", "attendanceAction"]);
 
 const planBody = z.strictObject({
   kind: z.enum(["Nursery", "Seeding", "Other"]), code, workDate: z.iso.date(), startsAt: instant.nullable().optional(), expectedEndAt: instant.nullable().optional(),
@@ -72,6 +75,7 @@ const planBody = z.strictObject({
 /** A Harvest plan is saved with the same body; the API reads only the end time, the person in charge, the people needed and the note of it. */
 const updateBody = planBody.extend({ kind: z.enum(c.planKinds), rowVersion }).omit({ clientOperationId: true });
 const outsiderBody = z.strictObject({ people, ratePerSession: z.number().int().min(0).max(1_000_000_000), payeeName: text(200), note: text(500), rowVersion: rowVersion.optional() });
+const here = z.strictObject({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), accuracy: z.number().min(0).max(100_000).nullable().optional() });
 const payBody = z.strictObject({ paidAt: instant.nullable().optional(), method: z.enum(["Cash", "BankTransfer"]), cashAccountId: id.nullable().optional(), paidById: id.nullable().optional(), note: text(500) });
 
 const write = z.discriminatedUnion("action", [
@@ -90,6 +94,12 @@ const write = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("outsider-update"), id, outsiderId: id, body: outsiderBody }),
   z.strictObject({ action: z.literal("outsider-remove"), id, outsiderId: id }),
   z.strictObject({ action: z.literal("outsider-pay"), id, outsiderId: id, body: payBody }),
+  /** Điểm danh QR: the session of a plan (opened with the position of the browser), and a person recorded by hand (a reason is required after a refused scan). */
+  z.strictObject({ action: z.literal("session-open"), id, body: z.strictObject({ action: z.enum(c.attendanceActions), browserLocation: here.nullable().optional() }) }),
+  z.strictObject({ action: z.literal("session-extend"), id, sessionId: id }),
+  z.strictObject({ action: z.literal("session-close"), id, sessionId: id }),
+  z.strictObject({ action: z.literal("member-check-in"), id, memberId: id, body: z.strictObject({ reason: z.string().trim().max(500).nullable().optional() }) }),
+  z.strictObject({ action: z.literal("member-check-out"), id, memberId: id, body: z.strictObject({ reason: z.string().trim().max(500).nullable().optional() }) }),
 ]);
 
 function planWrite(p: z.infer<typeof write>): Plan {
@@ -110,6 +120,11 @@ function planWrite(p: z.infer<typeof write>): Plan {
     case "outsider-update": return own(`${P}/${p.id}/outsiders/${p.outsiderId}`, "PUT", assignments("Create"), p.body);
     case "outsider-remove": return own(`${P}/${p.id}/outsiders/${p.outsiderId}`, "DELETE", assignments("Create"));
     case "outsider-pay": return own(`${P}/${p.id}/outsiders/${p.outsiderId}/pay`, "POST", payroll, p.body);
+    case "session-open": return { path: `${P}/${p.id}/attendance-sessions`, method: "POST", access: plansView, schema: c.sessionOpened, body: p.body };
+    case "session-extend": return { path: `${P}/${p.id}/attendance-sessions/${p.sessionId}/extend`, method: "POST", access: plansView, schema: c.attendanceSession };
+    case "session-close": return { path: `${P}/${p.id}/attendance-sessions/${p.sessionId}/close`, method: "POST", access: plansView, schema: c.attendanceSession };
+    case "member-check-in": return own(`${P}/${p.id}/members/${p.memberId}/check-in`, "POST", plansView, p.body);
+    case "member-check-out": return own(`${P}/${p.id}/members/${p.memberId}/check-out`, "POST", plansView, p.body);
   }
 }
 
@@ -128,6 +143,7 @@ function readPlan(query: URLSearchParams): Plan | undefined {
   const action = values.action;
   if (!action || !Object.hasOwn(reads, action)) return;
   if (action === "plan" && !guid(values.id)) return;
+  if (action === "session-current" && (!guid(values.id) || !(c.attendanceActions as readonly string[]).includes(values.attendanceAction ?? ""))) return;
   for (const name of ["zoneId", "planId"]) if (values[name] && !guid(values[name])) return;
   for (const name of ["from", "to", "date"]) if (values[name] && !z.iso.date().safeParse(values[name]).success) return;
   if (["plans", "day-options"].includes(action) && (action === "plans" ? !values.from || !values.to : !values.date)) return;

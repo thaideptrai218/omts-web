@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SheetCard, SheetEmployee } from "./contracts";
-import { applySheetFilter, daysOf, filterCount, movableTo, needsReason, rangeLabel, rangeOf, stepAnchor, timeOf, weekdayOf } from "./model";
+import { applySheetFilter, cardMethods, daysOf, distanceText, filterCount, hasEvidence, locationSourceText, methodLabel, movableTo, needsReason, needsRefusalReason, rangeLabel, rangeOf, scanReasonLabel, stepAnchor, timeOf, weekdayOf } from "./model";
 
 const card = (patch: Partial<SheetCard> = {}): SheetCard => ({
   key: "k", employeeId: "e", date: "2026-11-20", planId: "p1", planCode: "KNL000001", planKind: "Harvest", job: "Thu hoạch", raftCode: "B01", zoneId: "z", shiftName: null, planNote: null,
@@ -79,5 +79,54 @@ describe("filter of the attendance sheet", () => {
   it("combines the kind and the statuses", () => {
     expect(ids(applySheetFilter(people, { kind: "Staff", statuses: ["Leave"] }))).toEqual(["c"]);
     expect(applySheetFilter(people, { kind: "SeasonalWorker", statuses: ["Complete"] })).toEqual([]);
+  });
+});
+
+describe("scan evidence of the attendance sheet", () => {
+  const refused = { id: "r1", at: "2026-11-20T06:10:00+07:00", action: "CheckIn", reasonCode: "TOO_FAR", reason: "Quá xa nơi điểm danh", distanceMeters: 820, deviceLabel: "#d4e5f6" };
+
+  it("names how a time was recorded, once each, and shows an unknown method as the backend named it", () => {
+    expect(methodLabel("QR")).toBe("QR");
+    expect(methodLabel("Manual")).toBe("Ghi tay");
+    expect(methodLabel("Request")).toBe("Yêu cầu");
+    expect(methodLabel("Weird")).toBe("Weird");
+    expect(methodLabel(null)).toBe("");
+    expect(cardMethods({ checkInMethod: "QR", checkOutMethod: "QR" })).toBe("QR");
+    expect(cardMethods({ checkInMethod: "QR", checkOutMethod: "Manual" })).toBe("QR · Ghi tay");
+    expect(cardMethods({ checkInMethod: "Request", checkOutMethod: null })).toBe("Yêu cầu");
+    expect(cardMethods({ checkInMethod: null, checkOutMethod: null })).toBe("");
+  });
+
+  it("keeps the people with a suspicious card when asked, with all their cards", () => {
+    const quiet = { ...person([card({ key: "a" })]), id: "quiet" }, odd = { ...person([card({ key: "b", suspicious: true }), card({ key: "c" })]), id: "odd" };
+    expect(applySheetFilter([quiet, odd], { kind: "all", statuses: [], suspiciousOnly: true }).map((entry) => entry.id)).toEqual(["odd"]);
+    expect(applySheetFilter([quiet, odd], { kind: "all", statuses: [] })).toHaveLength(2);
+    expect(filterCount({ kind: "all", statuses: [], suspiciousOnly: true })).toBe(1);
+  });
+
+  it("has evidence to show when a scan backs a time or a scan was refused", () => {
+    expect(hasEvidence(card())).toBe(false);
+    expect(hasEvidence(card({ refusedScans: [refused] }))).toBe(true);
+    expect(hasEvidence(card({ checkInEvidence: { scanAttemptId: "s", accepted: true, at: "2026-11-20T06:15:00+07:00" } }))).toBe(true);
+  });
+
+  it("words the source of the position and the distance", () => {
+    expect(locationSourceText("Zalo")).toBe("Zalo");
+    expect(locationSourceText("Browser")).toContain("Trình duyệt");
+    expect(locationSourceText(null)).toBe("Không dùng vị trí");
+    expect(distanceText(1250)).toBe("1.250 m");
+    expect(distanceText(null)).toBe("—");
+    expect(scanReasonLabel("TOO_FAR")).toBe("Quá xa nơi điểm danh");
+    expect(scanReasonLabel("TOO_FAR", "Câu của API")).toBe("Câu của API");
+    expect(scanReasonLabel("NEW_CODE")).toBe("NEW_CODE");
+  });
+
+  it("asks for a reason when a time is typed for an action whose scan was refused, and not when the recorded time is left alone", () => {
+    const withRefusal = card({ refusedScans: [refused], checkInAt: null });
+    expect(needsRefusalReason(withRefusal, "06:30", "")).toBe(true);
+    expect(needsRefusalReason(withRefusal, "", "11:00")).toBe(false);
+    expect(needsRefusalReason(card({ refusedScans: [refused], checkInAt: "2026-11-20T06:30:00+07:00" }), "06:30", "")).toBe(false);
+    expect(needsRefusalReason(card(), "06:30", "11:00")).toBe(false);
+    expect(needsRefusalReason(card({ refusedScans: [{ ...refused, action: "CheckOut" }] }), "06:30", "11:00")).toBe(true);
   });
 });
