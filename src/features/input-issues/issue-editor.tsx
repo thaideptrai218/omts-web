@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
-import { DatePickerField } from "@/components/ui/management-screen/date-picker-field";
+import { StampTime, useMayChooseStamp } from "@/features/api-workspace/document-stamp";
 import { ListStateMessage } from "@/components/ui/management-screen/management-table";
 import { useToast } from "@/components/ui/toast-provider";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
@@ -71,7 +71,7 @@ function Editor({ kind, access, issue, copy, items, rafts, zones, types, startIt
   kind: IssueKind; access: IssueAccess; issue?: IssueView; copy?: IssueView; items: ItemRow[]; startItemId?: string; rafts: ReturnType<typeof usePurchaseLookups>["rafts"];
   zones: ReturnType<typeof useZoneOptions>["zones"]; types: ReturnType<typeof useIssueTypes>["types"];
 }) {
-  const info = kindInfo[kind], use = kind === "Use", router = useRouter(), confirmation = useActionDialog(), { notify } = useToast();
+  const info = kindInfo[kind], use = kind === "Use", router = useRouter(), confirmation = useActionDialog(), { notify } = useToast(), mayChooseStamp = useMayChooseStamp();
   const origin = issue ?? copy;
   const itemsById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
   const [doc, setDoc] = useState<Saved | undefined>(issue ? { id: issue.id, rowVersion: issue.rowVersion, statusId: issue.statusId, code: issue.code } : undefined);
@@ -146,7 +146,7 @@ function Editor({ kind, access, issue, copy, items, rafts, zones, types, startIt
       if (!use && !reason.trim()) { setError("Nhập lý do xuất hủy."); return; }
     }
     const body = {
-      ...(doc ? { rowVersion: doc.rowVersion } : { kind }), code: code.trim() || null, issuedAt: `${issuedAt.slice(0, 16)}:00+07:00`, notes: notes.trim() || null,
+      ...(doc ? { rowVersion: doc.rowVersion } : { kind }), code: code.trim() || null, ...(mayChooseStamp ? { issuedAt: `${issuedAt.slice(0, 16)}:00+07:00` } : {}), notes: notes.trim() || null,
       ...(use ? { zoneId, raftId, issueTypeId: typeId || null, receiverEmployeeId: receiverId || null } : { reason: reason.trim() || null }),
       lines: lines.map((line) => ({ itemId: line.item.id, itemUnitId: line.unitId, quantity: quantityOf(line.quantity), seedLotLineId: line.item.group === "Seed" ? line.lotId || null : null, note: line.note.trim() || null })),
     };
@@ -217,7 +217,7 @@ function Editor({ kind, access, issue, copy, items, rafts, zones, types, startIt
       <aside className={purchaseStyles.side} aria-label={`Thông tin ${info.noun}`}>
         <div className={purchaseStyles.sideScroll}>
           {/* Same frame as the purchase receipt: who and when on top, then where the goods go, then the code and status. */}
-          <div className={purchaseStyles.sideTop}><div className={purchaseStyles.person} title="Người lập"><InterfaceIcon name="user" /><span>{issue?.createdBy ?? access.username}</span></div><DatePickerField label="Thời gian" withTime value={issuedAt} max={nowLocal()} onChange={setIssuedAt} /></div>
+          <div className={purchaseStyles.sideTop}><div className={purchaseStyles.person} title="Người lập"><InterfaceIcon name="user" /><span>{issue?.createdBy ?? access.username}</span></div><StampTime mayChoose={mayChooseStamp} label="Thời gian" value={issuedAt} max={nowLocal()} onChange={setIssuedAt} /></div>
           {use && <div className={styles.placeRow}>
             {select(zoneId, changeZone, "Vùng", <><option value="">Chọn vùng *</option>{missingZone && <option value={origin?.zoneId ?? ""}>{origin?.zoneCode}</option>}{zones.map((zone) => <option key={zone.id} value={zone.id}>{zone.code || zone.name}</option>)}</>)}
             {select(raftId, setRaftId, "Bè", <><option value="">Chọn bè *</option>{missingRaft && <option value={origin?.raftId ?? ""}>{origin?.raftCode}</option>}{zoneRafts.map((raft) => <option key={raft.id} value={raft.id}>{raft.code}</option>)}</>, !zoneId)}

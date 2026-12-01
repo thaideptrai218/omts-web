@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { Button } from "@/components/ui/button";
-import { DatePickerField } from "@/components/ui/management-screen/date-picker-field";
+import { StampTime, useMayChooseStamp } from "@/features/api-workspace/document-stamp";
 import { ListStateMessage } from "@/components/ui/management-screen/management-table";
 import { SelectBox } from "@/components/ui/select-box";
 import { useToast } from "@/components/ui/toast-provider";
@@ -69,7 +69,7 @@ export function DisposalEditorPage({ id, copyFrom, fromLot }: { id?: string; cop
 }
 
 function Editor({ access, disposal, copy, prefill, products, zones }: { access: ReturnType<typeof useDisposalAccess>; disposal?: DisposalView; copy?: DisposalView; prefill?: Prefill; products: ProductRow[]; zones: ReturnType<typeof useZoneOptions>["zones"] }) {
-  const router = useRouter(), confirmation = useActionDialog(), { notify } = useToast();
+  const router = useRouter(), confirmation = useActionDialog(), { notify } = useToast(), mayChooseStamp = useMayChooseStamp();
   const origin = disposal ?? copy;
   const [doc, setDoc] = useState<Saved | undefined>(disposal ? { id: disposal.id, rowVersion: disposal.rowVersion, statusId: disposal.statusId, code: disposal.code } : undefined);
   const completed = doc?.statusId === DISPOSAL.completed;
@@ -117,7 +117,7 @@ function Editor({ access, disposal, copy, prefill, products, zones }: { access: 
       if (!reason.trim()) { setError("Nhập lý do xuất hủy."); return; }
     }
     const body = {
-      ...(doc ? { rowVersion: doc.rowVersion } : {}), code: code.trim() || null, disposedAt: `${disposedAt.slice(0, 16)}:00+07:00`, zoneId, reason: reason.trim() || null, notes: notes.trim() || null,
+      ...(doc ? { rowVersion: doc.rowVersion } : {}), code: code.trim() || null, ...(mayChooseStamp ? { disposedAt: `${disposedAt.slice(0, 16)}:00+07:00` } : {}), zoneId, reason: reason.trim() || null, notes: notes.trim() || null,
       lines: lines.map((line) => ({ productId: line.productId, harvestLotId: line.lotId, kg: kgOf(line.kg), note: line.note.trim() || null })),
     };
     setPending(true); setError(undefined);
@@ -172,7 +172,7 @@ function Editor({ access, disposal, copy, prefill, products, zones }: { access: 
       </div>
       <aside className={purchaseStyles.side} aria-label="Thông tin phiếu xuất hủy hàu">
         <div className={purchaseStyles.sideScroll}>
-          <div className={purchaseStyles.sideTop}><div className={purchaseStyles.person} title="Người lập"><InterfaceIcon name="user" /><span>{disposal?.createdBy ?? access.username}</span></div><DatePickerField label="Thời gian" withTime value={disposedAt} max={nowLocal()} onChange={setDisposedAt} /></div>
+          <div className={purchaseStyles.sideTop}><div className={purchaseStyles.person} title="Người lập"><InterfaceIcon name="user" /><span>{disposal?.createdBy ?? access.username}</span></div><StampTime mayChoose={mayChooseStamp} label="Thời gian" value={disposedAt} max={nowLocal()} onChange={setDisposedAt} /></div>
           <SideRow label="Vùng *"><SelectBox aria-label="Vùng" value={zoneId} onChange={(event) => changeZone(event.target.value)}>
             <option value="">Chọn vùng</option>{missingZone && <option value={origin?.zoneId ?? ""}>{origin?.zoneCode}</option>}{zones.map((zone) => <option key={zone.id} value={zone.id}>{zone.code || zone.name}</option>)}</SelectBox></SideRow>
           <SideRow label="Mã xuất hủy hàu"><input aria-label="Mã xuất hủy hàu" maxLength={30} placeholder="Mã phiếu tự động" title="Để trống để hệ thống tự cấp mã" value={code} onChange={(event) => setCode(event.target.value.replace(/\s/g, ""))} /></SideRow>

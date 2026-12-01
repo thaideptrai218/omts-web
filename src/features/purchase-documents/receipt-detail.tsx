@@ -11,6 +11,7 @@ import { DatePickerField } from "@/components/ui/management-screen/date-picker-f
 import { PersonPicker } from "@/components/ui/management-screen/person-picker";
 import { ListStateMessage, Subtabs, managementStyles } from "@/components/ui/management-screen/management-table";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
+import { useMayChooseStamp } from "@/features/api-workspace/document-stamp";
 import { itemHref as itemLink, kindText, returnHref, seedLotsHref } from "@/features/input-items/stock-kind";
 import { keepLegacyVat, vatRateLabel } from "@/features/input-items/vat-rate";
 import { ErrorNotice, Skeleton, useRemote } from "@/features/operations/ui";
@@ -62,7 +63,7 @@ function Body({ receipt, tab, access, onChanged, onSaved }: { receipt: Receipt; 
 }
 
 export function InfoTab({ receipt, header, editable, onHeader, headTools }: { receipt: Receipt; header: Header; editable: boolean; onHeader(patch: Partial<Header>): void; headTools?: ReactNode }) {
-  const lookups = usePurchaseLookups();
+  const lookups = usePurchaseLookups(), mayChooseStamp = useMayChooseStamp();
   const [codeTerm, setCodeTerm] = useState(""), [nameTerm, setNameTerm] = useState("");
   const shown = receipt.lines.filter((line) => line.item.code.toLowerCase().includes(codeTerm.trim().toLowerCase()) && line.item.name.toLowerCase().includes(nameTerm.trim().toLowerCase()));
   const receivers = receipt.receivedBy && !lookups.receivers.some((row) => row.id === receipt.receivedBy!.id) ? [receipt.receivedBy, ...lookups.receivers] : lookups.receivers;
@@ -74,8 +75,8 @@ export function InfoTab({ receipt, header, editable, onHeader, headTools }: { re
     <header className={styles.head}><div><h3>{receipt.code}</h3><ReceiptStatus statusId={receipt.statusId} />{seedState && <SeedLotStateBadge state={seedState} />}{headTools}</div></header>
     <div className={styles.headFacts}>
       <div><span>Người tạo:</span><strong>{receipt.recordedBy}</strong></div>
-      <div><span>Người nhập:</span>{editable ? <PersonPicker label="Người nhập" people={receivers} value={header.receivedById} placeholder="Chọn người nhập" onChange={(receivedById) => onHeader({ receivedById })} /> : <strong>{receipt.receivedBy?.name ?? "—"}</strong>}</div>
-      <div><span>Ngày nhập:</span>{editable ? <DatePickerField label="Ngày nhập" withTime value={header.receivedAt} max={nowLocal()} onChange={(receivedAt) => onHeader({ receivedAt })} /> : <strong>{header.receivedAt.replace("T", " ").split(" ").map((part, index) => index ? part : viDate(part)).join(" ")}</strong>}</div>
+      <div><span>Người nhập:</span>{editable && mayChooseStamp ? <PersonPicker label="Người nhập" people={receivers} value={header.receivedById} placeholder="Chọn người nhập" onChange={(receivedById) => onHeader({ receivedById })} /> : <strong>{receipt.receivedBy?.name ?? "—"}</strong>}</div>
+      <div><span>Ngày nhập:</span>{editable && mayChooseStamp ? <DatePickerField label="Ngày nhập" withTime value={header.receivedAt} max={nowLocal()} onChange={(receivedAt) => onHeader({ receivedAt })} /> : <strong>{header.receivedAt.replace("T", " ").split(" ").map((part, index) => index ? part : viDate(part)).join(" ")}</strong>}</div>
       <div><span>Tên NCC:</span><Link className={styles.link} href={supplierHref(receipt)}>{receipt.supplier.name}</Link></div>
       {receipt.returns.some((item) => item.statusId === RETURN.recorded) && <div><span>Mã trả hàng:</span><span className={styles.codeList}>{receipt.returns.filter((item) => item.statusId === RETURN.recorded).map((item) => <Link key={item.id} className={styles.link} href={returnHref(item.code, receipt.kind)}>{item.code}</Link>)}</span></div>}
       {receipt.cancelReason && <div><span>Lý do hủy:</span><span className={styles.danger}>{receipt.cancelReason}</span></div>}
@@ -121,7 +122,7 @@ function ReturnsTab({ receipt }: { receipt: Receipt }) {
 }
 
 function Actions({ receipt, access, header, onChanged, onSaved }: { receipt: Receipt; access: Access; header?: Header; onChanged(message: string): void; onSaved(): void }) {
-  const router = useRouter(), confirmation = useActionDialog(), { notify } = useToast();
+  const router = useRouter(), confirmation = useActionDialog(), { notify } = useToast(), mayChooseStamp = useMayChooseStamp();
   const [preview, setPreview] = useState<CancelPreview>(), [error, setError] = useState<string>(), [pending, setPending] = useState(false), [pricing, setPricing] = useState(false);  const draft = receipt.statusId === RECEIPT.draft, completed = receipt.statusId === RECEIPT.completed;
   const canReturn = completed && access.create && receipt.lines.some((line) => line.returnable > 0);
   const canOpen = access.edit && (draft || completed);
@@ -137,9 +138,10 @@ function Actions({ receipt, access, header, onChanged, onSaved }: { receipt: Rec
   }
   // Saves the header only: who received, when, and the note; the lines go back unchanged.
   async function saveHeader() {
+    // Only the Owner changes who received the goods and when; for anyone else the header sends none and the receipt keeps both.
     if (!header) return;
     setPending(true); setError(undefined);
-    const result = await saveReceipt({ id: receipt.id, rowVersion: receipt.rowVersion, code: receipt.code, receivedAt: header.receivedAt, receivedById: header.receivedById, supplierId: receipt.supplier.id, discount: receipt.discount, notes: header.notes,
+    const result = await saveReceipt({ id: receipt.id, rowVersion: receipt.rowVersion, code: receipt.code, receivedAt: mayChooseStamp ? header.receivedAt : "", receivedById: mayChooseStamp ? header.receivedById : "", supplierId: receipt.supplier.id, discount: receipt.discount, notes: header.notes,
       lines: receipt.lines.map((line) => ({ lineId: line.id, itemId: line.item.id, itemUnitId: line.itemUnitId, quantity: line.quantity, unitPrice: line.unitPrice, discount: line.discount, supplierLotCode: line.supplierLotCode ?? "",
         // The stored rate of a line is kept by leaving it out; an API without the rate catalogue needs it sent back.
         vat: line.item.group === "Seed" ? {} : keepLegacyVat(line.vatRateId) })) }, false);

@@ -3,6 +3,7 @@ import { MoneyField } from "@/components/form/number-fields";
 import { SelectBox } from "@/components/ui/select-box";
 import { Button } from "@/components/ui/button";
 import { CustomerSearch } from "@/features/customer-lookup/customer-search";
+import { stampText } from "@/features/api-workspace/document-stamp";
 import { businessTime, control, ErrorNotice, Field, money, Skeleton } from "@/features/operations/ui";
 import { toMoney } from "@/features/sales-invoices/invoice-draft";
 import { PaymentQuestionDialog } from "./payment-question-dialog";
@@ -42,15 +43,19 @@ export function PaymentRecordPanel({ onRecorded }: { onRecorded: () => void }) {
         </div>
         <h2 id="pay-title" className={s.h2}>{paying ? "Ghi nhận khách thanh toán" : "Ghi nhận trả lại tiền"}</h2>
         <div className={s.grid}>
-          <Field label="Thời gian" type="datetime-local" max={businessTime()} required value={f.date} disabled={r.saving} onChange={(e) => r.setForm({ date: e.target.value })} />
+          {r.actor.mayChoose
+            ? <Field label="Thời gian" type="datetime-local" max={businessTime()} required value={f.date} disabled={r.saving} onChange={(e) => r.setForm({ date: e.target.value })} />
+            : <Field label="Thời gian" readOnly title="Thời gian do hệ thống ghi, chỉ chủ hợp tác xã được sửa" value={stampText(f.date)} />}
           <div className={s.field}><MoneyField label="Số tiền" autoThousands showWords placeholder="0" value={f.amount} disabled={r.saving} onChange={(next) => r.setForm({ amount: next })} /></div>
           <label className={s.field}><span>Hình thức</span>
             <SelectBox className={control} value={f.method} disabled={r.saving} onChange={(e) => r.setForm({ method: e.target.value as "Cash" | "OtherTransfer" })}>
               <option value="Cash">Tiền mặt</option><option value="OtherTransfer">Chuyển khoản</option></SelectBox></label>
           {f.method === "Cash" && paying && (
-            <label className={s.field}><span>Người nhận tiền mặt</span>
-              <SelectBox className={control} value={f.collector} disabled={r.saving || !data} onChange={(e) => r.setForm({ collector: e.target.value })}>
-                <option value="">Chọn người nhận</option>{data?.cashCollectors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</SelectBox></label>
+            r.actor.mayChoose
+              ? <label className={s.field}><span>Người nhận tiền mặt</span>
+                <SelectBox className={control} value={f.collector} disabled={r.saving || !data} onChange={(e) => r.setForm({ collector: e.target.value })}>
+                  <option value="">Chọn người nhận</option>{data?.cashCollectors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</SelectBox></label>
+              : <Field label="Người nhận tiền mặt" readOnly title="Người nhận là tài khoản đang đăng nhập" value={r.actor.name} />
           )}
           {f.method === "OtherTransfer" && <Field label="Mã giao dịch ngân hàng" value={f.bankReference} maxLength={100} disabled={r.saving} onChange={(e) => r.setForm({ bankReference: e.target.value })} />}
         </div>

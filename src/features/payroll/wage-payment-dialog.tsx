@@ -2,11 +2,10 @@
 import { useCallback, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { DatePickerField } from "@/components/ui/management-screen/date-picker-field";
-import { PersonPicker } from "@/components/ui/management-screen/person-picker";
 import { managementStyles } from "@/components/ui/management-screen/management-table";
 import { useToast } from "@/components/ui/toast-provider";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
+import { StampPerson, StampTime, useStampActor } from "@/features/api-workspace/document-stamp";
 import { AccountPicker } from "@/features/cash-book/cash-pickers";
 import { ErrorNotice, businessTime, useMutation, useRemote } from "@/features/operations/ui";
 import { MoneyInput, fmt } from "@/features/purchase-documents/document-parts";
@@ -33,7 +32,7 @@ function spread(amount: number, slips: readonly WageSlipLine[]) {
  * From a sheet the rows are editable and drive "Số tiền"; from an employee the amount drives the rows (oldest payslip first) and what is left over is an advance.
  */
 export function WagePaymentCreateDialog({ target, slips, onClose, onPaid }: { target: WageTarget; slips: readonly WageSlipLine[]; onClose(): void; onPaid(): void }) {
-  const bank = useBankAccounts(true), confirmation = useActionDialog(), { notify } = useToast(), pay = useMutation();
+  const bank = useBankAccounts(true), confirmation = useActionDialog(), { notify } = useToast(), pay = useMutation(), actor = useStampActor();
   const payers = useRemote(useCallback((signal: AbortSignal) => payrollRepository.payers(signal), [])), [paidById, setPaidById] = useState("");
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const rows = useMemo(() => slips.filter((slip) => slip.remaining > 0), [slips]);
@@ -59,7 +58,7 @@ export function WagePaymentCreateDialog({ target, slips, onClose, onPaid }: { ta
     if (editableRows && unallocated > 0) { setError("Số tiền chi vượt tổng số còn cần trả của các phiếu lương."); return; }
     if (!editableRows && unallocated > 0 && !await confirmation.confirm(`Khoản chi vượt số còn cần trả của các phiếu lương. Ghi phần vượt ${fmt(unallocated)} đ là tạm ứng, trừ vào kỳ lương tiếp theo khi chốt lương?`)) return;
     setError(undefined);
-    const common = { paidAt: paidAtInstant(paidAt), method, note: note.trim(), ...(paidById ? { paidById } : {}), ...accountField({ paidAt, method, note, cashAccountId: account }) };
+    const common = { ...(actor.mayChoose ? { paidAt: paidAtInstant(paidAt) } : {}), method, note: note.trim(), ...(actor.mayChoose && paidById ? { paidById } : {}), ...accountField({ paidAt, method, note, cashAccountId: account }) };
     const done = target.kind === "sheet"
       ? await pay.run(() => payrollRepository.pay(target.sheetId, { ...common, lines: rows.filter((row) => (applied[row.id] ?? 0) > 0).map((row) => ({ slipId: row.id, amount: applied[row.id] })) }, idempotencyKey))
       : await pay.run(() => payrollRepository.payStandalone({ employeeId: target.employeeId, amount, ...common }, idempotencyKey));
@@ -73,8 +72,8 @@ export function WagePaymentCreateDialog({ target, slips, onClose, onPaid }: { ta
     <p className={styles.voucherSub}><strong>{target.kind === "sheet" ? target.label : target.name}</strong><span className={styles.debtChip}>Còn cần trả: <strong>{fmt(owed)}</strong></span></p>
     <div className={styles.voucherGrid}>
       <Field label="Mã phiếu chi"><input className={styles.voucherInput} readOnly aria-label="Mã phiếu chi" placeholder="Mã phiếu tự động" value="" /></Field>
-      <Field label="Nhân viên tạo"><PersonPicker label="Nhân viên tạo" people={payers.data ?? []} value={paidById} placeholder="Người đang đăng nhập" onChange={setPaidById} /></Field>
-      <Field label="Thời gian"><DatePickerField label="Thời gian chi" withTime value={paidAt} onChange={setPaidAt} /></Field>
+      <Field label="Nhân viên tạo"><StampPerson mayChoose={actor.mayChoose} label="Nhân viên tạo" name={actor.name} people={payers.data ?? []} value={paidById} placeholder="Người đang đăng nhập" onChange={setPaidById} /></Field>
+      <Field label="Thời gian"><StampTime mayChoose={actor.mayChoose} label="Thời gian chi" value={paidAt} onChange={setPaidAt} /></Field>
       <div />
       <Field label="Phương thức thanh toán"><MethodChoice value={method} onChange={(next) => { setMethod(next); setCashAccountId(""); }} /></Field>
       {method === "BankTransfer" ? <Field label="Tài khoản chi"><AccountPicker label="Tài khoản chi" accounts={bank} value={account} onChange={setCashAccountId} /></Field> : <div />}

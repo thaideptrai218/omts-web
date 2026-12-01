@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
-import { DatePickerField } from "@/components/ui/management-screen/date-picker-field";
+import { StampTime, useMayChooseStamp } from "@/features/api-workspace/document-stamp";
 import { DiscountInput } from "@/components/ui/management-screen/discount-input";
 import { ListStateMessage, managementStyles } from "@/components/ui/management-screen/management-table";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
@@ -55,7 +55,7 @@ export function ReturnEditorPage({ kind, id, receiptId, lineId }: { kind: StockK
 }
 
 function Editor({ kind, lineId, record, receipt, lookups }: { kind: StockKind; lineId?: string; record?: PurchaseReturn; receipt?: Receipt; lookups: ReturnType<typeof usePurchaseLookups> }) {
-  const access = usePurchaseAccess(), router = useRouter(), confirmation = useActionDialog(), { notify } = useToast();
+  const access = usePurchaseAccess(), mayChooseStamp = useMayChooseStamp(), router = useRouter(), confirmation = useActionDialog(), { notify } = useToast();
   const text = kindText[kind], LIST = text.returnsPath;
   // A standalone return offers only the items of its kind.
   const kindItems = useMemo(() => lookups.items.filter((item) => kindOfGroup(item.group) === kind), [lookups.items, kind]);
@@ -101,7 +101,7 @@ function Editor({ kind, lineId, record, receipt, lookups }: { kind: StockKind; l
       if (!(await confirmation.confirm(question))) return;
     }
     setPending(true); setError(undefined);
-    const result = await saveReturn({ id: record?.id, rowVersion: record?.rowVersion, code, returnedAt, receiptId: receipt?.id ?? null, supplierId, reason: reason.trim(), discount, ownerApproved: (complete || recorded) && !access.owner, refund: recorded ? null : refund, lines }, complete);
+    const result = await saveReturn({ id: record?.id, rowVersion: record?.rowVersion, code, returnedAt: mayChooseStamp ? returnedAt : "", receiptId: receipt?.id ?? null, supplierId, reason: reason.trim(), discount, ownerApproved: (complete || recorded) && !access.owner, refund: recorded ? null : refund, lines }, complete);
     setPending(false);
     if (result.status === "success") { notify({ tone: "success", title: `Đã lưu phiếu trả ${result.data.code}.` }); router.push(`${LIST}?code=${result.data.code}`); } else setError(errorText(result));
   }
@@ -128,7 +128,7 @@ function Editor({ kind, lineId, record, receipt, lookups }: { kind: StockKind; l
       </div>
       <aside className={styles.side} aria-label="Thông tin phiếu trả">
         <div className={styles.sideScroll}>
-          <div className={styles.sideTop}><div className={styles.person} title="Người lập"><InterfaceIcon name="user" /><span>{record?.recordedBy ?? access.username}</span></div><DatePickerField label="Thời gian trả" withTime value={returnedAt} max={nowLocal()} onChange={setReturnedAt} /></div>
+          <div className={styles.sideTop}><div className={styles.person} title="Người lập"><InterfaceIcon name="user" /><span>{record?.recordedBy ?? access.username}</span></div><StampTime mayChoose={mayChooseStamp} label="Thời gian trả" value={returnedAt} max={nowLocal()} onChange={setReturnedAt} /></div>
           <SupplierPicker suppliers={suppliers} value={supplierId} locked={!!receipt || recorded} onChange={setSupplierId} onAdd={access.addSupplier && !receipt ? () => setAddingSupplier(true) : undefined} />
           <SideRow label="Mã trả hàng nhập"><input aria-label="Mã trả hàng nhập" readOnly={recorded} maxLength={30} placeholder="Mã phiếu tự động" title={recorded ? "Phiếu đã trả hàng giữ nguyên mã" : "Để trống để hệ thống tự cấp mã"} value={code} onChange={(event) => setCode(event.target.value.replace(/\s/g, ""))} /></SideRow>
           {receipt && <SideRow label="Mã phiếu nhập">{receipt.code}</SideRow>}

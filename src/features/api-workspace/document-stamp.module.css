@@ -1,0 +1,5 @@
+/* Read-only "who" and "when" of a document the signed-in account may not choose (only the Cooperative Owner picks them). */
+.person { display:flex; align-items:center; gap:6px; min-width:0; height:30px; padding:0 8px; border:1px solid var(--omts-color-border-strong); border-radius:6px; font-size:13px; }
+.person svg { flex:none; width:15px; height:15px; color:var(--omts-color-text-muted); }
+.person span { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.time { display:flex; align-items:center; min-height:30px; font-size:13px; font-variant-numeric:tabular-nums; color:var(--omts-color-text); }

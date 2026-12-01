@@ -5,6 +5,7 @@ import { useCallback, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { DatePickerField } from "@/components/ui/management-screen/date-picker-field";
+import { useMayChooseStamp } from "@/features/api-workspace/document-stamp";
 import { ListStateMessage } from "@/components/ui/management-screen/management-table";
 import { useToast } from "@/components/ui/toast-provider";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
@@ -28,7 +29,7 @@ export function IssueDetailPanel({ id, access, onChanged, onRemoved }: { id: str
 }
 
 function Body({ issue, access, onChanged, onRemoved }: { issue: IssueView; access: IssueAccess; onChanged(): void; onRemoved(): void }) {
-  const router = useRouter(), confirmation = useActionDialog(), { notify } = useToast();
+  const router = useRouter(), confirmation = useActionDialog(), { notify } = useToast(), mayChooseStamp = useMayChooseStamp();
   const [error, setError] = useState<string>(), [pending, setPending] = useState(false);
   const [codeTerm, setCodeTerm] = useState(""), [nameTerm, setNameTerm] = useState("");
   const initial: Header = { issuedAt: vnLocal(issue.issuedAt), notes: issue.notes ?? "" };
@@ -58,7 +59,7 @@ function Body({ issue, access, onChanged, onRemoved }: { issue: IssueView; acces
   async function saveHeader() {
     setPending(true); setError(undefined);
     const result = await issueRepository.save({
-      rowVersion: issue.rowVersion, code: issue.code, issuedAt: `${header.issuedAt.slice(0, 16)}:00+07:00`, notes: header.notes.trim() || null,
+      rowVersion: issue.rowVersion, code: issue.code, ...(mayChooseStamp ? { issuedAt: `${header.issuedAt.slice(0, 16)}:00+07:00` } : {}), notes: header.notes.trim() || null,
       ...(use ? { zoneId: issue.zoneId ?? null, raftId: issue.raftId ?? null, issueTypeId: issue.issueTypeId ?? null, receiverEmployeeId: issue.receiverEmployeeId ?? null } : { reason: issue.reason ?? null }),
       lines: issue.lines.map((line) => ({ itemId: line.itemId, itemUnitId: line.itemUnitId ?? null, quantity: line.quantity, seedLotLineId: line.seedLotLineId ?? null, note: line.note ?? null })),
     }, issue.id);
@@ -70,7 +71,7 @@ function Body({ issue, access, onChanged, onRemoved }: { issue: IssueView; acces
     <header className={styles.head}><div><h3>{issue.code}</h3><IssueStatus statusId={issue.statusId} /></div></header>
     <div className={styles.headFacts}>
       <div><span>Người tạo:</span><strong>{issue.createdBy ?? "—"}</strong></div>
-      <div><span>Thời gian:</span>{editable ? <DatePickerField label="Thời gian" withTime value={header.issuedAt} max={nowLocal()} onChange={(issuedAt) => setHeader((current) => ({ ...current, issuedAt }))} />
+      <div><span>Thời gian:</span>{editable && mayChooseStamp ? <DatePickerField label="Thời gian" withTime value={header.issuedAt} max={nowLocal()} onChange={(issuedAt) => setHeader((current) => ({ ...current, issuedAt }))} />
         : <strong>{viDateTime(issue.issuedAt)}</strong>}</div>
       {use ? <>
         <div><span>Vùng:</span><strong>{issue.zoneCode ?? "—"}</strong></div>

@@ -5,6 +5,7 @@ import { useCallback, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { DatePickerField } from "@/components/ui/management-screen/date-picker-field";
+import { useMayChooseStamp } from "@/features/api-workspace/document-stamp";
 import { ListStateMessage } from "@/components/ui/management-screen/management-table";
 import { useToast } from "@/components/ui/toast-provider";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
@@ -30,7 +31,7 @@ export function DisposalDetailPanel({ id, access, onChanged, onRemoved }: { id: 
 }
 
 function Body({ disposal, access, onChanged, onRemoved }: { disposal: DisposalView; access: DisposalAccess; onChanged(): void; onRemoved(): void }) {
-  const router = useRouter(), confirmation = useActionDialog(), { notify } = useToast();
+  const router = useRouter(), confirmation = useActionDialog(), { notify } = useToast(), mayChooseStamp = useMayChooseStamp();
   const [error, setError] = useState<string>(), [pending, setPending] = useState(false);
   const [codeTerm, setCodeTerm] = useState(""), [nameTerm, setNameTerm] = useState("");
   const initial: Header = { disposedAt: vnLocal(disposal.disposedAt), notes: disposal.notes ?? "" };
@@ -58,7 +59,7 @@ function Body({ disposal, access, onChanged, onRemoved }: { disposal: DisposalVi
   async function saveHeader() {
     setPending(true); setError(undefined);
     const result = await disposalRepository.save({
-      rowVersion: disposal.rowVersion, code: disposal.code, disposedAt: `${header.disposedAt.slice(0, 16)}:00+07:00`, zoneId: disposal.zoneId, reason: disposal.reason ?? null, notes: header.notes.trim() || null,
+      rowVersion: disposal.rowVersion, code: disposal.code, ...(mayChooseStamp ? { disposedAt: `${header.disposedAt.slice(0, 16)}:00+07:00` } : {}), zoneId: disposal.zoneId, reason: disposal.reason ?? null, notes: header.notes.trim() || null,
       lines: disposal.lines.map((line) => ({ productId: line.productId, harvestLotId: line.harvestLotId, kg: line.kg, note: line.note ?? null })),
     }, disposal.id);
     setPending(false);
@@ -69,7 +70,7 @@ function Body({ disposal, access, onChanged, onRemoved }: { disposal: DisposalVi
     <header className={issueStyles.head}><div><h3>{disposal.code}</h3><DisposalStatus statusId={disposal.statusId} /></div></header>
     <div className={issueStyles.headFacts}>
       <div><span>Người tạo:</span><strong>{disposal.createdBy ?? "—"}</strong></div>
-      <div><span>Thời gian:</span>{editable ? <DatePickerField label="Thời gian" withTime value={header.disposedAt} max={nowLocal()} onChange={(disposedAt) => setHeader((current) => ({ ...current, disposedAt }))} />
+      <div><span>Thời gian:</span>{editable && mayChooseStamp ? <DatePickerField label="Thời gian" withTime value={header.disposedAt} max={nowLocal()} onChange={(disposedAt) => setHeader((current) => ({ ...current, disposedAt }))} />
         : <strong>{viDateTime(disposal.disposedAt)}</strong>}</div>
       <div><span>Vùng:</span><strong>{disposal.zoneCode}</strong></div>
       <div><span>Lý do:</span><strong>{disposal.reason ?? "—"}</strong></div>

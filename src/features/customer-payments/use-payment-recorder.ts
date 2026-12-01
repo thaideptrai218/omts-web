@@ -1,6 +1,7 @@
 "use client";
 import { formatVndWithSymbol } from "@/shared/format/vnd";
 import { useCallback, useMemo, useRef, useState } from "react";
+import { useStampActor } from "@/features/api-workspace/document-stamp";
 import { createOperationsRepository } from "@/features/operations/repository";
 import { businessTime, operationError, toApiTime, useRemote } from "@/features/operations/ui";
 import type { PickedCustomer } from "@/features/customer-lookup/customer-search";
@@ -30,12 +31,15 @@ export function formProblem(f: Form, owedBack: number | undefined): string | und
  * (vượt công nợ, trùng mã giao dịch). Khóa chống lập trùng giữ nguyên trong một lần ghi, đổi khi người dùng sửa biểu mẫu.
  */
 export function usePaymentRecorder(onRecorded: () => void) {
+  const actor = useStampActor();
   const [form, setFormState] = useState<Form>(() => blank("Payment", null));
   const [saving, setSaving] = useState(false), [error, setError] = useState<string>(), [notice, setNotice] = useState<string>(), [question, setQuestion] = useState<PaymentQuestion>();
   const key = useRef(crypto.randomUUID()), flags = useRef({ above: false, duplicate: false }), busy = useRef(false);
   const customerId = form.customer?.id;
   const info = useRemote(useCallback((signal: AbortSignal) => customerId ? repository.read("form", { customerId }, paymentForm, signal) : Promise.resolve({ status: "success" as const, data: undefined }), [customerId]));
-  const problem = useMemo(() => formProblem(form, info.data?.owedBack), [form, info.data]);
+  // Anyone but the Owner collects the cash themselves and the payment carries the time it is recorded: the form shows both and sends no time.
+  const collector = actor.mayChoose ? form.collector : actor.accountId;
+  const problem = useMemo(() => formProblem({ ...form, collector }, info.data?.owedBack), [form, collector, info.data]);
 
   const setForm = useCallback((patch: Partial<Form>) => {
     setFormState((f) => ({ ...f, ...patch })); flags.current = { above: false, duplicate: false }; key.current = crypto.randomUUID(); setError(undefined); setNotice(undefined);
@@ -48,8 +52,8 @@ export function usePaymentRecorder(onRecorded: () => void) {
     try {
       for (;;) {
         const body = recordPayment.safeParse({
-          customerId: form.customer.id, paymentDate: form.date.slice(0, 10), paidAt: toApiTime(form.date) ?? undefined, amount: toMoney(form.amount), method: form.method,
-          bankReference: form.method === "OtherTransfer" ? form.bankReference.trim() : null, collectedByAccountId: form.method === "Cash" && form.kind === "Payment" ? form.collector : null,
+          customerId: form.customer.id, paymentDate: form.date.slice(0, 10), ...(actor.mayChoose ? { paidAt: toApiTime(form.date) ?? undefined } : {}), amount: toMoney(form.amount), method: form.method,
+          bankReference: form.method === "OtherTransfer" ? form.bankReference.trim() : null, collectedByAccountId: form.method === "Cash" && form.kind === "Payment" ? collector : null,
           note: form.note.trim() || null, confirmAboveDebt: flags.current.above, confirmDuplicateBankReference: flags.current.duplicate, deduplicationKey: key.current,
         });
         if (!body.success) { setError("Thông tin thanh toán chưa hợp lệ. Hãy kiểm tra lại các ô đã nhập."); return; }
@@ -65,5 +69,5 @@ export function usePaymentRecorder(onRecorded: () => void) {
       }
     } finally { busy.current = false; setSaving(false); }
   }
-  return { form, setForm, info, problem, submit, saving, error, notice, question, switchKind: (kind: Kind) => setForm({ kind, amount: "" }) };
+  return { form, setForm, info, problem, submit, actor, saving, error, notice, question, switchKind: (kind: Kind) => setForm({ kind, amount: "" }) };
 }

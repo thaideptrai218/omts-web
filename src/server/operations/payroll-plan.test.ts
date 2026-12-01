@@ -84,6 +84,10 @@ describe("payroll payments", () => {
     }
     expect(planOperation("payroll-payments", "POST", q(), { action: "pay", id: sheet, body })).toBeUndefined();
   });
+  it("takes a payment without a time or a payer: only the Owner sends them", () => {
+    const stamped = { employeeId: employee, amount: 500000, method: "Cash", note: "" };
+    expect(planOperation("payroll-payments", "POST", q(), { action: "create", body: stamped })).toMatchObject({ method: "POST", path: "/api/payroll-payments", body: stamped });
+  });
 });
 
 describe("payroll areas: the Owner does everything, the Accountant does what the PAYROLL grants allow", () => {

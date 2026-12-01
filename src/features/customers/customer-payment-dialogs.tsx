@@ -5,11 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { StatusPill } from "@/components/ui/management-page";
-import { DatePickerField } from "@/components/ui/management-screen/date-picker-field";
 import { ListStateMessage, managementStyles } from "@/components/ui/management-screen/management-table";
-import { PersonPicker } from "@/components/ui/management-screen/person-picker";
 import { useToast } from "@/components/ui/toast-provider";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
+import { StampPerson, StampTime, useStampActor } from "@/features/api-workspace/document-stamp";
 import { AccountPicker } from "@/features/cash-book/cash-pickers";
 import { ErrorNotice, Skeleton, useRemote } from "@/features/operations/ui";
 import { MoneyInput, fmt, nowLocal, viDate, viDateTime } from "@/features/purchase-documents/document-parts";
@@ -47,7 +46,7 @@ export function CustomerPaymentDialog({ customerId, mode, onClose, onSaved }: { 
 }
 
 function PaymentForm_({ data, customerId, mode, onClose, onSaved }: { data: PaymentForm; customerId: string; mode: "payment" | "discount"; onClose(): void; onSaved(): void }) {
-  const { notify } = useToast(), confirmation = useActionDialog(), discountMode = mode === "discount";
+  const { notify } = useToast(), confirmation = useActionDialog(), actor = useStampActor(), discountMode = mode === "discount";
   const accounts = useMemo(() => asCashAccounts(data.bankAccounts), [data.bankAccounts]);
   const [code, setCode] = useState(""), [paidAt, setPaidAt] = useState(nowLocal), [collectorId, setCollectorId] = useState(""), [method, setMethod] = useState<Method>("Cash"), [bankReference, setBankReference] = useState("");
   const [cashAccountId, setCashAccountId] = useState(() => data.bankAccounts.find((row) => row.isDefault)?.id ?? data.bankAccounts[0]?.id ?? "");
@@ -69,11 +68,11 @@ function PaymentForm_({ data, customerId, mode, onClose, onSaved }: { data: Paym
     const over = allocate ? allocation.over() : undefined;
     if (over) { setError(`Hóa đơn ${over.code} chỉ còn cần thu ${fmt(over.unpaid)} đ.`); return; }
     setPending(asQr ? "qr" : "save"); setError(undefined);
-    const base = { customerId, amount: discountMode ? 0 : amount, discountAmount: discountMode ? discount : 0, note: note.trim() || null, code: code.trim() || null, collectedByAccountId: collectorId || null, deduplicationKey: key,
+    const base = { customerId, amount: discountMode ? 0 : amount, discountAmount: discountMode ? discount : 0, note: note.trim() || null, code: code.trim() || null, collectedByAccountId: actor.mayChoose ? collectorId || null : null, deduplicationKey: key,
       allocations: allocate ? allocation.named() : undefined };
     const result = asQr
       ? await customerRepository.pendingTransfer({ ...base, cashAccountId })
-      : await customerRepository.pay({ ...base, paidAt: vnInstant(paidAt), ...(discountMode ? {} : { method, ...(method === "OtherTransfer" ? { bankReference: bankReference.trim(), cashAccountId: cashAccountId || null } : {}) }), confirmAboveDebt, confirmDuplicateBankReference });
+      : await customerRepository.pay({ ...base, ...(actor.mayChoose ? { paidAt: vnInstant(paidAt) } : {}), ...(discountMode ? {} : { method, ...(method === "OtherTransfer" ? { bankReference: bankReference.trim(), cashAccountId: cashAccountId || null } : {}) }), confirmAboveDebt, confirmDuplicateBankReference });
     setPending(undefined);
     if (result.status === "success") {
       const saved = result.data;
@@ -94,8 +93,8 @@ function PaymentForm_({ data, customerId, mode, onClose, onSaved }: { data: Paym
     <div className={purchaseStyles.voucherGrid}>
       <VoucherField label={discountMode ? "Mã phiếu chiết khấu" : "Mã phiếu thu"}><input className={purchaseStyles.voucherInput} aria-label="Mã phiếu" maxLength={25} placeholder="Mã phiếu tự động" value={code} onChange={(event) => setCode(event.target.value.replace(/\s/g, ""))} /></VoucherField>
       <div />
-      <VoucherField label="Thời gian"><DatePickerField label="Thời gian thu" withTime value={paidAt} max={nowLocal()} onChange={setPaidAt} /></VoucherField>
-      <VoucherField label="Người thu"><PersonPicker label="Người thu" people={data.cashCollectors} value={collectorId} placeholder="Người đang đăng nhập" onChange={setCollectorId} /></VoucherField>
+      <VoucherField label="Thời gian"><StampTime mayChoose={actor.mayChoose} label="Thời gian thu" value={paidAt} max={nowLocal()} onChange={setPaidAt} /></VoucherField>
+      <VoucherField label="Người thu"><StampPerson mayChoose={actor.mayChoose} label="Người thu" name={actor.name} people={data.cashCollectors} value={collectorId} placeholder="Người đang đăng nhập" onChange={setCollectorId} /></VoucherField>
       {!discountMode && <>
         <VoucherField label="Phương thức thanh toán"><MethodChoice value={method} onChange={setMethod} /></VoucherField>
         {method === "OtherTransfer" ? <VoucherField label="Mã giao dịch ngân hàng *"><input className={purchaseStyles.voucherInput} maxLength={100} value={bankReference} onChange={(event) => setBankReference(event.target.value)} /></VoucherField> : <div />}
@@ -121,14 +120,14 @@ function PaymentForm_({ data, customerId, mode, onClose, onSaved }: { data: Paym
 /** "Điều chỉnh": a signed correction of the debt with its reason; it appears in the debt tab and can be cancelled there. */
 export function AdjustmentDialog({ customerId, onClose, onSaved }: { customerId: string; onClose(): void; onSaved(): void }) {
   const form = useRemote(useCallback((signal: AbortSignal) => customerRepository.paymentForm(customerId, signal), [customerId]));
-  const { notify } = useToast();
+  const { notify } = useToast(), mayChooseStamp = useStampActor().mayChoose;
   const [direction, setDirection] = useState<"up" | "down">("up"), [amount, setAmount] = useState(0), [reason, setReason] = useState(""), [at, setAt] = useState(nowLocal), [error, setError] = useState<string>(), [pending, setPending] = useState(false);
   const debt = form.data?.debt ?? 0, change = direction === "up" ? amount : -amount;
   async function save() {
     if (amount <= 0) { setError("Nhập số tiền điều chỉnh lớn hơn 0."); return; }
     if (!reason.trim()) { setError("Nhập lý do điều chỉnh."); return; }
     setPending(true); setError(undefined);
-    const result = await customerRepository.adjust({ customerId, amount: change, reason: reason.trim(), occurredAt: vnInstant(at) });
+    const result = await customerRepository.adjust({ customerId, amount: change, reason: reason.trim(), ...(mayChooseStamp ? { occurredAt: vnInstant(at) } : {}) });
     setPending(false);
     if (result.status === "success") { notify({ tone: "success", title: `Đã tạo phiếu điều chỉnh ${result.data.adjustment.code}.` }); onSaved(); return; }
     setError(result.problem?.field ? `${errorText(result)} Kiểm tra: ${result.problem.field}.` : errorText(result));
@@ -137,7 +136,7 @@ export function AdjustmentDialog({ customerId, onClose, onSaved }: { customerId:
     {form.loading ? <Skeleton /> : form.error || !form.data ? <ListStateMessage error={form.error ?? "Không tải được công nợ."} onRetry={form.reload} /> : <>
       <p className={purchaseStyles.voucherSub}>{form.data.customer.name}<span className={purchaseStyles.debtChip}>Nợ hiện tại: <strong>{signed(debt)}</strong></span></p>
       <div className={purchaseStyles.voucherGrid}>
-        <VoucherField label="Thời gian" wide><DatePickerField label="Thời gian điều chỉnh" withTime value={at} max={nowLocal()} onChange={setAt} /></VoucherField>
+        <VoucherField label="Thời gian" wide><StampTime mayChoose={mayChooseStamp} label="Thời gian điều chỉnh" value={at} max={nowLocal()} onChange={setAt} /></VoucherField>
         <VoucherField label="Loại điều chỉnh" wide><div className={styles.radioRow}>
           <label><input type="radio" name="adjustment-direction" checked={direction === "up"} onChange={() => setDirection("up")} />Tăng nợ khách</label>
           <label><input type="radio" name="adjustment-direction" checked={direction === "down"} onChange={() => setDirection("down")} />Giảm nợ khách</label></div></VoucherField>

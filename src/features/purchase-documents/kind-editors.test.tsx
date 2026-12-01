@@ -141,3 +141,49 @@ it("offers only the items of its kind to a standalone return", async () => {
   expect(within(document.body).getByText("Phao nhựa")).toBeTruthy();
   expect(within(document.body).queryByText("Hàu giống 3 cm")).toBeNull();
 });
+
+it("lets the Owner pick the person and the time of a new receipt", async () => {
+  wrap(<ReceiptEditorPage kind="Supply" />);
+  await screen.findByLabelText("Tìm vật tư theo mã hoặc tên");
+  expect(screen.getByRole("button", { name: /Người nhập/ })).toBeTruthy();
+  expect(screen.getByLabelText("Ngày nhập")).toBeTruthy();
+});
+
+it("shows the person and the time of a new receipt as plain text to an Accountant", async () => {
+  state.context.identity.subjectType = "Staff";
+  state.context.identity.username = "ketoan";
+  wrap(<ReceiptEditorPage kind="Supply" />);
+  await screen.findByLabelText("Tìm vật tư theo mã hoặc tên");
+  expect(screen.queryByRole("button", { name: /Người nhập/ })).toBeNull();
+  expect(screen.queryByLabelText("Ngày nhập")).toBeNull();
+  expect(screen.getByText("ketoan")).toBeTruthy();
+  expect(screen.getByTitle(/Ngày nhập: hệ thống ghi/).textContent).toMatch(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
+});
+
+it("keeps the saved person and time of a receipt read only for an Accountant who edits it", async () => {
+  state.context.identity.subjectType = "Staff";
+  state.getReceipt.mockResolvedValue({ status: "success", data: receipt({ receivedBy: { id: id(7), name: "Chủ hợp tác xã" } }) });
+  wrap(<ReceiptEditorPage kind="Seed" id={id(1)} />);
+  await screen.findByText("Chủ hợp tác xã");
+  expect(screen.queryByRole("button", { name: /Người nhập/ })).toBeNull();
+  expect(screen.getByTitle(/Ngày nhập: hệ thống ghi/).textContent).toBe("10/11/2026 08:00");
+});
+
+it("sends the time of a return the Owner picked and none from an Accountant", async () => {
+  state.saveReturn.mockResolvedValue({ status: "success", data: seedReturn() });
+  wrap(<ReturnEditorPage kind="Seed" receiptId={id(1)} lineId={lineId(1)} />);
+  await screen.findByLabelText("số lượng trả dòng 1");
+  fireEvent.change(screen.getByLabelText("Lý do trả hàng"), { target: { value: "Giống yếu" } });
+  fireEvent.click(screen.getByRole("button", { name: "Lưu tạm" }));
+  await waitFor(() => expect(state.saveReturn).toHaveBeenCalled());
+  expect(state.saveReturn.mock.calls[0][0].returnedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+  cleanup(); state.saveReturn.mockClear();
+  state.context.identity.subjectType = "Staff";
+  wrap(<ReturnEditorPage kind="Seed" receiptId={id(1)} lineId={lineId(1)} />);
+  await screen.findByLabelText("số lượng trả dòng 1");
+  expect(screen.queryByLabelText("Thời gian trả")).toBeNull();
+  fireEvent.change(screen.getByLabelText("Lý do trả hàng"), { target: { value: "Giống yếu" } });
+  fireEvent.click(screen.getByRole("button", { name: "Lưu tạm" }));
+  await waitFor(() => expect(state.saveReturn).toHaveBeenCalled());
+  expect(state.saveReturn.mock.calls[0][0].returnedAt).toBe("");
+});

@@ -4,11 +4,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { StatusPill } from "@/components/ui/management-page";
-import { DatePickerField } from "@/components/ui/management-screen/date-picker-field";
 import { ListStateMessage, managementStyles } from "@/components/ui/management-screen/management-table";
-import { PersonPicker } from "@/components/ui/management-screen/person-picker";
 import { useToast } from "@/components/ui/toast-provider";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
+import { StampPerson, StampTime, useMayChooseStamp } from "@/features/api-workspace/document-stamp";
 import { ErrorNotice, Skeleton, useMutation, useRemote } from "@/features/operations/ui";
 import { fmt, nowLocal, viDateTime, vnLocal } from "@/features/purchase-documents/document-parts";
 import { Field, MethodChoice } from "@/features/purchase-documents/payment-dialogs";
@@ -36,7 +35,7 @@ export function WageVoucherDialog({ voucher, onClose }: { voucher: Pick<PaymentR
 }
 
 function Voucher({ payment, onClose }: { payment: PaymentDetail; onClose(changed?: boolean): void }) {
-  const writer = usePayrollWriter(), bank = useBankAccounts(true), confirmation = useActionDialog(), { notify } = useToast(), save = useMutation();
+  const writer = usePayrollWriter(), bank = useBankAccounts(true), confirmation = useActionDialog(), { notify } = useToast(), save = useMutation(), mayChooseStamp = useMayChooseStamp();
   const payers = useRemote(useCallback((signal: AbortSignal) => payrollRepository.payers(signal), []));
   const cancelled = payment.status === "Cancelled", locked = cancelled || !writer;
   const initial = { paidAt: vnLocal(payment.paidAt), paidById: payment.paidById ?? "", method: payment.method as PaymentMethod, cashAccountId: payment.cashAccountId ?? "", note: payment.note ?? "" };
@@ -55,8 +54,8 @@ function Voucher({ payment, onClose }: { payment: PaymentDetail; onClose(changed
   async function update() {
     if (values.method === "BankTransfer" && !account) { notify({ tone: "danger", title: "Chọn tài khoản chi." }); return; }
     const done = await save.run(() => payrollRepository.updatePayment(payment.id, {
-      rowVersion: payment.rowVersion, method: values.method, note: values.note.trim(), ...(values.paidById ? { paidById: values.paidById } : {}),
-      ...(values.paidAt !== initial.paidAt ? { paidAt: paidAtInstant(values.paidAt) } : {}),
+      rowVersion: payment.rowVersion, method: values.method, note: values.note.trim(), ...(mayChooseStamp && values.paidById ? { paidById: values.paidById } : {}),
+      ...(mayChooseStamp && values.paidAt !== initial.paidAt ? { paidAt: paidAtInstant(values.paidAt) } : {}),
       ...accountField({ paidAt: values.paidAt, method: values.method, note: values.note, cashAccountId: account }),
     }));
     if (!done) return;
@@ -77,9 +76,9 @@ function Voucher({ payment, onClose }: { payment: PaymentDetail; onClose(changed
     <div className={styles.voucherGrid}>
       <Field label="Mã phiếu chi"><input className={styles.voucherInput} readOnly value={payment.code} /></Field>
       <Field label="Tài khoản tạo"><input className={styles.voucherInput} readOnly value={payment.createdBy ?? "—"} /></Field>
-      <Field label="Thời gian"><DatePickerField label="Thời gian chi" withTime disabled={locked} value={values.paidAt} max={nowLocal()} onChange={(value) => set("paidAt", value)} /></Field>
+      <Field label="Thời gian"><StampTime mayChoose={mayChooseStamp} label="Thời gian chi" disabled={locked} value={values.paidAt} max={nowLocal()} onChange={(value) => set("paidAt", value)} /></Field>
       <Field label="Nhân viên"><input className={styles.voucherInput} readOnly value={payment.employeeCode ? `${payment.employeeName} (${payment.employeeCode})` : payment.employeeName} /></Field>
-      <Field label="Nhân viên tạo"><PersonPicker label="Nhân viên tạo" disabled={locked} people={people} value={values.paidById} placeholder="Người đang đăng nhập" onChange={(value) => set("paidById", value)} /></Field>
+      <Field label="Nhân viên tạo"><StampPerson mayChoose={mayChooseStamp} label="Nhân viên tạo" name={payment.paidBy ?? payment.createdBy ?? "—"} disabled={locked} people={people} value={values.paidById} placeholder="Người đang đăng nhập" onChange={(value) => set("paidById", value)} /></Field>
       <Field label="Phương thức thanh toán">{locked
         ? <input className={styles.voucherInput} readOnly value={values.method === "BankTransfer" ? "Chuyển khoản" : "Tiền mặt"} />
         : <MethodChoice value={values.method} onChange={(method) => setValues((current) => ({ ...current, method, cashAccountId: "" }))} />}</Field>
