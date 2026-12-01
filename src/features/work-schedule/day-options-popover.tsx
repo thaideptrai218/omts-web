@@ -5,6 +5,7 @@ import { Popover } from "@/components/ui/management-screen/time-range-filter";
 import { useToast } from "@/components/ui/toast-provider";
 import { ErrorNotice, Skeleton, useRemote } from "@/features/operations/ui";
 import type { WorkDayPlan } from "@/features/work-day-plans/contracts";
+import { viDateTime } from "@/features/purchase-documents/document-parts";
 import { peopleRatio, planKindLabel, planPlace, planTimeText } from "@/features/work-day-plans/plan-model";
 import { planError, planRepository } from "@/features/work-day-plans/repository";
 import { formatVietnameseDate } from "@/shared/format/date-only";
@@ -29,7 +30,11 @@ export function DayOptionsPopover({ anchor, person, day, zoneIds, canCreate, onC
     setPending(true); setError(undefined);
     const result = await planRepository.invite(plan.id, [person.id], 30).catch(() => undefined);
     setPending(false);
-    if (result?.status === "success") { notify({ tone: "success", title: `Đã mời ${person.name} vào ${plan.code}.` }); onInvited(result.data); return; }
+    if (result?.status === "success") {
+      const deadline = result.data.members?.find((member) => member.employeeId === person.id)?.deadline;
+      notify({ tone: "success", title: `Đã mời ${person.name} vào ${plan.code}.`, ...(deadline ? { description: `Hạn trả lời đến ${viDateTime(deadline)}.` } : {}) });
+      onInvited(result.data); return;
+    }
     setError(result ? planError(result) : "Chưa kết nối được dịch vụ. Hãy thử lại.");
   }
   return <Popover anchor={anchor} label={`Kế hoạch ngày ${formatVietnameseDate(day)}`} placement="below" onClose={() => onClose()}>
@@ -38,8 +43,8 @@ export function DayOptionsPopover({ anchor, person, day, zoneIds, canCreate, onC
       {options.loading ? <Skeleton /> : null}
       <ErrorNotice error={error ?? options.error} />
       {!options.loading && !options.error && !options.data?.length && <p className={styles.muted}>Ngày này chưa có kế hoạch nào để mời vào.</p>}
-      {options.data?.map((plan) => <button key={plan.id} type="button" className={styles.optionButton} disabled={pending || plan.staffing.full} title={plan.staffing.full ? "Kế hoạch đã đủ người" : undefined} onClick={() => void invite(plan)}>
-        <strong>{plan.code}</strong><span>{dayOptionText(plan).split(" · ").slice(1).join(" · ")}</span>{plan.staffing.full && <small className={styles.muted}>Đã đủ người</small>}
+      {options.data?.map((plan) => <button key={plan.id} type="button" className={styles.optionButton} disabled={pending || plan.staffing.full || plan.status === "Locked"} title={plan.status === "Locked" ? "Lịch đã chốt" : plan.staffing.full ? "Kế hoạch đã đủ người" : undefined} onClick={() => void invite(plan)}>
+        <strong>{plan.code}</strong><span>{dayOptionText(plan).split(" · ").slice(1).join(" · ")}</span>{plan.status === "Locked" ? <small className={styles.muted}>Đã chốt lịch</small> : plan.staffing.full && <small className={styles.muted}>Đã đủ người</small>}
       </button>)}
       {canCreate && <Button className="w-auto" variant="secondary" disabled={pending} onClick={onCreate}>+ Tạo kế hoạch</Button>}
     </div>

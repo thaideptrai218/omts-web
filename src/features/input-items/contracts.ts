@@ -114,7 +114,15 @@ export const problemExtras = z.object({
   reasonCode: z.string().max(60).optional(), employeeIds: z.array(id).max(200).optional(),
   /** The values the API's sentence is built from (employee_name, raft_code, date, ...), for the screens that word the sentence in Vietnamese themselves. */
   parameters: z.record(z.string().max(60), z.union([z.string().max(300), z.number(), z.boolean(), z.null(), z.array(z.string().max(60)).max(50)])).optional().catch(undefined),
-  plans: z.array(z.object({ planId: id, code: z.string().max(60), raftCode: z.string().max(60).nullish(), required: count, present: count })).max(100).optional(),
+  /** The work-day plans a refusal names: not locked (PLAN_NOT_LOCKED) or short of people (CONFIRM_SHORT of a KHT). A malformed field is dropped, never a failure. */
+  plans: z.array(z.object({
+    planId: id.nullish().catch(undefined), code: z.string().max(60).nullish().catch(undefined), planCode: z.string().max(60).nullish().catch(undefined), raftCode: z.string().max(60).nullish().catch(undefined),
+    required: count.nullish().catch(undefined), present: count.nullish().catch(undefined), missing: count.nullish().catch(undefined),
+  })).max(100).optional().catch(undefined),
+  /** 409 CONFIRM_SHORT of "Chốt lịch": the plan is short of people (missing = required - present). A malformed value is dropped, never a failure. */
+  missing: count.nullish().catch(undefined), required: count.nullish().catch(undefined), present: count.nullish().catch(undefined), workDayPlanId: id.nullish().catch(undefined),
+  /** 409 PLAN_NOT_LOCKED of a check-in: the plan that must be locked first. */
+  planId: id.nullish().catch(undefined), planCode: z.string().max(30).nullish().catch(undefined),
 });
 export type Problem = z.infer<typeof problemExtras>;
 

@@ -19,7 +19,7 @@ describe("payroll sheet reads", () => {
     expect(url.searchParams.get("action")).toBeNull();
   });
   it("reads one sheet with an expected id and exports with the Export permission", () => {
-    expect(planOperation("payroll", "GET", q(`action=detail&id=${sheet}`))).toMatchObject({ path: `/api/payrolls/${sheet}`, expectedId: sheet, permission: "View" });
+    expect(planOperation("payroll", "GET", q(`action=detail&id=${sheet}`))).toMatchObject({ path: `/api/payrolls/${sheet}?include=warnings`, expectedId: sheet, permission: "View" });
     expect(planOperation("payroll", "GET", q(`action=export&id=${sheet}`))).toMatchObject({ path: `/api/payrolls/${sheet}/export`, file: "export", permission: "Export" });
     const list = planOperation("payroll", "GET", q("action=export&status=Cancelled&periodType=Custom"))!;
     expect(list).toMatchObject({ file: "export", permission: "Export" });

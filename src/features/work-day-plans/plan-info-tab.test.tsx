@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
-const mocks = vi.hoisted(() => ({ update: vi.fn(), cancel: vi.fn(), complete: vi.fn(), seedingOptions: vi.fn(), responsibles: vi.fn(), zones: vi.fn() }));
+const mocks = vi.hoisted(() => ({ update: vi.fn(), cancel: vi.fn(), complete: vi.fn(), lock: vi.fn(), unlock: vi.fn(), seedingOptions: vi.fn(), responsibles: vi.fn(), zones: vi.fn() }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => ({ identity: { subjectType: "CooperativeOwner" }, permissions: { functionPermissions: [] } }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/features/cultivation-api/records-shared", () => ({ useAllowed: () => () => true }));
@@ -13,7 +13,7 @@ vi.mock("@/features/nursery-api/nursery-batch-dialog", () => ({ NurseryBatchDial
 vi.mock("@/features/nursery-api/nursery-start-dialog", () => ({ NurseryStartDialog: () => null }));
 vi.mock("@/features/harvest-plans/plan-access", () => ({ usePlanAccess: () => ({ edit: true, create: true }) }));
 vi.mock("@/features/zones-api/in-use-zones", () => ({ loadInUseZones: mocks.zones }));
-vi.mock("./repository", async (original) => ({ ...(await original<typeof import("./repository")>()), planRepository: { update: mocks.update, cancel: mocks.cancel, complete: mocks.complete, seedingOptions: mocks.seedingOptions, responsibles: mocks.responsibles } }));
+vi.mock("./repository", async (original) => ({ ...(await original<typeof import("./repository")>()), planRepository: { update: mocks.update, cancel: mocks.cancel, complete: mocks.complete, lock: mocks.lock, unlock: mocks.unlock, seedingOptions: mocks.seedingOptions, responsibles: mocks.responsibles } }));
 import { ToastProvider } from "@/components/ui/toast-provider";
 import type { WorkDayPlan } from "./contracts";
 import { PlanInfoPanel } from "./plan-info-tab";
@@ -100,10 +100,10 @@ describe("Thông tin of an opened plan", () => {
     expect(screen.queryByRole("button", { name: "Hủy kế hoạch" })).toBeNull();
   });
 
-  it("says how many people are missing while Staffing and offers no record action yet", () => {
+  it("says how many people are missing while Staffing (a warning only: the record action stays)", () => {
     view(plan({ status: "Staffing", staffing: { required: 5, confirmed: 3, outsiders: 0, present: 3, missing: 2, invited: 0, full: false } }));
     expect(screen.getByTestId("plan-status-sentence").textContent).toContain("Còn thiếu 2 người");
-    expect(screen.queryByRole("button", { name: "Ghi nhận thả giống" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Ghi nhận thả giống" })).toBeTruthy();
   });
 
   it("switches this tab to the edit form in place with Bỏ qua and Lưu, and back on Bỏ qua", () => {
@@ -116,5 +116,77 @@ describe("Thông tin of an opened plan", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(footer.getByRole("button", { name: "Bỏ qua" }));
     expect(screen.getByRole("button", { name: "Chỉnh sửa" })).toBeTruthy();
+  });
+
+  describe("Chốt lịch", () => {
+    const lockable = { ...allowed, canLock: true, canUnlock: true };
+    const short = { required: 5, confirmed: 3, outsiders: 0, present: 3, missing: 2, invited: 0, full: false, warning: "Thiếu 2 người" };
+    const id = "50000000-0000-4000-8000-000000000001";
+
+    it("shows Đã chốt and Mở lại lịch on a locked plan, and Chốt lịch only while the team is still open", () => {
+      view(plan({ status: "Locked", allowed: lockable }));
+      expect(screen.getByText("Đã chốt")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Mở lại lịch" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Chốt lịch" })).toBeNull();
+      cleanup();
+      view(plan({ status: "Ready", allowed: lockable }));
+      expect(screen.getByRole("button", { name: "Chốt lịch" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Mở lại lịch" })).toBeNull();
+      cleanup();
+      view(plan({ status: "InProgress", allowed: lockable }));
+      expect(screen.queryByRole("button", { name: "Chốt lịch" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Mở lại lịch" })).toBeNull();
+    });
+
+    it("hides both buttons from someone the API does not allow (and from an API that has no lock step)", () => {
+      view(plan({ status: "Ready", allowed: { ...allowed, canLock: false } }));
+      expect(screen.queryByRole("button", { name: "Chốt lịch" })).toBeNull();
+      cleanup();
+      view(plan({ status: "Ready" }));
+      expect(screen.queryByRole("button", { name: "Chốt lịch" })).toBeNull();
+    });
+
+    it("locks a full plan after a plain question, without confirmShort", async () => {
+      mocks.lock.mockResolvedValue({ status: "success", data: plan({ status: "Locked" }) });
+      view(plan({ status: "Ready", allowed: lockable }));
+      fireEvent.click(screen.getByRole("button", { name: "Chốt lịch" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Đồng ý" }));
+      await waitFor(() => expect(mocks.lock).toHaveBeenCalledWith(id, false, "v1"));
+    });
+
+    it("asks Chốt khi còn thiếu n người? for a short plan and then sends confirmShort", async () => {
+      mocks.lock.mockResolvedValue({ status: "success", data: plan({ status: "Locked" }) });
+      view(plan({ status: "Staffing", staffing: short, allowed: lockable }));
+      fireEvent.click(screen.getByRole("button", { name: "Chốt lịch" }));
+      expect(await screen.findByText(/Chốt khi còn thiếu 2 người\?/)).toBeTruthy();
+      expect(mocks.lock).not.toHaveBeenCalled();
+      fireEvent.click(await screen.findByRole("button", { name: "Đồng ý" }));
+      await waitFor(() => expect(mocks.lock).toHaveBeenCalledWith(id, true, "v1"));
+    });
+
+    it("asks the question the API raises when the plan turned short meanwhile (409 CONFIRM_SHORT) and sends it again with confirmShort", async () => {
+      mocks.lock.mockResolvedValueOnce({ status: "error", httpStatus: 409, code: "MSG-GEN-09", uncertain: false, problem: { reasonCode: "CONFIRM_SHORT", missing: 1, required: 5, present: 4 } })
+        .mockResolvedValueOnce({ status: "success", data: plan({ status: "Locked" }) });
+      view(plan({ status: "Ready", allowed: lockable }));
+      fireEvent.click(screen.getByRole("button", { name: "Chốt lịch" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Đồng ý" }));
+      expect(await screen.findByText("Chốt khi còn thiếu 1 người?")).toBeTruthy();
+      fireEvent.click(await screen.findByRole("button", { name: "Đồng ý" }));
+      await waitFor(() => expect(mocks.lock).toHaveBeenLastCalledWith(id, true, "v1"));
+    });
+
+    it("reopens a locked plan after a question", async () => {
+      mocks.unlock.mockResolvedValue({ status: "success", data: plan({ status: "Ready" }) });
+      view(plan({ status: "Locked", allowed: lockable }));
+      fireEvent.click(screen.getByRole("button", { name: "Mở lại lịch" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Đồng ý" }));
+      await waitFor(() => expect(mocks.unlock).toHaveBeenCalledWith(id, "v1"));
+    });
+
+    it("warns about the missing people on a locked plan without blocking anything", () => {
+      view(plan({ status: "Locked", staffing: short, allowed: lockable }));
+      expect(screen.getByTestId("plan-short-warning").textContent).toContain("Thiếu 2 người");
+      expect(screen.getByTestId("plan-status-sentence").textContent).toContain("Đã chốt lịch");
+    });
   });
 });

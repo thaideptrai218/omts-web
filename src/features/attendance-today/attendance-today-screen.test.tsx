@@ -60,6 +60,16 @@ describe("office attendance today", () => {
     expect(screen.queryByText(/đơn giá|tiền lương|bảng lương/i)).toBeNull();
   });
 
+  it("says the plan is not locked and offers Chốt lịch ngay when a check-in is refused for it", async () => {
+    mocks.record.mockResolvedValue({ status: "error", httpStatus: 409, code: "MSG-GEN-09", uncertain: false,
+      hrProblem: { reasonCode: "PLAN_NOT_LOCKED", planId: "50000000-0000-4000-8000-000000000001", planCode: "KNL000007" } });
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Vào làm cho Nguyễn An" }));
+    await waitFor(() => expect(mocks.record).toHaveBeenCalledOnce());
+    expect((await screen.findAllByText(/Kế hoạch KNL000007 chưa chốt lịch\. Hãy chốt lịch trước\./)).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: "Chốt lịch ngay" }).length).toBeGreaterThan(0);
+  });
+
   it("records one person immediately using the existing assignment endpoint contract", async () => {
     mount();
     fireEvent.click(await screen.findByRole("button", { name: "Vào làm cho Nguyễn An" }));

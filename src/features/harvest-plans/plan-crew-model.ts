@@ -1,4 +1,5 @@
 import { draftStaffing, emptyPeople, peopleProblem, type PeopleDraft } from "@/features/work-day-plans/plan-draft";
+import { isLockedIn } from "@/features/work-day-plans/plan-model";
 import type { PlanLine } from "./contracts";
 import { peopleCount, type FormLine } from "./plan-logic";
 
@@ -24,11 +25,10 @@ export type LineStaffing = ReturnType<typeof lineStaffing>;
 /** "Đủ người 3/3" or "Thiếu 2 người" of a raft. */
 export const lineStaffingText = (staffing: Pick<LineStaffing, "full" | "present" | "required" | "missing">) => staffing.full ? `Đủ người ${staffing.present}/${staffing.required}` : `Thiếu ${staffing.missing} người`;
 
-type Entry = { line: FormLine; label: string; staffing: LineStaffing };
-/** The rafts that are still short of people ("Bè B01, B02 chưa đủ người"), or undefined when every raft has its people: the plan can be confirmed only then. */
-export function shortOfPeopleText(entries: readonly Pick<Entry, "label" | "staffing">[]): string | undefined {
-  const short = entries.filter((entry) => !entry.staffing.full).map((entry) => entry.label);
-  return short.length ? `Bè ${short.join(", ")} chưa đủ người` : undefined;
+/** The rafts whose work-day plan is not locked yet ("Bè B01, B02 chưa chốt lịch"), or undefined when every raft is: the plan can be confirmed only then. A raft short of people is only a warning. */
+export function notLockedText(entries: readonly { label: string; existing: LineWorkPlan | undefined }[]): string | undefined {
+  const open = entries.filter((entry) => !entry.existing || !isLockedIn(entry.existing.status)).map((entry) => entry.label);
+  return open.length ? `Bè ${open.join(", ")} chưa chốt lịch` : undefined;
 }
 
 /** The first thing wrong with the invitations of any raft (a person confirmed on their behalf needs the shared reason); undefined when fine. */

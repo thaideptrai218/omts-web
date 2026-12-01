@@ -1,4 +1,5 @@
 "use client";
+import { useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
@@ -35,7 +36,9 @@ export function JobTypesScreen({ helpHref }: { helpHref?: string }) {
   const context = useApiWorkspace();
   const allowed = (action: string) => operationAllowed("job-types", context.identity, context.permissions.functionPermissions, action);
   const canCreate = allowed("Create"), canEdit = allowed("Edit");
-  const [search, setSearch] = useState(""), [term, setTerm] = useState(""), [status, setStatus] = useState("");
+  // A link from a payslip or a payroll warning names the job type to find (?search=).
+  const linked = (useSearchParams()?.get("search") ?? "").trim().slice(0, 200);
+  const [search, setSearch] = useState(linked), [term, setTerm] = useState(linked), [status, setStatus] = useState("");
   const [page, setPage] = useState(1), [pageSize, setPageSize] = useState(20);
   // No header chosen: the backend keeps its default order (by name).
   const [sort, setSort] = useState<SortState>();

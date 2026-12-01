@@ -40,6 +40,15 @@ export const sheetPage = z.object({
 });
 
 /**
+ * Something that makes a payslip short of pay, found while the sheet is not finalized: kind IncompleteAttendance (`dates` lack a check-in or check-out), NoRate (the hours of `jobName` have
+ * no hourly rate), NoShiftRate (no shift rate), NoSalarySetup (an internal employee without a salary setup). `message` is the API's Vietnamese sentence. A newer kind is shown by its message.
+ */
+export const payrollWarning = z.object({
+  kind: z.string().max(40), employeeId: id.nullish(), employeeName: text.nullish(), dates: z.array(z.string()).nullish(), jobName: text.nullish(), message: text,
+});
+export type PayrollWarning = z.infer<typeof payrollWarning>;
+
+/**
  * A payslip of a sheet. income = mainPay + shiftPay + bonus - manualDeduction; net = income - advanceDeduction (the advances taken off, a preview until the sheet is finalized).
  * `adjustments` are the + / - lines of an internal employee; `allowsAdjustments` is true for those only.
  */
@@ -47,6 +56,7 @@ export const slip = z.object({
   id, code: text, employeeId: id, employeeCode: text, employeeName: text, salaryType: slipSalaryType.nullable(), hours: z.number(), shifts: z.number(), hourlyRateNote: text.nullable().optional(),
   mainPay: money, shiftPay: money, bonus: money, manualDeduction: money, advanceDeduction: money, income: money, net: money, paid: money, outstanding: money,
   adjustments: z.array(slipAdjustment), allowsAdjustments: z.boolean(),
+  warnings: z.array(payrollWarning).nullish(),
 });
 /** An employee with pay in the period who is not on the sheet because another live sheet of an overlapping period already has them. */
 export const leftOutEmployee = z.object({ employeeId: id, employeeName: text, payrollId: id, payrollCode: text, from: date, to: date });
@@ -61,6 +71,8 @@ export const sheetDetail = z.object({
   finalizedBy: text.nullish(), finalizedAt: z.string().nullish(),
   /** Employees left out because another sheet of an overlapping period has them (create, reload and read). */
   leftOut: z.array(leftOutEmployee).nullish(),
+  /** What makes pay short on this sheet, over every payslip (only while it is not finalized or cancelled); the sheet screen shows it as a strip above the tabs. */
+  warnings: z.array(payrollWarning).nullish(),
 });
 
 export const voucherResult = z.object({ vouchers: z.array(z.object({ id, code: text, slipId: id, employeeName: text, amount: money })) });
@@ -70,6 +82,18 @@ export const paymentRow = z.object({
   kind: paymentKind, status: paymentStatus,
 });
 const slipPayment = z.object({ id, voucherCode: text, paidAt: text, method: paymentMethod, amount: money, kind: paymentKind, status: paymentStatus });
+/** One job worked on a day of a payslip: `unrated` = it has no rate yet (rate and amount are 0, `shifts` is what will be counted). */
+export const slipDayJob = z.object({ jobName: text, kind: payLineKind, minutes: z.number(), hours: z.number(), shifts: z.number(), rate: z.number(), amount: z.number(), unrated: z.boolean().nullish(), raftCodes: text.nullish() });
+/**
+ * Every day of the pay period of a payslip, in order (a day with nothing planned is "NoSchedule"). `status` is kept as text so a status a newer API adds still shows (by `statusName`);
+ * the amounts of the days add up to the payslip.
+ */
+export const slipDay = z.object({
+  date, status: text, statusName: text.nullish(), checkInAt: z.string().nullish(), checkOutAt: z.string().nullish(), minutes: z.number().nullish(), hours: z.number().nullish(), shifts: z.number().nullish(), amount: z.number().nullish(),
+  raftCodes: text.nullish(), planCodes: text.nullish(), note: text.nullish(), jobs: z.array(slipDayJob).nullish(),
+});
+export type SlipDay = z.infer<typeof slipDay>;
+export type SlipDayJob = z.infer<typeof slipDayJob>;
 /** KiotViet section 7: the payslips of one employee, and one payslip with its income lines, payments and attendance. */
 export const employeeSlipRow = z.object({ id, code: text, payrollId: id, payrollCode: text, payrollName: text, from: date, to: date, income: money, net: money, paid: money, outstanding: money, status: payrollStatus, finalizedAt: z.string().nullish() });
 export const employeeSlipPage = z.object({
@@ -80,6 +104,8 @@ export const slipDetail = z.object({
   salaryType: slipSalaryType.nullable(), shifts: z.number(), shiftPay: money, manualDeduction: money, fixedPay: money, adjustments: z.array(slipAdjustment), allowsAdjustments: z.boolean(),
   lines: z.array(z.object({ jobName: text, hours: z.number(), hourlyRate: money, amount: money, kind: payLineKind, shifts: z.number(), shiftRate: money })), payments: z.array(slipPayment),
   employeeCode: text.nullish(),
+  /** Every day of the period with its status (null on an API that does not send it: the table of paid rows below stays). */
+  days: z.array(slipDay).nullish(),
   /** One row per day and job type: rafts worked, check-in/out, hours, the rate of that day and the amount (hours × rate), so the formula can be followed. */
   attendance: z.array(z.object({ date, jobName: text, hours: z.number(), raftCodes: text.nullish(), checkInAt: z.string().nullish(), checkOutAt: z.string().nullish(), hourlyRate: money.optional(), amount: money.optional(),
     kind: payLineKind.optional(), shifts: z.number().optional(), shiftRate: money.optional() })),

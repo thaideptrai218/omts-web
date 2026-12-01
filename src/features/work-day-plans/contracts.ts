@@ -13,7 +13,8 @@ export type PlanKind = (typeof planKinds)[number];
 /** What an Ươm giống plan does: start a new batch from a seed lot, care for a running batch, or complete a running batch. */
 export const nurseryActions = ["Start", "Care", "Complete"] as const;
 export type NurseryAction = (typeof nurseryActions)[number];
-export const planStatuses = ["Staffing", "Ready", "InProgress", "Completed", "Cancelled"] as const;
+/** "Locked" (Đã chốt) is the step between Đủ người and Đang làm: the team is fixed, the attendance code and the handing out of a KHT open. */
+export const planStatuses = ["Staffing", "Ready", "Locked", "InProgress", "Completed", "Cancelled"] as const;
 export type PlanStatus = (typeof planStatuses)[number];
 export const memberStates = ["Invited", "Accepted", "ConfirmedOnBehalf", "Declined", "Expired", "Unsuccessful"] as const;
 export type MemberState = (typeof memberStates)[number];
@@ -23,16 +24,19 @@ export type DeadlineMinutes = (typeof deadlineChoices)[number];
 const ref = z.object({ id, code: text });
 export const planMember = z.object({
   id, employeeId: id, code: opt, name: text, phoneNumber: opt, state: z.enum(memberStates), invitedAt: instant.nullish(), deadline: instant.nullish(), respondedAt: instant.nullish(),
-  reason: opt, confirmedBy: opt, hasAccount: z.boolean().nullish(), assignmentId: id.nullish(), rowVersion: text.nullish(),
+  reason: opt, confirmedBy: opt, hasAccount: z.boolean().nullish(), zaloLinked: z.boolean().nullish(), assignmentId: id.nullish(), rowVersion: text.nullish(),
 });
 export const planOutsider = z.object({
   id, people: count, ratePerSession: z.number(), amount: z.number(), payeeName: opt, note: opt, paid: z.boolean(), cashVoucherId: id.nullish(), cashVoucherCode: opt,
   paidAt: instant.nullish(), paidBy: opt, rowVersion: text.nullish(),
 });
-export const planStaffing = z.object({ required: count, confirmed: count, outsiders: count, present: count, missing: count, invited: count, full: z.boolean() });
+/** `warning` is "Thiếu n người" while the plan is open and short: a warning only, nothing is blocked by it. */
+export const planStaffing = z.object({ required: count, confirmed: count, outsiders: count, present: count, missing: count, invited: count, full: z.boolean(), warning: opt });
 /** What the caller may do with the plan now; the dialog shows exactly these buttons. */
 export const planAllowed = z.object({
   canEdit: z.boolean(), canCancel: z.boolean(), canComplete: z.boolean(), canStaff: z.boolean(), canSetRequiredPeople: z.boolean(), canPayOutsiders: z.boolean(),
+  /** "Chốt lịch" / "Mở lại lịch": absent on an API that has no lock step. */
+  canLock: z.boolean().nullish(), canUnlock: z.boolean().nullish(),
 });
 
 /** The seeding session or nursery batch a plan produced (only the detail carries it): a session has no code and names its cycle, a batch has a code. */

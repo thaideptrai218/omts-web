@@ -13,6 +13,7 @@ import { EmployeeTypeFilter, filterByEmployeeType } from "@/features/employee-ap
 import { useEmployeeKinds } from "@/features/employee-api/use-employee-types";
 import { AttendanceCrewDialog } from "./attendance-crew-dialog";
 import { AttendanceTodayGroup } from "./attendance-today-group";
+import { LockNowButton } from "@/features/work-day-plans/lock-now-button";
 import { attendanceAccess, attendanceSummary, grantedZones, groupPeople, isPreviousOpen, searchPeople, todayPeople, type AttendanceAllowed, type AttendanceStep, type TodayCrew, type TodayPerson } from "./attendance-today-model";
 import { readAttendanceToday, type TodaySnapshot } from "./attendance-today-service";
 import { useAttendanceTodayActions } from "./use-attendance-today-actions";
@@ -83,10 +84,11 @@ function AttendanceTodayBoard({ day, allowed }: { day: string; allowed: Attendan
           { title: "Nhìn khối \"Chưa ra về từ hôm qua\"", text: "Người vào làm hôm qua mà chưa ra về nằm ở đó, bấm Ra về để chốt.", target: "text:Chưa ra về từ hôm qua" },
         ]} />
         <ErrorNotice error={actions.error} />
+        {actions.lock && !actions.outcomes?.some(item => item.lock) && <LockNowButton {...actions.lock} onLocked={() => { actions.reviewed(); actions.clearOutcomes(); }} />}
         {actions.blocked && <div className={styles.reconcile} role="alert"><p>Chưa rõ kết quả hoặc dữ liệu đã đổi. Tải lại và đối chiếu trước khi ghi tiếp.</p>
           <Button type="button" className="w-auto" variant="secondary" disabled={!ready || refreshing} onClick={actions.reviewed}>Đã đối chiếu kết quả</Button></div>}
         {actions.outcomes && actions.outcomes.some(item => !item.ok) && <section className={styles.results} aria-label="Kết quả chấm công" role="status">
-          <ul>{actions.outcomes.map(item => <li key={item.key}>{item.name}: {item.message}</li>)}</ul>
+          <ul>{actions.outcomes.map(item => <li key={item.key}>{item.name}: {item.message}{item.lock && <> <LockNowButton {...item.lock} onLocked={() => { actions.reviewed(); actions.clearOutcomes(); }} /></>}</li>)}</ul>
           <button type="button" className="underline" onClick={actions.clearOutcomes}>Ẩn kết quả</button>
         </section>}
         {error ? <ListStateMessage error={error} onRetry={reload} retryLabel="Tải lại chấm công" />

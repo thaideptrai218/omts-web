@@ -4,6 +4,7 @@ import { useApiWorkspace } from "@/features/api-workspace/api-workspace-shell";
 import { EmployeeTypeBadge } from "@/features/employee-api/employee-type-badge";
 import { useEmployeeKinds } from "@/features/employee-api/use-employee-types";
 import { Note } from "@/features/operations/ui";
+import { LockNowButton } from "@/features/work-day-plans/lock-now-button";
 import { CrewAttendanceButton, useCrewAttendanceActions } from "./record-crew-attendance-actions";
 
 /** MSG-LABOR-37: the employees of a record who have not been checked out yet, sent back when completing the record is refused. */
@@ -41,6 +42,7 @@ export function AttendanceGatePanel({ employees, isOwner, reason, onReason }: { 
     <ul className="list-disc pl-5">{employees.map(item => <li key={item.id}>{item.name}<EmployeeTypeBadge type={kindOf(item.id)} className="ml-1.5" />{item.code ? ` · ${item.code}` : ""} ({item.checkedIn ? "đang làm, chưa ra về" : "chưa điểm danh vào"})
       <CrewAttendanceButton employeeId={item.id} name={item.name} checkedIn={item.checkedIn} actions={actions} /></li>)}</ul>
     {actions.error && <p role="alert" className="text-danger">{actions.error}</p>}
+    {actions.lock && <LockNowButton {...actions.lock} onLocked={actions.clear} />}
     {isOwner
       ? <><Note label="Lý do hoàn tất khi nhân viên chưa ra về (chủ hợp tác xã xác nhận, được lưu vào nhật ký)" value={reason} maxLength={1000} onChange={event => onReason(event.target.value)} /></>
       : <p className="text-text-muted">Hãy điểm danh ra về cho nhân viên ở màn Chấm công, hoặc nhờ chủ hợp tác xã xác nhận.</p>}

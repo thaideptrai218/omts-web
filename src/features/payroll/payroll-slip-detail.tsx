@@ -4,6 +4,7 @@ import { salaryTypeLabel } from "@/features/employee-api/employee-salary-model";
 import { useCallback, useId, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { AttendanceCorrectionDialog } from "@/features/operations/workforce-correction-dialog";
 import { ExportMenu } from "@/components/ui/export-menu";
 import { ListStateMessage, Subtabs } from "@/components/ui/management-screen/management-table";
 import { ErrorNotice, Money, Skeleton, useMutation, useRemote } from "@/features/operations/ui";
@@ -11,7 +12,9 @@ import type { PaymentRow, SlipDetail } from "./contracts";
 import { PayrollDataTable, type DataColumn } from "./payroll-data-table";
 import { formatDateTime, formatHours, formatShifts, kindLabel, lineKindLabel, methodLabel, paymentStatusLabel, rangeLabel, sheetHref } from "./payroll-model";
 import { AdjustmentsButton, PayrollAdjustmentsDialog, PayrollSlipAdjustmentList } from "./payroll-slip-adjustments";
+import type { AttendanceTarget } from "./payroll-finalize-problems";
 import { PayrollSlipAttendanceTable } from "./payroll-slip-attendance-table";
+import { PayrollSlipDaysTable } from "./payroll-slip-days-table";
 import { SlipStatusPills } from "./payroll-slip-status";
 import { payrollRepository } from "./repository";
 import { usePayrollOwner } from "./use-payroll-writer";
@@ -40,6 +43,7 @@ const adjustmentsNote = "Thưởng/khấu trừ chỉ áp dụng cho nhân viên
  * `initialEdit` opens the Thưởng / Khấu trừ popup at once.
  */
 export function PayrollSlipDetail({ slipId, initialTab = "payments", initialEdit = false, onSheetChanged, onClose }: { slipId: string; initialTab?: SlipTab; initialEdit?: boolean; onSheetChanged?(): void; onClose?(): void }) {
+  const [fixing, setFixing] = useState<AttendanceTarget>(), [fixed, setFixed] = useState<ReadonlySet<string>>(new Set());
   const [editing, setEditing] = useState(initialEdit), [tab, setTab] = useState<SlipTab>(initialTab), [voucher, setVoucher] = useState<PaymentRow>(), prefix = useId(), file = useMutation(), writer = usePayrollOwner();
   const remote = useRemote(useCallback((signal: AbortSignal) => payrollRepository.slip(slipId, signal), [slipId]));
   const slip = remote.data;
@@ -83,7 +87,12 @@ export function PayrollSlipDetail({ slipId, initialTab = "payments", initialEdit
         {writer && provisional && !slip.allowsAdjustments ? <p className={s.muted}>{adjustmentsNote}</p> : <PayrollSlipAdjustmentList slip={slip} />}
         <h4 className={s.sectionTitle}>Thanh toán của phiếu lương</h4>
         <div className={s.subTable}><PayrollDataTable caption="Thanh toán của phiếu lương" columns={payments} rows={slip.payments} emptyText="Chưa có thanh toán." /></div>
-      </> : <div className={s.subTable}><PayrollSlipAttendanceTable days={slip.attendance} /></div>}
+      </> : slip.days?.length
+        ? <div className={s.subTable}>
+          <PayrollSlipDaysTable employeeId={slip.employeeId} days={slip.days} fixed={fixed} onFix={setFixing} />
+          {fixed.size > 0 && <p role="status" className={s.muted}>Đã sửa chấm công. Chọn Tải lại dữ liệu ở bảng lương để cập nhật phiếu lương.</p>}
+        </div>
+        : <div className={s.subTable}><PayrollSlipAttendanceTable days={slip.attendance} /></div>}
     </div>
     <ErrorNotice error={file.error} />
     <footer className={s.footer}><div /><div>
@@ -91,6 +100,8 @@ export function PayrollSlipDetail({ slipId, initialTab = "payments", initialEdit
       <ExportMenu pending={file.pending} onPick={(format) => void file.run(() => payrollRepository.exportSlip(slip.id, format), true)} />
     </div></footer>
     {editing && editable && <PayrollAdjustmentsDialog slip={slip} onClose={() => setEditing(false)} onSaved={() => { remote.refresh(); onSheetChanged?.(); }} />}
+    {fixing && <AttendanceCorrectionDialog employeeId={fixing.employeeId} day={fixing.day} onClose={() => setFixing(undefined)}
+      onSaved={() => { setFixed((current) => new Set(current).add(`${fixing.employeeId}|${fixing.day}`)); setFixing(undefined); }} />}
     {voucher && <WageVoucherDialog voucher={voucher} onClose={(changed) => { setVoucher(undefined); if (changed) { remote.reload(); onSheetChanged?.(); } }} />}
   </section>;
 }

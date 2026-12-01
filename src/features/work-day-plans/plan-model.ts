@@ -4,18 +4,20 @@ import type { MemberState, NurseryAction, PlanKind, PlanStatus, WorkDayPlan } fr
 export const kindLabel: Record<PlanKind, string> = { Harvest: "Thu hoạch", Nursery: "Ươm giống", Seeding: "Thả giống", Other: "Việc khác" };
 /** The kind of a plan as cards and lists name it: a Việc khác plan is named by its job type. */
 export const planKindLabel = (plan: Pick<WorkDayPlan, "kind" | "jobType">) => plan.kind === "Other" ? plan.jobType?.name ?? kindLabel.Other : kindLabel[plan.kind];
-export const statusLabel: Record<PlanStatus, string> = { Staffing: "Chưa đủ người", Ready: "Đủ người", InProgress: "Đang làm", Completed: "Hoàn thành", Cancelled: "Đã hủy" };
+export const statusLabel: Record<PlanStatus, string> = { Staffing: "Chưa đủ người", Ready: "Đủ người", Locked: "Đã chốt", InProgress: "Đang làm", Completed: "Hoàn thành", Cancelled: "Đã hủy" };
 export const memberLabel: Record<MemberState, string> = {
   Invited: "Đã mời", Accepted: "Đã nhận", ConfirmedOnBehalf: "Xác nhận thay", Declined: "Từ chối", Expired: "Hết hạn", Unsuccessful: "Không thành công",
 };
 type Tone = "success" | "danger" | "neutral" | "info" | "primary" | "warning";
-export const statusTone: Record<PlanStatus, Tone> = { Staffing: "warning", Ready: "success", InProgress: "primary", Completed: "neutral", Cancelled: "danger" };
+export const statusTone: Record<PlanStatus, Tone> = { Staffing: "warning", Ready: "success", Locked: "info", InProgress: "primary", Completed: "neutral", Cancelled: "danger" };
 export const memberTone: Record<MemberState, Tone> = { Invited: "info", Accepted: "success", ConfirmedOnBehalf: "success", Declined: "danger", Expired: "neutral", Unsuccessful: "warning" };
 
 /** A member who counts toward the people needed (the same two states the API counts). */
 export const isConfirmed = (state: MemberState) => state === "Accepted" || state === "ConfirmedOnBehalf";
 /** A member who can still be confirmed on their behalf: they have not answered yes. */
 export const canConfirmOnBehalf = (state: MemberState) => !isConfirmed(state);
+/** A member whose invitation led nowhere (no answer in time, a no, or the place went to someone else): the same person can be invited again. */
+export const canReinvite = (state: MemberState) => state === "Expired" || state === "Declined" || state === "Unsuccessful";
 /**
  * What an Ươm giống plan does. An older plan has no action: one that already names its batch is a care day, one without is a start.
  */
@@ -31,6 +33,14 @@ export const allowsManualComplete = (plan: Pick<WorkDayPlan, "kind" | "nurseryAc
 
 /** A plan nobody can change any more. */
 export const isClosed = (status: PlanStatus) => status === "Completed" || status === "Cancelled";
+/** A plan whose team is fixed ("Đã chốt") or already at work: the attendance code and the handing out of a KHT open only then. */
+export const isLockedIn = (status: PlanStatus) => status === "Locked" || status === "InProgress";
+/** A plan still being staffed: nothing is fixed yet, so people can still be invited and confirmed. */
+export const isStaffing = (status: PlanStatus) => status === "Staffing" || status === "Ready";
+/** What the blocked buttons say until the team is fixed. */
+export const lockFirstHint = "Chốt lịch trước";
+/** The plan is short of people: only a warning, never a block. */
+export const shortWarning = (plan: Pick<WorkDayPlan, "status" | "staffing">) => isClosed(plan.status) || plan.staffing.missing <= 0 ? undefined : plan.staffing.warning || `Thiếu ${plan.staffing.missing} người`;
 
 type Counts = Pick<WorkDayPlan["staffing"], "present" | "required" | "missing" | "full">;
 /** "n/m" of a card and the KHT list. */
@@ -85,10 +95,29 @@ export function groupByDay(plans: readonly WorkDayPlan[]) {
 /** The one short sentence under the title of an opened plan: what its status means and what to do next. */
 export function statusSentence(plan: Pick<WorkDayPlan, "status" | "staffing" | "kind" | "cancelReason">): string {
   switch (plan.status) {
-    case "Staffing": return `Còn thiếu ${plan.staffing.missing} người. Mời thêm nhân viên hoặc thêm người ngoài ở tab Người tham gia.`;
-    case "Ready": return plan.kind === "Nursery" || plan.kind === "Other" ? "Đủ người, sẵn sàng làm việc." : "Đủ người, sẵn sàng làm việc và ghi nhận.";
+    case "Staffing": return `Còn thiếu ${plan.staffing.missing} người (chỉ cảnh báo, vẫn chốt lịch và làm việc được). Mời thêm nhân viên hoặc thêm người ngoài ở tab Người tham gia.`;
+    case "Ready": return "Đủ người. Bấm Chốt lịch để mở điểm danh.";
+    case "Locked": return plan.kind === "Nursery" || plan.kind === "Other" ? "Đã chốt lịch: điểm danh đã mở, không mời thêm người được. Muốn thêm người, bấm Mở lại lịch." : "Đã chốt lịch: điểm danh và ghi nhận đã mở, không mời thêm người được. Muốn thêm người, bấm Mở lại lịch.";
     case "InProgress": return plan.kind === "Other" ? "Đang làm việc. Bấm Hoàn thành khi xong việc." : "Đang làm việc. Ghi nhận khi xong việc.";
     case "Completed": return "Kế hoạch đã hoàn thành.";
     case "Cancelled": return plan.cancelReason ? `Kế hoạch đã hủy: ${plan.cancelReason}.` : "Kế hoạch đã hủy.";
   }
+}
+
+const MINUTE = 60_000;
+/** "còn 12 phút", "còn 1 giờ 5 phút" or "đã quá hạn" for a deadline, from `now` (ms). */
+export function remainingText(deadline: string, now: number): string {
+  const left = Math.ceil((Date.parse(deadline) - now) / MINUTE);
+  if (!Number.isFinite(left)) return "";
+  if (left <= 0) return "đã quá hạn";
+  return left < 60 ? `còn ${left} phút` : `còn ${Math.floor(left / 60)} giờ${left % 60 ? ` ${left % 60} phút` : ""}`;
+}
+
+/**
+ * When an invitation sent at `now` for `minutes` is answered by at the latest: the API cuts the time to the start of a plan that has not started yet, so the answer is never wanted after the work began.
+ * `shortened` says the asked time was cut; a plan already started is not cut.
+ */
+export function answerDeadline(plan: Pick<WorkDayPlan, "startsAt">, minutes: number, now: number) {
+  const wanted = now + minutes * MINUTE, start = plan.startsAt ? Date.parse(plan.startsAt) : NaN;
+  return Number.isFinite(start) && start > now && start < wanted ? { at: start, shortened: true } : { at: wanted, shortened: false };
 }

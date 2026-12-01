@@ -12,12 +12,14 @@ import { ErrorNotice, Skeleton, useRemote } from "@/features/operations/ui";
 import { EditorFrame, SideRow, nowLocal, viDateTime, vnLocal } from "@/features/purchase-documents/document-parts";
 import purchaseStyles from "@/features/purchase-documents/purchases.module.css";
 import type { SendFailure } from "@/features/work-day-plans/plan-draft";
+import { fromLocalValue } from "@/features/work-day-plans/plan-model";
 import { usePlanRights } from "@/features/work-day-plans/use-plan-rights";
 import workStyles from "@/features/work-day-plans/work-day-plans.module.css";
 import { PLAN, type EligibleRaft, type PlanDraft, type PlanView } from "./contracts";
 import { usePlanAccess, type PlanAccess } from "./plan-access";
-import { crewOf, crewProblem, lineStaffing, shortOfPeopleText, type CrewDrafts } from "./plan-crew-model";
+import { crewOf, crewProblem, lineStaffing, notLockedText, type CrewDrafts } from "./plan-crew-model";
 import { sendCrews, type CrewProgress } from "./plan-crew-send";
+import { confirmHarvestPlan, confirmWarnings } from "./plan-confirm-flow";
 import { PlanCrewStep, type CrewEntry } from "./plan-crew-step";
 import { PLANS_PATH, planHref, planStatusLabel } from "./plan-labels";
 import { blankFormLine, buildPlanBody, coverage, formLineOf, formOf, ordersStepProblem, plannedCages, raftsStepProblem, shortageText, type FormLine, type PlanForm } from "./plan-logic";
@@ -106,7 +108,8 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
   const labelOf = (line: FormLine) => { const raft = raftOf(line.raftId); return raft ? `${raft.zone.code} · ${raft.raftCode}` : "Bè chưa chọn"; };
   const entries: CrewEntry[] = form.lines.filter((line) => line.raftId).map((line) => ({ line, label: labelOf(line), zoneId: line.zoneId, existing: existingOf(line) }));
   const staffed = entries.map((entry) => ({ ...entry, staffing: lineStaffing(entry.line, entry.existing, crewOf(crews, entry.line.key)) }));
-  const shortOfPeople = shortOfPeopleText(staffed.map((entry) => ({ label: raftOf(entry.line.raftId)?.raftCode ?? entry.label, staffing: entry.staffing })));
+  // A KHT is confirmed only once the work-day plan of every raft is locked ("Chốt lịch"): "Chốt kế hoạch" confirms the plan and locks the rafts in one call; a raft short of people is asked about, never a silent block.
+  const notLocked = notLockedText(staffed.map((entry) => ({ label: raftOf(entry.line.raftId)?.raftCode ?? entry.label, existing: entry.existing })));
   // The problem of each step, so a step is open once every step before it is fine.
   const problems = [ordersStepProblem(form), raftsStepProblem(form), crewProblem(entries, crews), undefined];
   const firstBad = problems.findIndex((item) => item !== undefined), reachable = firstBad < 0 ? LAST : firstBad;
@@ -129,7 +132,6 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
     if (pending) return;
     const bad = problems.findIndex((item) => item !== undefined);
     if (bad >= 0) { setStep(bad); setProblem(problems[bad]); return; }
-    if (confirm && shortOfPeople) { setProblem(`${shortOfPeople}. Chưa chốt được.`); return; }
     if (!saved) {
       const lacking = shortageText(rows);
       if (lacking && !(await confirmation.confirm(`KHT còn thiếu ${lacking} so với đơn đặt hàng. Vẫn ${confirm ? "lưu và chốt" : "lưu"}?`))) return;
@@ -147,17 +149,21 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
     const failed = await sendCrews(form.lines.map((line) => ({ key: line.key, label: raftOf(line.raftId)?.raftCode ?? labelOf(line), workPlanId: written.lines.find((item) => item.raftId === line.raftId)?.workPlan?.id, draft: crewOf(crews, line.key) })), progress.current, confirmation.confirm);
     setFailures(failed);
     if (failed.length) { setPending(false); return; }
+    let warnings: string[] = [];
     if (confirm) {
-      const confirmed = await planRepository.confirm(written.id);
+      // The plan is saved by now: one call confirms it and locks the rafts; a raft short of people comes back as a question and the call is sent again.
+      const confirmed = await confirmHarvestPlan(written.id, undefined, confirmation.confirm);
+      if (confirmed === "declined") { setPending(false); notify({ tone: "warning", title: `Đã lưu ${written.code} nhưng chưa chốt kế hoạch.` }); router.push(planHref(written.code)); return; }
       if (confirmed.status !== "success") {
         setPending(false);
         notify({ tone: "danger", title: `Đã lưu ${written.code} nhưng chưa chốt được: ${errorText(confirmed) ?? "không rõ lỗi"}` });
         router.push(planHref(written.code));
         return;
       }
+      warnings = confirmWarnings(confirmed.data);
     }
     setPending(false);
-    notify({ tone: "success", title: confirm ? `Đã lưu và chốt kế hoạch ${written.code}.` : `Đã lưu kế hoạch thu hoạch ${written.code}.` });
+    notify({ tone: warnings.length ? "warning" : "success", title: confirm ? `Đã lưu và chốt kế hoạch ${written.code}.` : `Đã lưu kế hoạch thu hoạch ${written.code}.`, ...(warnings.length ? { description: warnings.join(" ") } : {}) });
     router.push(planHref(written.code));
   }
 
@@ -198,9 +204,9 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
           coverage={{ rows, loading: orders.loading, error: orders.error, reload: orders.reload, linked: form.orderIds.length > 0 }}
           responsiblesOf={(zoneId) => responsibles.ofZone(zoneId)} responsibleNameOf={(line) => existingOf(line)?.responsible?.name}
           onPickRaft={pickRaft} onPatchLine={patchLine} onAddLine={() => patch({ lines: [...form.lines, blankFormLine()] })} onRemoveLine={removeLine} />}
-        {step === 2 && <PlanCrewStep entries={entries} crews={crews} plannedDate={plannedDate} rights={rights} disabled={pending}
+        {step === 2 && <PlanCrewStep entries={entries} crews={crews} plannedDate={plannedDate} startsAt={fromLocalValue(form.plannedAt)} rights={rights} disabled={pending}
           onCrew={(key, change) => setCrews((current) => new Map(current).set(key, change(crewOf(current, key))))} />}
-        {step === 3 && <PlanReviewStep form={form} orderCodes={orderCodes} entries={review} crews={crews} coverage={rows} shortOfPeople={givenOut ? undefined : shortOfPeople} saved={saved} failures={failures} />}
+        {step === 3 && <PlanReviewStep form={form} orderCodes={orderCodes} entries={review} crews={crews} coverage={rows} notLocked={givenOut ? undefined : notLocked} saved={saved} failures={failures} />}
       </fieldset>
       {!access.owner && <p className={styles.muted}>Chỉ Chủ hợp tác xã lập và chốt kế hoạch thu hoạch.</p>}
       <footer className={styles.stepFoot}>
@@ -214,7 +220,7 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
             ? <Button className="w-auto" isPending={pending} onClick={() => void submit(false)}>Lưu</Button>
             : <>
               <Button className="w-auto" variant="secondary" disabled={pending} onClick={() => void submit(false)}>Lưu nháp</Button>
-              <Button className="w-auto" isPending={pending} disabled={pending || !!shortOfPeople} title={shortOfPeople ? `${shortOfPeople}. Chưa chốt được.` : undefined} onClick={() => void submit(true)}>Chốt kế hoạch</Button>
+              <Button className="w-auto" isPending={pending} disabled={pending} onClick={() => void submit(true)}>Chốt kế hoạch</Button>
             </>)}
         </div>
       </footer>

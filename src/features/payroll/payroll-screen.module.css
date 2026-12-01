@@ -112,3 +112,25 @@
 .reference { display:inline-grid; place-items:center; width:26px; height:26px; margin-left:4px; border-radius:6px; color:var(--omts-color-primary); vertical-align:middle; }
 .reference:hover { background:var(--omts-color-primary-soft); }
 .reference svg { width:15px; height:15px; }
+
+.warnStrip { margin:8px 0 0; padding:8px 12px; border:1px solid #f3d6a8; border-left:4px solid #d9892b; border-radius:6px; background:#fdf1e0; color:#7a4a05; font-size:13px; }
+.warnList { margin:6px 0 0; padding:0; list-style:none; display:grid; gap:4px; max-height:144px; overflow:auto; }
+.warnList li { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 10px; }
+.warnPills { display:flex; flex-wrap:wrap; gap:4px; }
+.warnPill { padding:1px 8px; border-radius:999px; background:#fdf1e0; border:1px solid #f3d6a8; color:#a15c07; font-size:12px; white-space:nowrap; }
+.dayFilter { display:inline-flex; gap:0; margin:0 0 8px; border:1px solid var(--omts-color-border-strong, var(--omts-color-border)); border-radius:6px; overflow:hidden; }
+.dayFilterButton { padding:4px 12px; font-size:13px; background:var(--omts-color-surface); color:var(--omts-color-text); }
+.dayFilterButton + .dayFilterButton { border-left:1px solid var(--omts-color-border-strong, var(--omts-color-border)); }
+.dayFilterButton[aria-pressed="true"] { background:var(--omts-brand, #315a96); color:#fff; }
+.dayStatusCell { display:flex; flex-wrap:wrap; align-items:center; gap:2px 10px; white-space:nowrap; }
+.dayStatus { display:inline-flex; align-items:center; gap:6px; cursor:help; }
+.dayDot { width:9px; height:9px; border-radius:50%; border:1px solid transparent; display:inline-block; flex:none; }
+.dayDot[data-tone="complete"] { background:#2f8f5b; border-color:#2f8f5b; }
+.dayDot[data-tone="missing"] { background:#b42318; border-color:#b42318; }
+.dayDot[data-tone="todo"] { background:#d9892b; border-color:#d9892b; }
+.dayDot[data-tone="leave"] { background:#8496ad; border-color:#8496ad; }
+.dayDot[data-tone="none"] { background:transparent; border-color:#8496ad; border-style:dashed; opacity:.6; }
+.mutedAmount { color:var(--omts-color-text-muted); }
+.daysTotal { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px 16px; margin:8px 0 0; padding:8px 10px; border-top:1px solid var(--omts-color-border); font-size:13px; font-variant-numeric:tabular-nums; }
+.daysTotal strong { font-size:14px; }
+.createReasons { margin:8px 0 12px; font-size:13px; }

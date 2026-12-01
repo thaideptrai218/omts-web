@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { TimePickerField } from "@/components/ui/management-screen/time-picker-field";
+import { LockNowButton, notLockedPlanOf } from "@/features/work-day-plans/lock-now-button";
 import { ErrorNotice, Note } from "@/features/operations/ui";
 import { formatVietnameseDate } from "@/shared/format/date-only";
 import type { SheetCard, SheetEmployee } from "./contracts";
@@ -38,6 +39,7 @@ export function BulkDialog({ picked, onRemove, onClose, onSaved }: { picked: rea
 
   return <Dialog open size="lg" title="Chấm công hàng loạt" dismissible={!call.pending} onOpenChange={(open) => { if (!open) onClose(); }}>
     <ErrorNotice error={problem ?? call.error} />
+    {notLockedPlanOf(call.failure) && <LockNowButton {...notLockedPlanOf(call.failure)!} onLocked={() => call.clear()} />}
     <fieldset disabled={call.pending} className="grid gap-3 border-0 p-0">
       <div className={styles.timeRow}>
         <TimePickerField label="Vào" value={checkIn} onChange={setCheckIn} allowClear placeholder="HH:mm" />

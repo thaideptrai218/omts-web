@@ -30,6 +30,7 @@
 .card:hover { background: var(--omts-brand-soft, #edf3fc); }
 .card[data-status="Staffing"] { border-left-color: #d9892b; }
 .card[data-status="Ready"] { border-left-color: #2f8f5b; }
+.card[data-status="Locked"] { border-left-color: #1f6fb2; }
 .card[data-status="InProgress"] { border-left-color: var(--omts-brand, #315a96); }
 .card[data-status="Completed"] { border-left-color: #8496ad; }
 .card[data-status="Cancelled"] { border-left-color: #b42318; opacity: .65; }

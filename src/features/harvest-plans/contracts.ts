@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { planStatuses as workPlanStatuses } from "@/features/work-day-plans/contracts";
 
 /**
  * Shapes of the Kế hoạch thu hoạch (KHT) module of the backend (api/harvest-plans), as the BFF at /api/harvest-plans hands them over. Times are ISO-8601
@@ -18,7 +19,6 @@ export type PlanLaneState = (typeof laneStates)[number];
 export type PlanAction = "Edit" | "Confirm" | "Cancel" | "Harvest" | "SkipLane";
 
 const account = z.object({ id, name: text });
-const workPlanStatuses = ["Staffing", "Ready", "InProgress", "Completed", "Cancelled"] as const;
 export const zoneRef = z.object({ id, code: text, name: text });
 export const planLane = z.object({ laneId: id, laneNumber: count, state: z.enum(laneStates), lotCode: opt, skippedAt: opt, skippedBy: account.nullish(), skipReason: opt });
 /** `weighedKg` is null until the lot is weighed. */
@@ -73,6 +73,8 @@ export const eligibleRafts = z.union([z.object({ rafts: z.array(eligibleRaft) })
 export const planAnswer = z.union([z.object({ plan: planView }).transform((value) => value.plan), planView]);
 /** The answer of confirm, cancel and the skip actions is not read: the screen reloads the plan. */
 export const ack = z.unknown();
+/** The answer of "Chốt kế hoạch": what the person should know though it was saved (the rafts still short of people), and nothing else of the body. */
+export const confirmed = z.object({ warnings: z.array(z.string().max(300)).max(50).nullish() }).catch({});
 /** The plans of the caller's zones that are Đã chốt or Đang thu. */
 export const planList = z.union([z.object({ plans: z.array(planView) }).transform((value) => value.plans), z.array(planView)]);
 

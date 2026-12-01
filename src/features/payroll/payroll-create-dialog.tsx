@@ -8,6 +8,7 @@ import { ErrorNotice, businessToday, useMutation } from "@/features/operations/u
 import type { CreateSheetBody, PayrollScope, PeriodType, SheetDetail } from "./contracts";
 import { monthOptions, periodLabel, scopeLabel } from "./payroll-model";
 import { PayrollScopePicker, type PickedEmployee } from "./payroll-scope-picker";
+import { PayrollWarningFixer } from "./payroll-warning-list";
 import { payrollRepository } from "./repository";
 import s from "./payroll-screen.module.css";
 
@@ -34,11 +35,17 @@ export function PayrollCreateDialog({ onClose, onCreated, onOpenExisting }: { on
   // 400 on "Period" also carries the id of the overlapping sheet; its code ("BLxxxxxx") is named in the hint.
   const cause = save.failure?.hrProblem, existingId = cause?.existingId && (save.failure?.httpStatus === 409 || cause.field === "Period") ? cause.existingId : undefined;
   const existingCode = /BL\d+/.exec(cause?.hint ?? "")?.[0];
+  // A period refused for lack of pay says why for each employee: one line each, with the way to fix it.
+  const reasons = cause?.field === "Period" && !existingId ? cause.items?.filter((item) => item.message) : undefined;
   const duplicate = save.failure?.httpStatus === 409 && (existingId || !save.failure.code || save.failure.code === "MSG-GEN-02") ? "Đã có bảng lương cho kỳ làm việc này."
-    : cause?.field === "Period" && cause.hint ? `Kỳ làm việc chưa hợp lệ: ${cause.hint}` : undefined;
+    : cause?.field === "Period" && cause.hint && !reasons?.length ? `Kỳ làm việc chưa hợp lệ: ${cause.hint}` : undefined;
   return <Dialog open size="md" title="Thêm bảng tính lương" dismissible={!save.pending} onOpenChange={(open) => { if (!open) onClose(); }}>
+    {reasons?.length ? <div className={s.createReasons} data-testid="create-refusal">
+      <p role="alert" className="text-sm text-danger">Chưa tạo được bảng lương. Kỳ này chưa có nhân viên nào có lương:</p>
+      <PayrollWarningFixer items={reasons} label="Lý do chưa tạo được bảng lương" />
+    </div> : null}
     <form onSubmit={(event) => void submit(event)} noValidate>
-      <ErrorNotice error={problem ?? duplicate ?? save.error} />
+      <ErrorNotice error={problem ?? duplicate ?? (reasons?.length ? undefined : save.error)} />
       {existingId && <p className="mb-2 text-sm text-text-muted">Kỳ này đang trùng một bảng lương còn hiệu lực của cùng nhân viên. Hãy hủy bảng đó nếu chưa chốt, hoặc chọn kỳ không trùng.</p>}
       {existingId && onOpenExisting && <button type="button" className={`${s.link} mb-3 text-sm`} onClick={() => onOpenExisting(existingId)}>{existingCode ? `Mở bảng lương ${existingCode}` : "Mở bảng lương đã có"}</button>}
       <p className="mb-3 text-sm text-text-muted">Bảng lương gồm nhân viên có lương hoặc giờ công trong kỳ; nhân viên đã có trong một bảng lương còn hiệu lực trùng kỳ sẽ không được đưa vào bảng này.</p>

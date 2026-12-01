@@ -172,7 +172,7 @@ export function PlanPlaceFields({ values, set, plan, fixed, choices }: { values:
         {plan?.responsible && !people.data?.some((person) => person.accountId === plan.responsible?.id) && <option value={plan.responsible.id}>{plan.responsible.name}</option>}
         {people.data?.map((person) => <option key={person.accountId} value={person.accountId}>{person.name}</option>)}
       </Select>
-      <Field label="Số người cần *" type="number" inputMode="numeric" min={1} max={500} required value={values.requiredPeople} onChange={(event) => set({ requiredPeople: event.target.value })} />
+      <Field label="Số người cần *" type="number" inputMode="numeric" min={1} max={500} required placeholder="Nhập số người" value={values.requiredPeople} onChange={(event) => set({ requiredPeople: event.target.value })} />
       {noSeed && <p role="alert" className="text-sm text-danger sm:col-span-2">Vùng chưa có lô giống. Cần một đợt ươm đã xong còn giống trong vùng trước khi lập kế hoạch thả giống.</p>}
       {noBatch && <p role="alert" className="text-sm text-danger sm:col-span-2">Vùng chưa có đợt ươm sẵn sàng còn giống. Cần một đợt ươm đã xong còn mảnh chưa thả trước khi lập kế hoạch thả giống.</p>}
       {noKindBatch && <p role="alert" className="text-sm text-danger sm:col-span-2">Chưa có đợt ươm sẵn sàng cùng loại hàu với bè {chosenRaft?.code}{chosenRaft?.cycleProductName ? ` (${chosenRaft.cycleProductName})` : ""}. Chọn bè khác hoặc ươm thêm giống đúng loại.</p>}

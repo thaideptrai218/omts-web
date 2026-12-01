@@ -101,6 +101,9 @@ describe("work-day plans BFF", () => {
       [{ action: "update", id, body: { ...body, kind: "Harvest", rowVersion: "v1", clientOperationId: undefined } }, "PUT", `/api/work-day-plans/${id}`],
       [{ action: "cancel", id, body: { reason: "Mưa bão" } }, "POST", `/api/work-day-plans/${id}/cancel`],
       [{ action: "complete", id, body: {} }, "POST", `/api/work-day-plans/${id}/complete`],
+      [{ action: "lock", id, body: { confirmShort: true, rowVersion: "v1" } }, "POST", `/api/work-day-plans/${id}/lock`],
+      [{ action: "unlock", id, body: { rowVersion: "v1" } }, "POST", `/api/work-day-plans/${id}/unlock`],
+      [{ action: "confirm-employee", id, body: { employeeId: other, reason: "Gọi điện xác nhận" } }, "POST", `/api/work-day-plans/${id}/members/confirm-employee`],
       [{ action: "invite", id, body: { employeeIds: [other], deadlineMinutes: 15 } }, "POST", `/api/work-day-plans/${id}/invite`],
       [{ action: "confirm", id, memberId: other, body: { reason: "Gọi điện xác nhận", moveExisting: true } }, "POST", `/api/work-day-plans/${id}/members/${other}/confirm`],
       [{ action: "remove-member", id, memberId: other, body: {} }, "POST", `/api/work-day-plans/${id}/members/${other}/remove`],
@@ -115,7 +118,8 @@ describe("work-day plans BFF", () => {
       expect(fetcher.mock.calls[before][1]).toMatchObject({ method });
       expect(new URL(String(fetcher.mock.calls[before][0])).pathname).toBe(path);
     }
-    expect(JSON.parse(String(fetcher.mock.calls[5][1]?.body))).toEqual({ reason: "Gọi điện xác nhận", moveExisting: true });
+    expect(JSON.parse(String(fetcher.mock.calls[6][1]?.body))).toEqual({ employeeId: other, reason: "Gọi điện xác nhận" });
+    expect(JSON.parse(String(fetcher.mock.calls[8][1]?.body))).toEqual({ reason: "Gọi điện xác nhận", moveExisting: true });
   });
 
   it("lets only the Owner or a payroll account pay an outsider line, never on a staffing right alone", async () => {
@@ -139,6 +143,8 @@ describe("work-day plans BFF", () => {
       { action: "create", body: { ...body, workDate: "30/11/2026" } }, { action: "create", body: { ...body, code: "bad code" } }, { action: "create", body: { ...body, clientOperationId: "x" } },
       { action: "create", body: { ...body, evil: 1 } }, { action: "update", id, body: { ...body, kind: "Seeding" } },
       { action: "invite", id, body: { employeeIds: [], deadlineMinutes: 30 } }, { action: "invite", id, body: { employeeIds: [other], deadlineMinutes: 45 } },
+      { action: "lock", id, body: { confirmShort: "yes" } }, { action: "lock", id, body: { evil: 1 } }, { action: "unlock", id, body: { confirmShort: true } },
+      { action: "confirm-employee", id, body: { employeeId: "nope", reason: "x" } }, { action: "confirm-employee", id, body: { employeeId: other, reason: " " } }, { action: "confirm-employee", id, body: { reason: "x" } },
       { action: "confirm", id, memberId: other, body: { reason: "  " } }, { action: "confirm", id, memberId: "nope", body: { reason: "x" } },
       { action: "outsider-add", id, body: { people: 0, ratePerSession: 1 } }, { action: "outsider-add", id, body: { people: 1, ratePerSession: -1 } }, { action: "outsider-add", id, body: { people: 1, ratePerSession: 1.5 } },
       { action: "outsider-pay", id, outsiderId: other, body: { method: "Other" } }, { action: "remove", id },
@@ -156,6 +162,26 @@ describe("work-day plans BFF", () => {
     expect(answer).toMatchObject({ status: "rejected", code: "MSG-LABOR-06", problem: { employeeIds: [other], parameters: { new_raft_code: "B02" }, message: expect.stringContaining("Move An") } });
     expect(answer.problem).not.toHaveProperty("secret");
     expect(answer.problem).not.toHaveProperty("detail");
+  });
+
+  it("reads a locked plan with the account and Zalo facts of its members and the warning of a short team", async () => {
+    setup([["WORK_ASSIGNMENTS", "View"]]);
+    const locked = { ...plan, status: "Locked", staffing: { ...plan.staffing, warning: "Thiếu 1 người" }, allowed: { ...plan.allowed, canLock: false, canUnlock: true },
+      members: [{ id: other, employeeId: third, name: "Lan", state: "Expired", deadline: "2026-11-30T07:00:00+07:00", hasAccount: true, zaloLinked: false, internal: "dropped" }] };
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json(locked));
+    const answer = (await (await handleWorkDayPlans(get(`action=plan&id=${id}`))).json()).data;
+    expect(answer).toMatchObject({ status: "Locked", staffing: { warning: "Thiếu 1 người" }, allowed: { canUnlock: true }, members: [{ hasAccount: true, zaloLinked: false }] });
+    expect(answer.members[0]).not.toHaveProperty("internal");
+  });
+
+  it("passes the refusal of a short lock on with its counts and nothing else of the body", async () => {
+    setup([["WORK_ASSIGNMENTS", "Create"]]);
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ code: "MSG-GEN-09", detail: "Kế hoạch còn thiếu 2 người.", reasonCode: "CONFIRM_SHORT", missing: 2, required: 5, present: 3, workDayPlanId: id, stack: "dropped" }, { status: 409 }));
+    const refused = await handleWorkDayPlans(post({ action: "lock", id, body: {} }));
+    expect(refused.status).toBe(409);
+    const answer = await refused.json();
+    expect(answer.problem).toMatchObject({ reasonCode: "CONFIRM_SHORT", missing: 2, required: 5, present: 3, workDayPlanId: id, message: "Kế hoạch còn thiếu 2 người." });
+    expect(answer.problem).not.toHaveProperty("stack");
   });
 
   it("refuses an answer that cannot be read and a body over 64 KB", async () => {

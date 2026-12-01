@@ -54,7 +54,7 @@ export function initialValues(plan: WorkDayPlan | undefined, defaults: PlanDraft
     nurseryAction: plan.nurseryAction ?? "", sourceSeedLotId: plan.sourceSeedLot?.id ?? "", jobTypeId: plan.jobType?.id ?? "", workShiftId: plan.workShift?.id ?? "",
   };
   const workDate = defaults.date ?? businessToday();
-  return { kind: defaults.kind ?? "Seeding", code: "", workDate, startsAt: `${workDate}T07:00`, expectedEndAt: "", zoneId: defaults.zoneId ?? headerZone, raftId: defaults.raftId ?? "", nurseryBatchId: "", responsibleId: "", requiredPeople: "1", note: "", sourceBatchId: "", expectedQuantity: "", nurseryAction: "Start", sourceSeedLotId: "", jobTypeId: "", workShiftId: "" };
+  return { kind: defaults.kind ?? "Seeding", code: "", workDate, startsAt: `${workDate}T07:00`, expectedEndAt: "", zoneId: defaults.zoneId ?? headerZone, raftId: defaults.raftId ?? "", nurseryBatchId: "", responsibleId: "", requiredPeople: "", note: "", sourceBatchId: "", expectedQuantity: "", nurseryAction: "Start", sourceSeedLotId: "", jobTypeId: "", workShiftId: "" };
 }
 
 /** A work shift can be chosen for a plan of this zone: it is active (or the plan already has it) and names no zone or this zone. With no zone chosen yet every active shift is offered. */
@@ -162,6 +162,7 @@ export function placeProblem(values: PlanValues, options?: SeedingOptions, legac
   if (batch) return batch;
   if (values.kind === "Seeding" && !values.raftId) return "Chọn bè thả giống.";
   if (seeding) return seeding;
+  if (!values.requiredPeople.trim()) return "Nhập số người cần.";
   if (!/^\d+$/.test(values.requiredPeople) || Number(values.requiredPeople) < 1 || Number(values.requiredPeople) > 500) return "Số người cần phải từ 1 đến 500.";
   return undefined;
 }

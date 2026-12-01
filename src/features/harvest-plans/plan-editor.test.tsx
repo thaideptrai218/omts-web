@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
@@ -11,7 +11,7 @@ const ids = {
 const state = vi.hoisted(() => ({
   context: { identity: { subjectType: "CooperativeOwner", username: "owner" }, permissions: { functionPermissions: [] as { functionCode: string; action: string }[] } },
   plans: vi.fn(), push: vi.fn(), create: vi.fn(), update: vi.fn(), confirm: vi.fn(), orderDraft: vi.fn(), detail: vi.fn(), eligible: vi.fn(), orders: vi.fn(), orderDetail: vi.fn(),
-  workDetail: vi.fn(), invite: vi.fn(), workConfirm: vi.fn(), addOutsider: vi.fn(), responsibles: vi.fn(), roster: vi.fn(), dayState: vi.fn(),
+  workDetail: vi.fn(), lock: vi.fn(), invite: vi.fn(), workConfirm: vi.fn(), addOutsider: vi.fn(), responsibles: vi.fn(), roster: vi.fn(), dayState: vi.fn(),
 }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => state.context }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: state.push }), useSearchParams: () => new URLSearchParams() }));
@@ -21,7 +21,7 @@ vi.mock("./repository", async (original) => ({
 }));
 vi.mock("@/features/work-day-plans/repository", async (original) => ({
   ...(await original<typeof import("@/features/work-day-plans/repository")>()),
-  planRepository: { detail: state.workDetail, invite: state.invite, confirm: state.workConfirm, addOutsider: state.addOutsider, responsibles: state.responsibles },
+  planRepository: { detail: state.workDetail, lock: state.lock, invite: state.invite, confirmEmployee: state.workConfirm, confirm: state.workConfirm, addOutsider: state.addOutsider, responsibles: state.responsibles },
 }));
 vi.mock("@/features/work-day-plans/invite-roster", () => ({ loadInviteRoster: state.roster, loadDayState: state.dayState }));
 vi.mock("@/features/sales-orders/repository", async (original) => ({ ...(await original<typeof import("@/features/sales-orders/repository")>()), orderRepository: { list: state.orders, detail: state.orderDetail } }));
@@ -52,7 +52,7 @@ const saved = (patch: object = {}) => ({
   lines: [line(ids.line, ids.raft, "B1", zone)], progress: { lines: 0, linesDone: 0, lanes: 0, lanesHarvested: 0, lanesSkipped: 0 }, allowedActions: ["Edit", "Confirm"], createdAt: "2026-11-12T08:00:00+07:00", rowVersion: "v1", ...patch,
 });
 const orderRow = (id: string, code: string, customerName: string) => ({ id, code, statusId: 4401, status: "Draft", orderedAt: "2026-11-12T08:00:00+07:00", pickupAt: null, customerName, walkInCustomer: false, source: "Phone", total: 1, invoicedTotal: 0, customerPaid: 0, invoiceCodes: [], progress: [], rowVersion: "v" });
-const knl = (extra: object = {}) => ({ id: ids.work, code: "KNL000001", kind: "Harvest", status: "Staffing", members: [], outsiders: [], ...extra });
+const knl = (extra: object = {}) => ({ id: ids.work, code: "KNL000001", kind: "Harvest", status: "Staffing", members: [], outsiders: [], rowVersion: "w1", staffing: { required: 1, confirmed: 0, outsiders: 1, present: 1, missing: 0, invited: 0, full: true }, ...extra });
 
 beforeAll(() => {
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value(this: HTMLDialogElement) { this.setAttribute("open", ""); } });
@@ -71,6 +71,7 @@ beforeEach(() => {
   state.create.mockResolvedValue({ status: "success", data: saved() });
   state.confirm.mockResolvedValue({ status: "success", data: { done: true } });
   state.workDetail.mockResolvedValue({ status: "success", data: knl() });
+  state.lock.mockResolvedValue({ status: "success", data: knl({ status: "Locked" }) });
   state.addOutsider.mockResolvedValue({ status: "success", data: knl({ status: "Ready" }) });
   state.responsibles.mockResolvedValue({ status: "success", data: [{ accountId: ids.person, name: "Chủ hợp tác xã", isCaller: true }, { accountId: ids.manager, name: "QLV Lan", isCaller: false }] });
   state.roster.mockResolvedValue({ status: "success", data: [] });
@@ -79,6 +80,8 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 const click = async (user: ReturnType<typeof userEvent.setup>, name: string | RegExp) => user.click(await screen.findByRole("button", { name }));
+/** The people needed start empty and are required: the owner types the number of the line. */
+const needPeople = (line = 1, value = "1") => fireEvent.change(screen.getByLabelText(`người cần dòng ${line}`), { target: { value } });
 const optionsOf = (label: string) => [...(screen.getByLabelText(label) as HTMLSelectElement).options].map((option) => ({ text: option.text, disabled: option.disabled }));
 const hireOne = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(await screen.findByRole("button", { name: "Thêm" }));
@@ -100,9 +103,12 @@ it("starts from an order in four steps: the order and time, the rafts, the peopl
     { text: "DEMO-02 · B2 — không nuôi sản phẩm của đơn", disabled: true }, { text: "DEMO-03 · B4", disabled: false },
   ]);
   await user.selectOptions(screen.getByLabelText("Bè dòng 1"), ids.raft);
-  // The orders still need 100 kg of the product, 8 cages at 12,5 kg a cage; a plan starts with one person needed.
+  // The orders still need 100 kg of the product, 8 cages at 12,5 kg a cage; the people needed start empty and the owner must type them.
   expect((screen.getByLabelText("lồng dự kiến dòng 1") as HTMLInputElement).value).toBe("8");
-  expect((screen.getByLabelText("người cần dòng 1") as HTMLInputElement).value).toBe("1");
+  expect((screen.getByLabelText("người cần dòng 1") as HTMLInputElement).value).toBe("");
+  await click(user, "Tiếp tục");
+  expect((await screen.findByRole("alert")).textContent).toContain("Dòng 1: nhập số người cần.");
+  needPeople();
   const need = within(screen.getByRole("table", { name: "Đáp ứng đơn đặt hàng" }));
   expect(need.getByText("Đủ")).toBeTruthy();
   expect(need.getAllByText("100 kg (≈ 8 lồng)")).toHaveLength(2);
@@ -110,9 +116,9 @@ it("starts from an order in four steps: the order and time, the rafts, the peopl
   expect(await screen.findByRole("tab", { name: "DEMO-01 · B1 · 0/1" })).toBeTruthy();
   await click(user, "Tiếp tục");
   expect(screen.getByRole("table", { name: "Các bè của kế hoạch thu hoạch" })).toBeTruthy();
-  // The raft has nobody yet: the plan can be saved as a draft but not confirmed.
-  expect((screen.getByRole("button", { name: "Chốt kế hoạch" }) as HTMLButtonElement).disabled).toBe(true);
-  expect(screen.getByTestId("plan-short-of-people").textContent).toContain("Bè B1 chưa đủ người");
+  // The raft's work-day plan is not locked yet: Chốt kế hoạch will lock it first (being short of people would only warn), and Lưu nháp saves without locking.
+  expect((screen.getByRole("button", { name: "Chốt kế hoạch" }) as HTMLButtonElement).disabled).toBe(false);
+  expect(screen.getByTestId("plan-not-locked").textContent).toContain("Bè B1 chưa chốt lịch");
   await click(user, "Lưu nháp");
   await waitFor(() => expect(state.create).toHaveBeenCalledTimes(1));
   expect(state.create.mock.calls[0][0]).toEqual({
@@ -123,25 +129,82 @@ it("starts from an order in four steps: the order and time, the rafts, the peopl
   await waitFor(() => expect(state.push).toHaveBeenCalledWith("/farming/harvest-plans?code=KHT000001"));
 });
 
-it("sends the people of each raft to its work-day plan after the plan is saved, then confirms it once every raft is Đủ người", async () => {
+it("saves a new plan, sends the people of each raft and confirms it in one call (the API locks the rafts with it)", async () => {
   const user = userEvent.setup();
   render(<ToastProvider><PlanEditorPage orderIds={[ids.order]} /></ToastProvider>);
   await screen.findByText(/Còn lại: Hàu sữa 100 kg/);
   await click(user, "Tiếp tục");
   await click(user, /Thêm bè/);
   await user.selectOptions(screen.getByLabelText("Bè dòng 1"), ids.raft);
+  needPeople(1);
   await click(user, "Tiếp tục");
   await hireOne(user);
   expect(await screen.findByRole("tab", { name: "DEMO-01 · B1 · 1/1" })).toBeTruthy();
   await click(user, "Tiếp tục");
-  const confirm = screen.getByRole("button", { name: "Chốt kế hoạch" }) as HTMLButtonElement;
-  expect(confirm.disabled).toBe(false);
-  await user.click(confirm);
-  await waitFor(() => expect(state.confirm).toHaveBeenCalledWith(ids.plan));
+  await click(user, "Chốt kế hoạch");
+  await waitFor(() => expect(state.confirm).toHaveBeenCalledTimes(1));
+  expect(state.confirm.mock.calls[0][0]).toBe(ids.plan);
+  expect(state.confirm.mock.calls[0][2]).toBeUndefined();
+  // No question about locking the rafts one by one, and no lock call of the web: the API does it.
+  expect(state.lock).not.toHaveBeenCalled();
   expect(state.workDetail.mock.calls[0][0]).toBe(ids.work);
   expect(state.addOutsider).toHaveBeenCalledWith(ids.work, { people: 1, ratePerSession: 0, payeeName: null, note: null });
   expect(state.create).toHaveBeenCalledTimes(1);
   await waitFor(() => expect(state.push).toHaveBeenCalledWith("/farming/harvest-plans?code=KHT000001"));
+});
+
+const shortRefusal = { status: "error", httpStatus: 409, code: "MSG-GEN-09", uncertain: false, problem: { reasonCode: "CONFIRM_SHORT", plans: [{ planId: ids.work, planCode: "KNL000001", raftCode: "B1", required: 5, present: 4, missing: 1 }] } };
+const fillNewPlan = async (user: ReturnType<typeof userEvent.setup>) => {
+  render(<ToastProvider><PlanEditorPage orderIds={[ids.order]} /></ToastProvider>);
+  await screen.findByText(/Còn lại: Hàu sữa 100 kg/);
+  await click(user, "Tiếp tục");
+  await click(user, /Thêm bè/);
+  await user.selectOptions(screen.getByLabelText("Bè dòng 1"), ids.raft);
+  needPeople(1);
+  await click(user, "Tiếp tục");
+  await click(user, "Tiếp tục");
+};
+
+it("lists the short rafts in one dialog after the plan is saved and sends the confirm again with confirmShort", async () => {
+  state.confirm.mockResolvedValueOnce(shortRefusal).mockResolvedValueOnce({ status: "success", data: { done: true } });
+  const user = userEvent.setup();
+  await fillNewPlan(user);
+  await click(user, "Chốt kế hoạch");
+  expect(await screen.findByText(/Bè B1 còn thiếu 1 người \(4\/5\)\. Chốt kế hoạch và chốt đội các bè này\?/)).toBeTruthy();
+  expect(state.confirm).toHaveBeenCalledTimes(1);
+  await click(user, "Đồng ý");
+  await waitFor(() => expect(state.confirm).toHaveBeenCalledTimes(2));
+  expect(state.confirm.mock.calls[1][2]).toBe(true);
+  expect(state.create).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(state.push).toHaveBeenCalledWith("/farming/harvest-plans?code=KHT000001"));
+});
+
+it("keeps the saved draft and says so when the question about the short rafts is declined", async () => {
+  state.confirm.mockResolvedValue(shortRefusal);
+  const user = userEvent.setup();
+  await fillNewPlan(user);
+  await click(user, "Chốt kế hoạch");
+  await screen.findByText(/Chốt kế hoạch và chốt đội các bè này\?/);
+  await click(user, "Quay lại");
+  await waitFor(() => expect(state.push).toHaveBeenCalledWith("/farming/harvest-plans?code=KHT000001"));
+  expect(state.create).toHaveBeenCalledTimes(1);
+  expect(state.confirm).toHaveBeenCalledTimes(1);
+});
+
+it("confirms a draft whose rafts are all locked without locking or asking anything, though a raft is short of people", async () => {
+  state.detail.mockResolvedValue({ status: "success", data: saved({ lines: [line(ids.line, ids.raft, "B1", zone, { workPlan: workPlan({ status: "Locked", requiredPeople: 4, present: 3, missing: 1, full: false }) })] }) });
+  state.update.mockResolvedValue({ status: "success", data: saved({ lines: [line(ids.line, ids.raft, "B1", zone, { workPlan: workPlan({ status: "Locked", requiredPeople: 4, present: 3, missing: 1, full: false }) })] }) });
+  const user = userEvent.setup();
+  render(<ToastProvider><PlanEditorPage id={ids.plan} /></ToastProvider>);
+  await screen.findByLabelText("Mã kế hoạch");
+  await click(user, "Tiếp tục");
+  await click(user, "Tiếp tục");
+  await click(user, "Tiếp tục");
+  expect(screen.queryByTestId("plan-not-locked")).toBeNull();
+  await click(user, "Chốt kế hoạch");
+  await waitFor(() => expect(state.confirm).toHaveBeenCalledTimes(1));
+  expect(state.confirm.mock.calls[0][0]).toBe(ids.plan);
+  expect(state.lock).not.toHaveBeenCalled();
 });
 
 it("stays on the saved plan when a call to a raft fails and retries only what is left, never a second plan", async () => {
@@ -152,17 +215,19 @@ it("stays on the saved plan when a call to a raft fails and retries only what is
   await click(user, "Tiếp tục");
   await click(user, /Thêm bè/);
   await user.selectOptions(screen.getByLabelText("Bè dòng 1"), ids.raft);
+  needPeople(1);
   await click(user, "Tiếp tục");
   await hireOne(user);
   await click(user, "Tiếp tục");
-  await click(user, "Chốt kế hoạch");
+  await click(user, "Lưu nháp");
   const result = await screen.findByRole("status", { name: "Kết quả lưu kế hoạch" });
   expect(result.textContent).toContain("KHT000001");
   expect(within(result).getByRole("alert").textContent).toContain("Kế hoạch ngày làm đã đóng.");
   expect(state.confirm).not.toHaveBeenCalled();
   expect(state.push).not.toHaveBeenCalled();
   await click(user, "Thử lại");
-  await waitFor(() => expect(state.confirm).toHaveBeenCalledWith(ids.plan));
+  await waitFor(() => expect(state.addOutsider).toHaveBeenCalledTimes(2));
+  expect(state.confirm).not.toHaveBeenCalled();
   expect(state.create).toHaveBeenCalledTimes(1);
   expect(state.addOutsider).toHaveBeenCalledTimes(2);
 });
@@ -193,6 +258,7 @@ it("marks a raft that is not ready yet with a ⚠ whose sentence is its tooltip,
   await click(user, /Thêm bè/);
   expect(screen.queryByRole("img", { name: /Cảnh báo/ })).toBeNull();
   await user.selectOptions(screen.getByLabelText("Bè dòng 1"), ids.raft4);
+  needPeople(1);
   const mark = screen.getByRole("img", { name: /Cảnh báo/ });
   expect(mark.getAttribute("title")).toContain("Bè B4: ngày thu hoạch dự kiến sớm hơn ngày hàu đủ tuổi 31/12/2026");
   expect(screen.queryByText(/sớm hơn ngày hàu đủ tuổi/)).toBeNull();
@@ -218,7 +284,9 @@ it("shows the first problem of an incomplete step: no raft, then a raft not chos
   expect((await screen.findByRole("alert")).textContent).toContain("Dòng 1: chọn bè.");
   await user.selectOptions(screen.getByLabelText("Bè dòng 1"), ids.raft);
   const people = screen.getByLabelText("người cần dòng 1");
-  await user.clear(people);
+  await click(user, "Tiếp tục");
+  expect((await screen.findByRole("alert")).textContent).toContain("Dòng 1: nhập số người cần.");
+  needPeople(1, "0");
   await click(user, "Tiếp tục");
   expect((await screen.findByRole("alert")).textContent).toContain("Dòng 1: số người cần phải từ 1 đến 500.");
   await user.type(people, "2");
@@ -233,6 +301,7 @@ it("shows the sentence of the API when the API refuses the plan and keeps the fo
   await click(user, "Tiếp tục");
   await click(user, /Thêm bè/);
   await user.selectOptions(screen.getByLabelText("Bè dòng 1"), ids.raft);
+  needPeople(1);
   await click(user, "Tiếp tục");
   await click(user, "Tiếp tục");
   await click(user, "Lưu nháp");
@@ -282,6 +351,7 @@ it("asks before saving a plan that is short of what the orders still need", asyn
   await click(user, /Thêm bè/);
   await user.selectOptions(screen.getByLabelText("Bè dòng 1"), ids.raft);
   const cages = screen.getByLabelText("lồng dự kiến dòng 1") as HTMLInputElement;
+  needPeople();
   await user.clear(cages); await user.type(cages, "4");
   expect(within(screen.getByRole("table", { name: "Đáp ứng đơn đặt hàng" })).getByText("Thiếu 50 kg")).toBeTruthy();
   await click(user, "Tiếp tục");
@@ -321,6 +391,7 @@ it("starts the next raft from what the first raft leaves short", async () => {
   await user.clear(first); await user.type(first, "40");
   await click(user, /Thêm bè/);
   await user.selectOptions(screen.getByLabelText("Bè dòng 2"), ids.raft3);
+  needPeople(2);
   expect((screen.getByLabelText("lồng dự kiến dòng 2") as HTMLInputElement).value).toBe("40");
   expect(within(screen.getByRole("table", { name: "Đáp ứng đơn đặt hàng" })).getByText("Đủ")).toBeTruthy();
 });

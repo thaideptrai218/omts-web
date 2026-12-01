@@ -6,6 +6,7 @@ import { Subtabs } from "@/components/ui/management-screen/management-table";
 import { TimePickerField } from "@/components/ui/management-screen/time-picker-field";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
 import { EmployeeTypeBadge } from "@/features/employee-api/employee-type-badge";
+import { LockNowButton, notLockedPlanOf } from "@/features/work-day-plans/lock-now-button";
 import { ErrorNotice, Note, Select, Skeleton, businessTime, useRemote } from "@/features/operations/ui";
 import { formatVietnameseDate } from "@/shared/format/date-only";
 import type { SheetCard, SheetEmployee } from "./contracts";
@@ -94,6 +95,7 @@ export function CardDialog({ employee, card, canEdit, today, onClose, onSaved, o
     <Subtabs label="Chấm công của thẻ" tabs={tabs} value={tab} onChange={(key) => setTab(key as Tab)} idPrefix="sheet-card" />
     <div className={styles.panel} role="tabpanel" id={`sheet-card-panel-${tab}`} aria-labelledby={`sheet-card-tab-${tab}`}>
       <ErrorNotice error={problem ?? call.error} />
+      {notLockedPlanOf(call.failure) && <LockNowButton {...notLockedPlanOf(call.failure)!} onLocked={() => call.clear()} />}
       {tab === "history" ? <History card={card} /> : <>
         {future && <p role="status" className={styles.muted}>Ngày chưa tới nên chưa chấm công được.</p>}
         <fieldset disabled={!editable || call.pending} className="grid gap-3 border-0 p-0">

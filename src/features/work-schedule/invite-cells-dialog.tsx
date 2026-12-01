@@ -10,6 +10,9 @@ import type { PickedPerson } from "@/features/work-day-plans/invite-scope";
 import { usePlanRights } from "@/features/work-day-plans/use-plan-rights";
 import { deadlineChoices, type DeadlineMinutes } from "@/features/work-day-plans/contracts";
 import { WorkDayPlanDialog } from "@/features/work-day-plans/plan-dialog";
+import { answerDeadline } from "@/features/work-day-plans/plan-model";
+import { useNow } from "@/features/work-day-plans/use-plan-auto-refresh";
+import { viDateTime } from "@/features/purchase-documents/document-parts";
 import { planError, planRepository } from "@/features/work-day-plans/repository";
 import { formatVietnameseDate } from "@/shared/format/date-only";
 import { dayOptionText } from "./day-options-popover";
@@ -27,11 +30,12 @@ const noneTaken: ReadonlySet<string> = new Set();
 /** The people of a cell as the picker keeps them. */
 const pickedOf = (person: ScheduleCell["person"]): PickedPerson => ({ id: person.id, code: person.code ?? "", name: person.name, phone: "" });
 
-function DayGroup({ day, people, zoneIds, canCreate, canPick, choice, error, done, onPeople, onChoice, onCreate }: {
-  day: string; people: ReadonlyMap<string, PickedPerson>; zoneIds: readonly string[]; canCreate: boolean; canPick: boolean; choice: string; error?: string; done: boolean;
+function DayGroup({ day, people, zoneIds, deadline, canCreate, canPick, choice, error, done, onPeople, onChoice, onCreate }: {
+  day: string; deadline: DeadlineMinutes; people: ReadonlyMap<string, PickedPerson>; zoneIds: readonly string[]; canCreate: boolean; canPick: boolean; choice: string; error?: string; done: boolean;
   onPeople(next: ReadonlyMap<string, PickedPerson>): void; onChoice(planId: string): void; onCreate(): void;
 }) {
   const options = useRemote(useCallback((signal: AbortSignal) => planRepository.dayOptions(day, zoneIds, signal), [day, zoneIds]));
+  const chosenPlan = options.data?.find((plan) => plan.id === choice), now = useNow(), cut = chosenPlan?.startsAt && people.size ? answerDeadline(chosenPlan, deadline, now) : undefined;
   return <section className={styles.dayGroup} aria-label={`Ngày ${formatVietnameseDate(day)}`}>
     <header><strong>{formatVietnameseDate(day)}</strong><span className={styles.muted}>{people.size} người</span></header>
     {done ? <p className={styles.muted} role="status">Đã mời.</p> : <>
@@ -39,8 +43,9 @@ function DayGroup({ day, people, zoneIds, canCreate, canPick, choice, error, don
         : <p className={styles.muted}>{[...people.values()].map((person) => person.name).join(", ")}</p>}
       <Select label="Kế hoạch" value={choice} disabled={options.loading} onChange={(event) => onChoice(event.target.value)}>
         <option value="">{options.loading ? "Đang tải kế hoạch…" : "Chọn kế hoạch của ngày này"}</option>
-        {options.data?.map((plan) => <option key={plan.id} value={plan.id} disabled={plan.staffing.full}>{dayOptionText(plan)}{plan.staffing.full ? " (đã đủ người)" : ""}</option>)}
+        {options.data?.map((plan) => <option key={plan.id} value={plan.id} disabled={plan.staffing.full || plan.status === "Locked"}>{dayOptionText(plan)}{plan.status === "Locked" ? " (đã chốt lịch)" : plan.staffing.full ? " (đã đủ người)" : ""}</option>)}
       </Select>
+      {cut?.shortened && <p className="text-xs text-warning" role="status" data-testid="deadline-cut">Kế hoạch bắt đầu lúc {viDateTime(chosenPlan!.startsAt!)} nên hạn trả lời được rút ngắn đến {viDateTime(new Date(cut.at).toISOString())}.</p>}
       <ErrorNotice error={error ?? options.error} />
       {canCreate && <button type="button" className="w-fit text-left text-sm text-primary underline" onClick={onCreate}>+ Tạo kế hoạch</button>}
     </>}
@@ -78,7 +83,7 @@ export function InviteCellsDialog({ cells, zoneIds, canCreate, onClose, onDone }
   return <Dialog open size="lg" dismissible={!pending} title="Mời vào kế hoạch" onOpenChange={(open) => { if (!open) onClose(); }}>
     <div className={managementStyles.theme}>
       <p className="mb-2 text-sm text-text-muted">{cells.length} ô đã chọn. Mỗi ngày chọn một kế hoạch (hoặc tạo kế hoạch mới); bỏ bớt hoặc thêm người cho ngày đó ở bảng Đã chọn.</p>
-      {groups.map((group) => <DayGroup key={`${group.day}:${versions[group.day] ?? 0}`} day={group.day} people={peopleByDay[group.day] ?? new Map()} zoneIds={zoneIds} canCreate={canCreate} canPick={rights.canReadPeople()} onPeople={(next) => setPeopleByDay((current) => ({ ...current, [group.day]: next }))} choice={choices[group.day] ?? ""} error={errors[group.day]}
+      {groups.map((group) => <DayGroup key={`${group.day}:${versions[group.day] ?? 0}`} day={group.day} deadline={deadline} people={peopleByDay[group.day] ?? new Map()} zoneIds={zoneIds} canCreate={canCreate} canPick={rights.canReadPeople()} onPeople={(next) => setPeopleByDay((current) => ({ ...current, [group.day]: next }))} choice={choices[group.day] ?? ""} error={errors[group.day]}
         done={done.has(group.day)} onChoice={(planId) => setChoices((current) => ({ ...current, [group.day]: planId }))} onCreate={() => setCreating(group.day)} />)}
       <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
         <div className={styles.deadline}><Select label="Hạn trả lời" value={String(deadline)} onChange={(event) => setDeadline(Number(event.target.value) as DeadlineMinutes)}>{deadlineChoices.map((minutes) => <option key={minutes} value={minutes}>{minutes} phút</option>)}</Select></div>

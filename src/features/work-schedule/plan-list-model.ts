@@ -10,9 +10,9 @@ export const MAX_LIST_DAYS = 366;
 const ALL_AHEAD_DAYS = 62;
 
 export type ListFilters = { kinds: readonly PlanKind[]; statuses: readonly PlanStatus[]; raftId: string; search: string };
-export const listStatuses: readonly PlanStatus[] = ["Staffing", "Ready", "InProgress", "Completed", "Cancelled"];
+export const listStatuses: readonly PlanStatus[] = ["Staffing", "Ready", "Locked", "InProgress", "Completed", "Cancelled"];
 /** A cancelled plan is out of the way until asked for. */
-export const defaultStatuses: readonly PlanStatus[] = ["Staffing", "Ready", "InProgress", "Completed"];
+export const defaultStatuses: readonly PlanStatus[] = ["Staffing", "Ready", "Locked", "InProgress", "Completed"];
 
 const dayDiff = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
 
@@ -53,7 +53,7 @@ export function raftChoices(plans: readonly WorkDayPlan[]) {
 export type ListSortKey = "code" | "time" | "kind" | "place" | "responsible" | "people" | "status";
 export type ListSort = { key: ListSortKey; direction: "asc" | "desc" };
 export const defaultListSort: ListSort = { key: "code", direction: "desc" };
-const statusOrder: Record<PlanStatus, number> = { Staffing: 0, Ready: 1, InProgress: 2, Completed: 3, Cancelled: 4 };
+const statusOrder: Record<PlanStatus, number> = { Staffing: 0, Ready: 1, Locked: 2, InProgress: 3, Completed: 4, Cancelled: 5 };
 const text = (a: string, b: string) => a.localeCompare(b, "vi", { numeric: true });
 
 const compare: Record<ListSortKey, (a: WorkDayPlan, b: WorkDayPlan) => number> = {

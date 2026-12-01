@@ -4,7 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 const id = (n: number) => `00000000-0000-4000-8000-0000000000${String(n).padStart(2, "0")}`;
-const state = vi.hoisted(() => ({ detail: vi.fn(), confirm: vi.fn() }));
+const state = vi.hoisted(() => ({ detail: vi.fn(), confirm: vi.fn(), workDetail: vi.fn(), lock: vi.fn() }));
+vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => ({ identity: { subjectType: "CooperativeOwner" }, permissions: { functionPermissions: [] } }) }));
+vi.mock("@/features/work-day-plans/repository", async (original) => ({ ...(await original<typeof import("@/features/work-day-plans/repository")>()), planRepository: { detail: state.workDetail, lock: state.lock } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 vi.mock("./repository", async (original) => ({ ...(await original<typeof import("./repository")>()), planRepository: { detail: state.detail, confirm: state.confirm } }));
 vi.mock("@/features/products/lot-link", async () => {
@@ -37,7 +39,7 @@ beforeAll(() => {
   Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value(this: HTMLDialogElement) { this.removeAttribute("open"); } });
 });
 afterAll(() => { Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal"); Reflect.deleteProperty(HTMLDialogElement.prototype, "close"); });
-beforeEach(() => { state.detail.mockReset(); state.confirm.mockReset(); });
+beforeEach(() => { state.detail.mockReset(); state.confirm.mockReset(); state.workDetail.mockReset(); state.lock.mockReset(); });
 afterEach(cleanup);
 
 it("lays the plan out like the invoice row: facts, linked lines, note and sums", async () => {
@@ -86,7 +88,7 @@ it("shows no plan-level button to the zone manager of a confirmed plan, only the
   await open(view({ allowedActions: ["Harvest", "SkipLane"], lines: [] }), zoneAccess);
   expect(buttons()).toEqual([]);
   expect(screen.getByText("Đã chốt")).toBeTruthy();
-  expect(screen.getByTestId("plan-next-step").textContent).toBe("Đã chốt: bấm Ghi nhận thu hoạch ở từng bè khi kế hoạch ngày làm của bè đã đủ người.");
+  expect(screen.getByTestId("plan-next-step").textContent).toBe("Đã chốt: bấm Ghi nhận thu hoạch ở từng bè khi kế hoạch ngày làm của bè đã chốt lịch.");
 });
 
 it("says a plan in progress completes by itself, offers no finish button, and shows nothing once it is over", async () => {
@@ -108,7 +110,7 @@ it("confirms a Phiếu tạm after asking, sending the row version, and offers n
   const user = userEvent.setup();
   state.confirm.mockResolvedValue({ status: "success", data: {} });
   await open(draft(), ownerAccess);
-  expect(screen.getByTestId("plan-next-step").textContent).toBe("Phiếu tạm: kiểm tra các dòng và nhân công của từng bè, rồi bấm Chốt kế hoạch.");
+  expect(screen.getByTestId("plan-next-step").textContent).toBe("Phiếu tạm: kiểm tra các dòng và nhân công của từng bè, rồi bấm Chốt kế hoạch để chốt đội các bè.");
   expect(buttons()).toEqual(["Sao chép", "Hủy kế hoạch", "Chỉnh sửa", "Chốt kế hoạch"]);
   await user.click(screen.getByRole("button", { name: "Chốt kế hoạch" }));
   expect(screen.queryByRole("radio")).toBeNull();
@@ -139,15 +141,84 @@ const shortLine = (workPlan: object) => ({ ...view().lines[0], workPlan });
 const staffed = { id: id(70), code: "KNL000003", status: "Ready", requiredPeople: 4, present: 4, missing: 0, full: true };
 const unstaffed = { id: id(71), code: "KNL000004", status: "Staffing", requiredPeople: 5, present: 3, missing: 2, full: false };
 
-it("disables Chốt kế hoạch with the reason while a raft is short of people, and enables it once every raft has its people", async () => {
-  await open(draft({ lines: [shortLine(staffed), { ...shortLine(unstaffed), id: id(3), raftCode: "B1-02" }] }), ownerAccess);
-  const give = screen.getByRole("button", { name: "Chốt kế hoạch" }) as HTMLButtonElement;
-  expect(give.disabled).toBe(true);
-  expect(give.title).toBe("Bè B1-02 chưa đủ người");
-  expect(screen.getByTestId("plan-short-of-people").textContent).toContain("Bè B1-02 chưa đủ người");
-  cleanup();
-  await open(draft({ lines: [shortLine(staffed)] }), ownerAccess);
+const knl = (work: { id: string; code: string; status: string; missing: number }) => ({ id: work.id, code: work.code, status: work.status, rowVersion: `rv-${work.id}`,
+  staffing: { required: 5, confirmed: 5 - work.missing, outsiders: 0, present: 5 - work.missing, missing: work.missing, invited: 0, full: work.missing === 0 } });
+
+it("warns which rafts are not locked but keeps Chốt kế hoạch pressable; it is plain once every raft is locked, short of people or not", async () => {
+  await open(draft({ lines: [shortLine({ ...staffed, status: "Locked" }), { ...shortLine(unstaffed), id: id(3), raftCode: "B1-02" }] }), ownerAccess);
   expect((screen.getByRole("button", { name: "Chốt kế hoạch" }) as HTMLButtonElement).disabled).toBe(false);
+  expect(screen.getByTestId("plan-not-locked").textContent).toContain("Bè B1-02 chưa chốt lịch");
+  cleanup();
+  await open(draft({ lines: [shortLine({ ...unstaffed, status: "Locked" })] }), ownerAccess);
+  expect((screen.getByRole("button", { name: "Chốt kế hoạch" }) as HTMLButtonElement).disabled).toBe(false);
+  expect(screen.queryByTestId("plan-not-locked")).toBeNull();
+});
+
+const shortPlans = [{ planId: id(71), planCode: "KNL000004", raftCode: "B1-01", required: 5, present: 4, missing: 1 }];
+const shortRefusal = { status: "error", httpStatus: 409, code: "MSG-GEN-09", uncertain: false, problem: { reasonCode: "CONFIRM_SHORT", plans: shortPlans } };
+
+it("confirms the KHT in one call, locking the rafts with it, and asks nothing when no raft is short", async () => {
+  const user = userEvent.setup();
+  state.confirm.mockResolvedValue({ status: "success", data: {} });
+  await open(draft({ lines: [shortLine(unstaffed)] }), ownerAccess);
+  await user.click(screen.getByRole("button", { name: "Chốt kế hoạch" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Đồng ý" }));
+  await waitFor(() => expect(state.confirm).toHaveBeenCalledTimes(1));
+  expect(state.confirm).toHaveBeenCalledWith(id(1), "p1");
+  expect(state.lock).not.toHaveBeenCalled();
+});
+
+it("lists the short rafts in one dialog when the API answers CONFIRM_SHORT, and sends the confirm again with confirmShort", async () => {
+  const user = userEvent.setup();
+  state.confirm.mockResolvedValueOnce(shortRefusal).mockResolvedValueOnce({ status: "success", data: { warnings: ["Bè B1-01 (KNL000004) còn thiếu 1 người."] } });
+  await open(draft({ lines: [shortLine(unstaffed)] }), ownerAccess);
+  await user.click(screen.getByRole("button", { name: "Chốt kế hoạch" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Đồng ý" }));
+  const question = await screen.findByText(/Bè B1-01 còn thiếu 1 người \(4\/5\)\. Chốt kế hoạch và chốt đội các bè này\?/);
+  expect(question.textContent).toContain("Không thành công");
+  expect(question.textContent).toContain("quản lý vùng nhận lệnh làm việc");
+  expect(state.confirm).toHaveBeenCalledTimes(1);
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Đồng ý" }));
+  await waitFor(() => expect(state.confirm).toHaveBeenCalledTimes(2));
+  expect(state.confirm).toHaveBeenLastCalledWith(id(1), "p1", true);
+  // What the API says about the rafts locked while short is shown with the success.
+  expect(await screen.findByText("Bè B1-01 (KNL000004) còn thiếu 1 người.")).toBeTruthy();
+});
+
+it("does not send confirmShort when the question about the short rafts is declined", async () => {
+  const user = userEvent.setup();
+  state.confirm.mockResolvedValue(shortRefusal);
+  await open(draft({ lines: [shortLine(unstaffed)] }), ownerAccess);
+  await user.click(screen.getByRole("button", { name: "Chốt kế hoạch" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Đồng ý" }));
+  await screen.findByText(/Chốt kế hoạch và chốt đội các bè này\?/);
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Quay lại" }));
+  expect(state.confirm).toHaveBeenCalledTimes(1);
+});
+
+it("shows the reason when the confirm is refused for anything else, without a second question", async () => {
+  const user = userEvent.setup();
+  state.confirm.mockResolvedValue({ status: "error", httpStatus: 409, code: "MSG-GEN-09", uncertain: false, problem: { reasonCode: "PAST_DAY", message: "Ngày làm đã qua nên không chốt được." } });
+  await open(draft({ lines: [shortLine(staffed)] }), ownerAccess);
+  await user.click(screen.getByRole("button", { name: "Chốt kế hoạch" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Đồng ý" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("Ngày làm đã qua nên không chốt được.");
+  expect(state.confirm).toHaveBeenCalledTimes(1);
+});
+
+it("has a Chốt lịch button on the row of each raft that is still open and one Chốt lịch tất cả bè", async () => {
+  const user = userEvent.setup();
+  const work = knl({ id: id(70), code: "KNL000003", status: "Ready", missing: 0 });
+  state.workDetail.mockResolvedValue({ status: "success", data: work });
+  state.lock.mockResolvedValue({ status: "success", data: { ...work, status: "Locked" } });
+  await open(draft({ lines: [shortLine(staffed), { ...shortLine({ ...unstaffed, status: "Locked" }), id: id(3), raftCode: "B1-02" }] }), ownerAccess);
+  await user.click(screen.getByRole("tab", { name: "Bè và nhân công" }));
+  expect(screen.getByRole("button", { name: "Chốt lịch bè B1-01" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Chốt lịch bè B1-02" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Chốt lịch tất cả bè (1)" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Chốt lịch bè B1-01" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Đồng ý" }));
+  await waitFor(() => expect(state.lock).toHaveBeenCalledWith(id(70), false, "rv-" + id(70)));
 });
 
 it("lists the work-day plan of each raft under Bè và nhân công with people and status, instead of the old crew picker", async () => {
@@ -158,9 +229,11 @@ it("lists the work-day plan of each raft under Bè và nhân công with people a
   const row = within(table).getByRole("row", { name: /B1-01/ });
   expect(within(row).getByText("3/5")).toBeTruthy();
   expect(within(row).getByText("Chưa đủ người")).toBeTruthy();
+  expect(within(row).getByText("Thiếu 2 người")).toBeTruthy();
   expect(within(row).getByRole("button", { name: "KNL000004" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Chỉnh sửa" })).toBeNull();
-  expect(within(row).queryByRole("button", { name: /Ghi nhận thu hoạch/ })).toBeNull();
+  // Being short of people only warns: the harvest can still be recorded from the row.
+  expect(within(row).getByRole("button", { name: /Ghi nhận thu hoạch/ })).toBeTruthy();
 });
 
 it("offers Ghi nhận on the row of a raft whose work-day plan is Đủ người, the one way to record its harvest", async () => {

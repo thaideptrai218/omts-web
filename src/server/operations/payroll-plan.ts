@@ -84,7 +84,7 @@ function readSheets(query: URLSearchParams): OperationPlan | undefined {
   const base = { area: "payroll" as const, action: q.data.action, method: "GET" as const };
   if (q.data.action === "slip") return { ...base, permission: "View", path: `/api/payroll-slips/${q.data.id}`, schema: c.slipDetail, expectedId: q.data.id };
   if (q.data.action === "employee-slips") return { ...base, permission: "View", path: withQuery(`/api/employees/${q.data.id}/payslips`, backendFilters(values, ["status", "page", "pageSize"])), schema: c.employeeSlipPage };
-  if (q.data.action === "detail") return { ...base, permission: "View", path: `/api/payrolls/${q.data.id}`, schema: c.sheetDetail, expectedId: q.data.id };
+  if (q.data.action === "detail") return { ...base, permission: "View", path: `/api/payrolls/${q.data.id}?include=warnings`, schema: c.sheetDetail, expectedId: q.data.id };
   if (q.data.action === "list") return { ...base, permission: "View", path: withQuery("/api/payrolls", backendFilters(values, list)), schema: c.sheetPage };
   // Printable files: the sheet and the payslip come as PDF or Excel (default Excel); the list stays Excel only.
   if (q.data.kind && !q.data.id) return;

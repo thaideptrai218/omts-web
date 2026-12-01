@@ -1,15 +1,30 @@
-.page { display: flex; flex-direction: column; min-width: 0; height: calc(100dvh - 110px); gap: 10px; font-size: 13px; }
+.page { display: flex; flex-direction: column; min-width: 0; height: calc(100dvh - var(--management-top, 110px)); min-height: 420px; gap: 10px; font-size: 13px; }
+.page > * { flex: none; }
 .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .toolbar h1 { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 650; margin-right: auto; }
 .search { display: flex; align-items: center; gap: 6px; min-height: 34px; width: 240px; padding: 0 8px; border: 1px solid var(--omts-color-border-strong, #8496ad); border-radius: 6px; background: var(--omts-color-surface, white); }
 .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 13px; }
+.filterButton { position: relative; flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 5px; background: none; color: var(--omts-color-text-muted, #64748b); cursor: pointer; }
+.filterButton:hover, .filterButton[aria-expanded="true"], .filterButton[data-active] { background: var(--omts-brand-soft, #edf3fc); color: var(--omts-brand, #315a96); }
+.filterButton:focus-visible { outline: 2px solid var(--omts-brand, #315a96); outline-offset: 1px; }
+.filterDot { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--omts-color-danger, #b42318); }
+.filterCount { position: absolute; bottom: -4px; right: -4px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: var(--omts-brand, #315a96); color: #fff; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center; }
+.filterPanel { display: grid; gap: 14px; width: 260px; }
+.filterPanel fieldset { display: grid; gap: 4px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.filterPanel legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 650; }
+.filterPanel label { display: flex; align-items: center; gap: 9px; min-height: 30px; cursor: pointer; }
+.filterPills { display: flex; flex-wrap: wrap; gap: 8px; }
+.filterPill { min-height: 30px; padding: 2px 12px; border: 1px solid var(--omts-color-border, #dbe1e8); border-radius: 999px; background: var(--omts-color-surface, white); font-size: 13px; cursor: pointer; }
+.filterPill:hover { border-color: var(--omts-brand, #315a96); color: var(--omts-brand, #315a96); }
+.filterPill[aria-pressed="true"], .filterPill[aria-pressed="true"]:hover { background: var(--omts-brand, #315a96); border-color: var(--omts-brand, #315a96); color: #fff; }
+.filterFooter { display: flex; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--omts-color-border, #dbe1e8); }
 .search:focus-within { border-color: var(--omts-brand, #315a96); box-shadow: 0 0 0 2px var(--omts-brand-soft, #edf3fc); }
 .periodSelect { width: 110px; }
 .nav { display: flex; align-items: center; gap: 6px; }
 .rangeLabel { min-width: 170px; text-align: center; font-weight: 650; }
 .badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--omts-color-danger, #b42318); color: #fff; font-size: 11px; font-weight: 700; }
 .selectionBar { display: flex; align-items: center; gap: 10px; padding: 4px 10px; border: 1px solid var(--omts-brand, #315a96); border-radius: 6px; background: var(--omts-brand-soft, #edf3fc); }
-.scroller { position: relative; flex: 1; min-height: 200px; overflow: auto; border: 1px solid var(--omts-color-border, #dbe1e8); border-radius: 8px; background: var(--omts-color-surface, white); }
+.scroller { position: relative; flex: 1 1 0; min-height: 0; overflow: auto; scrollbar-width: thin; border: 1px solid var(--omts-color-border, #dbe1e8); border-radius: 8px; background: var(--omts-color-surface, white); }
 .scroller::-webkit-scrollbar { display: block; width: 8px; height: 8px; }
 .grid { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
 .grid[data-mode="week"] { min-width: 1280px; }
@@ -100,6 +115,7 @@
 .content b { font-weight: 650; }
 @media (max-width: 900px) {
   .page { height: auto; min-height: calc(100dvh - 120px); }
+  .scroller { flex: none; }
   .toolbar h1 { flex-basis: 100%; }
   .scroller { max-height: 70dvh; }
   .search { width: 100%; }

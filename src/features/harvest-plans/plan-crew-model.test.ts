@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyPeople, type PeopleDraft } from "@/features/work-day-plans/plan-draft";
-import { crewProblem, hasCrewDraft, lineStaffing, lineStaffingText, shortOfPeopleText, type CrewDrafts, type LineWorkPlan } from "./plan-crew-model";
+import { crewProblem, hasCrewDraft, lineStaffing, lineStaffingText, notLockedText, type CrewDrafts, type LineWorkPlan } from "./plan-crew-model";
 import { blankFormLine } from "./plan-logic";
 
 const line = (people: string, key = "a") => ({ ...blankFormLine("zone"), key, raftId: `raft-${key}`, people });
@@ -21,10 +21,11 @@ describe("people of a raft", () => {
     expect(lineStaffingText(lineStaffing(line("3"), existing(1), emptyPeople))).toBe("Thiếu 2 người");
   });
 
-  it("names the rafts that are short of people, and nothing when every raft has its people", () => {
-    const full = lineStaffing(line("1"), existing(1), emptyPeople), short = lineStaffing(line("2", "b"), undefined, emptyPeople);
-    expect(shortOfPeopleText([{ label: "B01", staffing: full }])).toBeUndefined();
-    expect(shortOfPeopleText([{ label: "B01", staffing: full }, { label: "B02", staffing: short }, { label: "B03", staffing: short }])).toBe("Bè B02, B03 chưa đủ người");
+  it("names the rafts whose work-day plan is not locked yet, and nothing when every raft is", () => {
+    const locked = { ...existing(3), status: "Locked" as const }, ready = { ...existing(5), status: "Ready" as const };
+    expect(notLockedText([{ label: "B01", existing: locked }])).toBeUndefined();
+    expect(notLockedText([{ label: "B01", existing: locked }, { label: "B02", existing: ready }, { label: "B03", existing: undefined }])).toBe("Bè B02, B03 chưa chốt lịch");
+    expect(notLockedText([{ label: "B01", existing: { ...locked, status: "InProgress" } }])).toBeUndefined();
   });
 
   it("asks for the shared reason of a raft that confirms someone on their behalf", () => {
