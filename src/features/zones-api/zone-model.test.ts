@@ -1,9 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { applyMapPrefill, emptyZoneDraft, filterZones, noMapFilled, sortZones, validateZoneDraft, zoneBody, zoneFields, type ZoneRow } from "./zone-model";
+import { applyMapPrefill, emptyZoneDraft, filterZones, noMapFilled, scopeZonesToHeader, sortZones, validateZoneDraft, zoneBody, zoneFields, type ZoneRow } from "./zone-model";
 
 const row = (code: string, name: string, patch: Partial<ZoneRow> = {}): ZoneRow => ({ id: `00000000-0000-4000-8000-${code.replace(/\D/g, "").padStart(12, "0")}`, code, name, location: null, area: null,
   statusId: 101, status: "In Use", inUseRaftCount: 0, licenseState: null, ...patch });
 const rows = [row("V10", "Ngọc Vừng", { area: 5, inUseRaftCount: 2, licenseState: "Valid" }), row("V02", "Quan Lạn", { statusId: 102, status: "Discontinued", area: 12 }), row("V01", "Minh Châu", { location: "Đảo Minh Châu", licenseState: "Expired" })];
+
+describe("header zone scope", () => {
+  it("lists every zone without a narrowing choice and only the chosen ones with it", () => {
+    expect(scopeZonesToHeader(rows, undefined)).toHaveLength(3);
+    expect(scopeZonesToHeader(rows, [rows[0].id]).map(zone => zone.code)).toEqual(["V10"]);
+  });
+  it("keeps the zone a link opened", () => {
+    expect(scopeZonesToHeader(rows, [rows[0].id], rows[2].id).map(zone => zone.code)).toEqual(["V10", "V01"]);
+  });
+});
 
 describe("zone list", () => {
   it("searches code, name and location without diacritics", () => {

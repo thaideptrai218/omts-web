@@ -2,6 +2,7 @@
 import { HeaderMenu } from "@/components/layout/header-menu";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { useSelectedZones } from "./selected-zones";
+import { zoneLabel } from "./zone-label";
 import styles from "./zone-picker.module.css";
 
 /** Header chip that chooses which farming zones the workspace screens follow. */
@@ -26,7 +27,7 @@ export function ZonePicker() {
         const checked = selectedIds.includes(zone.id);
         return <label key={zone.id} className={styles.option}>
           <input type="checkbox" checked={checked} disabled={checked && onlyOneLeft} onChange={() => toggle(zone.id)} />
-          <span>{zone.name}</span>
+          <span>{zoneLabel(zone)}</span>
         </label>;
       })}
     </fieldset>
