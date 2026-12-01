@@ -134,7 +134,7 @@ describe("full-screen attendance session", () => {
 
   it("offers to extend or close a session that ended without being closed", () => {
     view(live({ session: session({ isOpen: false, expiresAt: iso(-1000), canExtend: false }), code: null }));
-    expect(screen.getByText("Phiên đã hết hạn. Gia hạn để tiếp tục hoặc đóng phiên.")).toBeTruthy();
+    expect(screen.getByText("Phiên đã hết hạn. Hãy đóng phiên rồi mở phiên mới.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Gia hạn" })).toBeTruthy();
     expect((screen.getByRole("button", { name: "Đóng phiên" }) as HTMLButtonElement).disabled).toBe(false);
     expect(screen.queryByRole("img", { name: /Mã QR/ })).toBeNull();

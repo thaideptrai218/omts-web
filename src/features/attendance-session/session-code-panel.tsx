@@ -31,7 +31,7 @@ export function SessionCodePanel({ live, now, gone, lost, busy, onExtend, onClos
       {running ? <>
         <QrCodeImage value={code!.code} label={`Mã QR điểm danh ${session.planCode}`} className={styles.qr} />
         <CodeRing fraction={fraction} seconds={seconds} />
-      </> : <p className={styles.qrGone} role="status">{ended ? "Phiên đã đóng. Mã không còn dùng được." : expired ? "Phiên đã hết hạn. Gia hạn để tiếp tục hoặc đóng phiên." : "Đang lấy mã mới…"}</p>}
+      </> : <p className={styles.qrGone} role="status">{ended ? "Phiên đã đóng. Mã không còn dùng được." : expired ? "Phiên đã hết hạn. Hãy đóng phiên rồi mở phiên mới." : "Đang lấy mã mới…"}</p>}
     </div>
     {lost && <p className={styles.warning} role="alert">Mất kết nối. Danh sách có thể chưa mới; mã QR có thể đã hết hạn.</p>}
     <p className={styles.sessionLine}>{ended ? "Phiên đã đóng" : expired ? "Phiên đã hết hạn" : <>Phiên còn <strong>{clockText(left)}</strong></>} · quét trong khoảng {session.allowedMeters ?? session.radiusMeters} m</p>
