@@ -22,7 +22,7 @@ export type PlanViewer = "owner" | "zone";
 export function planNextStepHint(statusId: number, viewer: PlanViewer): string {
   const owner = viewer === "owner";
   switch (statusId) {
-    case PLAN.draft: return owner ? "Phiếu tạm: kiểm tra các dòng và nhân công của từng bè, rồi chốt lịch từng bè và bấm Chốt kế hoạch." : "";
+    case PLAN.draft: return owner ? "Phiếu tạm: kiểm tra các dòng và nhân công của từng bè, rồi bấm Chốt kế hoạch để chốt đội các bè." : "";
     case PLAN.assigned: return "Đã chốt: bấm Ghi nhận thu hoạch ở từng bè khi kế hoạch ngày làm của bè đã chốt lịch.";
     case PLAN.harvesting: return "Đang thu: kế hoạch tự hoàn thành khi mọi bè đã thu xong.";
     default: return "";

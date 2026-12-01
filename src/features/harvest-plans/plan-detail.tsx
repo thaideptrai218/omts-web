@@ -21,7 +21,7 @@ import type { PlanAccess } from "./plan-access";
 import { PLANS_PATH, PlanStatus } from "./plan-labels";
 import { planNextStepHint, planTotals } from "./plan-logic";
 import { PlanLineActions } from "./plan-line-actions";
-import { lockRaftsQuestion, lockRafts, raftsToLock } from "./plan-lock-rafts";
+import { confirmHarvestPlan, confirmWarnings } from "./plan-confirm-flow";
 import { PlanWorkPlansTab, unlockedRaftsText } from "./plan-work-plans-tab";
 import styles from "./plans.module.css";
 import { errorText, planRepository, type Result } from "./repository";
@@ -42,9 +42,6 @@ export function PlanDetailPanel({ id, access, onChanged }: { id: string; access:
   </section>;
 }
 
-/** What the person should know though the call went through (the rafts still short of people after "Chốt kế hoạch"). */
-const warningsOf = (data: unknown): string[] => data && typeof data === "object" && "warnings" in data && Array.isArray(data.warnings) ? data.warnings.filter((item): item is string => typeof item === "string") : [];
-
 function Body({ plan, access, onChanged }: { plan: PlanView; access: PlanAccess; onChanged(): void }) {
   const router = useRouter(), confirmation = useActionDialog(), { notify } = useToast();
   const [error, setError] = useState<string>(), [pending, setPending] = useState(false);
@@ -54,12 +51,13 @@ function Body({ plan, access, onChanged }: { plan: PlanView; access: PlanAccess;
   // A plan cannot be confirmed while a raft's work-day plan is not locked; a raft short of people only warns.
   const unlocked = unlockedRaftsText(plan);
 
-  async function run(work: () => Promise<Result<unknown>>, done: string) {
+  async function run(work: () => Promise<Result<unknown> | "declined">, done: string) {
     setPending(true); setError(undefined);
     const result = await work();
     setPending(false);
+    if (result === "declined") return;
     if (result.status === "success") {
-      const warnings = warningsOf(result.data);
+      const warnings = confirmWarnings(result.data);
       notify({ tone: warnings.length ? "warning" : "success", title: done, ...(warnings.length ? { description: warnings.join(" ") } : {}) });
       onChanged();
     } else setError(errorText(result));
@@ -69,28 +67,15 @@ function Body({ plan, access, onChanged }: { plan: PlanView; access: PlanAccess;
     if (reason) await run(() => planRepository.cancel(plan.id, reason, plan.rowVersion), `Đã hủy kế hoạch thu hoạch ${plan.code}.`);
   }
   async function confirmPlan() {
-    const rafts = raftsToLock(plan);
-    if (rafts.length) {
-      // The rafts whose work-day plan is not locked are locked first, one question for all of them, then the KHT is confirmed.
-      if (!await confirmation.confirm(lockRaftsQuestion(rafts.length))) return;
-      setPending(true); setError(undefined);
-      const locked = await lockRafts(rafts, confirmation.confirm);
-      setPending(false);
-      if (locked.status !== "locked") {
-        if (locked.status === "failed") setError(locked.message);
-        onChanged();
-        return;
-      }
-      await run(() => planRepository.confirm(plan.id), `Đã chốt kế hoạch ${plan.code}.`);
-      return;
-    }
-    if (await confirmation.confirm(`Chốt kế hoạch thu hoạch ${plan.code}? Sau khi chốt, các bè ghi nhận thu hoạch theo kế hoạch ngày làm đã chốt lịch.`)) await run(() => planRepository.confirm(plan.id, plan.rowVersion), `Đã chốt kế hoạch ${plan.code}.`);
+    if (!await confirmation.confirm(`Chốt kế hoạch thu hoạch ${plan.code}? Các bè chưa chốt lịch được chốt đội cùng lúc; sau đó các bè ghi nhận thu hoạch theo kế hoạch ngày làm.`)) return;
+    // One call confirms the KHT and locks the rafts; a raft short of people comes back as a question (CONFIRM_SHORT) and the call is sent again.
+    await run(() => confirmHarvestPlan(plan.id, plan.rowVersion, confirmation.confirm), `Đã chốt kế hoạch ${plan.code}.`);
   }
 
   return <div className={listStyles.tabBody}>{confirmation.dialog}
     <header className={docStyles.head}><div><h3>{plan.code}</h3><PlanStatus statusId={plan.statusId} /></div></header>
     {hint && <p className="text-sm text-text-muted" data-testid="plan-next-step">{hint}</p>}
-    {unlocked && can("Confirm") && <p className="text-sm text-warning" role="status" data-testid="plan-not-locked">{unlocked}. Bấm Chốt kế hoạch để chốt lịch các bè trước, hoặc chốt từng bè ở tab Bè và nhân công.</p>}
+    {unlocked && can("Confirm") && <p className="text-sm text-warning" role="status" data-testid="plan-not-locked">{unlocked}. Bấm Chốt kế hoạch để chốt đội các bè cùng lúc, hoặc chốt lịch từng bè trước ở tab Bè và nhân công.</p>}
     <div className={`${docStyles.headFacts} ${styles.planFacts}`}>
       <div><span>Thời gian dự kiến:</span><strong>{viDateTime(plan.plannedAt)}</strong></div>
       <div><span>Vùng:</span>{plan.zones.length ? <strong className="flex flex-wrap gap-x-2">{plan.zones.map((zone) => <Link key={zone.id} className={docStyles.link} href={farmingReferenceHref("zone", { recordId: zone.id, search: zone.code })}>{zone.code}</Link>)}</strong> : <strong>—</strong>}</div>

@@ -216,6 +216,24 @@ describe("harvest plans BFF", () => {
     expect(body.problem).not.toHaveProperty("detail");
   });
 
+  it("sends confirmShort with the confirm and passes the short rafts of CONFIRM_SHORT on with only the allow-listed fields of each", async () => {
+    setup([["HARVEST_PLANS", "Edit"]]);
+    const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json({ code: "MSG-GEN-09", detail: "Bè B02 còn thiếu 1 người.", reasonCode: "CONFIRM_SHORT",
+      plans: [{ planId: other, planCode: "KNL000002", raftCode: "B02", required: 5, present: 4, missing: 1, secret: "dropped" }, { planId: "not-a-guid", planCode: "KNL000003", raftCode: "B03", required: "many", present: 1, missing: 2 }] }, { status: 409 }))
+      .mockResolvedValueOnce(Response.json({ plan: view, message: "ok", messageCode: "MSG-PLAN-05", warnings: ["Bè B02 (KNL000002) còn thiếu 1 người."], hidden: "dropped" }));
+    const refused = await handleHarvestPlans(post({ action: "plan-confirm", id, body: { rowVersion: "v1" } }));
+    expect(refused.status).toBe(409);
+    const problem = (await refused.json()).problem;
+    expect(problem.reasonCode).toBe("CONFIRM_SHORT");
+    expect(problem.plans[0]).toEqual({ planId: other, planCode: "KNL000002", raftCode: "B02", required: 5, present: 4, missing: 1 });
+    expect(problem.plans[1]).toEqual({ planCode: "KNL000003", raftCode: "B03", present: 1, missing: 2 });
+    const done = await handleHarvestPlans(post({ action: "plan-confirm", id, body: { rowVersion: "v1", confirmShort: true } }));
+    expect(done.status).toBe(200);
+    expect(JSON.parse(String(fetcher.mock.calls[1][1]?.body))).toEqual({ rowVersion: "v1", confirmShort: true });
+    expect((await done.json()).data).toEqual({ warnings: ["Bè B02 (KNL000002) còn thiếu 1 người."] });
+    expect((await handleHarvestPlans(post({ action: "plan-confirm", id, body: { confirmShort: "yes" } }))).status).toBe(400);
+  });
+
   it("no longer offers the old crew of a line: the work-day plans have their own door", async () => {
     setup([["HARVEST_PLANS", "View"], ["WORK_ASSIGNMENTS", "Create"]]);
     const fetcher = vi.spyOn(globalThis, "fetch");

@@ -129,7 +129,7 @@ it("starts from an order in four steps: the order and time, the rafts, the peopl
   await waitFor(() => expect(state.push).toHaveBeenCalledWith("/farming/harvest-plans?code=KHT000001"));
 });
 
-it("saves a new plan, sends the people of each raft, asks once to lock the rafts, locks them and then confirms the plan", async () => {
+it("saves a new plan, sends the people of each raft and confirms it in one call (the API locks the rafts with it)", async () => {
   const user = userEvent.setup();
   render(<ToastProvider><PlanEditorPage orderIds={[ids.order]} /></ToastProvider>);
   await screen.findByText(/Còn lại: Hàu sữa 100 kg/);
@@ -142,19 +142,19 @@ it("saves a new plan, sends the people of each raft, asks once to lock the rafts
   expect(await screen.findByRole("tab", { name: "DEMO-01 · B1 · 1/1" })).toBeTruthy();
   await click(user, "Tiếp tục");
   await click(user, "Chốt kế hoạch");
-  expect(await screen.findByText(/Còn 1 bè chưa chốt lịch — chốt lịch các bè rồi chốt kế hoạch\?/)).toBeTruthy();
+  await waitFor(() => expect(state.confirm).toHaveBeenCalledTimes(1));
+  expect(state.confirm.mock.calls[0][0]).toBe(ids.plan);
+  expect(state.confirm.mock.calls[0][2]).toBeUndefined();
+  // No question about locking the rafts one by one, and no lock call of the web: the API does it.
   expect(state.lock).not.toHaveBeenCalled();
-  await click(user, "Đồng ý");
-  await waitFor(() => expect(state.confirm).toHaveBeenCalledWith(ids.plan));
-  expect(state.lock).toHaveBeenCalledWith(ids.work, false, "w1");
   expect(state.workDetail.mock.calls[0][0]).toBe(ids.work);
   expect(state.addOutsider).toHaveBeenCalledWith(ids.work, { people: 1, ratePerSession: 0, payeeName: null, note: null });
   expect(state.create).toHaveBeenCalledTimes(1);
   await waitFor(() => expect(state.push).toHaveBeenCalledWith("/farming/harvest-plans?code=KHT000001"));
 });
 
-it("keeps the saved draft and says so when the person does not want the rafts locked", async () => {
-  const user = userEvent.setup();
+const shortRefusal = { status: "error", httpStatus: 409, code: "MSG-GEN-09", uncertain: false, problem: { reasonCode: "CONFIRM_SHORT", plans: [{ planId: ids.work, planCode: "KNL000001", raftCode: "B1", required: 5, present: 4, missing: 1 }] } };
+const fillNewPlan = async (user: ReturnType<typeof userEvent.setup>) => {
   render(<ToastProvider><PlanEditorPage orderIds={[ids.order]} /></ToastProvider>);
   await screen.findByText(/Còn lại: Hàu sữa 100 kg/);
   await click(user, "Tiếp tục");
@@ -163,12 +163,32 @@ it("keeps the saved draft and says so when the person does not want the rafts lo
   needPeople(1);
   await click(user, "Tiếp tục");
   await click(user, "Tiếp tục");
+};
+
+it("lists the short rafts in one dialog after the plan is saved and sends the confirm again with confirmShort", async () => {
+  state.confirm.mockResolvedValueOnce(shortRefusal).mockResolvedValueOnce({ status: "success", data: { done: true } });
+  const user = userEvent.setup();
+  await fillNewPlan(user);
   await click(user, "Chốt kế hoạch");
+  expect(await screen.findByText(/Bè B1 còn thiếu 1 người \(4\/5\)\. Chốt kế hoạch và chốt đội các bè này\?/)).toBeTruthy();
+  expect(state.confirm).toHaveBeenCalledTimes(1);
+  await click(user, "Đồng ý");
+  await waitFor(() => expect(state.confirm).toHaveBeenCalledTimes(2));
+  expect(state.confirm.mock.calls[1][2]).toBe(true);
+  expect(state.create).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(state.push).toHaveBeenCalledWith("/farming/harvest-plans?code=KHT000001"));
+});
+
+it("keeps the saved draft and says so when the question about the short rafts is declined", async () => {
+  state.confirm.mockResolvedValue(shortRefusal);
+  const user = userEvent.setup();
+  await fillNewPlan(user);
+  await click(user, "Chốt kế hoạch");
+  await screen.findByText(/Chốt kế hoạch và chốt đội các bè này\?/);
   await click(user, "Quay lại");
   await waitFor(() => expect(state.push).toHaveBeenCalledWith("/farming/harvest-plans?code=KHT000001"));
   expect(state.create).toHaveBeenCalledTimes(1);
-  expect(state.lock).not.toHaveBeenCalled();
-  expect(state.confirm).not.toHaveBeenCalled();
+  expect(state.confirm).toHaveBeenCalledTimes(1);
 });
 
 it("confirms a draft whose rafts are all locked without locking or asking anything, though a raft is short of people", async () => {
@@ -182,9 +202,9 @@ it("confirms a draft whose rafts are all locked without locking or asking anythi
   await click(user, "Tiếp tục");
   expect(screen.queryByTestId("plan-not-locked")).toBeNull();
   await click(user, "Chốt kế hoạch");
-  await waitFor(() => expect(state.confirm).toHaveBeenCalledWith(ids.plan));
+  await waitFor(() => expect(state.confirm).toHaveBeenCalledTimes(1));
+  expect(state.confirm.mock.calls[0][0]).toBe(ids.plan);
   expect(state.lock).not.toHaveBeenCalled();
-  expect(screen.queryByText(/chưa chốt lịch — chốt lịch các bè/)).toBeNull();
 });
 
 it("stays on the saved plan when a call to a raft fails and retries only what is left, never a second plan", async () => {

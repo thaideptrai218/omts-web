@@ -44,7 +44,7 @@ export function PlanReviewStep({ form, orderCodes, entries, crews, coverage, not
       })}</tbody>
     </table></div>
     {lacking && <p className={styles.warnText} role="status">⚠ Kế hoạch còn thiếu {lacking} so với đơn đặt hàng.</p>}
-    {notLocked && <p className={styles.warnText} role="status" data-testid="plan-not-locked">{notLocked}. Bấm Chốt kế hoạch để lưu rồi chốt lịch các bè trước, hoặc Lưu nháp và chốt từng bè sau.</p>}
+    {notLocked && <p className={styles.warnText} role="status" data-testid="plan-not-locked">{notLocked}. Bấm Chốt kế hoạch để lưu và chốt đội các bè cùng lúc, hoặc Lưu nháp và chốt từng bè sau.</p>}
     {saved && <section role="status" aria-label="Kết quả lưu kế hoạch" className={styles.stepCard}>
       <p>Đã lưu kế hoạch <strong>{saved.code}</strong>{failures.length ? `, còn ${failures.length} việc về nhân công chưa xong. Bấm "Thử lại" để gửi nốt, không lưu lại kế hoạch.` : "."}</p>
       {failures.length > 0 && <ul className={styles.failures}>{failures.map((failure) => <li key={failure.key}><strong>{failure.label}</strong><span role="alert">{failure.message}</span></li>)}</ul>}

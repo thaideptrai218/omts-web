@@ -7,7 +7,10 @@ export type { Failure, Result };
 const { read, json } = bffClient("/api/harvest-plans");
 
 /** The API's own sentence for the plan rules (it names the lane and the raft); otherwise the usual wording of the code. */
+/** A refusal of a rule of the plan or of one of its rafts (a day already past, a raft that cannot be locked) is worded by the API in Vietnamese: show that sentence. */
+const vietnamese = /[ăâđêôơưàáạảãèéẹẻẽìíịỉĩòóọỏõùúụủũỳýỵỷỹ]/i;
 const own = (result: Failure) => result.code?.startsWith("MSG-PLAN-") && result.problem?.message ? result.problem.message
+  : result.code === "MSG-GEN-09" && result.problem?.message && vietnamese.test(result.problem.message) && result.problem.reasonCode !== "PLAN_NOT_LOCKED" && result.problem.reasonCode !== "PLAN_SHORT_OF_PEOPLE" ? result.problem.message
   : result.code === "MSG-GEN-09" && result.problem?.reasonCode === "PLAN_NOT_LOCKED" && result.problem.plans?.length ? `Chưa chốt được: ${notLockedPlansText(result.problem.plans)} chưa chốt lịch. Hãy mở tab Bè và nhân công, chốt lịch từng bè rồi chốt kế hoạch.`
     : result.code === "MSG-GEN-09" && result.problem?.reasonCode === "PLAN_SHORT_OF_PEOPLE" && result.problem.plans?.length ? `Chưa chốt được: ${shortPlansText(result.problem.plans)} chưa đủ người. Hãy mở tab Bè và nhân công để bổ sung người.` : undefined;
 export const errorText = (result: Result<unknown>) => result.status === "success" ? undefined : own(result) ?? inputErrorText(result);
@@ -26,8 +29,8 @@ export const planRepository = {
   assigned: (signal?: AbortSignal) => read("plans-assigned", {}, c.planList, signal),
   create: (body: SaveBody) => json("plan-create", { body }, c.planAnswer),
   update: (id: string, body: SaveBody) => json("plan-update", { id, body }, c.planAnswer),
-  /** "Chốt kế hoạch": a Phiếu tạm becomes Đã chốt; refused (409 PLAN_NOT_LOCKED) while a raft's work-day plan is not locked. A raft short of people is only a warning, in `warnings` of the answer. */
-  confirm: (id: string, rowVersion?: string) => json("plan-confirm", { id, body: rowVersion ? { rowVersion } : {} }, c.confirmed),
+  /** "Chốt kế hoạch": a Phiếu tạm becomes Đã chốt and every open raft work-day plan is locked with it, in one go. A short raft refuses with 409 CONFIRM_SHORT (nothing saved) until `confirmShort`; see `confirmHarvestPlan`. */
+  confirm: (id: string, rowVersion?: string, confirmShort = false) => json("plan-confirm", { id, body: { ...(rowVersion ? { rowVersion } : {}), ...(confirmShort ? { confirmShort } : {}) } }, c.confirmed),
   cancel: (id: string, reason: string, rowVersion?: string) => json("plan-cancel", { id, body: { reason, ...(rowVersion ? { rowVersion } : {}) } }, c.ack),
   skipLanes: (id: string, lineId: string, laneNumbers: number[], reason: string) => json("plan-skip-lanes", { id, lineId, body: { laneNumbers, reason } }, c.ack),
   unskipLanes: (id: string, lineId: string, laneNumbers: number[]) => json("plan-unskip-lanes", { id, lineId, body: { laneNumbers } }, c.ack),

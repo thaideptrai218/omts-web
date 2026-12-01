@@ -19,7 +19,7 @@ import { PLAN, type EligibleRaft, type PlanDraft, type PlanView } from "./contra
 import { usePlanAccess, type PlanAccess } from "./plan-access";
 import { crewOf, crewProblem, lineStaffing, notLockedText, type CrewDrafts } from "./plan-crew-model";
 import { sendCrews, type CrewProgress } from "./plan-crew-send";
-import { lockRafts, lockRaftsQuestion, raftsToLock } from "./plan-lock-rafts";
+import { confirmHarvestPlan, confirmWarnings } from "./plan-confirm-flow";
 import { PlanCrewStep, type CrewEntry } from "./plan-crew-step";
 import { PLANS_PATH, planHref, planStatusLabel } from "./plan-labels";
 import { blankFormLine, buildPlanBody, coverage, formLineOf, formOf, ordersStepProblem, plannedCages, raftsStepProblem, shortageText, type FormLine, type PlanForm } from "./plan-logic";
@@ -108,7 +108,7 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
   const labelOf = (line: FormLine) => { const raft = raftOf(line.raftId); return raft ? `${raft.zone.code} · ${raft.raftCode}` : "Bè chưa chọn"; };
   const entries: CrewEntry[] = form.lines.filter((line) => line.raftId).map((line) => ({ line, label: labelOf(line), zoneId: line.zoneId, existing: existingOf(line) }));
   const staffed = entries.map((entry) => ({ ...entry, staffing: lineStaffing(entry.line, entry.existing, crewOf(crews, entry.line.key)) }));
-  // A KHT is confirmed only once the work-day plan of every raft is locked ("Chốt lịch"): "Chốt kế hoạch" locks the rafts first, after one question; a raft short of people is a warning, not a block.
+  // A KHT is confirmed only once the work-day plan of every raft is locked ("Chốt lịch"): "Chốt kế hoạch" confirms the plan and locks the rafts in one call; a raft short of people is asked about, never a silent block.
   const notLocked = notLockedText(staffed.map((entry) => ({ label: raftOf(entry.line.raftId)?.raftCode ?? entry.label, existing: entry.existing })));
   // The problem of each step, so a step is open once every step before it is fine.
   const problems = [ordersStepProblem(form), raftsStepProblem(form), crewProblem(entries, crews), undefined];
@@ -149,26 +149,21 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
     const failed = await sendCrews(form.lines.map((line) => ({ key: line.key, label: raftOf(line.raftId)?.raftCode ?? labelOf(line), workPlanId: written.lines.find((item) => item.raftId === line.raftId)?.workPlan?.id, draft: crewOf(crews, line.key) })), progress.current, confirmation.confirm);
     setFailures(failed);
     if (failed.length) { setPending(false); return; }
+    let warnings: string[] = [];
     if (confirm) {
-      // The plan is saved by now (its rafts have their work-day plans): lock the ones still open, then confirm.
-      const rafts = raftsToLock(written);
-      const stopped = async (reason: string, tone: "warning" | "danger") => { setPending(false); notify({ tone, title: `Đã lưu ${written.code} nhưng chưa chốt được: ${reason}` }); router.push(planHref(written.code)); };
-      if (rafts.length) {
-        if (!await confirmation.confirm(lockRaftsQuestion(rafts.length))) return stopped("các bè chưa được chốt lịch.", "warning");
-        const locked = await lockRafts(rafts, confirmation.confirm);
-        if (locked.status === "stopped") return stopped("chưa chốt lịch hết các bè.", "warning");
-        if (locked.status === "failed") return stopped(locked.message, "danger");
-      }
-      const confirmed = await planRepository.confirm(written.id);
+      // The plan is saved by now: one call confirms it and locks the rafts; a raft short of people comes back as a question and the call is sent again.
+      const confirmed = await confirmHarvestPlan(written.id, undefined, confirmation.confirm);
+      if (confirmed === "declined") { setPending(false); notify({ tone: "warning", title: `Đã lưu ${written.code} nhưng chưa chốt kế hoạch.` }); router.push(planHref(written.code)); return; }
       if (confirmed.status !== "success") {
         setPending(false);
         notify({ tone: "danger", title: `Đã lưu ${written.code} nhưng chưa chốt được: ${errorText(confirmed) ?? "không rõ lỗi"}` });
         router.push(planHref(written.code));
         return;
       }
+      warnings = confirmWarnings(confirmed.data);
     }
     setPending(false);
-    notify({ tone: "success", title: confirm ? `Đã lưu và chốt kế hoạch ${written.code}.` : `Đã lưu kế hoạch thu hoạch ${written.code}.` });
+    notify({ tone: warnings.length ? "warning" : "success", title: confirm ? `Đã lưu và chốt kế hoạch ${written.code}.` : `Đã lưu kế hoạch thu hoạch ${written.code}.`, ...(warnings.length ? { description: warnings.join(" ") } : {}) });
     router.push(planHref(written.code));
   }
 

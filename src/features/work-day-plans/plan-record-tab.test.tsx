@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 const kht = vi.hoisted(() => ({ detail: vi.fn(), confirm: vi.fn(), access: { edit: true } }));
@@ -23,6 +23,10 @@ import type { WorkDayPlan } from "./contracts";
 const zone = { id: "z", code: "KV01", name: "Khu 1" };
 const base = { id: "p", code: "KNL000001", status: "Completed", workDate: "2026-11-30", zone, requiredPeople: 1, staffing: { present: 1, required: 1 }, rowVersion: "v1", allowed: { canComplete: false } };
 const view = (plan: object) => render(<PlanRecordPanel plan={plan as unknown as WorkDayPlan} onPlan={vi.fn()} />);
+beforeEach(() => {
+  Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value(this: HTMLDialogElement) { this.setAttribute("open", ""); } });
+  Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value(this: HTMLDialogElement) { this.removeAttribute("open"); } });
+});
 afterEach(() => { cleanup(); vi.clearAllMocks(); kht.access.edit = true; });
 
 describe("Ghi nhận of a plan", () => {
@@ -106,18 +110,21 @@ describe("Ghi nhận of a plan", () => {
       fireEvent.click(button);
       await waitFor(() => expect(kht.confirm).toHaveBeenCalledWith("kht-1", "k1"));
     });
-    it("keeps the confirm disabled with the reason while a raft is not locked yet, but not for a raft that is only short of people", async () => {
+    it("keeps the confirm pressable while a raft is not locked: the API locks the rafts with the KHT", async () => {
       kht.detail.mockResolvedValue({ status: "success", data: draft({}, { workPlan: { id: "w", code: "KNL000001", status: "Staffing", requiredPeople: 5, present: 3, missing: 2, full: false } }) });
       view(harvest);
       const button = await screen.findByRole("button", { name: "Chốt kế hoạch thu hoạch" }) as HTMLButtonElement;
-      expect(button.disabled).toBe(true);
-      expect(button.title).toBe("Bè B01 chưa chốt lịch");
-    });
-    it("lets the KHT be confirmed once the work-day plan is locked, though it is short of people", async () => {
-      kht.detail.mockResolvedValue({ status: "success", data: draft({}, { workPlan: { id: "w", code: "KNL000001", status: "Locked", requiredPeople: 5, present: 3, missing: 2, full: false } }) });
-      view(harvest);
-      const button = await screen.findByRole("button", { name: "Chốt kế hoạch thu hoạch" }) as HTMLButtonElement;
       expect(button.disabled).toBe(false);
+    });
+    it("asks about the short rafts when the API answers CONFIRM_SHORT and confirms again with confirmShort", async () => {
+      kht.detail.mockResolvedValue({ status: "success", data: draft() });
+      kht.confirm.mockResolvedValueOnce({ status: "error", httpStatus: 409, code: "MSG-GEN-09", uncertain: false, problem: { reasonCode: "CONFIRM_SHORT", plans: [{ planId: "w", planCode: "KNL000001", raftCode: "B01", required: 5, present: 3, missing: 2 }] } })
+        .mockResolvedValueOnce({ status: "success", data: {} });
+      view(harvest);
+      fireEvent.click(await screen.findByRole("button", { name: "Chốt kế hoạch thu hoạch" }));
+      expect(await screen.findByText(/Bè B01 còn thiếu 2 người \(3\/5\)\. Chốt kế hoạch và chốt đội các bè này\?/)).toBeTruthy();
+      fireEvent.click(await screen.findByRole("button", { name: "Đồng ý" }));
+      await waitFor(() => expect(kht.confirm).toHaveBeenLastCalledWith("kht-1", "k1", true));
     });
     it("shows the sentence of the API when the confirm is refused", async () => {
       kht.detail.mockResolvedValue({ status: "success", data: draft() });

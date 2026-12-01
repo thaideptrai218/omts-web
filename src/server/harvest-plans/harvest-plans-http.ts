@@ -69,7 +69,7 @@ const versioned = z.strictObject({ rowVersion: rowVersion.optional() });
 const write = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("plan-create"), body: planBody.omit({ rowVersion: true }) }),
   z.strictObject({ action: z.literal("plan-update"), id, body: planBody.required({ rowVersion: true }) }),
-  z.strictObject({ action: z.literal("plan-confirm"), id, body: versioned }),
+  z.strictObject({ action: z.literal("plan-confirm"), id, body: versioned.extend({ confirmShort: z.boolean().optional() }) }),
   z.strictObject({ action: z.literal("plan-cancel"), id, body: z.strictObject({ reason: cancelReason, rowVersion: rowVersion.optional() }) }),
   z.strictObject({ action: z.literal("plan-skip-lanes"), id, lineId: id, body: z.strictObject({ laneNumbers: lanes, reason }) }),
   z.strictObject({ action: z.literal("plan-unskip-lanes"), id, lineId: id, body: z.strictObject({ laneNumbers: lanes }) }),

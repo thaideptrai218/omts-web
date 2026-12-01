@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast-provider";
+import { useActionDialog } from "@/components/ui/use-action-dialog";
 import { ListStateMessage } from "@/components/ui/management-screen/management-table";
 import { HarvestLotDialog } from "@/features/cultivation-api/harvest-lot-dialog";
 import { HarvestWithPlan } from "@/features/cultivation-api/harvest-plan-entry";
@@ -13,7 +14,8 @@ import { announceFarmingRecordSaved } from "@/features/farming-management/farmin
 import { lotWeighHref } from "@/features/harvest-lots/lot-labels";
 import { PLAN } from "@/features/harvest-plans/contracts";
 import { usePlanAccess } from "@/features/harvest-plans/plan-access";
-import { harvestPlanFor, lineCanHarvest, unlockedRaftsText } from "@/features/harvest-plans/plan-logic";
+import { confirmHarvestPlan, confirmWarnings } from "@/features/harvest-plans/plan-confirm-flow";
+import { harvestPlanFor, lineCanHarvest } from "@/features/harvest-plans/plan-logic";
 import { errorText as harvestPlanErrorText, planRepository as harvestPlanRepository } from "@/features/harvest-plans/repository";
 import { NurseryBatchDialog } from "@/features/nursery-api/nursery-batch-dialog";
 import { NurseryCompleteFromPlan } from "@/features/nursery-api/nursery-complete-from-plan";
@@ -50,6 +52,7 @@ export function notRunning(plan: WorkDayPlan) {
  */
 export function usePlanRecord(plan: WorkDayPlan, onPlan: (plan: WorkDayPlan) => void) {
   const [popup, setPopup] = useState<"record" | "view">();
+  const confirmation = useActionDialog();
   const [confirming, setConfirming] = useState(false), [confirmError, setConfirmError] = useState<string>();
   const { notify } = useToast(), planAccess = usePlanAccess(), router = useRouter();
   const canSeed = useAllowed("seeding", plan.zone.id)("Create"), canNursery = useAllowed("cultivation-cycles", plan.zone.id)("Create"), canHarvest = useAllowed("harvest", plan.zone.id)("Create");
@@ -70,12 +73,15 @@ export function usePlanRecord(plan: WorkDayPlan, onPlan: (plan: WorkDayPlan) => 
   const confirmPlan = useCallback(async () => {
     if (!draftKht) return;
     setConfirming(true); setConfirmError(undefined);
-    const result = await harvestPlanRepository.confirm(draftKht.id, draftKht.rowVersion);
+    // One call confirms the KHT and locks its rafts; a raft short of people comes back as a question.
+    const result = await confirmHarvestPlan(draftKht.id, draftKht.rowVersion, confirmation.confirm);
     setConfirming(false);
+    if (result === "declined") return;
     if (result.status !== "success") { setConfirmError(harvestPlanErrorText(result)); return; }
-    notify({ tone: "success", title: `Đã chốt kế hoạch thu hoạch ${draftKht.code}.` });
+    const warnings = confirmWarnings(result.data);
+    notify({ tone: warnings.length ? "warning" : "success", title: `Đã chốt kế hoạch thu hoạch ${draftKht.code}.`, ...(warnings.length ? { description: warnings.join(" ") } : {}) });
     kht.refresh(); void reload();
-  }, [draftKht, kht, notify, reload]);
+  }, [draftKht, kht, notify, reload, confirmation.confirm]);
 
   const rows: RecordRow[] = [];
   if (seeding) rows.push({ key: "seeding", type: "Thả giống", text: "Lần thả giống của kế hoạch", openLabel: "Xem lần thả giống", open: () => setPopup("view") });
@@ -106,10 +112,10 @@ export function usePlanRecord(plan: WorkDayPlan, onPlan: (plan: WorkDayPlan) => 
   }
 
   const confirm: ConfirmAction | undefined = draftKht && draftKht.allowedActions.includes("Confirm") && planAccess.edit
-    ? { label: "Chốt kế hoạch thu hoạch", run: () => void confirmPlan(), pending: confirming, disabledReason: unlockedRaftsText(draftKht) }
+    ? { label: "Chốt kế hoạch thu hoạch", run: () => void confirmPlan(), pending: confirming, }
     : undefined;
 
-  const popups: ReactNode = <>
+  const popups: ReactNode = <>{confirmation.dialog}
     {popup === "record" && plan.kind === "Seeding" && <SeedingRecordEntry plan={plan} onClose={close} onSaved={recordSaved} />}
     {popup === "record" && nurseryAction === "Start" && <NurseryStartDialog zones={[plan.zone]} initialZone={plan.zone.id} fromPlan={plan} onClose={close} onSaved={recordSaved} />}
     {popup === "record" && nurseryAction === "Complete" && <NurseryCompleteFromPlan plan={plan} onClose={close} onSaved={recordSaved} />}

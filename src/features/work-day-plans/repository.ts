@@ -89,11 +89,13 @@ export const moveQuestion = (result: Failure) => result.code === "MSG-LABOR-06" 
 export const shortQuestion = (result: Failure) => result.httpStatus === 409 && result.problem?.reasonCode === "CONFIRM_SHORT" ? `Chốt khi còn thiếu ${result.problem.missing ?? "một số"} người?` : undefined;
 
 /** The plans a KHT cannot be confirmed for yet because they are not locked, as "bè B01, B02" (the plan code when it has no raft). */
-export const notLockedPlansText = (plans: readonly { raftCode?: string | null; code: string }[]) => plans.map((plan) => plan.raftCode ? `bè ${plan.raftCode}` : plan.code).join(", ");
+export const notLockedPlansText = (plans: readonly NamedPlan[]) => plans.map(planName).join(", ");
 
 /** Text of the plans still short of people, as "bè B01 (3/5), B02 (0/2)". */
-export const shortPlansText = (plans: readonly { raftCode?: string | null; code: string; required: number; present: number }[]) =>
-  plans.map((plan) => `${plan.raftCode ? `bè ${plan.raftCode}` : plan.code} (${plan.present}/${plan.required})`).join(", ");
+type NamedPlan = { raftCode?: string | null; code?: string | null; planCode?: string | null; required?: number | null; present?: number | null };
+const planName = (plan: NamedPlan) => plan.raftCode ? `bè ${plan.raftCode}` : plan.planCode ?? plan.code ?? "kế hoạch";
+export const shortPlansText = (plans: readonly NamedPlan[]) =>
+  plans.map((plan) => `${planName(plan)} (${plan.present ?? 0}/${plan.required ?? 0})`).join(", ");
 
 /** The text of a failed call: the API's Vietnamese sentence for a plan rule, the filled catalogue sentence for the labour rules, the named fields of a refused form, otherwise the usual wording. */
 export function planError(result: Failure): string {

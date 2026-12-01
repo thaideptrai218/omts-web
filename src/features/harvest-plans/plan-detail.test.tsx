@@ -110,7 +110,7 @@ it("confirms a Phiếu tạm after asking, sending the row version, and offers n
   const user = userEvent.setup();
   state.confirm.mockResolvedValue({ status: "success", data: {} });
   await open(draft(), ownerAccess);
-  expect(screen.getByTestId("plan-next-step").textContent).toBe("Phiếu tạm: kiểm tra các dòng và nhân công của từng bè, rồi chốt lịch từng bè và bấm Chốt kế hoạch.");
+  expect(screen.getByTestId("plan-next-step").textContent).toBe("Phiếu tạm: kiểm tra các dòng và nhân công của từng bè, rồi bấm Chốt kế hoạch để chốt đội các bè.");
   expect(buttons()).toEqual(["Sao chép", "Hủy kế hoạch", "Chỉnh sửa", "Chốt kế hoạch"]);
   await user.click(screen.getByRole("button", { name: "Chốt kế hoạch" }));
   expect(screen.queryByRole("radio")).toBeNull();
@@ -154,49 +154,56 @@ it("warns which rafts are not locked but keeps Chốt kế hoạch pressable; it
   expect(screen.queryByTestId("plan-not-locked")).toBeNull();
 });
 
-it("asks once for the rafts not locked, locks them in order (a short raft asks its own question) and then confirms the KHT", async () => {
-  const user = userEvent.setup();
-  const works: Record<string, ReturnType<typeof knl>> = { [id(71)]: knl({ id: id(71), code: "KNL000004", status: "Staffing", missing: 2 }), [id(70)]: knl({ id: id(70), code: "KNL000003", status: "Ready", missing: 0 }) };
-  state.workDetail.mockImplementation(async (workId: string) => ({ status: "success", data: works[workId] }));
-  state.lock.mockImplementation(async (workId: string) => ({ status: "success", data: { ...works[workId], status: "Locked" } }));
-  state.confirm.mockResolvedValue({ status: "success", data: { warnings: ["Bè B1-01 (KNL000004) còn thiếu 2 người."] } });
-  await open(draft({ lines: [shortLine(unstaffed), { ...shortLine(staffed), id: id(3), raftCode: "B1-02" }] }), ownerAccess);
-  await user.click(screen.getByRole("button", { name: "Chốt kế hoạch" }));
-  expect(await screen.findByText(/Còn 2 bè chưa chốt lịch — chốt lịch các bè rồi chốt kế hoạch\?/)).toBeTruthy();
-  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Đồng ý" }));
-  expect(await screen.findByText(/Bè B1-01: Chốt khi còn thiếu 2 người\?/)).toBeTruthy();
-  expect(state.lock).not.toHaveBeenCalled();
-  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Đồng ý" }));
-  await waitFor(() => expect(state.confirm).toHaveBeenCalledTimes(1));
-  expect(state.lock.mock.calls.map((call) => [call[0], call[1]])).toEqual([[id(71), true], [id(70), false]]);
-  expect(state.confirm).toHaveBeenCalledWith(id(1));
-});
+const shortPlans = [{ planId: id(71), planCode: "KNL000004", raftCode: "B1-01", required: 5, present: 4, missing: 1 }];
+const shortRefusal = { status: "error", httpStatus: 409, code: "MSG-GEN-09", uncertain: false, problem: { reasonCode: "CONFIRM_SHORT", plans: shortPlans } };
 
-it("changes nothing when the person says no to locking the rafts, and stops at the raft whose short question is declined", async () => {
+it("confirms the KHT in one call, locking the rafts with it, and asks nothing when no raft is short", async () => {
   const user = userEvent.setup();
-  const works = { [id(71)]: knl({ id: id(71), code: "KNL000004", status: "Staffing", missing: 2 }) };
-  state.workDetail.mockImplementation(async (workId: string) => ({ status: "success", data: works[workId as keyof typeof works] }));
+  state.confirm.mockResolvedValue({ status: "success", data: {} });
   await open(draft({ lines: [shortLine(unstaffed)] }), ownerAccess);
   await user.click(screen.getByRole("button", { name: "Chốt kế hoạch" }));
-  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Quay lại" }));
-  expect(state.workDetail).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "Chốt kế hoạch" }));
   await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Đồng ý" }));
-  await screen.findByText(/Bè B1-01: Chốt khi còn thiếu 2 người\?/);
-  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Quay lại" }));
+  await waitFor(() => expect(state.confirm).toHaveBeenCalledTimes(1));
+  expect(state.confirm).toHaveBeenCalledWith(id(1), "p1");
   expect(state.lock).not.toHaveBeenCalled();
-  expect(state.confirm).not.toHaveBeenCalled();
 });
 
-it("shows the raft and the reason when locking a raft fails, and does not confirm the KHT", async () => {
+it("lists the short rafts in one dialog when the API answers CONFIRM_SHORT, and sends the confirm again with confirmShort", async () => {
   const user = userEvent.setup();
-  state.workDetail.mockResolvedValue({ status: "success", data: knl({ id: id(70), code: "KNL000003", status: "Ready", missing: 0 }) });
-  state.lock.mockResolvedValue({ status: "error", httpStatus: 409, code: "MSG-GEN-09", uncertain: false, problem: { reasonCode: "PAST_DAY", message: "Ngày làm đã qua nên không chốt lịch được." } });
+  state.confirm.mockResolvedValueOnce(shortRefusal).mockResolvedValueOnce({ status: "success", data: { warnings: ["Bè B1-01 (KNL000004) còn thiếu 1 người."] } });
+  await open(draft({ lines: [shortLine(unstaffed)] }), ownerAccess);
+  await user.click(screen.getByRole("button", { name: "Chốt kế hoạch" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Đồng ý" }));
+  const question = await screen.findByText(/Bè B1-01 còn thiếu 1 người \(4\/5\)\. Chốt kế hoạch và chốt đội các bè này\?/);
+  expect(question.textContent).toContain("Không thành công");
+  expect(question.textContent).toContain("quản lý vùng nhận lệnh làm việc");
+  expect(state.confirm).toHaveBeenCalledTimes(1);
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Đồng ý" }));
+  await waitFor(() => expect(state.confirm).toHaveBeenCalledTimes(2));
+  expect(state.confirm).toHaveBeenLastCalledWith(id(1), "p1", true);
+  // What the API says about the rafts locked while short is shown with the success.
+  expect(await screen.findByText("Bè B1-01 (KNL000004) còn thiếu 1 người.")).toBeTruthy();
+});
+
+it("does not send confirmShort when the question about the short rafts is declined", async () => {
+  const user = userEvent.setup();
+  state.confirm.mockResolvedValue(shortRefusal);
+  await open(draft({ lines: [shortLine(unstaffed)] }), ownerAccess);
+  await user.click(screen.getByRole("button", { name: "Chốt kế hoạch" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Đồng ý" }));
+  await screen.findByText(/Chốt kế hoạch và chốt đội các bè này\?/);
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Quay lại" }));
+  expect(state.confirm).toHaveBeenCalledTimes(1);
+});
+
+it("shows the reason when the confirm is refused for anything else, without a second question", async () => {
+  const user = userEvent.setup();
+  state.confirm.mockResolvedValue({ status: "error", httpStatus: 409, code: "MSG-GEN-09", uncertain: false, problem: { reasonCode: "PAST_DAY", message: "Ngày làm đã qua nên không chốt được." } });
   await open(draft({ lines: [shortLine(staffed)] }), ownerAccess);
   await user.click(screen.getByRole("button", { name: "Chốt kế hoạch" }));
   await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Đồng ý" }));
-  expect((await screen.findByRole("alert")).textContent).toContain("Bè B1-01: Ngày làm đã qua nên không chốt lịch được.");
-  expect(state.confirm).not.toHaveBeenCalled();
+  expect((await screen.findByRole("alert")).textContent).toContain("Ngày làm đã qua nên không chốt được.");
+  expect(state.confirm).toHaveBeenCalledTimes(1);
 });
 
 it("has a Chốt lịch button on the row of each raft that is still open and one Chốt lịch tất cả bè", async () => {
