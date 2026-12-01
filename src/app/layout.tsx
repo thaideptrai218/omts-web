@@ -4,6 +4,7 @@ import { BootScreen } from "@/components/feedback/boot-screen";
 import { CooperativeNameProvider } from "@/components/brand/cooperative-name-context";
 import { ToastProvider } from "@/components/ui/toast-provider";
 import { AlertToasts } from "@/components/feedback/alert-toasts";
+import { FieldHints } from "@/components/feedback/field-hints";
 import { getCooperativeBrand } from "@/server/public/cooperative-brand";
 import { AuthProvider } from "@/features/auth/state/auth-provider";
 import { getSessionGateway } from "@/server/auth/session-gateway.instance";
@@ -49,6 +50,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <CooperativeNameProvider name={brand.fullName}>
           <ToastProvider>
             <AlertToasts />
+            <FieldHints />
             <Suspense fallback={<BootScreen message="Đang tải hệ thống quản lý HTX..." />}>
               <RequestAuthProvider>{children}</RequestAuthProvider>
             </Suspense>

@@ -260,8 +260,12 @@ it("marks a raft that is not ready yet with a ⚠ whose sentence is its tooltip,
   await user.selectOptions(screen.getByLabelText("Bè dòng 1"), ids.raft4);
   needPeople(1);
   const mark = screen.getByRole("img", { name: /Cảnh báo/ });
-  expect(mark.getAttribute("title")).toContain("Bè B4: ngày thu hoạch dự kiến sớm hơn ngày hàu đủ tuổi 31/12/2026");
+  // Chỉ biểu tượng cho tới khi người dùng trỏ vào; lúc đó câu cảnh báo hiện ngay.
   expect(screen.queryByText(/sớm hơn ngày hàu đủ tuổi/)).toBeNull();
+  await user.hover(mark);
+  expect(screen.getByRole("tooltip").textContent).toContain("Bè B4: ngày thu hoạch dự kiến sớm hơn ngày hàu đủ tuổi 31/12/2026");
+  await user.unhover(mark);
+  expect(screen.queryByRole("tooltip")).toBeNull();
 });
 
 it("refuses a plan with no order before anything else and keeps the later steps shut", async () => {

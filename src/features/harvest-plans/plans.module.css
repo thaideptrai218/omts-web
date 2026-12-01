@@ -66,6 +66,14 @@ div.planFacts > div { grid-template-columns:118px minmax(0,1fr); }
 .oneLine { max-width:220px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .warnMark { display:inline-grid; place-items:center; width:26px; height:26px; border-radius:5px; color:#b25e00; font-size:16px; cursor:help; }
 .warnMark:focus-visible { outline:2px solid var(--omts-color-primary); outline-offset:1px; }
+.warnMark:hover { background:#fff3e0; }
+/* The details of a ⚠. "inset" and "margin" undo the browser's popover box; the component sets left and top. */
+.warnTip { position:fixed; inset:auto; margin:0; display:grid; gap:4px; width:max-content; max-width:min(320px, calc(100vw - 16px)); padding:10px 12px; border:1px solid #f0c48a; border-left:4px solid #d97706; border-radius:8px; background:#fffaf2; color:#3b2a10; font-size:13px; line-height:18px; font-weight:400; text-align:left; white-space:normal; box-shadow:0 8px 22px rgb(15 23 42 / .16); pointer-events:none; z-index:60; animation:warnIn .12s ease-out both; }
+.warnTip strong { color:#8a4600; }
+.warnTip[data-side="below"] { animation-name:warnInBelow; }
+@keyframes warnIn { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
+@keyframes warnInBelow { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion: reduce) { .warnTip { animation:none; } }
 .crewHeadline { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; font-size:13px; }
 .review { display:grid; gap:0; margin:0; border:1px solid var(--omts-color-border); border-radius:8px; }
 .review > div { display:grid; grid-template-columns:minmax(120px,160px) minmax(0,1fr); gap:12px; padding:8px 12px; border-bottom:1px solid var(--omts-color-border); }

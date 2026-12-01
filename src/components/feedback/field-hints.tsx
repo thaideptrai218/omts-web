@@ -1,0 +1,106 @@
+"use client";
+import { useEffect } from "react";
+import { fieldProblem, isCheckable, shownElement, type FormField } from "./field-problem";
+
+const MARK = "data-field-problem";
+const GAP = 8;
+// Buttons that finish or move on with a form; pointing at one lists what is still wrong.
+const CONFIRMS = /^(\+\s*)?(Lưu|Xác nhận|Tạo|Tiếp|Thêm|Hoàn thành|Ghi|Gửi|Lập|Chốt|Thanh toán|Đồng ý|Công bố|Đăng nhập)/;
+
+/**
+ * Says what is missing or wrong while a form is filled in, instead of only after the confirm button. A field left empty or wrong gets an
+ * orange border and its reason on pointing or focus; pointing at the confirm button lists everything still to fix. It only reads the
+ * `required`, pattern, range and "*" rules visible on the screen; rules checked by the form or the server still answer on submit.
+ */
+export function FieldHints() {
+  useEffect(() => {
+    // Which field each marked element stands for.
+    const owners = new WeakMap<Element, FormField>();
+    let tip: HTMLDivElement | undefined, anchor: Element | undefined, leaveTimer: ReturnType<typeof setTimeout> | undefined;
+
+    function hide() {
+      tip?.remove();
+      tip = undefined;
+      anchor = undefined;
+    }
+
+    function show(at: Element, title: string, lines: readonly string[]) {
+      hide();
+      anchor = at;
+      tip = document.createElement("div");
+      tip.className = "omts-field-tip";
+      tip.setAttribute("role", "tooltip");
+      const heading = document.createElement("strong");
+      heading.textContent = title;
+      tip.append(heading, ...lines.map((line) => Object.assign(document.createElement("span"), { textContent: line })));
+      document.body.append(tip);
+      // In the top layer, so a dialog does not cover it.
+      if (typeof tip.showPopover === "function") { tip.popover = "manual"; tip.showPopover(); }
+      const from = at.getBoundingClientRect(), above = from.top - GAP - tip.offsetHeight >= 8;
+      tip.style.left = `${Math.max(8, Math.min(from.left, window.innerWidth - tip.offsetWidth - 8))}px`;
+      tip.style.top = `${above ? from.top - GAP - tip.offsetHeight : from.bottom + GAP}px`;
+    }
+
+    /** Marks or clears one field and answers its problem. */
+    function judge(field: FormField) {
+      const element = shownElement(field), problem = fieldProblem(field);
+      element.toggleAttribute(MARK, !!problem);
+      if (problem) owners.set(element, field);
+      else if (anchor === element) hide();
+      return problem;
+    }
+
+    function pointedAt(target: EventTarget | null) {
+      if (!(target instanceof Element)) return;
+      const marked = target.closest(`[${MARK}]`);
+      if (marked) {
+        const field = owners.get(marked);
+        const problem = field && judge(field);
+        if (problem && anchor !== marked) show(marked, "Cần sửa", [problem]);
+        return;
+      }
+      const button = target.closest("button, input[type='submit']");
+      const scope = button?.closest("form, dialog");
+      if (!button || !scope || !CONFIRMS.test((button.textContent || (button as HTMLInputElement).value || "").trim())) return;
+      // The whole dialog, not only the inner form the button may sit in.
+      const root = button.closest("dialog") ?? scope;
+      const problems = Array.from(root.querySelectorAll("input, select, textarea")).filter(isCheckable)
+        .filter((field) => shownElement(field).getClientRects().length > 0).map(judge).filter(Boolean);
+      if (problems.length && anchor !== button) show(button, `Còn ${problems.length} chỗ cần sửa`, [...new Set(problems)].slice(0, 6));
+    }
+
+    const onOver = (event: Event) => { clearTimeout(leaveTimer); pointedAt(event.target); };
+    const onOut = (event: MouseEvent) => {
+      if (anchor && !anchor.contains(event.relatedTarget as Node | null)) leaveTimer = setTimeout(hide, 60);
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      const field = event.target;
+      if (anchor === field) hide();
+      if (!isCheckable(field)) return;
+      // A list or calendar of the field takes the focus while the person is still choosing.
+      setTimeout(() => {
+        const active = document.activeElement;
+        if (!field.isConnected || active === field || active?.closest("[role='listbox'], [role='grid'], [role='menu']") || field.parentElement?.contains(active)) return;
+        judge(field);
+      }, 200);
+    };
+    // Fixing a field clears its mark as the person types or picks.
+    const onEdit = (event: Event) => {
+      const field = event.target;
+      if (!isCheckable(field) || !shownElement(field).hasAttribute(MARK)) return;
+      const problem = judge(field), element = shownElement(field);
+      if (anchor === element && problem) show(element, "Cần sửa", [problem]);
+    };
+
+    const events: [string, (event: never) => void][] = [
+      ["pointerover", onOver], ["focusin", onOver], ["mouseout", onOut], ["focusout", onFocusOut], ["input", onEdit], ["change", onEdit], ["click", hide], ["scroll", hide],
+    ];
+    for (const [name, handler] of events) document.addEventListener(name, handler as EventListener, true);
+    return () => {
+      for (const [name, handler] of events) document.removeEventListener(name, handler as EventListener, true);
+      clearTimeout(leaveTimer);
+      hide();
+    };
+  }, []);
+  return null;
+}
