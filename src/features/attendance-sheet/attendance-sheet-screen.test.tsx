@@ -188,4 +188,57 @@ describe("Bảng chấm công", () => {
     expect(screen.getByRole("alert").textContent).toContain("chưa được cấp quyền");
     expect(mocks.sheet).not.toHaveBeenCalled();
   });
+  describe("filter in the search box", () => {
+    const people = () => [
+      employee([card()]),
+      employee([card({ key: `${ids.binh}:${today}:plan`, employeeId: ids.binh, status: "Missing" })], { id: ids.binh, code: "NV002", name: "Trần Bình", type: "SeasonalWorker" }),
+    ];
+    const openFilter = () => fireEvent.click(screen.getByRole("button", { name: "Bộ lọc" }));
+
+    it("puts the filter button inside the search box and shows no count while nothing is chosen", async () => {
+      mocks.sheet.mockResolvedValue(sheet(people()));
+      renderScreen();
+      await screen.findByText("Trần Bình");
+      const search = screen.getByRole("searchbox", { name: "Tìm nhân viên" });
+      expect(search.parentElement?.contains(screen.getByRole("button", { name: "Bộ lọc" }))).toBe(true);
+      openFilter();
+      const panel = await screen.findByRole("dialog", { name: "Bộ lọc bảng chấm công" });
+      expect(within(panel).getByRole("button", { name: "Thời vụ" })).toBeTruthy();
+      expect(within(panel).getByRole("checkbox", { name: "Nghỉ" })).toBeTruthy();
+      expect(within(panel).queryByText(/nghi vấn/i)).toBeNull();
+    });
+
+    it("applies the kind and the statuses, shows the count on the button, and resets", async () => {
+      mocks.sheet.mockResolvedValue(sheet(people()));
+      renderScreen();
+      await screen.findByText("Trần Bình");
+      openFilter();
+      let panel = await screen.findByRole("dialog", { name: "Bộ lọc bảng chấm công" });
+      fireEvent.click(within(panel).getByRole("button", { name: "Thời vụ" }));
+      fireEvent.click(within(panel).getByRole("checkbox", { name: "Chấm công thiếu" }));
+      expect(screen.getByText("Nguyễn Văn An")).toBeTruthy(); // nothing changes before Áp dụng
+      fireEvent.click(within(panel).getByRole("button", { name: "Áp dụng" }));
+      await waitFor(() => expect(screen.queryByText("Nguyễn Văn An")).toBeNull());
+      expect(screen.getByText("Trần Bình")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Bộ lọc, đang lọc 2 mục" })).toBeTruthy();
+      expect(mocks.sheet).toHaveBeenCalledTimes(1); // filtered on the loaded sheet, no new call
+
+      fireEvent.click(screen.getByRole("button", { name: /Bộ lọc, đang lọc 2 mục/ }));
+      panel = await screen.findByRole("dialog", { name: "Bộ lọc bảng chấm công" });
+      fireEvent.click(within(panel).getByRole("button", { name: "Đặt lại" }));
+      await waitFor(() => expect(screen.getByText("Nguyễn Văn An")).toBeTruthy());
+      expect(screen.getByRole("button", { name: "Bộ lọc" })).toBeTruthy();
+    });
+
+    it("says nobody matches when the filter hides everyone", async () => {
+      mocks.sheet.mockResolvedValue(sheet(people()));
+      renderScreen();
+      await screen.findByText("Trần Bình");
+      openFilter();
+      const panel = await screen.findByRole("dialog", { name: "Bộ lọc bảng chấm công" });
+      fireEvent.click(within(panel).getByRole("checkbox", { name: "Đủ vào–ra" }));
+      fireEvent.click(within(panel).getByRole("button", { name: "Áp dụng" }));
+      expect(await screen.findByText("Không tìm thấy nhân viên phù hợp.")).toBeTruthy();
+    });
+  });
 });

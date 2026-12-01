@@ -40,7 +40,7 @@ export function estimateOf(cages: number, pricePerKg: number | null, kgPerCage: 
 export type PlanInfo = { source: "work-day" | "harvest-plan"; id: string; code: string; date: string; rafts: string[]; present: number | null; required: number | null; staffed: boolean; responsible: string[] };
 /** "loading" while read, "none" when no plan is made, "unknown" when it cannot be read (no right to view plans, or an error): the API then judges. */
 export type PlanState = "loading" | "none" | "unknown" | PlanInfo;
-const STAFFED = new Set(["Ready", "InProgress", "Completed"]);
+const STAFFED = new Set(["Ready", "Locked", "InProgress", "Completed"]);
 export const isStaffedStatus = (status: string) => STAFFED.has(status);
 
 type PlanLike = { code: string; id: string; plannedAt: string; lines: readonly { raftCode: string; workPlan?: { status: string; requiredPeople: number; present: number; responsible?: { name: string } | null } | null }[]; staffing?: { requiredPeople?: number | null; confirmed: number } | null };

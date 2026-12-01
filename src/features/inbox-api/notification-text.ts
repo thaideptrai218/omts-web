@@ -232,6 +232,9 @@ export const typeWording: Readonly<Record<string, { title: string; body: string 
   HARVEST_PLAN_HANDED_OVER: { title: "Đã bàn giao kế hoạch thu hoạch", body: "Một kế hoạch thu hoạch đã được bàn giao." },
   WORK_DAY_PLAN_INVITED: { title: "Lời mời làm việc", body: "Bạn được mời tham gia một kế hoạch ngày làm." },
   WORK_DAY_PLAN_STAFFING: { title: "Kế hoạch ngày làm", body: "Số người của một kế hoạch ngày làm vừa thay đổi." },
+  WORK_DAY_PLAN_UNSUCCESSFUL: { title: "Lời mời không thành công", body: "Một lời mời làm việc không còn chỗ hoặc đã hết hạn." },
+  WORK_DAY_PLAN_CHANGED: { title: "Kế hoạch làm việc thay đổi", body: "Một kế hoạch ngày làm bạn tham gia vừa thay đổi." },
+  WORK_DAY_PLAN_ORDER: { title: "Lệnh làm việc", body: "Có lệnh làm việc cho một kế hoạch ngày làm. Mở kế hoạch để xem." },
   WORK_PLAN_STAFF_RESPONDED: { title: "Nhân viên phản hồi ca làm", body: "Một nhân viên vừa đồng ý hoặc từ chối ca làm." },
   PURCHASE_SHIFT_INVITED: { title: "Mời xác nhận ca làm", body: "Bạn được mời xác nhận một ca làm cho đơn mua. Vui lòng đồng ý hoặc từ chối." },
   PURCHASE_SHIFT_ASSIGNED: { title: "Được phân ca làm", body: "Bạn được phân một ca làm cho đơn mua." },
@@ -248,8 +251,8 @@ export const typeWording: Readonly<Record<string, { title: string; body: string 
  * The notices the backend sends as one finished sentence (message code `MINI_APP_NOTIFICATION`, parameter `text`). The work-day and
  * purchase-shift sentences are already Vietnamese and shown as written; the English ones are re-worded here from their fixed templates.
  */
-const vietnameseSentence = new Set(["WORK_DAY_PLAN_INVITED", "WORK_DAY_PLAN_STAFFING", "WORK_PLAN_STAFF_RESPONDED", "PURCHASE_SHIFT_INVITED", "PURCHASE_SHIFT_ASSIGNED", "PURCHASE_SHIFT_RESPONDED", "PURCHASE_SHIFT_CLOSED", "PURCHASE_SHIFT_CONFIRMED"]);
-const variableTitle = new Set(["WORK_DAY_PLAN_INVITED", "WORK_DAY_PLAN_STAFFING"]);
+const vietnameseSentence = new Set(["WORK_DAY_PLAN_INVITED", "WORK_DAY_PLAN_UNSUCCESSFUL", "WORK_DAY_PLAN_CHANGED", "WORK_DAY_PLAN_ORDER", "WORK_DAY_PLAN_STAFFING", "WORK_PLAN_STAFF_RESPONDED", "PURCHASE_SHIFT_INVITED", "PURCHASE_SHIFT_ASSIGNED", "PURCHASE_SHIFT_RESPONDED", "PURCHASE_SHIFT_CLOSED", "PURCHASE_SHIFT_CONFIRMED"]);
+const variableTitle = new Set(["WORK_DAY_PLAN_INVITED", "WORK_DAY_PLAN_UNSUCCESSFUL", "WORK_DAY_PLAN_CHANGED", "WORK_DAY_PLAN_ORDER", "WORK_DAY_PLAN_STAFFING"]);
 const pieces = (value: string) => amount(Number(value));
 const percentText = (value: string) => value === "not entered" ? "chưa nhập" : value;
 const sentenceRules: Readonly<Record<string, readonly (readonly [RegExp, (m: RegExpExecArray) => Built])[]>> = {

@@ -31,7 +31,7 @@ export async function sendCrews(targets: readonly CrewTarget[], progress: CrewPr
     const plan = state.plan;
     const failed = await sendPlan(target.draft, {
       create: async () => ({ status: "success", data: plan }),
-      invite: workPlans.invite, confirm: workPlans.confirm, addOutsider: workPlans.addOutsider, askMove,
+      invite: workPlans.invite, confirmEmployee: workPlans.confirmEmployee, addOutsider: workPlans.addOutsider, askMove,
     }, state);
     failures.push(...failed.map((failure) => ({ ...failure, key: `${target.key}:${failure.key}`, label: `${head}: ${failure.label}` })));
   }

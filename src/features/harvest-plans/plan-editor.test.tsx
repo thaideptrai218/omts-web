@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
@@ -79,6 +79,8 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 const click = async (user: ReturnType<typeof userEvent.setup>, name: string | RegExp) => user.click(await screen.findByRole("button", { name }));
+/** The people needed start empty and are required: the owner types the number of the line. */
+const needPeople = (line = 1, value = "1") => fireEvent.change(screen.getByLabelText(`người cần dòng ${line}`), { target: { value } });
 const optionsOf = (label: string) => [...(screen.getByLabelText(label) as HTMLSelectElement).options].map((option) => ({ text: option.text, disabled: option.disabled }));
 const hireOne = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(await screen.findByRole("button", { name: "Thêm" }));
@@ -100,9 +102,12 @@ it("starts from an order in four steps: the order and time, the rafts, the peopl
     { text: "DEMO-02 · B2 — không nuôi sản phẩm của đơn", disabled: true }, { text: "DEMO-03 · B4", disabled: false },
   ]);
   await user.selectOptions(screen.getByLabelText("Bè dòng 1"), ids.raft);
-  // The orders still need 100 kg of the product, 8 cages at 12,5 kg a cage; a plan starts with one person needed.
+  // The orders still need 100 kg of the product, 8 cages at 12,5 kg a cage; the people needed start empty and the owner must type them.
   expect((screen.getByLabelText("lồng dự kiến dòng 1") as HTMLInputElement).value).toBe("8");
-  expect((screen.getByLabelText("người cần dòng 1") as HTMLInputElement).value).toBe("1");
+  expect((screen.getByLabelText("người cần dòng 1") as HTMLInputElement).value).toBe("");
+  await click(user, "Tiếp tục");
+  expect((await screen.findByRole("alert")).textContent).toContain("Dòng 1: nhập số người cần.");
+  needPeople();
   const need = within(screen.getByRole("table", { name: "Đáp ứng đơn đặt hàng" }));
   expect(need.getByText("Đủ")).toBeTruthy();
   expect(need.getAllByText("100 kg (≈ 8 lồng)")).toHaveLength(2);
@@ -110,9 +115,9 @@ it("starts from an order in four steps: the order and time, the rafts, the peopl
   expect(await screen.findByRole("tab", { name: "DEMO-01 · B1 · 0/1" })).toBeTruthy();
   await click(user, "Tiếp tục");
   expect(screen.getByRole("table", { name: "Các bè của kế hoạch thu hoạch" })).toBeTruthy();
-  // The raft has nobody yet: the plan can be saved as a draft but not confirmed.
+  // The raft's work-day plan is not locked yet: the plan can be saved as a draft but not confirmed (being short of people would only warn).
   expect((screen.getByRole("button", { name: "Chốt kế hoạch" }) as HTMLButtonElement).disabled).toBe(true);
-  expect(screen.getByTestId("plan-short-of-people").textContent).toContain("Bè B1 chưa đủ người");
+  expect(screen.getByTestId("plan-not-locked").textContent).toContain("Bè B1 chưa chốt lịch");
   await click(user, "Lưu nháp");
   await waitFor(() => expect(state.create).toHaveBeenCalledTimes(1));
   expect(state.create.mock.calls[0][0]).toEqual({
@@ -123,21 +128,24 @@ it("starts from an order in four steps: the order and time, the rafts, the peopl
   await waitFor(() => expect(state.push).toHaveBeenCalledWith("/farming/harvest-plans?code=KHT000001"));
 });
 
-it("sends the people of each raft to its work-day plan after the plan is saved, then confirms it once every raft is Đủ người", async () => {
+it("sends the people of each raft to its work-day plan after the plan is saved, and cannot confirm the new plan before the raft's work-day plan is locked", async () => {
   const user = userEvent.setup();
   render(<ToastProvider><PlanEditorPage orderIds={[ids.order]} /></ToastProvider>);
   await screen.findByText(/Còn lại: Hàu sữa 100 kg/);
   await click(user, "Tiếp tục");
   await click(user, /Thêm bè/);
   await user.selectOptions(screen.getByLabelText("Bè dòng 1"), ids.raft);
+  needPeople(1);
   await click(user, "Tiếp tục");
   await hireOne(user);
   expect(await screen.findByRole("tab", { name: "DEMO-01 · B1 · 1/1" })).toBeTruthy();
   await click(user, "Tiếp tục");
   const confirm = screen.getByRole("button", { name: "Chốt kế hoạch" }) as HTMLButtonElement;
-  expect(confirm.disabled).toBe(false);
-  await user.click(confirm);
-  await waitFor(() => expect(state.confirm).toHaveBeenCalledWith(ids.plan));
+  expect(confirm.disabled).toBe(true);
+  expect(confirm.title).toContain("Chốt lịch trước");
+  await click(user, "Lưu nháp");
+  await waitFor(() => expect(state.addOutsider).toHaveBeenCalled());
+  expect(state.confirm).not.toHaveBeenCalled();
   expect(state.workDetail.mock.calls[0][0]).toBe(ids.work);
   expect(state.addOutsider).toHaveBeenCalledWith(ids.work, { people: 1, ratePerSession: 0, payeeName: null, note: null });
   expect(state.create).toHaveBeenCalledTimes(1);
@@ -152,17 +160,19 @@ it("stays on the saved plan when a call to a raft fails and retries only what is
   await click(user, "Tiếp tục");
   await click(user, /Thêm bè/);
   await user.selectOptions(screen.getByLabelText("Bè dòng 1"), ids.raft);
+  needPeople(1);
   await click(user, "Tiếp tục");
   await hireOne(user);
   await click(user, "Tiếp tục");
-  await click(user, "Chốt kế hoạch");
+  await click(user, "Lưu nháp");
   const result = await screen.findByRole("status", { name: "Kết quả lưu kế hoạch" });
   expect(result.textContent).toContain("KHT000001");
   expect(within(result).getByRole("alert").textContent).toContain("Kế hoạch ngày làm đã đóng.");
   expect(state.confirm).not.toHaveBeenCalled();
   expect(state.push).not.toHaveBeenCalled();
   await click(user, "Thử lại");
-  await waitFor(() => expect(state.confirm).toHaveBeenCalledWith(ids.plan));
+  await waitFor(() => expect(state.addOutsider).toHaveBeenCalledTimes(2));
+  expect(state.confirm).not.toHaveBeenCalled();
   expect(state.create).toHaveBeenCalledTimes(1);
   expect(state.addOutsider).toHaveBeenCalledTimes(2);
 });
@@ -193,6 +203,7 @@ it("marks a raft that is not ready yet with a ⚠ whose sentence is its tooltip,
   await click(user, /Thêm bè/);
   expect(screen.queryByRole("img", { name: /Cảnh báo/ })).toBeNull();
   await user.selectOptions(screen.getByLabelText("Bè dòng 1"), ids.raft4);
+  needPeople(1);
   const mark = screen.getByRole("img", { name: /Cảnh báo/ });
   expect(mark.getAttribute("title")).toContain("Bè B4: ngày thu hoạch dự kiến sớm hơn ngày hàu đủ tuổi 31/12/2026");
   expect(screen.queryByText(/sớm hơn ngày hàu đủ tuổi/)).toBeNull();
@@ -218,7 +229,9 @@ it("shows the first problem of an incomplete step: no raft, then a raft not chos
   expect((await screen.findByRole("alert")).textContent).toContain("Dòng 1: chọn bè.");
   await user.selectOptions(screen.getByLabelText("Bè dòng 1"), ids.raft);
   const people = screen.getByLabelText("người cần dòng 1");
-  await user.clear(people);
+  await click(user, "Tiếp tục");
+  expect((await screen.findByRole("alert")).textContent).toContain("Dòng 1: nhập số người cần.");
+  needPeople(1, "0");
   await click(user, "Tiếp tục");
   expect((await screen.findByRole("alert")).textContent).toContain("Dòng 1: số người cần phải từ 1 đến 500.");
   await user.type(people, "2");
@@ -233,6 +246,7 @@ it("shows the sentence of the API when the API refuses the plan and keeps the fo
   await click(user, "Tiếp tục");
   await click(user, /Thêm bè/);
   await user.selectOptions(screen.getByLabelText("Bè dòng 1"), ids.raft);
+  needPeople(1);
   await click(user, "Tiếp tục");
   await click(user, "Tiếp tục");
   await click(user, "Lưu nháp");
@@ -282,6 +296,7 @@ it("asks before saving a plan that is short of what the orders still need", asyn
   await click(user, /Thêm bè/);
   await user.selectOptions(screen.getByLabelText("Bè dòng 1"), ids.raft);
   const cages = screen.getByLabelText("lồng dự kiến dòng 1") as HTMLInputElement;
+  needPeople();
   await user.clear(cages); await user.type(cages, "4");
   expect(within(screen.getByRole("table", { name: "Đáp ứng đơn đặt hàng" })).getByText("Thiếu 50 kg")).toBeTruthy();
   await click(user, "Tiếp tục");
@@ -321,6 +336,7 @@ it("starts the next raft from what the first raft leaves short", async () => {
   await user.clear(first); await user.type(first, "40");
   await click(user, /Thêm bè/);
   await user.selectOptions(screen.getByLabelText("Bè dòng 2"), ids.raft3);
+  needPeople(2);
   expect((screen.getByLabelText("lồng dự kiến dòng 2") as HTMLInputElement).value).toBe("40");
   expect(within(screen.getByRole("table", { name: "Đáp ứng đơn đặt hàng" })).getByText("Đủ")).toBeTruthy();
 });

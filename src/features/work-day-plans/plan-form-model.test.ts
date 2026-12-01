@@ -5,7 +5,18 @@ import { batchProblem, batchText, batchesForRaft, initialValues, nurseryProblem,
 const sua = "k1", dau = "k2";
 const batch = { id: "b1", code: "NU000004", readyOn: "2026-11-20", piecesLeft: 750, reservedByPlans: 300, available: 450, kindProductId: sua, kindName: "Hàu sữa" };
 const options = (rafts: SeedingOptions["rafts"] = []): SeedingOptions => ({ zoneId: "z", hasSeedLots: true, rafts, batches: [batch] });
-const values = (patch: Partial<PlanValues> = {}): PlanValues => ({ ...initialValues(undefined, { date: "2099-01-01", zoneId: "z", kind: "Seeding" }, ""), raftId: "r1", ...patch });
+const values = (patch: Partial<PlanValues> = {}): PlanValues => ({ ...initialValues(undefined, { date: "2099-01-01", zoneId: "z", kind: "Seeding" }, ""), raftId: "r1", requiredPeople: "2", ...patch });
+
+describe("people needed", () => {
+  it("starts empty and is required: a new plan assumes nothing, and the number must be 1 to 500", () => {
+    expect(initialValues(undefined, { date: "2099-01-01", zoneId: "z", kind: "Seeding" }, "").requiredPeople).toBe("");
+    expect(placeProblem(values({ kind: "Other", requiredPeople: "" }))).toBe("Nhập số người cần.");
+    expect(placeProblem(values({ kind: "Other", requiredPeople: "  " }))).toBe("Nhập số người cần.");
+    expect(placeProblem(values({ kind: "Other", requiredPeople: "0" }))).toBe("Số người cần phải từ 1 đến 500.");
+    expect(placeProblem(values({ kind: "Other", requiredPeople: "501" }))).toBe("Số người cần phải từ 1 đến 500.");
+    expect(placeProblem(values({ kind: "Other", requiredPeople: "3" }))).toBeUndefined();
+  });
+});
 
 describe("source batch of a Thả giống plan", () => {
   it("reads the pieces as a positive number with at most 3 decimals", () => {

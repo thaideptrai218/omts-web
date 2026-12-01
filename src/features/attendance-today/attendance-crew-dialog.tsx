@@ -5,6 +5,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { HelpLink } from "@/components/ui/management-screen/management-layout";
 import { businessTime, ErrorNotice, Field, Note } from "@/features/operations/ui";
 import type { AttendanceStep, TodayCrew } from "./attendance-today-model";
+import { LockNowButton } from "@/features/work-day-plans/lock-now-button";
 import { MAX_TODAY_BATCH, type AttendanceTodayActions } from "./use-attendance-today-actions";
 
 /** Only the existing crew-start contract asks for a reason. Staff bulk attendance keeps its current-time flow. */
@@ -31,6 +32,7 @@ export function AttendanceCrewDialog({ group, step, actions, onClose }: {
     {group.people.length > limit && <p role="status">Mỗi lần tối đa {limit} người. Tiếp tục với những người còn lại sau khi đối chiếu kết quả.</p>}
     <ul className="mb-3 max-h-36 overflow-auto text-sm">{group.people.slice(0, limit).map(row => <li key={row.key}>{row.name}</li>)}</ul>
     <ErrorNotice error={error || actions.error} />
+    {actions.lock && <LockNowButton {...actions.lock} onLocked={() => { actions.reviewed(); }} />}
     <form onSubmit={event => { event.preventDefault(); void save(); }}>
       {requiresReason && <fieldset disabled={actions.pending || actions.blocked} className="grid gap-3">
         <Field label="Giờ bắt đầu *" type="time" required value={time} onChange={event => setTime(event.target.value)} />

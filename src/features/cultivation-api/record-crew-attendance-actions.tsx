@@ -7,6 +7,7 @@ import { assignmentSchema } from "@/features/operations/new-module-contracts";
 import { operationAllowed } from "@/features/operations/permissions";
 import { businessToday, operationError, useRemote } from "@/features/operations/ui";
 import { workforceRepository } from "@/features/operations/workforce-shared";
+import { notLockedPlanOf } from "@/features/work-day-plans/lock-now-button";
 
 type Done = "working" | "finished";
 
@@ -20,16 +21,16 @@ export function useCrewAttendanceActions() {
   const board = useRemote(useMemo(() => (signal: AbortSignal) => workforceRepository.read("list", { day: businessToday() }, z.array(assignmentSchema), signal), []));
   const [done, setDone] = useState<Record<string, Done>>({});
   const [busy, setBusy] = useState<string>();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<string>(), [lock, setLock] = useState<{ planId: string; planCode: string }>();
 
   async function record(employeeId: string, action: "check-in" | "check-out") {
     const row = board.data?.find((item) => item.employeeId === employeeId);
     if (!row || busy) return;
-    setBusy(employeeId); setError(undefined);
+    setBusy(employeeId); setError(undefined); setLock(undefined);
     const result = await workforceRepository.write(action, { qrCode: null }, assignmentSchema, row.id, row.zoneId).catch(() => undefined);
     setBusy(undefined);
     if (result?.status === "success") setDone((current) => ({ ...current, [employeeId]: action === "check-in" ? "working" : "finished" }));
-    else setError(result ? operationError(result) : "Chưa ghi nhận được. Hãy tải lại và kiểm tra trước khi thử lại.");
+    else { setError(result ? operationError(result) : "Chưa ghi nhận được. Hãy tải lại và kiểm tra trước khi thử lại."); setLock(result?.status === "error" ? notLockedPlanOf(result) : undefined); }
   }
 
   /** What the member can still be given: nothing when no assignment today, no grant for its zone, or the check-out is recorded already. */
@@ -41,7 +42,7 @@ export function useCrewAttendanceActions() {
     if (state === "working" || checkedIn || row.checkedInAt) return { state, action: "check-out" };
     return { state, action: "check-in" };
   }
-  return { error, busy, record, offer, loading: board.loading };
+  return { error, busy, record, offer, loading: board.loading, lock, clear: () => { setError(undefined); setLock(undefined); } };
 }
 
 export function CrewAttendanceButton({ employeeId, name, checkedIn, actions }: {

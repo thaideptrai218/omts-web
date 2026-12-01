@@ -35,7 +35,9 @@ const setup = (extra: Partial<Parameters<typeof PlanCreateStepper>[0]> = {}) => 
   render(<ToastProvider><PlanCreateStepper {...props} /></ToastProvider>);
   return props;
 };
-const next = () => fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" }));
+/** The people needed start empty and are required: a step that has the field gets its number typed before moving on, as the owner has to. */
+const typePeople = () => { const field = screen.queryByLabelText("Số người cần *") as HTMLInputElement | null; if (field && !field.value) fireEvent.change(field, { target: { value: "1" } }); };
+const next = () => { typePeople(); fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" })); };
 
 beforeEach(() => {
   vi.resetAllMocks();

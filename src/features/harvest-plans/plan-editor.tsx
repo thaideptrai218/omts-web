@@ -12,11 +12,12 @@ import { ErrorNotice, Skeleton, useRemote } from "@/features/operations/ui";
 import { EditorFrame, SideRow, nowLocal, viDateTime, vnLocal } from "@/features/purchase-documents/document-parts";
 import purchaseStyles from "@/features/purchase-documents/purchases.module.css";
 import type { SendFailure } from "@/features/work-day-plans/plan-draft";
+import { lockFirstHint } from "@/features/work-day-plans/plan-model";
 import { usePlanRights } from "@/features/work-day-plans/use-plan-rights";
 import workStyles from "@/features/work-day-plans/work-day-plans.module.css";
 import { PLAN, type EligibleRaft, type PlanDraft, type PlanView } from "./contracts";
 import { usePlanAccess, type PlanAccess } from "./plan-access";
-import { crewOf, crewProblem, lineStaffing, shortOfPeopleText, type CrewDrafts } from "./plan-crew-model";
+import { crewOf, crewProblem, lineStaffing, notLockedText, type CrewDrafts } from "./plan-crew-model";
 import { sendCrews, type CrewProgress } from "./plan-crew-send";
 import { PlanCrewStep, type CrewEntry } from "./plan-crew-step";
 import { PLANS_PATH, planHref, planStatusLabel } from "./plan-labels";
@@ -106,7 +107,8 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
   const labelOf = (line: FormLine) => { const raft = raftOf(line.raftId); return raft ? `${raft.zone.code} · ${raft.raftCode}` : "Bè chưa chọn"; };
   const entries: CrewEntry[] = form.lines.filter((line) => line.raftId).map((line) => ({ line, label: labelOf(line), zoneId: line.zoneId, existing: existingOf(line) }));
   const staffed = entries.map((entry) => ({ ...entry, staffing: lineStaffing(entry.line, entry.existing, crewOf(crews, entry.line.key)) }));
-  const shortOfPeople = shortOfPeopleText(staffed.map((entry) => ({ label: raftOf(entry.line.raftId)?.raftCode ?? entry.label, staffing: entry.staffing })));
+  // A KHT is confirmed only once the work-day plan of every raft is locked ("Chốt lịch"); a raft short of people is a warning, not a block.
+  const notLocked = notLockedText(staffed.map((entry) => ({ label: raftOf(entry.line.raftId)?.raftCode ?? entry.label, existing: entry.existing })));
   // The problem of each step, so a step is open once every step before it is fine.
   const problems = [ordersStepProblem(form), raftsStepProblem(form), crewProblem(entries, crews), undefined];
   const firstBad = problems.findIndex((item) => item !== undefined), reachable = firstBad < 0 ? LAST : firstBad;
@@ -129,7 +131,7 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
     if (pending) return;
     const bad = problems.findIndex((item) => item !== undefined);
     if (bad >= 0) { setStep(bad); setProblem(problems[bad]); return; }
-    if (confirm && shortOfPeople) { setProblem(`${shortOfPeople}. Chưa chốt được.`); return; }
+    if (confirm && notLocked) { setProblem(`${notLocked}. ${lockFirstHint}.`); return; }
     if (!saved) {
       const lacking = shortageText(rows);
       if (lacking && !(await confirmation.confirm(`KHT còn thiếu ${lacking} so với đơn đặt hàng. Vẫn ${confirm ? "lưu và chốt" : "lưu"}?`))) return;
@@ -200,7 +202,7 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
           onPickRaft={pickRaft} onPatchLine={patchLine} onAddLine={() => patch({ lines: [...form.lines, blankFormLine()] })} onRemoveLine={removeLine} />}
         {step === 2 && <PlanCrewStep entries={entries} crews={crews} plannedDate={plannedDate} rights={rights} disabled={pending}
           onCrew={(key, change) => setCrews((current) => new Map(current).set(key, change(crewOf(current, key))))} />}
-        {step === 3 && <PlanReviewStep form={form} orderCodes={orderCodes} entries={review} crews={crews} coverage={rows} shortOfPeople={givenOut ? undefined : shortOfPeople} saved={saved} failures={failures} />}
+        {step === 3 && <PlanReviewStep form={form} orderCodes={orderCodes} entries={review} crews={crews} coverage={rows} notLocked={givenOut ? undefined : notLocked} saved={saved} failures={failures} />}
       </fieldset>
       {!access.owner && <p className={styles.muted}>Chỉ Chủ hợp tác xã lập và chốt kế hoạch thu hoạch.</p>}
       <footer className={styles.stepFoot}>
@@ -214,7 +216,7 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
             ? <Button className="w-auto" isPending={pending} onClick={() => void submit(false)}>Lưu</Button>
             : <>
               <Button className="w-auto" variant="secondary" disabled={pending} onClick={() => void submit(false)}>Lưu nháp</Button>
-              <Button className="w-auto" isPending={pending} disabled={pending || !!shortOfPeople} title={shortOfPeople ? `${shortOfPeople}. Chưa chốt được.` : undefined} onClick={() => void submit(true)}>Chốt kế hoạch</Button>
+              <Button className="w-auto" isPending={pending} disabled={pending || !!notLocked} title={notLocked ? `${notLocked}. ${lockFirstHint}.` : undefined} onClick={() => void submit(true)}>Chốt kế hoạch</Button>
             </>)}
         </div>
       </footer>

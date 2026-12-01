@@ -5,6 +5,7 @@ import { StatusPill } from "@/components/ui/management-page";
 import { Skeleton, useRemote } from "@/features/operations/ui";
 import { statusLabel, statusTone } from "./payroll-model";
 import { PayrollDetailFooter, type DetailTab } from "./payroll-detail-footer";
+import { PayrollWarningStrip } from "./payroll-warning-list";
 import { PayrollSheetInfoTab } from "./payroll-sheet-info-tab";
 import { PayrollSheetPaymentsTab } from "./payroll-sheet-payments-tab";
 import { PayrollSheetSlipsTab } from "./payroll-sheet-slips-tab";
@@ -28,6 +29,7 @@ export function PayrollDetailPanel({ id, onChanged }: { id: string; onChanged(no
   </>;
   return <section className={s.detail} aria-label="Chi tiết bảng lương">
     {header}
+    <PayrollWarningStrip warnings={sheet?.warnings} />
     <Subtabs<DetailTab> label="Nội dung bảng lương" tabs={tabs} value={tab} onChange={setTab} idPrefix={prefix} />
     {body}
   </section>;

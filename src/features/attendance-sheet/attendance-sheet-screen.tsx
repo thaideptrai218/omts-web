@@ -1,7 +1,8 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
+import { useFitManagementViewport } from "@/components/ui/management-screen/management-layout";
 import { SelectBox } from "@/components/ui/select-box";
 import { ScreenGuide } from "@/components/ui/screen-guide";
 import { useToast } from "@/components/ui/toast-provider";
@@ -12,10 +13,11 @@ import { WorkDayPlanDialog } from "@/features/work-day-plans/plan-dialog";
 import { BulkDialog, type Picked } from "./bulk-dialog";
 import { CardDialog } from "./card-dialog";
 import type { SheetCard, SheetEmployee } from "./contracts";
-import { legend, periods, rangeLabel, rangeOf, stepAnchor, type Period } from "./model";
+import { applySheetFilter, filterCount, legend, noFilter, periods, rangeLabel, rangeOf, stepAnchor, type Period, type SheetFilter } from "./model";
 import { attendanceSheetAllowed } from "./permissions";
 import { sheetRepository } from "./repository";
 import { RequestsDialog } from "./requests-dialog";
+import { SheetFilterButton } from "./sheet-filter";
 import { DayGrid, MonthGrid, type CardHandlers } from "./sheet-grid";
 import styles from "./attendance-sheet.module.css";
 
@@ -32,7 +34,9 @@ function Sheet({ canEdit }: { canEdit: boolean }) {
   const header = useSelectedZones(), { notify } = useToast();
   const zoneKey = header.allSelected ? "" : header.selectedIds.join(",");
   const [period, setPeriod] = useState<Period>("week"), [anchor, setAnchor] = useState(businessToday);
-  const [term, setTerm] = useState(""), [search, setSearch] = useState("");
+  const [term, setTerm] = useState(""), [search, setSearch] = useState(""), [filter, setFilter] = useState<SheetFilter>(noFilter);
+  const page = useRef<HTMLElement>(null);
+  useFitManagementViewport(page);
   const [selecting, setSelecting] = useState(false), [picked, setPicked] = useState<ReadonlyMap<string, Picked>>(new Map());
   const [open, setOpen] = useState<{ employeeId: string; key: string }>(), [bulk, setBulk] = useState(false), [reviewing, setReviewing] = useState(false), [planId, setPlanId] = useState<string>();
   const today = businessToday();
@@ -64,13 +68,14 @@ function Sheet({ canEdit }: { canEdit: boolean }) {
   }
   const handlers: CardHandlers = { onOpen, onPlan: setPlanId, selecting, selected: new Set(picked.keys()), today };
   const done = (message: string) => { setOpen(undefined); notify({ tone: "success", title: message }); sheet.refresh(); };
-  const people = data?.employees ?? [];
+  const people = useMemo(() => applySheetFilter(data?.employees ?? [], filter), [data, filter]);
 
-  return <section className={styles.page}>
+  return <section ref={page} className={styles.page}>
     <header className={styles.toolbar}>
       <h1><InterfaceIcon name="attendance" className="size-5" />Bảng chấm công</h1>
       <div className={styles.search}><InterfaceIcon name="search" className="size-4" />
-        <input type="search" aria-label="Tìm nhân viên" placeholder="Theo tên, mã hoặc số điện thoại" maxLength={100} value={term} onChange={(event) => setTerm(event.target.value)} /></div>
+        <input type="search" aria-label="Tìm nhân viên" placeholder="Theo tên, mã hoặc số điện thoại" maxLength={100} value={term} onChange={(event) => setTerm(event.target.value)} />
+        <SheetFilterButton value={filter} onChange={(next) => { setFilter(next); clearSelection(); }} /></div>
       <SelectBox aria-label="Xem theo" className={`omts-control ${styles.periodSelect}`} value={period} onChange={(event) => changePeriod(event.target.value as Period)}>
         {periods.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
       </SelectBox>
@@ -95,7 +100,7 @@ function Sheet({ canEdit }: { canEdit: boolean }) {
     {sheet.error && <Button variant="secondary" className="w-auto" onClick={sheet.reload}>Thử lại bảng chấm công</Button>}
     <div className={styles.scroller}>
       {sheet.loading && !data ? <Skeleton />
-        : data && !people.length ? <p className={styles.state}>{term.trim() ? "Không tìm thấy nhân viên phù hợp." : "Chưa có nhân viên trong các vùng đang chọn."}</p>
+        : data && !people.length ? <p className={styles.state}>{term.trim() || filterCount(filter) ? "Không tìm thấy nhân viên phù hợp." : "Chưa có nhân viên trong các vùng đang chọn."}</p>
         : data && (period === "month" ? <MonthGrid days={days} employees={people} handlers={handlers} /> : <DayGrid mode={period} days={days} employees={people} handlers={handlers} />)}
     </div>
     <div className={styles.legend} role="list" aria-label="Chú thích màu">{legend.map((item) => <span key={item.status} role="listitem"><i className={styles.dot} data-status={item.status} />{item.label}</span>)}</div>

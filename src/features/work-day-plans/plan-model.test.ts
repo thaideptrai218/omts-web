@@ -3,7 +3,7 @@ import type { WorkDayPlan } from "./contracts";
 import { plansForRecord } from "./plan-chooser-dialog";
 import { hrProblemMessage } from "@/shared/messages/hr-problem";
 import { planGateText } from "@/shared/messages/plan-gate-text";
-import { canConfirmOnBehalf, groupByDay, onDay, peopleRatio, planPlace, planTimeText, staffingBadge, toLocalValue } from "./plan-model";
+import { answerDeadline, canConfirmOnBehalf, canReinvite, groupByDay, isLockedIn, isStaffing, memberLabel, onDay, peopleRatio, planPlace, planTimeText, remainingText, shortWarning, staffingBadge, statusLabel, statusSentence, statusTone, toLocalValue } from "./plan-model";
 
 const staffing = (present: number, required: number) => ({ required, confirmed: present, outsiders: 0, present, missing: Math.max(0, required - present), invited: 0, full: present >= required });
 const plan = (patch: Partial<WorkDayPlan>) => ({ id: "p", code: "KNL000001", workDate: "2026-11-30", zone: { id: "z", code: "KV01", name: "Khu 1" }, raft: null, nurseryBatch: null, startsAt: null, expectedEndAt: null, ...patch }) as WorkDayPlan;
@@ -53,5 +53,48 @@ describe("plans a record can be made from", () => {
     expect(hrProblemMessage("MSG-GEN-09", { reasonCode: "PLAN_REQUIRED" })).toBe(planGateText("PLAN_REQUIRED"));
     expect(planGateText("PLAN_FULL")).toBeUndefined();
     expect(planGateText(undefined)).toBeUndefined();
+  });
+});
+
+describe("Chốt lịch in the model", () => {
+  it("names the Locked status Đã chốt and puts it between Đủ người and Đang làm", () => {
+    expect(statusLabel.Locked).toBe("Đã chốt");
+    expect(statusTone.Locked).toBe("info");
+    expect(isLockedIn("Locked") && isLockedIn("InProgress")).toBe(true);
+    expect(isLockedIn("Ready") || isLockedIn("Staffing") || isLockedIn("Completed")).toBe(false);
+    expect(isStaffing("Staffing") && isStaffing("Ready")).toBe(true);
+    expect(isStaffing("Locked")).toBe(false);
+    expect(statusSentence({ status: "Locked", staffing: staffing(3, 5), kind: "Seeding", cancelReason: null })).toContain("Mở lại lịch");
+    expect(statusSentence({ status: "Ready", staffing: staffing(5, 5), kind: "Seeding", cancelReason: null })).toContain("Chốt lịch");
+  });
+
+  it("warns Thiếu n người only while the plan is open, and never blocks", () => {
+    expect(shortWarning({ status: "Locked", staffing: { ...staffing(3, 5), warning: "Thiếu 2 người" } })).toBe("Thiếu 2 người");
+    expect(shortWarning({ status: "Locked", staffing: staffing(3, 5) })).toBe("Thiếu 2 người");
+    expect(shortWarning({ status: "Locked", staffing: staffing(5, 5) })).toBeUndefined();
+    expect(shortWarning({ status: "Completed", staffing: staffing(1, 5) })).toBeUndefined();
+  });
+
+  it("offers Mời lại on the members whose invitation led nowhere", () => {
+    expect(["Expired", "Declined", "Unsuccessful"].every((state) => canReinvite(state as never))).toBe(true);
+    expect(["Invited", "Accepted", "ConfirmedOnBehalf"].some((state) => canReinvite(state as never))).toBe(false);
+    expect(memberLabel.Unsuccessful).toBe("Không thành công");
+  });
+
+  it("words the minutes left of an invitation", () => {
+    const now = Date.parse("2026-12-01T07:00:00+07:00");
+    expect(remainingText("2026-12-01T07:12:00+07:00", now)).toBe("còn 12 phút");
+    expect(remainingText("2026-12-01T08:05:00+07:00", now)).toBe("còn 1 giờ 5 phút");
+    expect(remainingText("2026-12-01T08:00:00+07:00", now)).toBe("còn 1 giờ");
+    expect(remainingText("2026-12-01T06:59:00+07:00", now)).toBe("đã quá hạn");
+    expect(remainingText("2026-12-01T07:00:00+07:00", now)).toBe("đã quá hạn");
+  });
+
+  it("cuts the answer time to the start of a plan that has not started, and leaves a started plan alone", () => {
+    const now = Date.parse("2026-12-01T07:00:00+07:00"), at = (value: string) => Date.parse(value);
+    expect(answerDeadline({ startsAt: "2026-12-01T07:20:00+07:00" }, 30, now)).toEqual({ at: at("2026-12-01T07:20:00+07:00"), shortened: true });
+    expect(answerDeadline({ startsAt: "2026-12-01T09:00:00+07:00" }, 30, now)).toEqual({ at: at("2026-12-01T07:30:00+07:00"), shortened: false });
+    expect(answerDeadline({ startsAt: "2026-12-01T06:00:00+07:00" }, 30, now)).toEqual({ at: at("2026-12-01T07:30:00+07:00"), shortened: false });
+    expect(answerDeadline({ startsAt: null }, 15, now)).toEqual({ at: at("2026-12-01T07:15:00+07:00"), shortened: false });
   });
 });

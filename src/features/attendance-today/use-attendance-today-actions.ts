@@ -3,10 +3,12 @@ import { useState } from "react";
 import { useToast } from "@/components/ui/toast-provider";
 import type { WorkspaceResult } from "@/features/api-workspace/workspace-repository";
 import { businessTime, businessToday, operationError, useMutation } from "@/features/operations/ui";
+import { notLockedPlanOf } from "@/features/work-day-plans/lock-now-button";
 import { offeredStep, type AttendanceAllowed, type AttendanceStep, type TodayPerson } from "./attendance-today-model";
 import { recordAttendance, startCrew } from "./attendance-today-service";
 
-export type AttendanceOutcome = { key: string; name: string; ok: boolean; message: string };
+/** `lock` names the work-day plan that must be locked before this person can be checked in (409 PLAN_NOT_LOCKED). */
+export type AttendanceOutcome = { key: string; name: string; ok: boolean; message: string; lock?: { planId: string; planCode: string } };
 export type CrewStartInput = { time: string; reason: string };
 export const MAX_TODAY_BATCH = 30;
 
@@ -43,7 +45,8 @@ export function useAttendanceTodayActions(day: string, zoneId: string, allowed: 
         const saved = await recordAttendance(overnight ? "assignment" : row.source, overnight?.id ?? row.id, step, overnight?.zoneId ?? row.assignment?.zoneId)
           .catch(() => ({ status: "error" as const, httpStatus: 0, uncertain: true }));
         items.push({ key: row.key, name: row.name, ok: saved.status === "success", message: saved.status === "success"
-          ? `Đã ghi ${step === "check-in" ? "vào làm" : "ra về"}.` : `${operationError(saved)}${saved.uncertain ? " Chưa rõ kết quả; đối chiếu trước khi ghi lại." : ""}` });
+          ? `Đã ghi ${step === "check-in" ? "vào làm" : "ra về"}.` : `${operationError(saved)}${saved.uncertain ? " Chưa rõ kết quả; đối chiếu trước khi ghi lại." : ""}`,
+          ...(saved.status === "error" && notLockedPlanOf(saved) ? { lock: notLockedPlanOf(saved) } : {}) });
         if (saved.status === "success") { completed++; completedNames.push(row.name); }
         else if (!failure || saved.uncertain) failure = saved;
         // Do not keep writing after session expiry or an ambiguous response.
@@ -58,7 +61,7 @@ export function useAttendanceTodayActions(day: string, zoneId: string, allowed: 
     return !!result;
   }
 
-  return { ...mutation, pending: mutation.pending || refreshing, record, pendingKey, outcomes, clearOutcomes: () => setOutcomes(undefined) };
+  return { ...mutation, pending: mutation.pending || refreshing, record, pendingKey, outcomes, clearOutcomes: () => setOutcomes(undefined), lock: notLockedPlanOf(mutation.failure) };
 }
 
 export type AttendanceTodayActions = ReturnType<typeof useAttendanceTodayActions>;

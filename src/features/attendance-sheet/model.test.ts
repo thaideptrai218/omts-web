@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SheetCard, SheetEmployee } from "./contracts";
-import { daysOf, movableTo, needsReason, rangeLabel, rangeOf, stepAnchor, timeOf, weekdayOf } from "./model";
+import { applySheetFilter, daysOf, filterCount, movableTo, needsReason, rangeLabel, rangeOf, stepAnchor, timeOf, weekdayOf } from "./model";
 
 const card = (patch: Partial<SheetCard> = {}): SheetCard => ({
   key: "k", employeeId: "e", date: "2026-11-20", planId: "p1", planCode: "KNL000001", planKind: "Harvest", job: "Thu hoạch", raftCode: "B01", zoneId: "z", shiftName: null, planNote: null,
@@ -51,5 +51,33 @@ describe("what a card asks of the user", () => {
     const other = card({ key: "k2", planId: "p2", planCode: "KNL000002" });
     const away = card({ key: "k3", planId: "p3", status: "ExcusedLeave" });
     expect(movableTo(person([here, other, away]), here).map((item) => item.planId)).toEqual(["p2"]);
+  });
+});
+
+describe("filter of the attendance sheet", () => {
+  const who = (id: string, type: SheetEmployee["type"], statuses: SheetCard["status"][]): SheetEmployee => ({ ...person(statuses.map((status, index) => card({ key: `${id}${index}`, status }))), id, type });
+  const people = [who("a", "Staff", ["Complete"]), who("b", "SeasonalWorker", ["Missing"]), who("c", "Staff", ["NotChecked", "ExcusedLeave"]), who("d", "SeasonalWorker", ["UnexcusedLeave"]), who("e", "Staff", ["Upcoming"])];
+  const ids = (list: readonly SheetEmployee[]) => list.map((entry) => entry.id);
+
+  it("keeps everybody when nothing is chosen, and counts the choices", () => {
+    expect(ids(applySheetFilter(people, { kind: "all", statuses: [] }))).toEqual(["a", "b", "c", "d", "e"]);
+    expect(filterCount({ kind: "all", statuses: [] })).toBe(0);
+    expect(filterCount({ kind: "Staff", statuses: ["Missing", "Leave"] })).toBe(3);
+  });
+
+  it("filters by the kind of employee", () => {
+    expect(ids(applySheetFilter(people, { kind: "Staff", statuses: [] }))).toEqual(["a", "c", "e"]);
+    expect(ids(applySheetFilter(people, { kind: "SeasonalWorker", statuses: [] }))).toEqual(["b", "d"]);
+  });
+
+  it("keeps the people with a card of a ticked status; Nghỉ covers both kinds of leave and Sắp tới is never a match", () => {
+    expect(ids(applySheetFilter(people, { kind: "all", statuses: ["Missing"] }))).toEqual(["b"]);
+    expect(ids(applySheetFilter(people, { kind: "all", statuses: ["Leave"] }))).toEqual(["c", "d"]);
+    expect(ids(applySheetFilter(people, { kind: "all", statuses: ["Complete", "NotChecked"] }))).toEqual(["a", "c"]);
+  });
+
+  it("combines the kind and the statuses", () => {
+    expect(ids(applySheetFilter(people, { kind: "Staff", statuses: ["Leave"] }))).toEqual(["c"]);
+    expect(applySheetFilter(people, { kind: "SeasonalWorker", statuses: ["Complete"] })).toEqual([]);
   });
 });

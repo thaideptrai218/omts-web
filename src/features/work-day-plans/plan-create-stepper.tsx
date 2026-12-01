@@ -17,7 +17,7 @@ import { OutsiderDraftDialog } from "./outsider-dialogs";
 import { PlanJobFields, PlanPlaceFields, usePlaceChoices } from "./plan-fields";
 import { batchText, choiceOf, initialValues, jobProblem, kindChoices, placeProblem, quantityOf, seedLotText, toBody, type PlanDraftDefaults, type PlanValues } from "./plan-form-model";
 import { draftStaffing, emptyPeople, freshProgress, peopleProblem, sendPlan, type DraftOutsider, type PeopleDraft } from "./plan-draft";
-import { kindLabel, staffingBadge } from "./plan-model";
+import { fromLocalValue, kindLabel, staffingBadge } from "./plan-model";
 import { planRepository } from "./repository";
 import type { PlanRights } from "./use-plan-rights";
 import s from "./work-day-plans.module.css";
@@ -67,7 +67,7 @@ export function PlanCreateStepper({ defaults = {}, thenInvite = [], rights, onCl
     setProblem(undefined); setPending(true);
     const failed = await sendPlan(people, {
       create: () => planRepository.create({ ...toBody(values), clientOperationId: operationId }),
-      invite: planRepository.invite, confirm: planRepository.confirm, addOutsider: planRepository.addOutsider, askMove: confirmation.confirm,
+      invite: planRepository.invite, confirmEmployee: planRepository.confirmEmployee, addOutsider: planRepository.addOutsider, askMove: confirmation.confirm,
     }, progress.current);
     setPending(false); setFailures(failed);
     const made = progress.current.plan;
@@ -98,7 +98,7 @@ export function PlanCreateStepper({ defaults = {}, thenInvite = [], rights, onCl
         <fieldset disabled={pending || locked} className="min-w-0">
           {step === 0 && <PlanJobFields values={values} set={set} kinds={planKinds} creating fixed={false} jobTypes={choices.jobTypes} shifts={choices.shifts} />}
           {step === 1 && <PlanPlaceFields values={values} set={set} fixed={false} choices={choices} />}
-          {step === 2 && <PeopleStep date={values.workDate} zoneId={values.zoneId} people={people} setPeople={setPeople} rights={rights} staffing={staffing} onOutsider={(key) => setOutsider({ key })} />}
+          {step === 2 && <PeopleStep date={values.workDate} zoneId={values.zoneId} startsAt={fromLocalValue(values.startsAt)} people={people} setPeople={setPeople} rights={rights} staffing={staffing} onOutsider={(key) => setOutsider({ key })} />}
           {step === 3 && <Review values={values} choices={choices} people={people} staffing={staffing} />}
         </fieldset>
         {locked && step === 3 && <SendResult plan={plan} failures={failures} pending={pending} />}
@@ -135,15 +135,15 @@ function HarvestNote({ values, set, canCreate, onOpen, onClose }: { values: Plan
  * "Người tham gia": pick the people to invite (a switch each: already agreed or not, one reason for all, one deadline to answer), and add outsider lines. Shared with the crew step of the harvest plan
  * editor, where `skip` holds the people already on the raft's plan.
  */
-export function PeopleStep({ date, zoneId, people, setPeople, rights, staffing, skip = noneTaken, onOutsider }: {
-  date: string; zoneId: string; people: PeopleDraft; setPeople(next: (current: PeopleDraft) => PeopleDraft): void; rights: PlanRights;
+export function PeopleStep({ date, zoneId, startsAt, people, setPeople, rights, staffing, skip = noneTaken, onOutsider }: {
+  date: string; zoneId: string; startsAt?: string | null; people: PeopleDraft; setPeople(next: (current: PeopleDraft) => PeopleDraft): void; rights: PlanRights;
   staffing: ReturnType<typeof draftStaffing>; skip?: ReadonlySet<string>; onOutsider(key?: string): void;
 }) {
   return <div className={s.tabBody}>
     <section aria-label="Mời nhân viên" className={s.block}>
       <h4>Mời nhân viên</h4>
       {rights.canReadPeople(zoneId)
-        ? <InviteSection date={date} zoneId={zoneId} skip={skip} draft={people} onChange={(next) => setPeople((current) => ({ ...current, ...next }))}
+        ? <InviteSection date={date} zoneId={zoneId} startsAt={startsAt} skip={skip} draft={people} onChange={(next) => setPeople((current) => ({ ...current, ...next }))}
           hint={staffing.invited > 0 ? `${staffing.invited} người được mời sẽ tính vào kế hoạch khi họ trả lời đồng ý.` : "Người đã đồng ý (bật công tắc) tính vào kế hoạch ngay."} />
         : <p className={s.muted} role="status">Bạn chưa có quyền xem danh sách nhân viên nên chưa tìm được người để mời.</p>}
     </section>

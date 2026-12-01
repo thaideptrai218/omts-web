@@ -115,6 +115,15 @@ export const problemExtras = z.object({
   /** The values the API's sentence is built from (employee_name, raft_code, date, ...), for the screens that word the sentence in Vietnamese themselves. */
   parameters: z.record(z.string().max(60), z.union([z.string().max(300), z.number(), z.boolean(), z.null(), z.array(z.string().max(60)).max(50)])).optional().catch(undefined),
   plans: z.array(z.object({ planId: id, code: z.string().max(60), raftCode: z.string().max(60).nullish(), required: count, present: count })).max(100).optional(),
+  /** 409 CONFIRM_SHORT of "Chốt lịch": the plan is short of people (missing = required - present). */
+  missing: count.optional(), required: count.optional(), present: count.optional(), workDayPlanId: id.optional(),
+  /** 409 PLAN_NOT_LOCKED of a check-in: the plan that must be locked first. */
+  planId: id.optional(), planCode: z.string().max(30).optional(),
+  /** 400 of a payroll refused for lack of pay: one sentence per employee (`hint`) and the same facts as lines (`items`, shaped like the warnings of a payroll). */
+  hint: z.string().max(4000).optional(),
+  items: z.array(z.object({
+    kind: z.string().max(40), employeeId: id.nullish(), employeeName: z.string().max(200).nullish(), dates: z.array(z.string().max(20)).max(62).nullish(), jobName: z.string().max(200).nullish(), message: z.string().max(500),
+  })).max(300).optional().catch(undefined),
 });
 export type Problem = z.infer<typeof problemExtras>;
 

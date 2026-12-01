@@ -14,7 +14,7 @@ const kindLabel: Record<string, string> = {
   NoHours: "Chưa có giờ công",
 };
 /** The employee list opens on that employee (its "Thiết lập lương" tab holds the setup), so one click reaches the missing salary. */
-const salarySetupHref = (employeeId: string | null | undefined, name: string) => `/workspace/employees?${employeeId ? `recordId=${employeeId}&` : ""}search=${encodeURIComponent(name)}`;
+export const salarySetupHref = (employeeId: string | null | undefined, name: string) => `/workspace/employees?${employeeId ? `recordId=${employeeId}&` : ""}search=${encodeURIComponent(name)}`;
 const dayList = (days?: readonly string[]) => days?.map(formatVietnameseDate).join(", ") ?? "";
 
 export type AttendanceTarget = { employeeId: string; employeeName: string; day: string };

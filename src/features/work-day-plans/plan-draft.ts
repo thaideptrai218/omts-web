@@ -39,7 +39,8 @@ export type SendFailure = { key: string; label: string; message: string };
 type Calls = {
   create(): Promise<Result<WorkDayPlan>>;
   invite(planId: string, employeeIds: readonly string[], deadline: DeadlineMinutes): Promise<Result<WorkDayPlan>>;
-  confirm(planId: string, memberId: string, reason: string, moveExisting: boolean): Promise<Result<WorkDayPlan>>;
+  /** Confirms an employee on their behalf, whether or not they are on the plan yet: nothing is sent to them. */
+  confirmEmployee(planId: string, employeeId: string, reason: string, moveExisting: boolean): Promise<Result<WorkDayPlan>>;
   addOutsider(planId: string, line: OutsiderLine): Promise<Result<WorkDayPlan>>;
   /** The question of a person already working elsewhere that day; true = move them here. */
   askMove(question: string): Promise<boolean>;
@@ -49,9 +50,9 @@ const unreachable: Result<never> = { status: "error", httpStatus: 0, uncertain: 
 const attempt = async <T,>(call: () => Promise<Result<T>>): Promise<Result<T>> => { try { return await call(); } catch { return unreachable; } };
 
 /**
- * Makes the plan and then sends its people in order: the invitations (one call, with the deadline), the confirmations on behalf, the outsider lines. Each call answers the whole plan, kept in
- * `progress.plan`. A failed call is reported and the rest still goes where it does not depend on it; `progress` remembers what went through, so calling again after a failure finishes only
- * what is left and never makes a second plan. No plan is made when the first call fails (`progress.plan` stays empty).
+ * Makes the plan and then sends its people in order: the invitations (one call, with the deadline, for the people whose switch is off), the confirmations on behalf (no invitation or message goes to them),
+ * the outsider lines. Each call answers the whole plan, kept in `progress.plan`. A failed call is reported and the rest still goes, since none depends on another; `progress` remembers what went through,
+ * so calling again after a failure finishes only what is left and never makes a second plan. No plan is made when the first call fails (`progress.plan` stays empty).
  */
 export async function sendPlan(draft: PeopleDraft, calls: Calls, progress: SendProgress): Promise<SendFailure[]> {
   const failures: SendFailure[] = [];
@@ -63,21 +64,20 @@ export async function sendPlan(draft: PeopleDraft, calls: Calls, progress: SendP
   const planId = progress.plan.id, reason = draft.reason.trim();
   const take = (result: Result<WorkDayPlan>) => { if (result.status === "success") progress.plan = result.data; };
 
-  if (draft.invites.size && !progress.invited) {
-    const result = await attempt(() => calls.invite(planId, [...draft.invites.keys()], draft.deadline));
+  const invited = [...draft.invites.values()].filter((person) => !person.behalf);
+  if (invited.length && !progress.invited) {
+    const result = await attempt(() => calls.invite(planId, invited.map((person) => person.id), draft.deadline));
     take(result);
-    if (result.status === "success") progress.invited = true; else failures.push({ key: "invite", label: `Mời ${draft.invites.size} nhân viên`, message: planError(result) });
+    if (result.status === "success") progress.invited = true; else failures.push({ key: "invite", label: `Mời ${invited.length} nhân viên`, message: planError(result) });
   }
   for (const person of draft.invites.values()) {
     if (!person.behalf || progress.confirmed.has(person.id)) continue;
-    const member = progress.plan.members?.find((item) => item.employeeId === person.id);
     const label = `Xác nhận thay ${person.name}`;
-    if (!member) { if (progress.invited) failures.push({ key: `confirm:${person.id}`, label, message: "Không thấy người này trong danh sách mời của kế hoạch." }); continue; }
-    let result = await attempt(() => calls.confirm(planId, member.id, reason, false));
+    let result = await attempt(() => calls.confirmEmployee(planId, person.id, reason, false));
     const question = result.status === "success" ? undefined : moveQuestion(result);
     if (question) {
       if (!await calls.askMove(question)) { failures.push({ key: `confirm:${person.id}`, label, message: "Chưa xác nhận thay vì người này đang làm ở bè khác trong ngày." }); continue; }
-      result = await attempt(() => calls.confirm(planId, member.id, reason, true));
+      result = await attempt(() => calls.confirmEmployee(planId, person.id, reason, true));
     }
     take(result);
     if (result.status === "success") progress.confirmed.add(person.id); else failures.push({ key: `confirm:${person.id}`, label, message: planError(result) });

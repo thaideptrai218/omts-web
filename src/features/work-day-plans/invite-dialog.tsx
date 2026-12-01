@@ -7,7 +7,9 @@ import { useToast } from "@/components/ui/toast-provider";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
 import { ErrorNotice } from "@/features/operations/ui";
 import type { WorkDayPlan } from "./contracts";
+import { viDateTime } from "@/features/purchase-documents/document-parts";
 import { InviteSection } from "./invite-section";
+import { answerDeadline } from "./plan-model";
 import { emptyInvites, freshProgress, peopleProblem, sendPlan, type InviteDraft } from "./plan-draft";
 import { planRepository } from "./repository";
 
@@ -27,15 +29,19 @@ export function InviteDialog({ plan, onPlan, onClose }: { plan: WorkDayPlan; onP
     setError(issue);
     if (issue) return;
     setSending(true);
+    const sentAt = Date.now(), minutes = draft.deadline, cut = answerDeadline(plan, minutes, sentAt).shortened;
     const progress = { ...freshProgress(), plan };
     const failures = await sendPlan({ ...draft, outsiders: [] }, {
-      create: async () => ({ status: "success" as const, data: plan }), invite: planRepository.invite, confirm: planRepository.confirm, addOutsider: planRepository.addOutsider, askMove: confirmation.confirm,
+      create: async () => ({ status: "success" as const, data: plan }), invite: planRepository.invite, confirmEmployee: planRepository.confirmEmployee, addOutsider: planRepository.addOutsider, askMove: confirmation.confirm,
     }, progress);
     setSending(false);
     const latest = progress.plan ?? plan;
     const joined = new Set((latest.members ?? []).filter((member) => holdsPlace(member.state)).map((member) => member.employeeId));
     const added = [...draft.invites.keys()].filter((id) => joined.has(id) && !taken.has(id)).length;
-    if (added) notify({ tone: failures.length ? "warning" : "success", title: `Đã thêm ${added} nhân viên vào ${plan.code}.` });
+    // The deadline the API really gave (it never runs past the start of the plan): the earliest one of the people just invited.
+    const deadlines = [...draft.invites.values()].filter((person) => !person.behalf).flatMap((person) => latest.members?.find((member) => member.employeeId === person.id && member.state === "Invited")?.deadline ?? []).sort();
+    const deadlineNote = deadlines.length ? `Hạn trả lời đến ${viDateTime(deadlines[0])}${cut ? ` (rút ngắn vì kế hoạch bắt đầu lúc ${plan.startsAt ? viDateTime(plan.startsAt) : ""})` : ""}.` : undefined;
+    if (added) notify({ tone: failures.length ? "warning" : "success", title: `Đã thêm ${added} nhân viên vào ${plan.code}.`, ...(deadlineNote ? { description: deadlineNote } : {}) });
     if (latest !== plan) onPlan(latest);
     if (!failures.length) { onClose(); return; }
     setDraft((current) => ({ ...current, invites: new Map([...current.invites].filter(([id]) => !joined.has(id))) }));
@@ -44,7 +50,7 @@ export function InviteDialog({ plan, onPlan, onClose }: { plan: WorkDayPlan; onP
 
   return <Dialog open size="xl" title={`Mời thêm vào ${plan.code}`} dismissible={!sending} onOpenChange={(open) => { if (!open && !sending) onClose(); }}>
     <div className={`${managementStyles.theme} grid gap-3`}>{confirmation.dialog}
-      <InviteSection date={plan.workDate} planId={plan.id} zoneId={plan.zone.id} skip={taken} draft={draft} disabled={sending} onChange={setDraft}
+      <InviteSection date={plan.workDate} planId={plan.id} zoneId={plan.zone.id} startsAt={plan.startsAt} skip={taken} draft={draft} disabled={sending} onChange={setDraft}
         hint="Bật công tắc Đã đồng ý cho người đã trả lời qua điện thoại hoặc trực tiếp; người còn lại nhận lời mời." />
       <ErrorNotice error={error} />
       <footer className="flex flex-wrap justify-end gap-3">

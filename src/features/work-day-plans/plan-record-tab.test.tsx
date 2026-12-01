@@ -48,9 +48,15 @@ describe("Ghi nhận of a plan", () => {
     view({ ...base, kind: "Nursery", status: "InProgress" });
     expect(screen.getByRole("button", { name: "Bắt đầu mẻ ươm" })).toBeTruthy();
   });
-  it("says why there is nothing to record while the plan is short of people, and offers no button", () => {
+  it("still records while the plan is short of people or only locked (a warning, never a block), and not once it is over", () => {
     view({ ...base, kind: "Seeding", status: "Staffing", staffing: { present: 1, required: 3 }, raft: { id: "r", code: "B01" } });
-    expect(screen.getByText(/Kế hoạch chưa đủ người \(1\/3\)/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ghi nhận thả giống" })).toBeTruthy();
+    cleanup();
+    view({ ...base, kind: "Seeding", status: "Locked", raft: { id: "r", code: "B01" } });
+    expect(screen.getByRole("button", { name: "Ghi nhận thả giống" })).toBeTruthy();
+    cleanup();
+    view({ ...base, kind: "Seeding", status: "Cancelled", raft: { id: "r", code: "B01" } });
+    expect(screen.getByText(/Kế hoạch đã hủy/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Ghi nhận thả giống" })).toBeNull();
   });
   it("finishes a nursery care day with Hoàn thành in the footer, not a record", () => {
@@ -100,12 +106,18 @@ describe("Ghi nhận of a plan", () => {
       fireEvent.click(button);
       await waitFor(() => expect(kht.confirm).toHaveBeenCalledWith("kht-1", "k1"));
     });
-    it("keeps the confirm disabled with the reason while a raft is short of people", async () => {
+    it("keeps the confirm disabled with the reason while a raft is not locked yet, but not for a raft that is only short of people", async () => {
       kht.detail.mockResolvedValue({ status: "success", data: draft({}, { workPlan: { id: "w", code: "KNL000001", status: "Staffing", requiredPeople: 5, present: 3, missing: 2, full: false } }) });
       view(harvest);
       const button = await screen.findByRole("button", { name: "Chốt kế hoạch thu hoạch" }) as HTMLButtonElement;
       expect(button.disabled).toBe(true);
-      expect(button.title).toBe("Bè B01 chưa đủ người");
+      expect(button.title).toBe("Bè B01 chưa chốt lịch");
+    });
+    it("lets the KHT be confirmed once the work-day plan is locked, though it is short of people", async () => {
+      kht.detail.mockResolvedValue({ status: "success", data: draft({}, { workPlan: { id: "w", code: "KNL000001", status: "Locked", requiredPeople: 5, present: 3, missing: 2, full: false } }) });
+      view(harvest);
+      const button = await screen.findByRole("button", { name: "Chốt kế hoạch thu hoạch" }) as HTMLButtonElement;
+      expect(button.disabled).toBe(false);
     });
     it("shows the sentence of the API when the confirm is refused", async () => {
       kht.detail.mockResolvedValue({ status: "success", data: draft() });

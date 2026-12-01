@@ -86,7 +86,7 @@ it("shows no plan-level button to the zone manager of a confirmed plan, only the
   await open(view({ allowedActions: ["Harvest", "SkipLane"], lines: [] }), zoneAccess);
   expect(buttons()).toEqual([]);
   expect(screen.getByText("Đã chốt")).toBeTruthy();
-  expect(screen.getByTestId("plan-next-step").textContent).toBe("Đã chốt: bấm Ghi nhận thu hoạch ở từng bè khi kế hoạch ngày làm của bè đã đủ người.");
+  expect(screen.getByTestId("plan-next-step").textContent).toBe("Đã chốt: bấm Ghi nhận thu hoạch ở từng bè khi kế hoạch ngày làm của bè đã chốt lịch.");
 });
 
 it("says a plan in progress completes by itself, offers no finish button, and shows nothing once it is over", async () => {
@@ -108,7 +108,7 @@ it("confirms a Phiếu tạm after asking, sending the row version, and offers n
   const user = userEvent.setup();
   state.confirm.mockResolvedValue({ status: "success", data: {} });
   await open(draft(), ownerAccess);
-  expect(screen.getByTestId("plan-next-step").textContent).toBe("Phiếu tạm: kiểm tra các dòng và nhân công của từng bè, rồi bấm Chốt kế hoạch.");
+  expect(screen.getByTestId("plan-next-step").textContent).toBe("Phiếu tạm: kiểm tra các dòng và nhân công của từng bè, rồi chốt lịch từng bè và bấm Chốt kế hoạch.");
   expect(buttons()).toEqual(["Sao chép", "Hủy kế hoạch", "Chỉnh sửa", "Chốt kế hoạch"]);
   await user.click(screen.getByRole("button", { name: "Chốt kế hoạch" }));
   expect(screen.queryByRole("radio")).toBeNull();
@@ -139,15 +139,16 @@ const shortLine = (workPlan: object) => ({ ...view().lines[0], workPlan });
 const staffed = { id: id(70), code: "KNL000003", status: "Ready", requiredPeople: 4, present: 4, missing: 0, full: true };
 const unstaffed = { id: id(71), code: "KNL000004", status: "Staffing", requiredPeople: 5, present: 3, missing: 2, full: false };
 
-it("disables Chốt kế hoạch with the reason while a raft is short of people, and enables it once every raft has its people", async () => {
-  await open(draft({ lines: [shortLine(staffed), { ...shortLine(unstaffed), id: id(3), raftCode: "B1-02" }] }), ownerAccess);
+it("disables Chốt kế hoạch with Chốt lịch trước while a raft's work-day plan is not locked, and enables it once every raft is locked, short of people or not", async () => {
+  await open(draft({ lines: [shortLine({ ...staffed, status: "Locked" }), { ...shortLine(unstaffed), id: id(3), raftCode: "B1-02" }] }), ownerAccess);
   const give = screen.getByRole("button", { name: "Chốt kế hoạch" }) as HTMLButtonElement;
   expect(give.disabled).toBe(true);
-  expect(give.title).toBe("Bè B1-02 chưa đủ người");
-  expect(screen.getByTestId("plan-short-of-people").textContent).toContain("Bè B1-02 chưa đủ người");
+  expect(give.title).toBe("Chốt lịch trước");
+  expect(screen.getByTestId("plan-not-locked").textContent).toContain("Bè B1-02 chưa chốt lịch");
   cleanup();
-  await open(draft({ lines: [shortLine(staffed)] }), ownerAccess);
+  await open(draft({ lines: [shortLine({ ...unstaffed, status: "Locked" })] }), ownerAccess);
   expect((screen.getByRole("button", { name: "Chốt kế hoạch" }) as HTMLButtonElement).disabled).toBe(false);
+  expect(screen.queryByTestId("plan-not-locked")).toBeNull();
 });
 
 it("lists the work-day plan of each raft under Bè và nhân công with people and status, instead of the old crew picker", async () => {
@@ -158,9 +159,11 @@ it("lists the work-day plan of each raft under Bè và nhân công with people a
   const row = within(table).getByRole("row", { name: /B1-01/ });
   expect(within(row).getByText("3/5")).toBeTruthy();
   expect(within(row).getByText("Chưa đủ người")).toBeTruthy();
+  expect(within(row).getByText("Thiếu 2 người")).toBeTruthy();
   expect(within(row).getByRole("button", { name: "KNL000004" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Chỉnh sửa" })).toBeNull();
-  expect(within(row).queryByRole("button", { name: /Ghi nhận thu hoạch/ })).toBeNull();
+  // Being short of people only warns: the harvest can still be recorded from the row.
+  expect(within(row).getByRole("button", { name: /Ghi nhận thu hoạch/ })).toBeTruthy();
 });
 
 it("offers Ghi nhận on the row of a raft whose work-day plan is Đủ người, the one way to record its harvest", async () => {

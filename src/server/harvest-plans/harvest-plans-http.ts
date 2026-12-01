@@ -79,7 +79,7 @@ function planWrite(p: z.infer<typeof write>): Plan {
   switch (p.action) {
     case "plan-create": return { path: P, method: "POST", access: plans("Create"), schema: c.planAnswer, body: p.body };
     case "plan-update": return { path: `${P}/${p.id}`, method: "PUT", access: plans("Edit"), schema: c.planAnswer, body: p.body };
-    case "plan-confirm": return { path: `${P}/${p.id}/confirm`, method: "POST", access: plans("Edit"), schema: c.ack, body: p.body };
+    case "plan-confirm": return { path: `${P}/${p.id}/confirm`, method: "POST", access: plans("Edit"), schema: c.confirmed, body: p.body };
     case "plan-cancel": return { path: `${P}/${p.id}/cancel`, method: "POST", access: plans("Delete"), schema: c.ack, body: p.body };
     case "plan-skip-lanes": return { path: `${P}/${p.id}/lines/${p.lineId}/skip-lanes`, method: "POST", access: harvests("Create"), schema: c.ack, body: p.body };
     case "plan-unskip-lanes": return { path: `${P}/${p.id}/lines/${p.lineId}/unskip-lanes`, method: "POST", access: harvests("Create"), schema: c.ack, body: p.body };

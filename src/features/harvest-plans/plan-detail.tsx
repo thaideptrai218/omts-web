@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/toast-provider";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
 import { farmingReferenceHref } from "@/features/farming-management/farming-reference-href";
 import { ErrorNotice, Skeleton, useRemote } from "@/features/operations/ui";
+import { lockFirstHint } from "@/features/work-day-plans/plan-model";
 import { viDateTime } from "@/features/purchase-documents/document-parts";
 import docStyles from "@/features/purchase-documents/purchases.module.css";
 import { productHref } from "@/features/products/product-helpers";
@@ -21,7 +22,7 @@ import type { PlanAccess } from "./plan-access";
 import { PLANS_PATH, PlanStatus } from "./plan-labels";
 import { planNextStepHint, planTotals } from "./plan-logic";
 import { PlanLineActions } from "./plan-line-actions";
-import { PlanWorkPlansTab, shortRaftsText } from "./plan-work-plans-tab";
+import { PlanWorkPlansTab, unlockedRaftsText } from "./plan-work-plans-tab";
 import styles from "./plans.module.css";
 import { errorText, planRepository, type Result } from "./repository";
 
@@ -41,33 +42,40 @@ export function PlanDetailPanel({ id, access, onChanged }: { id: string; access:
   </section>;
 }
 
+/** What the person should know though the call went through (the rafts still short of people after "Chốt kế hoạch"). */
+const warningsOf = (data: unknown): string[] => data && typeof data === "object" && "warnings" in data && Array.isArray(data.warnings) ? data.warnings.filter((item): item is string => typeof item === "string") : [];
+
 function Body({ plan, access, onChanged }: { plan: PlanView; access: PlanAccess; onChanged(): void }) {
   const router = useRouter(), confirmation = useActionDialog(), { notify } = useToast();
   const [error, setError] = useState<string>(), [pending, setPending] = useState(false);
   const can = (action: PlanAction) => plan.allowedActions.includes(action);
   const totals = planTotals(plan.lines);
   const hint = planNextStepHint(plan.statusId, access.owner ? "owner" : "zone");
-  // A plan cannot be confirmed while a raft is short of people.
-  const shortOfPeople = shortRaftsText(plan);
+  // A plan cannot be confirmed while a raft's work-day plan is not locked; a raft short of people only warns.
+  const unlocked = unlockedRaftsText(plan);
 
   async function run(work: () => Promise<Result<unknown>>, done: string) {
     setPending(true); setError(undefined);
     const result = await work();
     setPending(false);
-    if (result.status === "success") { notify({ tone: "success", title: done }); onChanged(); } else setError(errorText(result));
+    if (result.status === "success") {
+      const warnings = warningsOf(result.data);
+      notify({ tone: warnings.length ? "warning" : "success", title: done, ...(warnings.length ? { description: warnings.join(" ") } : {}) });
+      onChanged();
+    } else setError(errorText(result));
   }
   async function cancel() {
     const reason = await confirmation.prompt(`Hủy kế hoạch thu hoạch ${plan.code}? Nhập lý do hủy.`);
     if (reason) await run(() => planRepository.cancel(plan.id, reason, plan.rowVersion), `Đã hủy kế hoạch thu hoạch ${plan.code}.`);
   }
   async function confirmPlan() {
-    if (await confirmation.confirm(`Chốt kế hoạch thu hoạch ${plan.code}? Sau khi chốt, các bè ghi nhận thu hoạch khi kế hoạch ngày làm đã đủ người.`)) await run(() => planRepository.confirm(plan.id, plan.rowVersion), `Đã chốt kế hoạch ${plan.code}.`);
+    if (await confirmation.confirm(`Chốt kế hoạch thu hoạch ${plan.code}? Sau khi chốt, các bè ghi nhận thu hoạch theo kế hoạch ngày làm đã chốt lịch.`)) await run(() => planRepository.confirm(plan.id, plan.rowVersion), `Đã chốt kế hoạch ${plan.code}.`);
   }
 
   return <div className={listStyles.tabBody}>{confirmation.dialog}
     <header className={docStyles.head}><div><h3>{plan.code}</h3><PlanStatus statusId={plan.statusId} /></div></header>
     {hint && <p className="text-sm text-text-muted" data-testid="plan-next-step">{hint}</p>}
-    {shortOfPeople && can("Confirm") && <p className="text-sm text-warning" role="status" data-testid="plan-short-of-people">{shortOfPeople}. Chưa chốt được; mở tab Bè và nhân công để bổ sung người.</p>}
+    {unlocked && can("Confirm") && <p className="text-sm text-warning" role="status" data-testid="plan-not-locked">{unlocked}. {lockFirstHint}: mở tab Bè và nhân công, mở kế hoạch của bè rồi bấm Chốt lịch.</p>}
     <div className={`${docStyles.headFacts} ${styles.planFacts}`}>
       <div><span>Thời gian dự kiến:</span><strong>{viDateTime(plan.plannedAt)}</strong></div>
       <div><span>Vùng:</span>{plan.zones.length ? <strong className="flex flex-wrap gap-x-2">{plan.zones.map((zone) => <Link key={zone.id} className={docStyles.link} href={farmingReferenceHref("zone", { recordId: zone.id, search: zone.code })}>{zone.code}</Link>)}</strong> : <strong>—</strong>}</div>
@@ -105,7 +113,7 @@ function Body({ plan, access, onChanged }: { plan: PlanView; access: PlanAccess;
       </div>
       <div>
         {can("Edit") && access.edit && <Button className="w-auto" disabled={pending} onClick={() => router.push(`${PLANS_PATH}/${plan.id}/edit`)}><InterfaceIcon name="pencil" className="size-4" />Chỉnh sửa</Button>}
-        {can("Confirm") && access.edit && <Button className="w-auto" disabled={pending || !!shortOfPeople} title={shortOfPeople} onClick={() => void confirmPlan()}><InterfaceIcon name="check" className="size-4" />Chốt kế hoạch</Button>}
+        {can("Confirm") && access.edit && <Button className="w-auto" disabled={pending || !!unlocked} title={unlocked ? lockFirstHint : undefined} onClick={() => void confirmPlan()}><InterfaceIcon name="check" className="size-4" />Chốt kế hoạch</Button>}
       </div>
     </footer>
   </div>;

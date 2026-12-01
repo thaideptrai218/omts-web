@@ -7,10 +7,10 @@ import { PLAN } from "./contracts";
 /** A line (a raft) can be harvested now when the API says so (the plan is Đã chốt or Đang thu, the raft's work-day plan is Đủ người or Đang làm, the caller may harvest there) and it has no lot yet. */
 export const lineCanHarvest = (line: Pick<PlanLine, "lot" | "canHarvest">) => line.canHarvest && !line.lot;
 
-/** The rafts of a plan that are still short of people ("Bè B01, B02 chưa đủ người"), or undefined when every raft has its people. Such a plan cannot be confirmed ("Chốt kế hoạch"). */
-export function shortRaftsText(plan: Pick<PlanView, "lines">) {
-  const short = plan.lines.filter((line) => line.workPlan && line.workPlan.status === "Staffing").map((line) => line.raftCode);
-  return short.length ? `Bè ${short.join(", ")} chưa đủ người` : undefined;
+/** The rafts of a plan whose work-day plan is not locked yet ("Bè B01, B02 chưa chốt lịch"), or undefined when every raft is. Such a plan cannot be confirmed ("Chốt kế hoạch"). A raft short of people only warns. */
+export function unlockedRaftsText(plan: Pick<PlanView, "lines">) {
+  const open = plan.lines.filter((line) => line.workPlan && (line.workPlan.status === "Staffing" || line.workPlan.status === "Ready")).map((line) => line.raftCode);
+  return open.length ? `Bè ${open.join(", ")} chưa chốt lịch` : undefined;
 }
 
 /** Who reads the plan: the Owner (makes, confirms and cancels it) or the person that works it in the zone (records the harvest). */
@@ -22,8 +22,8 @@ export type PlanViewer = "owner" | "zone";
 export function planNextStepHint(statusId: number, viewer: PlanViewer): string {
   const owner = viewer === "owner";
   switch (statusId) {
-    case PLAN.draft: return owner ? "Phiếu tạm: kiểm tra các dòng và nhân công của từng bè, rồi bấm Chốt kế hoạch." : "";
-    case PLAN.assigned: return "Đã chốt: bấm Ghi nhận thu hoạch ở từng bè khi kế hoạch ngày làm của bè đã đủ người.";
+    case PLAN.draft: return owner ? "Phiếu tạm: kiểm tra các dòng và nhân công của từng bè, rồi chốt lịch từng bè và bấm Chốt kế hoạch." : "";
+    case PLAN.assigned: return "Đã chốt: bấm Ghi nhận thu hoạch ở từng bè khi kế hoạch ngày làm của bè đã chốt lịch.";
     case PLAN.harvesting: return "Đang thu: kế hoạch tự hoàn thành khi mọi bè đã thu xong.";
     default: return "";
   }
@@ -42,15 +42,14 @@ export function planTotals(lines: readonly PlanLine[]) {
 export type FormLine = { key: string; id?: string; zoneId: string; raftId: string; cages: string; note: string; people: string; responsibleId: string; locked: boolean };
 export type PlanForm = { code: string; plannedAt: string; note: string; orderIds: string[]; lines: FormLine[]; rowVersion?: string };
 
-/** The people a line needs until the Owner says otherwise: the number the API starts a line with. */
-export const DEFAULT_PEOPLE = "1";
-export const blankFormLine = (zoneId = ""): FormLine => ({ key: crypto.randomUUID(), zoneId, raftId: "", cages: "", note: "", people: DEFAULT_PEOPLE, responsibleId: "", locked: false });
+/** A new line starts with the people needed empty: the Owner must say how many, nothing is assumed. */
+export const blankFormLine = (zoneId = ""): FormLine => ({ key: crypto.randomUUID(), zoneId, raftId: "", cages: "", note: "", people: "", responsibleId: "", locked: false });
 
 export function formLineOf(line: PlanLine, givenOut: boolean): FormLine {
   return {
     key: crypto.randomUUID(), id: line.id, zoneId: line.zone.id, raftId: line.raftId,
     cages: line.expectedCageCount == null ? "" : String(line.expectedCageCount), note: line.note ?? "",
-    people: String(line.workPlan?.requiredPeople ?? DEFAULT_PEOPLE), responsibleId: line.workPlan?.responsible?.id ?? "", locked: givenOut && line.locked,
+    people: line.workPlan ? String(line.workPlan.requiredPeople) : "", responsibleId: line.workPlan?.responsible?.id ?? "", locked: givenOut && line.locked,
   };
 }
 /** The form of an existing plan; `plannedAt` is the wall time at +07:00 the caller worked out (the picker works in it). */
@@ -167,6 +166,7 @@ export function raftsStepProblem(form: Pick<PlanForm, "lines">): string | undefi
     if (rafts.has(line.raftId)) return `Dòng ${position}: bè đã có ở dòng khác của kế hoạch.`;
     rafts.add(line.raftId);
     if (line.cages.trim() && !cageCount(line.cages)) return `Dòng ${position}: lồng dự kiến phải lớn hơn 0 và có tối đa 2 số lẻ (được nhập 0,5).`;
+    if (!line.people.trim()) return `Dòng ${position}: nhập số người cần.`;
     if (!peopleCount(line.people)) return `Dòng ${position}: số người cần phải từ 1 đến 500.`;
   }
   return undefined;
@@ -182,7 +182,7 @@ export function buildPlanBody(form: PlanForm) {
     lines: form.lines.map((line) => ({
       ...(line.id ? { id: line.id } : {}), raftId: line.raftId, laneNumbers: [],
       expectedCageCount: cageCount(line.cages), note: line.note.trim() || null,
-      requiredPeople: peopleCount(line.people) ?? Number(DEFAULT_PEOPLE), ...(line.responsibleId ? { responsibleAccountId: line.responsibleId } : {}),
+      requiredPeople: peopleCount(line.people) ?? 1, ...(line.responsibleId ? { responsibleAccountId: line.responsibleId } : {}),
     })),
     ...(form.rowVersion ? { rowVersion: form.rowVersion } : {}),
   };

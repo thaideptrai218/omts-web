@@ -11,7 +11,7 @@ import { sameEmployeeSession } from "../employees/employee-session";
 
 /**
  * The browser's door to Kế hoạch ngày làm (api/work-day-plans): the list of a period, one plan with its people, the plans of a day a person can be invited into, the choices of
- * the form (people in charge, availability of employees) and the writes (save, cancel, complete, invite, confirm on behalf, remove a member, people needed, outsider lines and
+ * the form (people in charge, availability of employees) and the writes (save, cancel, complete, lock and unlock the schedule, invite, confirm on behalf (a member, or an employee not yet on the plan), remove a member, people needed, outsider lines and
  * their payment). Each action names the backend call, who may make it and the shape the answer must have; query values are forwarded only for the names an action lists.
  * The API words its refusals in `detail`; the screens read it as `message`.
  */
@@ -79,8 +79,11 @@ const write = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("update"), id, body: updateBody }),
   z.strictObject({ action: z.literal("cancel"), id, body: z.strictObject({ reason: text(500), rowVersion: rowVersion.nullable().optional() }) }),
   z.strictObject({ action: z.literal("complete"), id, body: z.strictObject({ rowVersion: rowVersion.nullable().optional() }) }),
+  z.strictObject({ action: z.literal("lock"), id, body: z.strictObject({ confirmShort: z.boolean().optional(), rowVersion: rowVersion.nullable().optional() }) }),
+  z.strictObject({ action: z.literal("unlock"), id, body: z.strictObject({ rowVersion: rowVersion.nullable().optional() }) }),
   z.strictObject({ action: z.literal("invite"), id, body: z.strictObject({ employeeIds: z.array(id).min(1).max(200), deadlineMinutes: z.union([z.literal(15), z.literal(30), z.literal(60)]) }) }),
   z.strictObject({ action: z.literal("confirm"), id, memberId: id, body: z.strictObject({ reason: z.string().trim().min(1).max(500), moveExisting: z.boolean().optional() }) }),
+  z.strictObject({ action: z.literal("confirm-employee"), id, body: z.strictObject({ employeeId: id, reason: z.string().trim().min(1).max(500), moveExisting: z.boolean().optional() }) }),
   z.strictObject({ action: z.literal("remove-member"), id, memberId: id, body: z.strictObject({ reason: text(500) }) }),
   z.strictObject({ action: z.literal("required-people"), id, body: z.strictObject({ requiredPeople: people, rowVersion: rowVersion.nullable().optional() }) }),
   z.strictObject({ action: z.literal("outsider-add"), id, body: outsiderBody.omit({ rowVersion: true }) }),
@@ -96,8 +99,11 @@ function planWrite(p: z.infer<typeof write>): Plan {
     case "update": return own(`${P}/${p.id}`, "PUT", assignments("Edit"), p.body);
     case "cancel": return own(`${P}/${p.id}/cancel`, "POST", assignments("Delete"), p.body);
     case "complete": return own(`${P}/${p.id}/complete`, "POST", assignments("Create"), p.body);
+    case "lock": return own(`${P}/${p.id}/lock`, "POST", assignments("Create"), p.body);
+    case "unlock": return own(`${P}/${p.id}/unlock`, "POST", assignments("Create"), p.body);
     case "invite": return own(`${P}/${p.id}/invite`, "POST", assignments("Create"), p.body);
     case "confirm": return own(`${P}/${p.id}/members/${p.memberId}/confirm`, "POST", assignments("Create"), p.body);
+    case "confirm-employee": return own(`${P}/${p.id}/members/confirm-employee`, "POST", assignments("Create"), p.body);
     case "remove-member": return own(`${P}/${p.id}/members/${p.memberId}/remove`, "POST", assignments("Create"), p.body);
     case "required-people": return own(`${P}/${p.id}/required-people`, "PUT", assignments("Edit"), p.body);
     case "outsider-add": return own(`${P}/${p.id}/outsiders`, "POST", assignments("Create"), p.body);

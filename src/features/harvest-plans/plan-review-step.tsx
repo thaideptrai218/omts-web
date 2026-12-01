@@ -16,8 +16,8 @@ export type ReviewEntry = { line: FormLine; label: string; raft?: EligibleRaft; 
  * "Xem lại": what will be saved before "Lưu nháp" or "Chốt kế hoạch": the time and orders, each raft with its cages, its people against the people needed and who is in charge, and what is still lacking
  * (of the orders, of people). Once the plan is saved and a call to a raft failed, the failures are listed here with the plan that now exists.
  */
-export function PlanReviewStep({ form, orderCodes, entries, crews, coverage, shortOfPeople, saved, failures }: {
-  form: PlanForm; orderCodes: readonly string[]; entries: readonly ReviewEntry[]; crews: CrewDrafts; coverage: readonly CoverageRow[]; shortOfPeople?: string;
+export function PlanReviewStep({ form, orderCodes, entries, crews, coverage, notLocked, saved, failures }: {
+  form: PlanForm; orderCodes: readonly string[]; entries: readonly ReviewEntry[]; crews: CrewDrafts; coverage: readonly CoverageRow[]; notLocked?: string;
   saved?: { code: string }; failures: readonly SendFailure[];
 }) {
   const lacking = shortageText(coverage);
@@ -44,7 +44,7 @@ export function PlanReviewStep({ form, orderCodes, entries, crews, coverage, sho
       })}</tbody>
     </table></div>
     {lacking && <p className={styles.warnText} role="status">⚠ Kế hoạch còn thiếu {lacking} so với đơn đặt hàng.</p>}
-    {shortOfPeople && <p className={styles.warnText} role="status" data-testid="plan-short-of-people">{shortOfPeople}. Chưa chốt được: bấm Lưu nháp rồi bổ sung người, hoặc quay lại bước Nhân công.</p>}
+    {notLocked && <p className={styles.warnText} role="status" data-testid="plan-not-locked">{notLocked}. Chưa chốt kế hoạch được: bấm Lưu nháp, chốt lịch từng bè ở tab Bè và nhân công rồi chốt kế hoạch.</p>}
     {saved && <section role="status" aria-label="Kết quả lưu kế hoạch" className={styles.stepCard}>
       <p>Đã lưu kế hoạch <strong>{saved.code}</strong>{failures.length ? `, còn ${failures.length} việc về nhân công chưa xong. Bấm "Thử lại" để gửi nốt, không lưu lại kế hoạch.` : "."}</p>
       {failures.length > 0 && <ul className={styles.failures}>{failures.map((failure) => <li key={failure.key}><strong>{failure.label}</strong><span role="alert">{failure.message}</span></li>)}</ul>}

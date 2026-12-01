@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { moveQuestion, planError, shortPlansText, type Failure } from "./repository";
+import { moveQuestion, notLockedPlansText, planError, shortPlansText, shortQuestion, type Failure } from "./repository";
 
 const refused = (code: string, httpStatus: number, problem?: Failure["problem"]): Failure => ({ status: "error", httpStatus, code, uncertain: false, ...(problem ? { problem } : {}) });
 const parameters = { employee_name: "Lan", raft_code: "B01", date: "2026-11-30", new_raft_code: "B02" };
@@ -41,5 +41,19 @@ describe("work-day plan messages", () => {
     expect(planError(refused("MSG-GEN-01", 400, { fields: ["Work date", "Zone"] }))).toBe("Vui lòng kiểm tra lại: Ngày làm, Vùng.");
     expect(planError(refused("MSG-GEN-01", 400, { fields: ["Nursery action", "Source seed lot"] }))).toBe("Vui lòng kiểm tra lại: Công việc ươm, Lô giống nguồn.");
     expect(planError(refused("MSG-GEN-02", 409, { field: "Code", existingId: "x" }))).toContain("Mã kế hoạch này đã có");
+  });
+
+  it("asks Chốt khi còn thiếu n người? only for the CONFIRM_SHORT refusal of Chốt lịch", () => {
+    expect(shortQuestion(refused("MSG-GEN-09", 409, { reasonCode: "CONFIRM_SHORT", missing: 2, required: 5, present: 3 }))).toBe("Chốt khi còn thiếu 2 người?");
+    expect(shortQuestion(refused("MSG-GEN-09", 409, { reasonCode: "PLAN_LOCKED" }))).toBeUndefined();
+    expect(shortQuestion(refused("MSG-GEN-09", 400, { reasonCode: "CONFIRM_SHORT", missing: 2 }))).toBeUndefined();
+  });
+
+  it("names the plans that are not locked when giving out a KHT is refused, and words the lock refusals in Vietnamese", () => {
+    const plans = [{ planId: "a", code: "KNL000001", raftCode: "B01", required: 5, present: 3 }, { planId: "b", code: "KNL000002", raftCode: null, required: 2, present: 2 }];
+    expect(notLockedPlansText(plans)).toBe("bè B01, KNL000002");
+    expect(planError(refused("MSG-GEN-09", 409, { reasonCode: "PLAN_NOT_LOCKED", plans, message: "x" }))).toBe("Chưa chốt lịch: bè B01, KNL000002. Hãy chốt lịch của các kế hoạch này trước.");
+    expect(planError(refused("MSG-GEN-09", 409, { reasonCode: "PLAN_NOT_LOCKED", message: "x" }))).toContain("chốt lịch");
+    expect(planError(refused("MSG-GEN-09", 409, { reasonCode: "PLAN_LOCKED", message: "x" }))).toContain("mở lại lịch");
   });
 });

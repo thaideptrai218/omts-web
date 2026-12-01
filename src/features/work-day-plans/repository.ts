@@ -48,9 +48,15 @@ export const planRepository = {
   update: (id: string, body: PlanBody, rowVersion: string) => json("update", { id, body: { ...body, rowVersion } }, c.workDayPlan),
   cancel: (id: string, reason: string, rowVersion?: string) => json("cancel", { id, body: { reason, ...(rowVersion ? { rowVersion } : {}) } }, c.workDayPlan),
   complete: (id: string, rowVersion?: string) => json("complete", { id, body: rowVersion ? { rowVersion } : {} }, c.workDayPlan),
+  /** "Chốt lịch": fixes the team. A plan short of people is refused (409 CONFIRM_SHORT, see `shortQuestion`) until `confirmShort` says the caller knows. */
+  lock: (id: string, confirmShort = false, rowVersion?: string) => json("lock", { id, body: { ...(confirmShort ? { confirmShort } : {}), ...(rowVersion ? { rowVersion } : {}) } }, c.workDayPlan),
+  /** "Mở lại lịch": the plan goes back to Đủ người or Chưa đủ người, so people can be invited again. */
+  unlock: (id: string, rowVersion?: string) => json("unlock", { id, body: rowVersion ? { rowVersion } : {} }, c.workDayPlan),
   invite: (id: string, employeeIds: readonly string[], deadlineMinutes: c.DeadlineMinutes) => json("invite", { id, body: { employeeIds, deadlineMinutes } }, c.workDayPlan),
   /** Confirms an invited person on their behalf (answered by phone or Zalo); `moveExisting` answers the question of MSG-LABOR-06. */
   confirm: (id: string, memberId: string, reason: string, moveExisting = false) => json("confirm", { id, memberId, body: { reason, ...(moveExisting ? { moveExisting } : {}) } }, c.workDayPlan),
+  /** Confirms an employee who is not on the plan yet on their behalf: no invitation or message is sent. */
+  confirmEmployee: (id: string, employeeId: string, reason: string, moveExisting = false) => json("confirm-employee", { id, body: { employeeId, reason, ...(moveExisting ? { moveExisting } : {}) } }, c.workDayPlan),
   removeMember: (id: string, memberId: string) => json("remove-member", { id, memberId, body: {} }, c.workDayPlan),
   setRequiredPeople: (id: string, requiredPeople: number, rowVersion?: string) => json("required-people", { id, body: { requiredPeople, ...(rowVersion ? { rowVersion } : {}) } }, c.workDayPlan),
   addOutsider: (id: string, body: OutsiderBody) => json("outsider-add", { id, body }, c.workDayPlan),
@@ -79,6 +85,12 @@ function filled(code: "MSG-LABOR-04" | "MSG-LABOR-06" | "MSG-LABOR-07", paramete
 /** The question the Zone Manager answers when confirming someone who is on another raft that day (409 MSG-LABOR-06); undefined for any other failure. */
 export const moveQuestion = (result: Failure) => result.code === "MSG-LABOR-06" && result.problem?.parameters ? filled("MSG-LABOR-06", result.problem.parameters) : undefined;
 
+/** The question of "Chốt lịch" for a plan short of people (409 CONFIRM_SHORT); undefined for any other failure. */
+export const shortQuestion = (result: Failure) => result.httpStatus === 409 && result.problem?.reasonCode === "CONFIRM_SHORT" ? `Chốt khi còn thiếu ${result.problem.missing ?? "một số"} người?` : undefined;
+
+/** The plans a KHT cannot be confirmed for yet because they are not locked, as "bè B01, B02" (the plan code when it has no raft). */
+export const notLockedPlansText = (plans: readonly { raftCode?: string | null; code: string }[]) => plans.map((plan) => plan.raftCode ? `bè ${plan.raftCode}` : plan.code).join(", ");
+
 /** Text of the plans still short of people, as "bè B01 (3/5), B02 (0/2)". */
 export const shortPlansText = (plans: readonly { raftCode?: string | null; code: string; required: number; present: number }[]) =>
   plans.map((plan) => `${plan.raftCode ? `bè ${plan.raftCode}` : plan.code} (${plan.present}/${plan.required})`).join(", ");
@@ -87,6 +99,8 @@ export const shortPlansText = (plans: readonly { raftCode?: string | null; code:
 export function planError(result: Failure): string {
   const { code, problem } = result;
   if (code === "MSG-GEN-09" && problem?.reasonCode === "PLAN_SHORT_OF_PEOPLE" && problem.plans?.length) return `Chưa đủ người: ${shortPlansText(problem.plans)}. Hãy mời thêm người, thêm nhân công thuê ngoài hoặc giảm số người cần.`;
+  if (code === "MSG-GEN-09" && problem?.reasonCode === "PLAN_NOT_LOCKED" && problem.planCode) return `Kế hoạch ${problem.planCode} chưa chốt lịch. Hãy chốt lịch trước.`;
+  if (code === "MSG-GEN-09" && problem?.reasonCode === "PLAN_NOT_LOCKED" && problem.plans?.length) return `Chưa chốt lịch: ${notLockedPlansText(problem.plans)}. Hãy chốt lịch của các kế hoạch này trước.`;
   if (code === "MSG-GEN-09" && problem?.message && vietnamese.test(problem.message)) return problem.message;
   if (result.httpStatus === 409 && problem?.reasonCode && planGateText(problem.reasonCode)) return planGateText(problem.reasonCode)!;
   if ((code === "MSG-LABOR-04" || code === "MSG-LABOR-06" || code === "MSG-LABOR-07") && problem?.parameters) return filled(code, problem.parameters);

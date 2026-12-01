@@ -6,7 +6,7 @@ import type { PlanKind, WorkDayPlan } from "./contracts";
 import { statusLabel } from "./plan-model";
 import { planRepository } from "./repository";
 
-const OPEN = new Set(["Staffing", "Ready", "InProgress"]);
+const OPEN = new Set(["Staffing", "Ready", "Locked", "InProgress"]);
 /** The plans are read from a week back (a plan still running) to 54 days ahead: one read of at most 62 days. */
 const BACK_DAYS = 7, AHEAD_DAYS = 54;
 

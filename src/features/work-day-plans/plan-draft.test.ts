@@ -15,7 +15,7 @@ function calls(over: Partial<Parameters<typeof sendPlan>[1]> = {}) {
   const withMembers = plan({ members: [{ id: memberLan, employeeId: lan }] as never });
   type Call = (...args: unknown[]) => Promise<Result<WorkDayPlan>>;
   const base = {
-    create: vi.fn<Call>(async () => ok(plan())), invite: vi.fn<Call>(async () => ok(withMembers)), confirm: vi.fn<Call>(async () => ok(withMembers)),
+    create: vi.fn<Call>(async () => ok(plan())), invite: vi.fn<Call>(async () => ok(withMembers)), confirmEmployee: vi.fn<Call>(async () => ok(withMembers)),
     addOutsider: vi.fn<Call>(async () => ok(withMembers)), askMove: vi.fn(async () => true),
   };
   return Object.assign(base, over) as typeof base;
@@ -41,20 +41,28 @@ describe("sending a plan", () => {
     const order: string[] = [], c = calls();
     c.create.mockImplementation(async () => { order.push("create"); return ok(plan()); });
     c.invite.mockImplementation(async () => { order.push("invite"); return ok(plan({ members: [{ id: memberLan, employeeId: lan }] as never })); });
-    c.confirm.mockImplementation(async () => { order.push("confirm"); return ok(plan({ members: [{ id: memberLan, employeeId: lan }] as never })); });
+    c.confirmEmployee.mockImplementation(async () => { order.push("confirm"); return ok(plan({ members: [{ id: memberLan, employeeId: lan }] as never })); });
     c.addOutsider.mockImplementation(async () => { order.push("outsider"); return ok(plan()); });
-    const failures = await sendPlan(draft({ invites: new Map([person(lan, "Lan", true)]), reason: "gọi điện", outsiders: [line("a")] }), c, freshProgress());
+    const failures = await sendPlan(draft({ invites: new Map([person(lan, "Lan", true), person(minh, "Minh")]), reason: "gọi điện", outsiders: [line("a")] }), c, freshProgress());
     expect(failures).toEqual([]);
     expect(order).toEqual(["create", "invite", "confirm", "outsider"]);
-    expect(c.confirm).toHaveBeenCalledWith(planId, memberLan, "gọi điện", false);
+    expect(c.confirmEmployee).toHaveBeenCalledWith(planId, lan, "gọi điện", false);
+  });
+  it("confirms a person who is not on the plan on their behalf without inviting them (no message goes out)", async () => {
+    const c = calls();
+    const failures = await sendPlan(draft({ invites: new Map([person(lan, "Lan", true)]), reason: "gọi điện" }), c, freshProgress());
+    expect(failures).toEqual([]);
+    expect(c.invite).not.toHaveBeenCalled();
+    expect(c.confirmEmployee).toHaveBeenCalledWith(planId, lan, "gọi điện", false);
   });
   it("sends the shared reason with every confirmation on behalf and only invites the people whose switch is off", async () => {
-    const both = plan({ members: [{ id: memberLan, employeeId: lan }, { id: "522bb318-a72e-49aa-a8d7-a6169f889011", employeeId: minh }, { id: "622bb318-a72e-49aa-a8d7-a6169f889012", employeeId: "722bb318-a72e-49aa-a8d7-a6169f889013" }] as never }), c = calls({ invite: vi.fn(async () => ok(both)), confirm: vi.fn(async () => ok(both)) });
-    const failures = await sendPlan(draft({ invites: new Map([person(lan, "Lan", true), person(minh, "Minh", true), person("722bb318-a72e-49aa-a8d7-a6169f889013", "Nam")]), reason: "  Báo trực tiếp " }), c, freshProgress());
+    const nam = "722bb318-a72e-49aa-a8d7-a6169f889013";
+    const both = plan({ members: [{ id: memberLan, employeeId: lan }, { id: "522bb318-a72e-49aa-a8d7-a6169f889011", employeeId: minh }, { id: "622bb318-a72e-49aa-a8d7-a6169f889012", employeeId: nam }] as never }), c = calls({ invite: vi.fn(async () => ok(both)), confirmEmployee: vi.fn(async () => ok(both)) });
+    const failures = await sendPlan(draft({ invites: new Map([person(lan, "Lan", true), person(minh, "Minh", true), person(nam, "Nam")]), reason: "  Báo trực tiếp " }), c, freshProgress());
     expect(failures).toEqual([]);
     expect(c.invite).toHaveBeenCalledTimes(1);
-    expect(c.invite.mock.calls[0][1]).toEqual([lan, minh, "722bb318-a72e-49aa-a8d7-a6169f889013"]);
-    expect(c.confirm.mock.calls.map((call) => [call[1], call[2]])).toEqual([[memberLan, "Báo trực tiếp"], ["522bb318-a72e-49aa-a8d7-a6169f889011", "Báo trực tiếp"]]);
+    expect(c.invite.mock.calls[0][1]).toEqual([nam]);
+    expect(c.confirmEmployee.mock.calls.map((call) => [call[1], call[2]])).toEqual([[lan, "Báo trực tiếp"], [minh, "Báo trực tiếp"]]);
   });
   it("keeps the plan when a later call fails and a retry sends only what is left, never a second plan", async () => {
     const c = calls(), progress = freshProgress();
@@ -67,8 +75,8 @@ describe("sending a plan", () => {
     const second = await sendPlan(people, c, progress);
     expect(second).toEqual([]);
     expect(c.create).toHaveBeenCalledTimes(1);
-    expect(c.invite).toHaveBeenCalledTimes(1);
-    expect(c.confirm).toHaveBeenCalledTimes(1);
+    expect(c.invite).not.toHaveBeenCalled();
+    expect(c.confirmEmployee).toHaveBeenCalledTimes(1);
     expect(c.addOutsider.mock.calls.map((call) => (call[1] as { people: number }).people)).toEqual([2, 2, 2]);
     // The draft's own key never reaches the API, which refuses a body with anything else in it.
     expect(Object.keys(c.addOutsider.mock.calls[0][1] as object).sort()).toEqual(["note", "payeeName", "people", "ratePerSession"]);
@@ -87,10 +95,10 @@ describe("sending a plan", () => {
     expect(failures[0].key).toBe("invite");
     expect(failures[0].message).not.toBe("");
   });
-  it("does not confirm anyone when the invitation failed, so the retry does it", async () => {
+  it("still confirms the people on their behalf when the invitation of the others failed", async () => {
     const c = calls({ invite: vi.fn(async () => refused("Không mời được.")) });
-    const failures = await sendPlan(draft({ invites: new Map([person(lan, "Lan", true)]), reason: "gọi điện" }), c, freshProgress());
+    const failures = await sendPlan(draft({ invites: new Map([person(lan, "Lan", true), person(minh, "Minh")]), reason: "gọi điện" }), c, freshProgress());
     expect(failures.map((item) => item.key)).toEqual(["invite"]);
-    expect(c.confirm).not.toHaveBeenCalled();
+    expect(c.confirmEmployee).toHaveBeenCalledTimes(1);
   });
 });

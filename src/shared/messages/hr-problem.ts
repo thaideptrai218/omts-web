@@ -13,10 +13,14 @@ const scalar = z.union([z.string().max(2000), z.number(), z.boolean(), z.null()]
 export const hrProblemItem = z.object({
   kind: z.string().max(40), employeeId: z.guid().nullish().catch(undefined), employeeName: z.string().max(200).nullish().catch(undefined),
   dates: z.array(z.iso.date()).max(62).optional().catch(undefined), jobName: z.string().max(200).nullish().catch(undefined),
+  /** The backend's Vietnamese sentence of a payroll warning or of a refused create (kind IncompleteAttendance / NoRate / NoShiftRate / NoSalarySetup / BelowThreshold). */
+  message: z.string().max(500).nullish().catch(undefined),
 });
 export const hrProblem = z.object({
-  reasonCode: z.string().max(60).optional().catch(undefined), field: z.string().max(60).optional().catch(undefined), hint: z.string().max(500).optional().catch(undefined),
+  reasonCode: z.string().max(60).optional().catch(undefined), field: z.string().max(60).optional().catch(undefined), hint: z.string().max(4000).optional().catch(undefined),
   existingId: z.guid().optional().catch(undefined),
+  /** 409 PLAN_NOT_LOCKED of a check-in: the work-day plan to lock first. */
+  planId: z.guid().optional().catch(undefined), planCode: z.string().max(30).optional().catch(undefined),
   parameters: z.record(z.string().max(60), z.union([scalar, z.array(z.string().max(500)).max(100)])).optional().catch(undefined),
   items: z.array(hrProblemItem).max(200).optional().catch(undefined),
   currentTotal: z.number().optional().catch(undefined), currentSlips: z.number().optional().catch(undefined),
@@ -60,6 +64,7 @@ export function hrProblemMessage(code: string | undefined, problem: HrProblem | 
   if (!problem) return undefined;
   const parameters = problem.parameters;
   // The work-day plan gates of a check-in (409 MSG-GEN-09): the workforce answers carry them as `reasonCode`.
+  if (code === "MSG-GEN-09" && problem.reasonCode === "PLAN_NOT_LOCKED" && problem.planCode) return `Kế hoạch ${problem.planCode} chưa chốt lịch. Hãy chốt lịch trước.`;
   const gate = code === "MSG-GEN-09" ? planGateText(problem.reasonCode) : undefined;
   if (gate) return gate;
   if (problem.reasonCode === "TOTALS_CHANGED" && parameters) return formatMessage({ code: "PAYROLL_TOTALS_CHANGED", params: fillParams(parameters) });

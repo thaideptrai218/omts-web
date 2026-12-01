@@ -1,5 +1,5 @@
 import { formatVietnameseDate } from "@/shared/format/date-only";
-import type { LeftOutEmployee, PayLineKind, PaymentMethod, PayrollScope, PayrollStatus, PeriodType, SlipAdjustment } from "./contracts";
+import type { LeftOutEmployee, PayrollWarning, PayLineKind, PaymentMethod, PayrollScope, PayrollStatus, PeriodType, SlipAdjustment } from "./contracts";
 
 /** Status words follow the KiotViet payroll flow the owner asked for. */
 export const statusLabel: Record<PayrollStatus, string> = { Creating: "Đang tạo", Provisional: "Tạm tính", Finalized: "Đã chốt lương", Cancelled: "Đã hủy" };
@@ -80,3 +80,16 @@ export const leftOutLines = (left: readonly LeftOutEmployee[] | null | undefined
 
 /** Link to the payroll sheet, opened on that sheet in the Bảng lương screen. */
 export const sheetHref = (payrollId: string, code: string) => `/operations/payroll?recordId=${payrollId}&search=${encodeURIComponent(code)}`;
+
+/** Where the rate of a job type is set (the screen "Loại công việc và đơn giá"). */
+export const jobRatesHref = "/operations/job-types";
+
+/** The short name of what is wrong with a payslip, for the "Cảnh báo" column; the full sentence of the API goes in the tooltip. */
+export function warningLabel(warning: Pick<PayrollWarning, "kind" | "dates">): string {
+  switch (warning.kind) {
+    case "IncompleteAttendance": return warning.dates?.length ? `Chấm công thiếu (${warning.dates.length} ngày)` : "Chấm công thiếu";
+    case "NoRate": case "NoShiftRate": return "Chưa có đơn giá";
+    case "NoSalarySetup": return "Chưa thiết lập lương";
+    default: return "Làm thiếu tiền lương";
+  }
+}
