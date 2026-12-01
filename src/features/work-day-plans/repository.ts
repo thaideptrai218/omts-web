@@ -1,6 +1,6 @@
 import { bffClient, inputError, type Failure, type Result } from "@/features/input-items/repository";
 import { formatMessage } from "@/shared/messages/message-catalog";
-import { planGateText } from "@/shared/messages/plan-gate-text";
+import { planGateText, planNotLockedText } from "@/shared/messages/plan-gate-text";
 import * as c from "./contracts";
 
 export type { Failure, Result };
@@ -101,7 +101,7 @@ export const shortPlansText = (plans: readonly NamedPlan[]) =>
 export function planError(result: Failure): string {
   const { code, problem } = result;
   if (code === "MSG-GEN-09" && problem?.reasonCode === "PLAN_SHORT_OF_PEOPLE" && problem.plans?.length) return `Chưa đủ người: ${shortPlansText(problem.plans)}. Hãy mời thêm người, thêm nhân công thuê ngoài hoặc giảm số người cần.`;
-  if (code === "MSG-GEN-09" && problem?.reasonCode === "PLAN_NOT_LOCKED" && problem.planCode) return `Kế hoạch ${problem.planCode} chưa chốt lịch. Hãy chốt lịch trước.`;
+  if (code === "MSG-GEN-09" && problem?.reasonCode === "PLAN_NOT_LOCKED" && problem.planCode) return planNotLockedText(problem.planCode);
   if (code === "MSG-GEN-09" && problem?.reasonCode === "PLAN_NOT_LOCKED" && problem.plans?.length) return `Chưa chốt lịch: ${notLockedPlansText(problem.plans)}. Hãy chốt lịch của các kế hoạch này trước.`;
   if (code === "MSG-GEN-09" && problem?.message && vietnamese.test(problem.message)) return problem.message;
   if (result.httpStatus === 409 && problem?.reasonCode && planGateText(problem.reasonCode)) return planGateText(problem.reasonCode)!;

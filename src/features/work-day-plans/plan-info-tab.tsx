@@ -16,7 +16,7 @@ import type { WorkDayPlan } from "./contracts";
 import { PlanEditForm } from "./plan-info-form";
 import { allowsManualComplete, isClosed, isLockedIn, isStaffing, planKindLabel, shortWarning, planTimeText, statusLabel, statusSentence, statusTone } from "./plan-model";
 import { nurseryActionLabel } from "./plan-form-model";
-import { usePlanRecord } from "./plan-record-tab";
+import { RecordActionButton, usePlanRecord } from "./plan-record-tab";
 import { usePlanLifecycle } from "./use-plan-lifecycle";
 import type { PlanRights } from "./use-plan-rights";
 
@@ -81,7 +81,7 @@ export function PlanInfoPanel({ plan, rights, onPlan, showCode = true }: { plan:
         {open && isStaffing(plan.status) && plan.allowed.canLock && <Button className="w-auto" variant="secondary" disabled={busy} onClick={() => void lifecycle.lock()}><InterfaceIcon name="lock" className="size-4" />Chốt lịch</Button>}
         {open && plan.status === "Locked" && plan.allowed.canUnlock && <Button className="w-auto" variant="secondary" disabled={busy} onClick={() => void lifecycle.unlock()}>Mở lại lịch</Button>}
         {open && allowsManualComplete(plan) && plan.allowed.canComplete && <Button className="w-auto" variant="secondary" disabled={busy} onClick={() => void lifecycle.complete()}><InterfaceIcon name="check" className="size-4" />Hoàn thành</Button>}
-        {record.action && <Button className="w-auto" disabled={busy} onClick={record.action.run}>{record.action.label}</Button>}
+        {record.action && <RecordActionButton action={record.action} busy={busy} />}
       </div>
     </footer>
   </div>;

@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { UnitField } from "@/components/form/number-fields";
 import { farmingStepLink } from "@/features/farming-management/entity-links";
 import { LanePicker } from "@/features/farming-management/lane-picker";
+import { LockNowForFailure } from "@/features/work-day-plans/lock-now-button";
 import { PlanFactsRow } from "@/features/work-day-plans/plan-facts-row";
 import { SeedingNurseryQuantitySummary } from "./seeding-nursery-quantity-summary";
 import { backdateProblem, backdateWindow } from "@/shared/format/backdate-window";
@@ -147,7 +148,7 @@ export function SeedingForm({ zoneId, raftId, cycleId, cycleStartDate, data, rec
     const saved = await editor.mutation.run(() => send(parsed.data));
     if (saved) { setAsked(false); done(saved); }
   }
-  return <EditorFrame size="xl" inline={!!record} title={record ? "Bản ghi thả giống" : "Ghi nhận thả giống"} editor={editor} error={error || stockError || lots.error}>
+  return <EditorFrame size="xl" inline={!!record} title={record ? "Bản ghi thả giống" : "Ghi nhận thả giống"} editor={editor} lockNow={false} error={error || stockError || lots.error}>
     {record && !record.canCorrect && <p className="mb-4 text-sm text-text-muted">Bản ghi đang được khóa theo trạng thái chu kỳ hoặc lô thu hoạch. Không thể sửa hoặc xóa ở trạng thái này.</p>}
     <form onSubmit={event => { event.preventDefault(); void save(); }}>
       <fieldset disabled={!editable || editor.disabled} className="grid min-w-0 items-start gap-4 md:grid-cols-[minmax(0,1fr)_232px]"><div className="grid min-w-0 items-start gap-4 sm:grid-cols-2">
@@ -185,6 +186,7 @@ export function SeedingForm({ zoneId, raftId, cycleId, cycleStartDate, data, rec
       <RecordFormFooter>
         {/* The sticky footer is what the user is looking at when pressing Lưu, so every refusal is repeated here (the dialog's top notice may be scrolled out of view). */}
         {footerProblem && <p role="alert" className="w-full rounded-control border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{footerProblem}</p>}
+        <LockNowForFailure failure={editor.mutation.failure} plan={fromPlan} onLocked={editor.mutation.reviewed} />
         <Button className="w-auto" key="discard-seeding" type="button" variant="secondary" disabled={editor.pending} onClick={() => void editor.close()}>Bỏ qua</Button>
         {editable && <Button className="w-auto" key="save-seeding" type="submit" disabled={editor.disabled || lots.loading || !!lots.error || question || nurseryExhausted || !fromNursery && plan.hard}>Lưu</Button>}
       </RecordFormFooter>

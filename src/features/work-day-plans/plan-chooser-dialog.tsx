@@ -9,7 +9,7 @@ import { ErrorNotice, Skeleton, businessToday, useRemote } from "@/features/oper
 import { viDate } from "@/features/purchase-documents/document-parts";
 import { shiftDay } from "@/features/work-schedule/schedule-model";
 import type { PlanKind, WorkDayPlan } from "./contracts";
-import { isClosed, kindLabel, nurseryActionOf, peopleRatio, planPlace, planTimeText, statusLabel, statusTone } from "./plan-model";
+import { isClosed, kindLabel, lockFirstHint, notYetDay, notYetDayHint, nurseryActionOf, peopleRatio, planPlace, planTimeText, recordNeedsLock, statusLabel, statusTone } from "./plan-model";
 import { planError, planRepository } from "./repository";
 import s from "./work-day-plans.module.css";
 
@@ -17,6 +17,8 @@ import s from "./work-day-plans.module.css";
 export function plansForRecord(plans: readonly WorkDayPlan[], kind: PlanKind, raftId?: string) {
   return plans.filter((plan) => plan.kind === kind && (kind !== "Nursery" || nurseryActionOf(plan) === "Start") && (!raftId || plan.raft?.id === raftId) && !isClosed(plan.status));
 }
+/** Why a plan cannot be chosen yet: a plan of a later day has not come ("Chưa đến ngày làm"), a plan still being staffed today waits for "Chốt lịch"; a past day keeps the old rule (a plan short of people is not offered). */
+const notChoosable = (plan: WorkDayPlan, today: string) => notYetDay(plan, today) ? notYetDayHint : recordNeedsLock(plan, today) ? lockFirstHint : plan.status === "Staffing" ? "Kế hoạch chưa đủ người" : undefined;
 const WINDOW_DAYS = 30;
 
 /**
@@ -32,7 +34,7 @@ export function PlanChooserDialog({ kind, zoneIds, raftId, onPick, onClose }: {
     return planRepository.list({ from: shiftDay(today, -WINDOW_DAYS), to: shiftDay(today, WINDOW_DAYS), zoneIds: key ? key.split(",") : undefined, kind }, signal);
   }, [key, kind]));
   const [pickingId, setPickingId] = useState<string>(), [error, setError] = useState<string>();
-  const plans = plansForRecord(remote.data ?? [], kind, raftId);
+  const plans = plansForRecord(remote.data ?? [], kind, raftId), today = businessToday();
   const place = raftId ? "bè này" : "vùng này";
 
   async function pick(plan: WorkDayPlan) {
@@ -55,7 +57,7 @@ export function PlanChooserDialog({ kind, zoneIds, raftId, onPick, onClose }: {
             <td>{planPlace(plan)}</td>
             <td>{peopleRatio(plan.staffing)}</td>
             <td><StatusPill tone={statusTone[plan.status]}>{statusLabel[plan.status]}</StatusPill></td>
-            <td className={s.actions}><Button className="w-auto" disabled={plan.status === "Staffing" || !!pickingId} isPending={pickingId === plan.id} title={plan.status === "Staffing" ? "Kế hoạch chưa đủ người" : undefined} onClick={() => void pick(plan)}>Chọn</Button></td>
+            <td className={s.actions}><Button className="w-auto" disabled={!!notChoosable(plan, today) || !!pickingId} isPending={pickingId === plan.id} title={notChoosable(plan, today)} onClick={() => void pick(plan)}>Chọn</Button>{notChoosable(plan, today) && <small className={s.sub}>{notChoosable(plan, today)}</small>}</td>
           </tr>)}</tbody>
         </table></div>
           : <div role="status" className={s.block}><strong>Cần kế hoạch ngày làm</strong>

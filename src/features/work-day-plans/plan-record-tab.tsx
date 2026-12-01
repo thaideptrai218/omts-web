@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { useToast } from "@/components/ui/toast-provider";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
 import { ListStateMessage } from "@/components/ui/management-screen/management-table";
@@ -20,19 +21,29 @@ import { errorText as harvestPlanErrorText, planRepository as harvestPlanReposit
 import { NurseryBatchDialog } from "@/features/nursery-api/nursery-batch-dialog";
 import { NurseryCompleteFromPlan } from "@/features/nursery-api/nursery-complete-from-plan";
 import { NurseryStartDialog } from "@/features/nursery-api/nursery-start-dialog";
-import { ErrorNotice, Skeleton, useRemote } from "@/features/operations/ui";
+import { ErrorNotice, Skeleton, businessToday, useRemote } from "@/features/operations/ui";
 import docStyles from "@/features/purchase-documents/purchases.module.css";
 import listStyles from "@/features/suppliers-api/suppliers.module.css";
 import type { WorkDayPlan } from "./contracts";
-import { allowsManualComplete, isClosed, nurseryActionOf, planKindLabel } from "./plan-model";
+import { PlanLockedProvider } from "./plan-locked-context";
+import { allowsManualComplete, isClosed, askToLockText, lockFirstHint, notYetDay, notYetDayHint, nurseryActionOf, planKindLabel, recordNeedsLock } from "./plan-model";
 import { planRepository } from "./repository";
 import { usePlanLifecycle } from "./use-plan-lifecycle";
 import s from "./work-day-plans.module.css";
 
 /** One record made from a plan, as a row of the "Ghi nhận" table: what it is, a line about it and the button that opens it in a popup. */
 export type RecordRow = { key: string; type: string; text: string; openLabel: string; open(): void };
-/** The button a plan offers to record its work (or to weigh a harvested lot). */
-export type RecordAction = { label: string; run(): void };
+/** The button a plan offers to record its work (or to weigh a harvested lot). `disabledReason` is why it cannot be pressed yet: the plan is not locked ("Chốt lịch trước") or its day has not come ("Chưa đến ngày làm"); `askToLock` tells someone who may not lock whom to ask. */
+export type RecordAction = { label: string; run(): void; disabledReason?: string; askToLock?: string };
+
+/** The record button of a plan; while it waits for "Chốt lịch" it is disabled and the reason stands next to it. */
+export function RecordActionButton({ action, busy = false }: { action: RecordAction; busy?: boolean }) {
+  return <>
+    <Button className="w-auto" disabled={busy || !!action.disabledReason} title={action.disabledReason} onClick={action.run}>{action.label}</Button>
+    {action.disabledReason && <span className="text-xs text-text-muted" data-testid="record-lock-first">{action.disabledReason}</span>}
+    {action.askToLock && <span className="text-xs text-text-muted" data-testid="record-ask-to-lock">{action.askToLock}</span>}
+  </>;
+}
 /** "Chốt kế hoạch thu hoạch" of the KHT of a harvest plan that is still Phiếu tạm: `disabledReason` is why it cannot be pressed yet (a raft whose work-day plan is not locked yet). */
 export type ConfirmAction = { label: string; run(): void; pending: boolean; disabledReason?: string };
 
@@ -90,14 +101,18 @@ export function usePlanRecord(plan: WorkDayPlan, onPlan: (plan: WorkDayPlan) => 
   if (plan.kind === "Nursery" && plan.nurseryBatch && nurseryAction === "Complete") rows.push({ key: "complete", type: "Hoàn tất ươm", text: `Hoàn tất ươm mẻ ${plan.nurseryBatch.code}${plan.status === "Completed" ? "" : " (chưa ghi nhận)"}`, openLabel: "Xem mẻ ươm", open: () => setPopup("view") });
   if (lot) rows.push({ key: "lot", type: "Thu hoạch", text: `Lô ${lot.lotCode}`, openLabel: "Xem lô thu hoạch", open: () => setPopup("view") });
 
+  // A plan still being staffed today records nothing until its schedule is locked, and a plan of a later day records nothing at all yet; the API refuses both. Only its person in charge and the Owner may lock.
+  const today = businessToday(), needsLock = recordNeedsLock(plan, today), future = notYetDay(plan, today);
+  const recordAction = (label: string): RecordAction => ({ label, run: () => setPopup("record"),
+    ...(future ? { disabledReason: notYetDayHint } : needsLock ? { disabledReason: lockFirstHint, ...(plan.allowed.canLock ? {} : { askToLock: askToLockText(plan) }) } : {}) });
   let action: RecordAction | undefined, blocked: string | undefined;
   if (plan.kind === "Seeding" && !seeding) {
-    if (!running) blocked = notRunning(plan); else if (!canSeed) blocked = "Bạn chưa có quyền ghi nhận thả giống ở vùng này."; else action = { label: "Ghi nhận thả giống", run: () => setPopup("record") };
+    if (!running) blocked = notRunning(plan); else if (!canSeed) blocked = "Bạn chưa có quyền ghi nhận thả giống ở vùng này."; else action = recordAction("Ghi nhận thả giống");
   } else if (nurseryAction === "Start" && !batch) {
-    if (!running) blocked = notRunning(plan); else if (!canNursery) blocked = "Bạn chưa có quyền bắt đầu mẻ ươm ở vùng này."; else action = { label: "Bắt đầu mẻ ươm", run: () => setPopup("record") };
+    if (!running) blocked = notRunning(plan); else if (!canNursery) blocked = "Bạn chưa có quyền bắt đầu mẻ ươm ở vùng này."; else action = recordAction("Bắt đầu mẻ ươm");
   } else if (nurseryAction === "Complete" && !isClosed(plan.status)) {
     if (!plan.nurseryBatch) blocked = "Kế hoạch chưa có đợt ươm để hoàn tất. Hãy sửa kế hoạch và chọn đợt ươm đang chạy.";
-    else if (!running) blocked = notRunning(plan); else if (!canNursery) blocked = "Bạn chưa có quyền hoàn tất ươm ở vùng này."; else action = { label: "Hoàn tất ươm", run: () => setPopup("record") };
+    else if (!running) blocked = notRunning(plan); else if (!canNursery) blocked = "Bạn chưa có quyền hoàn tất ươm ở vùng này."; else action = recordAction("Hoàn tất ươm");
   } else if (nurseryAction === "Care" && !isClosed(plan.status)) {
     blocked = "Chăm sóc đợt ươm không ghi nhận gì. Xong việc thì bấm Hoàn thành.";
   } else if (plan.kind === "Other") {
@@ -108,14 +123,14 @@ export function usePlanRecord(plan: WorkDayPlan, onPlan: (plan: WorkDayPlan) => 
     else if (draftKht) blocked = `${draftKht.code} chưa chốt. Chốt kế hoạch thu hoạch để ghi nhận.`;
     else if (!running) blocked = notRunning(plan);
     else if (!canHarvest || !line || !view || !lineCanHarvest(line) || !view.allowedActions.includes("Harvest")) blocked = "Chưa ghi nhận được thu hoạch ở dòng này: bạn chưa có quyền thu hoạch ở vùng này, hoặc dòng này đã xong.";
-    else action = { label: "Ghi nhận thu hoạch", run: () => setPopup("record") };
+    else action = recordAction("Ghi nhận thu hoạch");
   }
 
   const confirm: ConfirmAction | undefined = draftKht && draftKht.allowedActions.includes("Confirm") && planAccess.edit
     ? { label: "Chốt kế hoạch thu hoạch", run: () => void confirmPlan(), pending: confirming, }
     : undefined;
 
-  const popups: ReactNode = <>{confirmation.dialog}
+  const popups: ReactNode = <PlanLockedProvider planId={plan.id} onLocked={onPlan}>{confirmation.dialog}
     {popup === "record" && plan.kind === "Seeding" && <SeedingRecordEntry plan={plan} onClose={close} onSaved={recordSaved} />}
     {popup === "record" && nurseryAction === "Start" && <NurseryStartDialog zones={[plan.zone]} initialZone={plan.zone.id} fromPlan={plan} onClose={close} onSaved={recordSaved} />}
     {popup === "record" && nurseryAction === "Complete" && <NurseryCompleteFromPlan plan={plan} onClose={close} onSaved={recordSaved} />}
@@ -123,7 +138,7 @@ export function usePlanRecord(plan: WorkDayPlan, onPlan: (plan: WorkDayPlan) => 
     {popup === "view" && seeding?.cycleId && plan.raft && <SeedingRecordDialog recordId={seeding.id} zoneId={plan.zone.id} raftId={plan.raft.id} cycleId={seeding.cycleId} onClose={close} onChanged={() => void reload()} />}
     {popup === "view" && (batch || plan.nurseryBatch) && <NurseryBatchDialog batchId={batch?.id ?? plan.nurseryBatch!.id} zoneId={plan.zone.id} title={`Mẻ ươm ${batch?.code ?? plan.nurseryBatch?.code ?? ""}`.trim()} onChanged={() => void reload()} onClose={close} />}
     {popup === "view" && lot && <HarvestLotDialog id={lot.id} zoneId={plan.zone.id} onClose={close} onSaved={() => { kht.refresh(); void reload(); }} />}
-  </>;
+  </PlanLockedProvider>;
   return { rows, action, blocked, confirm, confirmError, popups, loading: kht.loading, error: kht.error, reload: kht.reload };
 }
 
@@ -147,7 +162,8 @@ export function PlanRecordPanel({ plan, onPlan }: { plan: WorkDayPlan; onPlan(pl
     {record.popups}
     <footer className={listStyles.tabFooter}><div>
       {careDay && <Button className="w-auto" isPending={lifecycle.pending} onClick={() => void lifecycle.complete()}>Hoàn thành</Button>}
-      {record.action && <Button className="w-auto" onClick={record.action.run}>{record.action.label}</Button>}
+      {record.action?.disabledReason === lockFirstHint && plan.allowed.canLock && <Button className="w-auto" variant="secondary" isPending={lifecycle.pending} onClick={() => void lifecycle.lock()}><InterfaceIcon name="lock" className="size-4" />Chốt lịch</Button>}
+      {record.action && <RecordActionButton action={record.action} />}
       {record.confirm && <Button className="w-auto" isPending={record.confirm.pending} disabled={!!record.confirm.disabledReason} title={record.confirm.disabledReason} onClick={record.confirm.run}>{record.confirm.label}</Button>}
     </div></footer>
   </div>;

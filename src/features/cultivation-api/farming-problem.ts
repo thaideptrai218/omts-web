@@ -15,6 +15,8 @@ export const farmingProblem = z.object({
   /** The lot a refusal names (MSG-GEN-09 of an invoice or a lot correction). */
   lotCode: z.string().regex(/^[A-Za-z0-9\-_/.]{1,40}$/).optional().catch(undefined),
   hint: z.string().max(1000).optional().catch(undefined),
+  /** The work-day plan a refusal names (409 PLAN_NOT_LOCKED of a record: lock this plan first). */
+  planId: guid.nullish().catch(undefined), planCode: z.string().max(30).nullish().catch(undefined),
   laneNumber: num.optional().catch(undefined), remainingPercent: num.optional().catch(undefined),
   allocated: num.optional().catch(undefined), seeded: num.optional().catch(undefined), remaining: num.optional().catch(undefined),
   field: z.string().max(60).optional().catch(undefined),

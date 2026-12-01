@@ -16,6 +16,7 @@ import { nurseryQuantityValue } from "./nursery-quantity-value";
 import { useToast } from "@/components/ui/toast-provider";
 import { RecordCrewReadOnly, outsiderCountOf, planCrewOf } from "@/features/cultivation-api/record-crew-readonly";
 import type { WorkDayPlan } from "@/features/work-day-plans/contracts";
+import { LockNowForFailure } from "@/features/work-day-plans/lock-now-button";
 import { PlanChooserDialog } from "@/features/work-day-plans/plan-chooser-dialog";
 import { PlanFactsRow } from "@/features/work-day-plans/plan-facts-row";
 import { crewAssignmentNotice } from "@/features/cultivation-api/record-crew-assignment-notice";
@@ -83,6 +84,7 @@ function StartForm({ zones, zoneId, initialLotId, fromPlan, onZone, onClose, onS
       </div> : <NurseryReviewTable rows={[["Vùng ươm", zone ? `${zone.code} · ${zone.name}` : "—"], ["Lô giống", lot?.code], ["Nhà cung cấp", lot?.supplierName ?? "—"], ["Số mảnh vào ươm", quantityText(nurseryQuantityValue(quantity))], ["Ngày bắt đầu", date.split("-").reverse().join("/")], ["Tồn trước khi ươm", quantityText(lot?.onHand, lot?.unit)], ["Tồn sau khi ươm", lot?.onHand == null ? "—" : quantityText(lot.onHand - nurseryQuantityValue(quantity), lot.unit)], ["Người phụ trách", responsibleName], ["Ảnh hiện trường", `${photos.length} ảnh`], ["Ghi chú", nurseryDisplayText(note) || "—"]]} />}
     </fieldset>
     <ErrorNotice error={nurseryDisplayText(error ?? mutation.error)} />
+    <LockNowForFailure failure={mutation.failure} plan={fromPlan} onLocked={mutation.reviewed} />
     {mutation.blocked && <p role="alert" className="text-sm">Hãy đóng cửa sổ và tải lại danh sách để đối chiếu kết quả trước khi ghi lại.</p>}
     <div className="mt-4 flex flex-wrap justify-end gap-2"><Button key="cancel-start" type="button" variant="secondary" className="w-auto" disabled={mutation.pending || photoBusy} onClick={() => void leave(onClose)}>Bỏ qua</Button>
       {review && <Button key="back-start" type="button" variant="secondary" className="w-auto" disabled={mutation.pending} onClick={() => setReview(false)}>Quay lại</Button>}
