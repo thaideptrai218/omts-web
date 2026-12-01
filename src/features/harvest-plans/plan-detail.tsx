@@ -12,7 +12,6 @@ import { ErrorNotice, Skeleton, useRemote } from "@/features/operations/ui";
 import { viDateTime } from "@/features/purchase-documents/document-parts";
 import docStyles from "@/features/purchase-documents/purchases.module.css";
 import { productHref } from "@/features/products/product-helpers";
-import { ProductSizeChip } from "@/features/products/product-size";
 import { LotLink } from "@/features/products/lot-link";
 import { orderHref } from "@/features/sales-orders/order-labels";
 import listStyles from "@/features/suppliers-api/suppliers.module.css";
@@ -91,7 +90,7 @@ function Body({ plan, access, onChanged }: { plan: PlanView; access: PlanAccess;
       <tbody>{plan.lines.map((line) => <tr key={line.id}>
         <td>{line.zone.code}</td>
         <td><Link className={docStyles.link} href={farmingReferenceHref("raft", { zoneId: line.zone.id, recordId: line.raftId, search: line.raftCode })}>{line.raftCode}</Link>{line.note && <span className={docStyles.sub}>{line.note}</span>}</td>
-        <td>{line.expectedProduct ? <><Link className={docStyles.link} href={productHref(line.expectedProduct.code)}>{line.expectedProduct.name} ({line.expectedProduct.code})</Link> <ProductSizeChip size={line.expectedProduct} /></> : "—"}</td>
+        <td>{line.expectedProduct ? <><Link className={docStyles.link} href={productHref(line.expectedProduct.code)}>{line.expectedProduct.name} ({line.expectedProduct.code})</Link></> : "—"}</td>
         <td className={docStyles.num}>{line.expectedCageCount == null ? "—" : line.expectedCageCount.toLocaleString("vi-VN")}</td>
         <td>{line.lot ? <LotLink className={docStyles.link} code={line.lot.lotCode} /> : "—"}</td>
         <td><PlanLineActions plan={plan} line={line} access={access} onChanged={onChanged} /></td>

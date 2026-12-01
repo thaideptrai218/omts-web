@@ -16,7 +16,6 @@ import { CustomerQrDialog } from "@/features/customers/customer-qr-dialog";
 import { customerHref, invoiceHref } from "@/features/customers/customer-links";
 import { paymentStatus } from "@/features/customers/customer-payment-dialogs";
 import { ErrorNotice, Skeleton, useRemote } from "@/features/operations/ui";
-import { ProductSizeChip } from "@/features/products/product-size";
 import { useApiWorkspace } from "@/features/api-workspace/api-workspace-shell";
 import { operationAllowed } from "@/features/operations/permissions";
 import { requestsHref } from "@/features/purchase-requests/request-links";
@@ -88,7 +87,7 @@ function InfoTab({ order, progress }: { order: OrderView; progress: Progress }) 
         <tr className={styles.lineSearch}><td style={{ width: 140 }}><input type="search" aria-label="Tìm mã hàng" placeholder="Tìm mã" value={codeTerm} onChange={(event) => setCodeTerm(event.target.value)} /></td><td><input type="search" aria-label="Tìm tên hàng" placeholder="Tìm tên hàng" value={nameTerm} onChange={(event) => setNameTerm(event.target.value)} /></td><td colSpan={6} /></tr>
         {shown.map((line) => <tr key={line.id}>
           <td><Link className={styles.link} href={productHref(line.productCode)}>{line.productCode}</Link></td>
-          <td>{line.productName}<ProductSizeChip size={line} />{line.note && <span className={styles.sub}> {line.note}</span>}{line.quantity > line.deliveredQuantity && availability(line.productId) && <span className={styles.sub}> · {availability(line.productId)}</span>}</td>
+          <td>{line.productName}{line.note && <span className={styles.sub}> {line.note}</span>}{line.quantity > line.deliveredQuantity && availability(line.productId) && <span className={styles.sub}> · {availability(line.productId)}</span>}</td>
           <td>{line.unitName}</td><td className={styles.num}>{fmt(line.quantity)}<ApproxKg cages={line.quantity} kgPerCage={kgPerCageOfUnit({ name: line.unitName, factor: line.factor })} className={styles.sub} /></td><td className={`${styles.num} ${order.statusId === ORDER.completed && line.deliveredQuantity < line.quantity ? styles.danger : ""}`.trim()} title={order.statusId === ORDER.completed && line.deliveredQuantity < line.quantity ? "Giao chưa đủ số lượng đặt" : undefined}>{fmt(line.deliveredQuantity)}/{fmt(line.quantity)}</td>
           <td className={styles.num}>{fmt(line.unitPrice)}{line.unitPrice !== line.listPrice && <span className={styles.sub}> niêm yết {fmt(line.listPrice)}</span>}</td>
           <td className={styles.num}><strong>{fmt(line.amount)}</strong></td>
