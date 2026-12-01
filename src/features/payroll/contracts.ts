@@ -115,11 +115,12 @@ export const saveAdjustments = z.strictObject({ items: z.array(adjustmentLine).m
 /** `expectedTotal` / `expectedSlips` = the totals the Owner viewed (detail `total`, `employeeCount`): the backend refuses with 409 TOTALS_CHANGED when the sheet now differs. */
 export const finalizeSheet = z.strictObject({ expenseMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), expectedTotal: money.optional(), expectedSlips: z.number().int().nonnegative().optional() });
 const instant = z.string().max(40).refine((v) => !Number.isNaN(Date.parse(v)));
+/** `paidAt` and `paidById` are sent by the Owner only: for any other account the backend takes the signed-in account and the time now. */
 export const paySheet = z.strictObject({
-  paidAt: instant, method: paymentMethod, note: text.max(500), cashAccountId: id.optional(),
+  paidAt: instant.optional(), method: paymentMethod, note: text.max(500), cashAccountId: id.optional(),
   lines: z.array(z.strictObject({ slipId: id, amount: z.number().int().min(1) })).min(1).max(500), paidById: id.optional(),
 });
-export const standalonePayment = z.strictObject({ employeeId: id, amount: z.number().int().min(1), paidAt: instant, method: paymentMethod, note: text.max(500), cashAccountId: id.optional(), paidById: id.optional() });
+export const standalonePayment = z.strictObject({ employeeId: id, amount: z.number().int().min(1), paidAt: instant.optional(), method: paymentMethod, note: text.max(500), cashAccountId: id.optional(), paidById: id.optional() });
 /** Edit of a voucher: time, method (+ bank account), note and who paid; the amount never changes. `rowVersion` is the one read with the voucher. */
 export const updatePayment = z.strictObject({ paidAt: instant.optional(), method: paymentMethod, cashAccountId: id.optional(), note: text.max(500), paidById: id.optional(), rowVersion: text.max(200) });
 export const cancelPayment = z.strictObject({ reason: text.max(500).optional(), rowVersion: text.max(200) });

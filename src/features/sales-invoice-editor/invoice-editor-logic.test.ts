@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { LotForSale } from "@/features/sales-invoices/contracts";
 import { invoiceDraft, type DraftLine } from "./contracts";
 import {
-  buildCreateBody, buildUpdateBody, dropLot, groupLotOptions, groupTake, shortHarvestDate, shortLotLabel, takeLot, capToLots, discountShare, firstProblem, groupDelivery, groupLines, kgLeftForLine, overdrawnLot, savedTakes, invoiceTotals, lineFromDraft, lineMoney, lineVatMoney, fillFromLot, lotOptions, noAnswers, stillNeeded, withAnswer, withQuantity,
+  buildCreateBody, buildUpdateBody, dropLot, groupLotOptions, groupTake, shortHarvestDate, shortLotLabel, takeLot, capToLots, lotSurplus, sellWholeLot, discountShare, firstProblem, groupDelivery, groupLines, kgLeftForLine, overdrawnLot, savedTakes, invoiceTotals, lineFromDraft, lineMoney, lineVatMoney, fillFromLot, lotOptions, noAnswers, stillNeeded, withAnswer, withQuantity,
   type EditorLine, type Form,
 } from "./invoice-editor-logic";
 
@@ -151,6 +151,24 @@ describe("bảng dòng: hàng theo dòng đặt, lô là dòng con", () => {
     expect(fillFromLot(empty, lot(30), 30)).toMatchObject({ quantity: "30", kg: "30" });
     expect(fillFromLot(empty, lot(30, { remainingKg: 12 }), 30)).toMatchObject({ quantity: "12" });
     expect(fillFromLot(empty, lot(30, { remainingKg: 80 }))).toMatchObject({ quantity: "80" });
+  });
+});
+
+describe("lô cân nhiều hơn đơn", () => {
+  const lots = [lot(31, { remainingKg: 105 })];
+  const line = kg({ lotId: id(31), lotCode: "B01-1" });
+  it("cho biết số kg lô còn và số kg đơn còn cần khi lô nhiều hơn đơn", () => {
+    expect(lotSurplus(line, [line], lots, new Map())).toEqual({ lotKg: 105, orderKg: 60 });
+    expect(lotSurplus(line, [line], [lot(31, { remainingKg: 60 })], new Map())).toBeUndefined();
+    expect(lotSurplus(line, [line], [lot(31, { remainingKg: 40 })], new Map())).toBeUndefined();
+    expect(lotSurplus({ ...line, orderLineId: null }, [{ ...line, orderLineId: null }], lots, new Map())).toBeUndefined();
+    expect(lotSurplus({ ...line, lotId: "", lotCode: "" }, [line], lots, new Map())).toBeUndefined();
+  });
+  it("bán hết lấy toàn bộ kg lô còn: dòng kg theo số kg, dòng lồng theo số lồng làm tròn xuống và kg là kg lô", () => {
+    expect(sellWholeLot(line, [line], lots, new Map())).toMatchObject({ quantity: "105", kg: "105" });
+    const lotCage = [lot(32, { remainingKg: 50 })], cageLine = cage({ lotId: id(32) });
+    expect(sellWholeLot(cageLine, [cageLine], lotCage, new Map())).toMatchObject({ quantity: "3.333", kg: "50" });
+    expect(sellWholeLot(line, [line], [], new Map())).toBe(line);
   });
 });
 

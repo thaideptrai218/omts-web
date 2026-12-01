@@ -48,17 +48,22 @@ export const harvestDetail = z.object({ productLines: z.array(harvestProductLine
   productStocks: z.array(lotProductStock).default([]) });
 const twoDecimals = (value: number) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6;
 /**
- * Harvest fields shared by a new trip and a correction. cageCount is decimal (0.5 = half a cage, at most 2 decimals); estimatedKg is an ESTIMATE (null: the backend computes cages x kgPerCage).
+ * Harvest fields shared by a new trip and a correction. A correction keeps the cage count of the lot, which an older lot may still hold as a decimal (at most 2 decimals; the count is locked once recorded); estimatedKg is optional and only an ESTIMATE.
  * The cycle target is a plan, not a cap (owner decision 12/11/2026): nothing here compares a harvest with it.
  */
 export const harvestLineValues = z.strictObject({ productId: z.guid(), cageCount: z.number().positive().max(100_000).refine(twoDecimals), kg: z.number().positive().max(1_000_000_000).refine(twoDecimals).nullable() });
 const harvestBase = z.strictObject({ lanePercents: lanePercentValues.optional(), crew: crewIds.optional(), laneNumbers: numbers.min(1), finishedLaneNumbers: numbers,
-  cageCount: z.number().positive().max(100_000).refine(twoDecimals), estimatedKg: z.number().positive().max(1_000_000_000).refine(twoDecimals).nullable(),
+  cageCount: z.number().positive().max(100_000).refine(twoDecimals), estimatedKg: z.number().positive().max(1_000_000_000).refine(twoDecimals).nullable().optional(),
   // A harvest lot holds one product, the one the cycle farms: at most one line.
   productLines: z.array(harvestLineValues).min(1).max(1).optional() })
   .refine(v => new Set(v.laneNumbers).size === v.laneNumbers.length && new Set(v.finishedLaneNumbers).size === v.finishedLaneNumbers.length && v.finishedLaneNumbers.every(n => v.laneNumbers.includes(n)));
 /** A new trip is recorded from a plan line (KHT) and its work-day plan: the raft is the line's, the lanes harvested and finished are the form's and the crew is the plan's (so none is sent with a plan). */
-export const harvestValues = harvestBase.safeExtend({ harvestPlanLineId: z.guid().optional(), workDayPlanId: z.guid().optional() });
+export const harvestValues = harvestBase.safeExtend({
+  harvestPlanLineId: z.guid().optional(), workDayPlanId: z.guid().optional(),
+  // A new trip counts whole cages (a half-full cage is one cage) and carries no estimate of kg or percent of a lane: the kg come from the weighing.
+  cageCount: z.number().int().min(1).max(100_000),
+  productLines: z.array(z.strictObject({ productId: z.guid(), cageCount: z.number().int().min(1).max(100_000), kg: z.number().positive().max(1_000_000_000).refine(twoDecimals).nullable() })).min(1).max(1).optional(),
+});
 /** Non-blocking notice saved with the lot (e.g. ESTIMATED_KG_FAR_FROM_CAGES); the web words it by code. */
 export const harvestWarning = z.object({ code: z.string().max(60), message: z.string().max(400).nullish(), details: z.record(z.string(), z.unknown()).nullish() });
 /** `orderCagesTotal` / `orderCagesHarvested` / `orderComplete` (backend 13/11/2026): where the request stands with this trip; absent on older backends. */

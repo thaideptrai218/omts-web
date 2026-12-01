@@ -74,7 +74,7 @@ beforeEach(() => {
   state.update.mockResolvedValue({ status: "success", data: { invoice, deliveryStatusId: 1602, deliveryStatus: "Sent", qrUrl: null, lots: [], message: null, messageCode: null } });
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
-const mount = (props: { orderId?: string; invoiceId?: string }) => render(<ToastProvider><InvoiceEditorPage {...props} /></ToastProvider>);
+const mount = (props: { orderId?: string; invoiceId?: string; lotId?: string }) => render(<ToastProvider><InvoiceEditorPage {...props} /></ToastProvider>);
 
 it("opens the order with its remaining lines, the lot of the plan chosen, the discount share and the advance set against the invoice", async () => {
   const user = userEvent.setup();
@@ -275,4 +275,22 @@ it("refuses an invoice that was cancelled and a caller without the right to chan
   state.context.permissions.functionPermissions = [{ functionCode: "SALES_INVOICES", action: "Create", scope: { kind: "all-zones" }, dataScope: "AssignedZone" }];
   mount({ invoiceId: ids.invoice });
   expect(await screen.findByText("Bạn không có quyền sửa hóa đơn bán.")).toBeTruthy();
+});
+
+it("opened from a lot that weighed more than the order asks, offers all of it once: Có takes the whole lot", async () => {
+  const user = userEvent.setup();
+  mount({ orderId: ids.order, lotId: ids.lotA });
+  expect(await screen.findByText("Lô cân được 100 kg, nhiều hơn đơn 60 kg. Bán hết 100 kg?")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Đồng ý" }));
+  await waitFor(() => expect((screen.getByLabelText("số lượng dòng 1") as HTMLInputElement).value).toBe("100"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("keeps the figure of the order when the offer to sell the whole lot is declined", async () => {
+  const user = userEvent.setup();
+  mount({ orderId: ids.order, lotId: ids.lotA });
+  await screen.findByText("Lô cân được 100 kg, nhiều hơn đơn 60 kg. Bán hết 100 kg?");
+  await user.click(screen.getByRole("button", { name: "Quay lại" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect((screen.getByLabelText("số lượng dòng 1") as HTMLInputElement).value).toBe("60");
 });

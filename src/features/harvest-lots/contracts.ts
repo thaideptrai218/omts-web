@@ -52,7 +52,8 @@ const version = { rowVersion: z.string().min(1).max(200) };
  */
 export const weighValues = z.strictObject({ ...version, weighedAt: z.iso.datetime({ offset: true }).optional() });
 /** Body of POST/PUT of one cage: `productId` is left out when the lot has one product; `clientOperationId` makes an add safe to send again. */
-export const cageValues = z.strictObject({ kg: weighedKgValue, productId: z.guid().optional(), clientOperationId: z.guid().optional() });
+/** `number` is the slot (Lồng N) the cage is weighed for; left out, the API takes the lowest free one. */
+export const cageValues = z.strictObject({ kg: weighedKgValue, productId: z.guid().optional(), clientOperationId: z.guid().optional(), number: z.number().int().min(1).max(10_000).optional() });
 export const cageUpdateValues = z.strictObject({ cageId: z.guid(), kg: weighedKgValue, productId: z.guid().optional() });
 export const cageRemoveValues = z.strictObject({ cageId: z.guid() });
 export const reopenValues = z.strictObject({ ...version, reason: z.string().trim().min(1).max(1000) });

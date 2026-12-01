@@ -5,9 +5,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
-import { DatePickerField } from "@/components/ui/management-screen/date-picker-field";
 import { DiscountInput } from "@/components/ui/management-screen/discount-input";
-import { PersonPicker } from "@/components/ui/management-screen/person-picker";
+import { StampPerson, StampTime, useMayChooseStamp } from "@/features/api-workspace/document-stamp";
 import { ListStateMessage } from "@/components/ui/management-screen/management-table";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
 import type { WorkspaceResult } from "@/features/api-workspace/workspace-repository";
@@ -80,7 +79,7 @@ export function ReceiptEditorPage({ kind, id, copyFrom, itemId }: { kind: StockK
 }
 
 function Editor({ kind, start, lookups, itemId }: { kind: StockKind; start: Start; lookups: ReturnType<typeof usePurchaseLookups>; itemId?: string }) {
-  const access = usePurchaseAccess(), router = useRouter(), confirmation = useActionDialog(), { notify } = useToast();
+  const access = usePurchaseAccess(), mayChooseStamp = useMayChooseStamp(), router = useRouter(), confirmation = useActionDialog(), { notify } = useToast();
   const text = kindText[kind], LIST = text.receiptsPath;
   // The finder, a copy and a starting item offer only the kind of this screen.
   const kindItems = useMemo(() => lookups.items.filter((item) => kindOfGroup(item.group) === kind), [lookups.items, kind]);
@@ -119,7 +118,7 @@ function Editor({ kind, start, lookups, itemId }: { kind: StockKind; start: Star
       if (!(await confirmation.confirm(`Lưu thay đổi phiếu ${receipt.code}? ${effect}`))) return;
     } else if (complete && !(await confirmation.confirm(`Hoàn thành phiếu nhập? Công nợ tăng ${fmt(payable)} đ cho nhà cung cấp.`))) return;
     setPending(true); setError(undefined);
-    const result = await saveReceipt({ kind: receipt ? undefined : kind, id: receipt?.id, rowVersion: receipt?.rowVersion, code, receivedAt, receivedById, supplierId, discount, notes,
+    const result = await saveReceipt({ kind: receipt ? undefined : kind, id: receipt?.id, rowVersion: receipt?.rowVersion, code, receivedAt: mayChooseStamp ? receivedAt : "", receivedById: mayChooseStamp ? receivedById : "", supplierId, discount, notes,
       lines: lines.map((line) => ({ lineId: completed ? line.lineId : null, itemId: line.item.id, itemUnitId: line.itemUnitId, quantity: quantityOf(line.quantity), unitPrice: line.unitPrice, discount: line.discount, supplierLotCode: line.item.group === "Seed" ? line.supplierLotCode : "", vat: vatOnWire(line, lookups.vatCatalogue, completed) })) }, complete);
     setPending(false);
     if (result.status === "success") { notify({ tone: "success", title: `Đã lưu phiếu nhập ${result.data.code}.` }); router.push(`${LIST}?code=${result.data.code}`); } else setError(errorText(result));
@@ -154,8 +153,8 @@ function Editor({ kind, start, lookups, itemId }: { kind: StockKind; start: Star
       <aside className={styles.side} aria-label="Thông tin phiếu nhập">
         <div className={styles.sideScroll}>
           <div className={styles.sideTop}>
-            <PersonPicker label="Người nhập" people={receivers} value={receivedById} placeholder={`${access.username} (người lập)`} onChange={setReceivedById} />
-            <DatePickerField label="Ngày nhập" withTime value={receivedAt} max={nowLocal()} onChange={setReceivedAt} />
+            <StampPerson mayChoose={mayChooseStamp} label="Người nhập" name={receipt?.receivedBy?.name ?? access.username} people={receivers} value={receivedById} placeholder={`${access.username} (người lập)`} onChange={setReceivedById} />
+            <StampTime mayChoose={mayChooseStamp} label="Ngày nhập" value={receivedAt} max={nowLocal()} onChange={setReceivedAt} />
           </div>
           <SupplierPicker suppliers={suppliers} value={supplierId} locked={completed} onChange={setSupplierId} onAdd={access.addSupplier && !completed ? () => setAddingSupplier(true) : undefined} />
           <SideRow label="Mã phiếu nhập"><input aria-label="Mã phiếu nhập" readOnly={completed} maxLength={30} placeholder="Mã phiếu tự động" title={completed ? "Phiếu đã nhập hàng giữ nguyên mã vì mã lô giống in theo mã phiếu" : "Để trống để hệ thống tự cấp mã"} value={code} onChange={(event) => setCode(event.target.value.replace(/\s/g, ""))} /></SideRow>

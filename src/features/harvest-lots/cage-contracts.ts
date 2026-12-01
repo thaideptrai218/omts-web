@@ -13,6 +13,8 @@ export const cageProduct = z.object({
 });
 export const cageSheet = z.object({
   lotId: id, lotCode: text, statusId: z.number().int().nullish(), status: text.nullish(), rowVersion: text, harvestedCages: kg.default(0), estimatedKg: kg.default(0),
+  /** The cages to weigh: Lồng 1..cageSlots on each side. An older API leaves it out (the slots then come from the cages harvested). */
+  cageSlots: z.number().int().nonnegative().nullish(),
   cages: z.array(cageRow).default([]), products: z.array(cageProduct).default([]), cagesKg: kg.default(0), weighedKg: kg.nullish(), weighedAt: text.nullish(),
   needsCompleting: z.boolean().default(false), canEdit: z.boolean().default(false),
   orderCodes: z.array(text).default([]), traderName: text.nullish(), traderCages: z.array(traderCage).default([]), traderCagesKg: kg.nullish(),

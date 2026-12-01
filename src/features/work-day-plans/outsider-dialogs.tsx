@@ -2,10 +2,9 @@
 import { useCallback, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { DatePickerField } from "@/components/ui/management-screen/date-picker-field";
 import { managementStyles } from "@/components/ui/management-screen/management-table";
-import { PersonPicker } from "@/components/ui/management-screen/person-picker";
 import { useToast } from "@/components/ui/toast-provider";
+import { StampPerson, StampTime, useStampActor } from "@/features/api-workspace/document-stamp";
 import { AccountPicker } from "@/features/cash-book/cash-pickers";
 import { ErrorNotice, Field as TextField, Note, businessTime, useRemote } from "@/features/operations/ui";
 import { accountField, paidAtInstant } from "@/features/payroll/payroll-payment-fields";
@@ -90,7 +89,7 @@ export function OutsiderDraftDialog({ line, onClose, onSaved }: { line?: Outside
  * fixed by the line; the Owner or Accountant picks who creates the voucher, when, and how it was paid.
  */
 export function OutsiderPayDialog({ plan, outsider, onClose, onPaid }: { plan: Pick<WorkDayPlan, "id" | "code">; outsider: PlanOutsider; onClose(): void; onPaid(plan: WorkDayPlan): void }) {
-  const { notify } = useToast(), action = usePlanAction(), bank = useBankAccounts(true);
+  const { notify } = useToast(), action = usePlanAction(), bank = useBankAccounts(true), actor = useStampActor();
   const payers = useRemote(useCallback((signal: AbortSignal) => payrollRepository.payers(signal), []));
   const [paidById, setPaidById] = useState(""), [paidAt, setPaidAt] = useState(() => businessTime()), [method, setMethod] = useState<"Cash" | "BankTransfer">("Cash");
   const [cashAccountId, setCashAccountId] = useState(""), [note, setNote] = useState(outsider.note ?? "");
@@ -101,7 +100,7 @@ export function OutsiderPayDialog({ plan, outsider, onClose, onPaid }: { plan: P
   async function save() {
     if (outsider.amount < 1) return;
     const result = await action.run(() => planRepository.payOutsider(plan.id, outsider.id, {
-      method, paidAt: paidAtInstant(paidAt), ...(paidById ? { paidById } : {}), ...(note.trim() ? { note: note.trim() } : {}), ...accountField({ paidAt, method, note, cashAccountId: account }),
+      method, ...(actor.mayChoose ? { paidAt: paidAtInstant(paidAt) } : {}), ...(actor.mayChoose && paidById ? { paidById } : {}), ...(note.trim() ? { note: note.trim() } : {}), ...accountField({ paidAt, method, note, cashAccountId: account }),
     }));
     if (result?.status !== "success") return;
     notify({ tone: "success", title: "Đã tạo phiếu chi. Phiếu chi xuất hiện trong Sổ quỹ." });
@@ -111,8 +110,8 @@ export function OutsiderPayDialog({ plan, outsider, onClose, onPaid }: { plan: P
     <p className={styles.voucherSub}><strong>{plan.code}{outsider.payeeName ? ` · ${outsider.payeeName}` : ""}</strong><span className={styles.debtChip}>Còn cần trả: <strong>{fmt(outsider.amount)}</strong></span></p>
     <div className={styles.voucherGrid}>
       <Field label="Mã phiếu chi"><input className={styles.voucherInput} readOnly aria-label="Mã phiếu chi" placeholder="Mã phiếu tự động" value="" /></Field>
-      <Field label="Nhân viên tạo"><PersonPicker label="Nhân viên tạo" people={payers.data ?? []} value={paidById} placeholder="Người đang đăng nhập" onChange={setPaidById} /></Field>
-      <Field label="Thời gian"><DatePickerField label="Thời gian chi" withTime value={paidAt} max={businessTime()} onChange={setPaidAt} /></Field>
+      <Field label="Nhân viên tạo"><StampPerson mayChoose={actor.mayChoose} label="Nhân viên tạo" name={actor.name} people={payers.data ?? []} value={paidById} placeholder="Người đang đăng nhập" onChange={setPaidById} /></Field>
+      <Field label="Thời gian"><StampTime mayChoose={actor.mayChoose} label="Thời gian chi" value={paidAt} max={businessTime()} onChange={setPaidAt} /></Field>
       <div />
       <Field label="Phương thức thanh toán"><MethodChoice value={method} onChange={(next) => { setMethod(next); setCashAccountId(""); }} /></Field>
       {method === "BankTransfer" ? <Field label="Tài khoản chi"><AccountPicker label="Tài khoản chi" accounts={bank} value={account} onChange={setCashAccountId} /></Field> : <div />}

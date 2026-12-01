@@ -95,7 +95,7 @@ export const customerRepository = {
   pendingTransfer: (body: PaymentBody) => json("pending-transfer", { body }, c.paymentSaved),
   confirmPayment: (id: string) => json("confirm-payment", { id }, c.paymentSaved),
   cancelPayment: (id: string, reason: string, rowVersion: string) => json("cancel-payment", { id, body: { reason, rowVersion } }, c.paymentSaved),
-  adjust: (body: { customerId: string; amount: number; reason: string; occurredAt: string }) => json("adjust", { body }, c.adjustmentSaved),
+  adjust: (body: { customerId: string; amount: number; reason: string; occurredAt?: string }) => json("adjust", { body }, c.adjustmentSaved),
   cancelAdjustment: (id: string, reason: string, rowVersion?: string | null) => json("cancel-adjustment", { id, body: { reason, ...(rowVersion ? { rowVersion } : {}) } }, c.adjustmentSaved),
 };
 

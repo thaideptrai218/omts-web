@@ -23,7 +23,9 @@ export type OrderAction = "Edit" | "Finish" | "Cancel" | "AddAdvance" | "Process
 const progress = z.object({ unitId: id, unitCode: text, unitName: text, ordered: num, delivered: num });
 export const orderLine = z.object({
   id, lineNumber: count, productId: id, productCode: text, productName: text, unitId: id, unitCode: text, unitName: text, factor: num,
-  quantity: num, unitPrice: num, listPrice: num, amount: num, deliveredQuantity: num, note: opt, sizeMinCm: z.number().nullish(), sizeMaxCm: z.number().nullish(),
+  quantity: num, unitPrice: num, listPrice: num, amount: num, deliveredQuantity: num,
+  /** What one cage of the product weighs (its Lồng factor, else the cooperative average); an older API leaves it out. */
+  kgPerCage: num.nullish(), note: opt, sizeMinCm: z.number().nullish(), sizeMaxCm: z.number().nullish(),
   ...lineVat,
 });
 export const orderAdvance = z.object({

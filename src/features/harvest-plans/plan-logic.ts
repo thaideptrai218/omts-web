@@ -59,13 +59,17 @@ export const formOf = (plan: PlanView, plannedAt: string): PlanForm => ({
   lines: plan.lines.map((line) => formLineOf(line, plan.statusId !== PLAN.draft)),
 });
 
-/** What the linked orders still ask of one product, from an order line: ordered less delivered, in the unit of the line (`factor` kg per unit). */
-export type OrderNeedLine = { productId: string; productName: string; unitId: string; unitName: string; factor: number; quantity: number; deliveredQuantity: number };
+/**
+ * What the linked orders still ask of one product, from an order line: ordered less delivered, in the unit of the line (`factor` kg per unit). `kgPerCage` is what the API says one cage of the product weighs
+ * (the Lồng factor of the product, else the average of the cooperative); an older API leaves it out.
+ */
+export type OrderNeedLine = { productId: string; productName: string; unitId: string; unitName: string; factor: number; quantity: number; deliveredQuantity: number; kgPerCage?: number | null };
 export type CoverageState = "enough" | "short" | "over" | "unknown";
 /**
  * One product of the linked orders against the plan: `need` is what is still to deliver and `planned` what the lines of rafts farming it expect, both in `unit`
  * (the unit of the order lines when they all share one, otherwise kg). `planned` is null when the cages cannot be turned into that unit (no kg per cage known).
- * `gap` is planned less need (rounded to one decimal) and `cagesShort` the cages still missing, rounded up, for a new line to start from.
+ * `gap` is planned less need (rounded to one decimal). A gap smaller than one cage is "Đủ" (cages are approximate: a cage more or less still sells), so `short` and `over` mean at least one cage; `cagesShort`
+ * is the cages still missing, rounded to the nearest whole cage (at least 1 when short), for a new line to start from.
  */
 export type CoverageRow = {
   productId: string; productName: string; unit: string; need: number; planned: number | null; gap: number | null; state: CoverageState; cagesShort: number;
@@ -74,8 +78,6 @@ export type CoverageRow = {
 };
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
-/** What one cage (Lồng) weighs when neither the order lines nor the harvest settings say: the factor of the Lồng unit products are created with (Lồng = 50 kg). */
-export const DEFAULT_KG_PER_CAGE = 50;
 const KG_PER_TON = 1000;
 /** The "Lồng" unit of a product, by name without diacritics (the order unit list names it so). */
 export const isCageUnit = (unitName: string) => ["long", "cage"].includes(foldVietnamese(unitName.trim()).toLowerCase());
@@ -85,24 +87,26 @@ export const isCageUnit = (unitName: string) => ["long", "cage"].includes(foldVi
  * (cages compare directly; any other unit goes through kg: cages x kg per cage / factor); with several units, or when orders mix units, in kg (quantity x factor
  * against cages x kg per cage). Lines with nothing left to deliver are ignored.
  */
-export function coverage(lines: readonly OrderNeedLine[], plannedCages: ReadonlyMap<string, number>, kgPerCage?: number): CoverageRow[] {
+export function coverage(lines: readonly OrderNeedLine[], plannedCages: ReadonlyMap<string, number>): CoverageRow[] {
   const left = lines.map((line) => ({ ...line, remaining: line.quantity - line.deliveredQuantity })).filter((line) => line.remaining > 0);
   const byProduct = new Map<string, typeof left>();
   for (const line of left) byProduct.set(line.productId, [...(byProduct.get(line.productId) ?? []), line]);
-  const kgOfCage = kgPerCage != null && Number.isFinite(kgPerCage) && kgPerCage > 0 ? kgPerCage : null;
   return [...byProduct.entries()].map(([productId, rows]): CoverageRow => {
     const cages = plannedCages.get(productId) ?? 0, productName = rows[0].productName, remaining = rows.reduce((sum, row) => sum + row.remaining, 0);
     const oneUnit = new Set(rows.map((row) => isCageUnit(row.unitName) ? "cage" : row.unitId)).size === 1, first = rows[0];
-    // The kg of one cage of this product: the factor of a Lồng line of the orders, else the one given.
-    const cageLine = rows.find((row) => isCageUnit(row.unitName) && row.factor > 0), cageKg = cageLine?.factor ?? kgOfCage;
+    // The kg of one cage of this product: what the API says on a line, else the factor of a Lồng line of the orders; none when neither is known.
+    const cageKg = rows.find((row) => row.kgPerCage != null && row.kgPerCage > 0)?.kgPerCage ?? rows.find((row) => isCageUnit(row.unitName) && row.factor > 0)?.factor ?? null;
     // `perCage`: how many of `unit` one cage makes; null when that is not known.
     let unit: string, need: number, perCage: number | null;
     if (oneUnit && isCageUnit(first.unitName)) { unit = first.unitName; need = remaining; perCage = 1; }
     else if (oneUnit && first.factor > 0) { unit = first.unitName; need = remaining; perCage = cageKg && cageKg / first.factor; }
     else { unit = "kg"; need = rows.reduce((sum, row) => sum + row.remaining * row.factor, 0); perCage = cageKg; }
     const planned = perCage == null ? null : round1(cages * perCage), gap = planned == null ? null : round1(planned - round1(need));
-    const state: CoverageState = gap == null ? "unknown" : gap === 0 ? "enough" : gap < 0 ? "short" : "over";
-    return { productId, productName, unit, need: round1(need), planned, gap, state, cagesShort: state === "short" && gap != null && perCage ? Math.ceil(-gap / perCage) : 0, perCage, kgPerCage: cageKg ?? null };
+    // Whether the plan is less than one cage off is judged on the exact figures, not on the rounded ones shown.
+    const exactGap = perCage == null ? null : cages * perCage - need;
+    // Less than one cage off is "Đủ"; a unit that cannot say what a cage is falls back to an exact match.
+    const oneCage = perCage ?? 0, state: CoverageState = gap == null || exactGap == null ? "unknown" : Math.abs(exactGap) < 1e-9 || Math.abs(exactGap) < oneCage - 1e-9 ? "enough" : exactGap < 0 ? "short" : "over";
+    return { productId, productName, unit, need: round1(need), planned, gap, state, cagesShort: state === "short" && gap != null && perCage ? Math.max(1, Math.round(-gap / perCage)) : 0, perCage, kgPerCage: cageKg };
   }).sort((a, b) => a.productName.localeCompare(b.productName, "vi"));
 }
 
@@ -112,7 +116,7 @@ export const coverageQuantity = (value: number, unit: string) => `${quantityForm
 export function coverageQuantityWithEquivalent(row: CoverageRow, value: number): string {
   const main = coverageQuantity(value, row.unit);
   if (isCageUnit(row.unit)) return row.kgPerCage ? `${main} (≈ ${weightText(value * row.kgPerCage)})` : main;
-  return row.perCage ? `${main} (≈ ${quantityFormat.format(round1(value / row.perCage))} lồng)` : main;
+  return row.perCage ? `${main} (≈ ${quantityFormat.format(Math.round(value / row.perCage))} lồng)` : main;
 }
 /** The weight of some cages, "≈ 250 kg" or "≈ 2,5 tấn"; empty when the kg of a cage is not known. */
 export const cageWeightText = (cages: number, kgPerCage?: number | null) => kgPerCage && kgPerCage > 0 && cages > 0 ? `≈ ${weightText(cages * kgPerCage)}` : "";

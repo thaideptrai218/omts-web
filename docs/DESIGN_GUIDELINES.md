@@ -153,6 +153,12 @@ Người dùng chọn màu chủ đạo trong menu avatar → `Chủ đề` (lư
 - Chỉnh sửa bản ghi hiện có ngay trong dòng đã mở, theo từng subtab; chân subtab có `Bỏ qua` / `Lưu`.
 - Pop-up chỉ giữ cho tạo bản ghi, xác nhận đổi trạng thái/thao tác phá hủy và bí mật chỉ hiển thị một lần.
 
+### 1.13 Người lập và thời gian của chứng từ (quyết định 30/11/2026)
+
+- Chỉ **Chủ hợp tác xã** được chọn người lập/người thu/người chi/người nhập và sửa thời gian của chứng từ (phiếu nhập, phiếu trả, phiếu xuất dùng/xuất hủy, phiếu chi, phiếu thu, phiếu lương, phiếu thu chi, đơn đặt hàng...).
+- Mọi tài khoản khác (Kế toán, Quản lý vùng, nhân viên có quyền tạo/sửa): người là chính tài khoản đang đăng nhập khi tạo, giữ nguyên người đã lưu khi sửa; thời gian là lúc lưu khi tạo, giữ nguyên thời gian đã lưu khi sửa. Cả hai hiện là chữ thường chỉ đọc (`StampPerson`, `StampTime` trong `src/features/api-workspace/document-stamp.tsx`) và **không gửi** lên API.
+- Ô mới có người hoặc thời gian của chứng từ phải dùng hai thành phần này, không tự dựng `PersonPicker`/`DatePickerField withTime` trực tiếp. Backend bỏ qua các trường này từ tài khoản không phải Chủ (`DocumentStampPolicy`), nên giao diện không thể là tuyến bảo vệ duy nhất.
+
 ## 2. Nguyên tắc chung
 
 - Không dựng nút, cột, số liệu giả cho chức năng chưa có dữ liệu thật.

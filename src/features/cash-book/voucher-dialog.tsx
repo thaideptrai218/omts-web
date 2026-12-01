@@ -5,9 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { StatusPill } from "@/components/ui/management-page";
-import { DatePickerField } from "@/components/ui/management-screen/date-picker-field";
 import { ListStateMessage, managementStyles } from "@/components/ui/management-screen/management-table";
-import { PersonPicker } from "@/components/ui/management-screen/person-picker";
+import { StampPerson, StampTime } from "@/features/api-workspace/document-stamp";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
 import { useApiWorkspace } from "@/features/api-workspace/api-workspace-shell";
 import { MoneyInput, errorText, fmt, nowLocal, viDateTime, vnLocal } from "@/features/purchase-documents/document-parts";
@@ -54,7 +53,7 @@ export function VoucherInline({ id, onOpen, onChanged }: { id: string; onOpen():
 }
 
 function VoucherForm({ direction, fund: initialFund, voucher, inline, onOpen, onClose }: { direction: CashDirection; fund: CashFund; voucher?: VoucherView; inline?: boolean; onOpen?(): void; onClose(message?: string): void }) {
-  const access = useCashAccess(), confirmation = useActionDialog(), receipt = direction === "Receipt", word = receipt ? "thu" : "chi";
+  const access = useCashAccess(), identityName = useApiWorkspace().identity.username, confirmation = useActionDialog(), receipt = direction === "Receipt", word = receipt ? "thu" : "chi";
   const cancelled = voucher?.status === "Cancelled", readOnly = cancelled || (voucher ? !access.edit : !access.create);
   const [initial] = useState<VoucherInput>(() => ({
     code: voucher?.code ?? "", direction, fund: initialFund, cashAccountId: voucher?.cashAccount?.id ?? "", typeId: voucher?.type.id ?? "", occurredAt: voucher ? vnLocal(voucher.occurredAt) : nowLocal(),
@@ -108,10 +107,10 @@ function VoucherForm({ direction, fund: initialFund, voucher, inline, onOpen, on
     {cancelled && <p className={styles.danger}><StatusPill tone="danger">Đã hủy</StatusPill> {voucher?.cancelReason}</p>}
     <div className={inline ? `${styles.formGrid} ${styles.inlineGrid}` : styles.formGrid}>
       <Field label="Mã phiếu"><input className={styles.input} aria-label="Mã phiếu" readOnly={readOnly} maxLength={30} placeholder="Tự động" value={values.code} onChange={(event) => set("code", event.target.value.replace(/\s/g, ""))} /></Field>
-      <Field label="Thời gian"><DatePickerField label="Thời gian" withTime disabled={readOnly} value={values.occurredAt} max={nowLocal()} onChange={(value) => set("occurredAt", value)} /></Field>
+      <Field label="Thời gian"><StampTime mayChoose={access.owner} label="Thời gian" disabled={readOnly} value={values.occurredAt} max={nowLocal()} onChange={(value) => set("occurredAt", value)} /></Field>
       {!counting && <Field label={`Loại ${word}`}>{types.loading ? <Skeleton /> : <TypePicker direction={direction} types={typeList} value={values.typeId} canManage={access.manageSettings} disabled={readOnly}
         onChange={(type) => setValues((current) => ({ ...current, typeId: type.id, countsInResult: type.countsInResult }))} onTypesChanged={() => types.reload()} />}</Field>}
-      <Field label={receipt ? "Người thu" : "Người chi"}><PersonPicker label={receipt ? "Người thu" : "Người chi"} people={people} value={values.collectorId} placeholder="Người đang đăng nhập" disabled={readOnly} onChange={(value) => set("collectorId", value)} /></Field>
+      <Field label={receipt ? "Người thu" : "Người chi"}><StampPerson mayChoose={access.owner} label={receipt ? "Người thu" : "Người chi"} name={voucher?.collector?.name ?? identityName} people={people} value={values.collectorId} placeholder="Người đang đăng nhập" disabled={readOnly} onChange={(value) => set("collectorId", value)} /></Field>
       <Field label={receipt ? "Đối tượng nộp" : "Đối tượng nhận"}><SelectBox className={styles.input} disabled={readOnly} value={values.partyKind} onChange={(event) => setValues((current) => ({ ...current, partyKind: event.target.value as PartyKind, partyId: "", partyName: "", countInDebt: false }))}>
         {kinds.map((kind) => <option key={kind} value={kind}>{partyKindLabel[kind]}</option>)}</SelectBox></Field>
       <Field label={receipt ? "Tên người nộp" : "Tên người nhận"} action={values.partyKind === "Other" && access.create && !readOnly ? <button type="button" className={styles.labelLink} onClick={() => setCreatingParty(true)}>Tạo mới</button> : undefined}>

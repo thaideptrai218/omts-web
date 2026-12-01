@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { DatePickerField } from "@/components/ui/management-screen/date-picker-field";
 import { DiscountInput } from "@/components/ui/management-screen/discount-input";
 import { ListStateMessage } from "@/components/ui/management-screen/management-table";
-import { PersonPicker } from "@/components/ui/management-screen/person-picker";
+import { StampPerson } from "@/features/api-workspace/document-stamp";
 import { SelectBox } from "@/components/ui/select-box";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { useToast } from "@/components/ui/toast-provider";
@@ -127,7 +127,7 @@ function Editor({ access, start, products, people }: { access: OrderAccess; star
 
   function formValues(): OrderForm {
     return {
-      code, customerId: customer?.id ?? "", walkIn, purchaseRequestId: draft?.purchaseRequestId, source, receivedById, orderedAt, pickupAt, note, discount,
+      code, customerId: customer?.id ?? "", walkIn, purchaseRequestId: draft?.purchaseRequestId, source, receivedById: access.owner ? receivedById : "", orderedAt, pickupAt, note, discount,
       lines: lines.map((line) => ({ productId: line.productId, unitId: line.unitId, quantity: line.quantity, unitPrice: line.unitPrice, listPrice: line.listPrice, note: line.note, vatRateId: line.vatRateId })),
       advance: canAdvance ? advance : undefined, deduplicationKey: key, rowVersion: order?.rowVersion,
     };
@@ -172,7 +172,7 @@ function Editor({ access, start, products, people }: { access: OrderAccess; star
       <aside className={purchaseStyles.side} aria-label="Thông tin đơn đặt hàng">
         <div className={purchaseStyles.sideScroll}>
           <div className={purchaseStyles.sideTop}>
-            <PersonPicker label="Người nhận đặt" people={people} value={receivedById} placeholder={`${access.username} (người lập)`} onChange={setReceivedById} />
+            <StampPerson mayChoose={access.owner} label="Người nhận đặt" name={order?.receivedBy.name ?? access.username} people={people} value={receivedById} placeholder={`${access.username} (người lập)`} onChange={setReceivedById} />
             <span className={purchaseStyles.sideTime} title="Thời gian tạo đơn, không sửa được">{orderedAt.replace(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2}).*$/, "$3/$2/$1 $4")}</span>
           </div>
           <OrderCustomerPicker customer={customer} walkIn={walkIn} locked={lockedCustomer} canAdd={access.addCustomer} onPick={(next) => { setCustomer(next); setWalkIn(false); if (!next) setAdvance(noAdvance); }} onWalkIn={() => { setWalkIn(true); setCustomer(null); setAdvance(noAdvance); }} />

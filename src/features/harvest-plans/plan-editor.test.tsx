@@ -10,11 +10,10 @@ const ids = {
 };
 const state = vi.hoisted(() => ({
   context: { identity: { subjectType: "CooperativeOwner", username: "owner" }, permissions: { functionPermissions: [] as { functionCode: string; action: string }[] } },
-  kgPerCage: 12.5 as number | undefined, plans: vi.fn(), push: vi.fn(), create: vi.fn(), update: vi.fn(), confirm: vi.fn(), orderDraft: vi.fn(), detail: vi.fn(), eligible: vi.fn(), orders: vi.fn(), orderDetail: vi.fn(),
+  plans: vi.fn(), push: vi.fn(), create: vi.fn(), update: vi.fn(), confirm: vi.fn(), orderDraft: vi.fn(), detail: vi.fn(), eligible: vi.fn(), orders: vi.fn(), orderDetail: vi.fn(),
   workDetail: vi.fn(), invite: vi.fn(), workConfirm: vi.fn(), addOutsider: vi.fn(), responsibles: vi.fn(), roster: vi.fn(), dayState: vi.fn(),
 }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => state.context }));
-vi.mock("@/features/harvest-settings-lookup/use-kg-per-cage", () => ({ useKgPerCage: () => ({ kgPerCage: state.kgPerCage, loading: false }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: state.push }), useSearchParams: () => new URLSearchParams() }));
 vi.mock("./repository", async (original) => ({
   ...(await original<typeof import("./repository")>()),
@@ -64,11 +63,10 @@ afterAll(() => { Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal"
 beforeEach(() => {
   state.context.identity.subjectType = "CooperativeOwner";
   state.context.permissions.functionPermissions = [];
-  state.kgPerCage = 12.5;
   state.orderDraft.mockResolvedValue({ status: "success", data: draft });
   state.eligible.mockResolvedValue({ status: "success", data: [...eligible, ...others] });
   state.orders.mockResolvedValue({ status: "success", data: { items: [orderRow(ids.order, "DH000001", "An"), orderRow(ids.order2, "DH000002", "Bình")], page: 1, pageSize: 20, total: 2 } });
-  state.orderDetail.mockResolvedValue({ status: "success", data: { id: ids.order, code: "DH000001", statusId: 4401, lines: [{ productId: ids.product, productName: "Hàu sữa", unitId: ids.person, unitName: "kg", factor: 1, quantity: 120, deliveredQuantity: 20 }] } });
+  state.orderDetail.mockResolvedValue({ status: "success", data: { id: ids.order, code: "DH000001", statusId: 4401, lines: [{ productId: ids.product, productName: "Hàu sữa", unitId: ids.person, unitName: "kg", factor: 1, quantity: 120, deliveredQuantity: 20, kgPerCage: 12.5 }] } });
   state.plans.mockResolvedValue({ status: "success", data: { items: [], page: 1, pageSize: 100, total: 0 } });
   state.create.mockResolvedValue({ status: "success", data: saved() });
   state.confirm.mockResolvedValue({ status: "success", data: { done: true } });
@@ -298,15 +296,16 @@ it("asks before saving a plan that is short of what the orders still need", asyn
   expect(state.create.mock.calls[0][0].lines[0].expectedCageCount).toBe(4);
 });
 
-it("takes a cage as 50 kg when the harvest settings cannot be read", async () => {
-  state.kgPerCage = undefined;
+it("cannot turn kg into cages when the API sends no kg per cage, and starts the cages empty", async () => {
+  state.orderDetail.mockResolvedValue({ status: "success", data: { id: ids.order, code: "DH000001", statusId: 4401, lines: [{ productId: ids.product, productName: "Hàu sữa", unitId: ids.person, unitName: "kg", factor: 1, quantity: 120, deliveredQuantity: 20 }] } });
   const user = userEvent.setup();
   render(<ToastProvider><PlanEditorPage orderIds={[ids.order]} /></ToastProvider>);
   await click(user, "Tiếp tục");
   await click(user, /Thêm bè/);
   await user.selectOptions(screen.getByLabelText("Bè dòng 1"), ids.raft);
-  expect((screen.getByLabelText("lồng dự kiến dòng 1") as HTMLInputElement).value).toBe("2");
-  expect(within(screen.getByRole("table", { name: "Đáp ứng đơn đặt hàng" })).getByText("Đủ")).toBeTruthy();
+  expect((screen.getByLabelText("lồng dự kiến dòng 1") as HTMLInputElement).value).toBe("");
+  expect(within(screen.getByRole("table", { name: "Đáp ứng đơn đặt hàng" })).getAllByText("—")).toHaveLength(2);
+  expect(screen.getByText(/Chưa biết một lồng nặng bao nhiêu kg/)).toBeTruthy();
 });
 
 it("starts the next raft from what the first raft leaves short", async () => {

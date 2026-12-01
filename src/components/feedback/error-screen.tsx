@@ -17,7 +17,7 @@ function errorDigest(error: unknown) {
 /** Vietnamese fallback for a page that failed to render, shared by the error boundaries. */
 export function ErrorScreen({ error, retry, homeHref, homeLabel }: ErrorScreenProps) {
   const digest = errorDigest(error);
-  return <div role="alert" className="flex flex-col items-center gap-4 px-4 py-10 text-center">
+  return <div role="alert" data-no-toast="" className="flex flex-col items-center gap-4 px-4 py-10 text-center">
     <h1 className="text-2xl font-semibold text-text">Trang này đang gặp lỗi</h1>
     <p className="max-w-md text-sm leading-6 text-text-muted">
       Hệ thống chưa hiển thị được nội dung. Hãy thử lại. Nếu bạn vừa lưu dữ liệu, hãy kiểm tra lại trước khi nhập lần nữa.
