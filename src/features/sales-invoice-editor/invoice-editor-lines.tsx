@@ -53,7 +53,8 @@ function ProductCard({ group, order, vat, lines, catalogue, lots, saved, notWhol
   const capped = (value: string, left: number | null) => left !== null && (Number(value.replace(",", ".")) || 0) > left ? String(left) : value;
   const left = unitLeftForLine(first, lines, lots, saved);
   const amount = group.lines.filter(isActive).reduce((sum, line) => sum + lineMoney(line), 0);
-  const suffix = <>{ordered === null || deliveredBefore ? "" : `/${fmt(ordered)}`}<span className={styles.unitName}>{unitShort}</span></>;
+  // The unit is already in the unit column next to it, so the stepper shows only what is left of the order ("10/10").
+  const suffix = ordered === null || deliveredBefore ? undefined : `/${fmt(ordered)}`;
   return <div className={pos.card} data-vat={vat || undefined} role="group" aria-label={`Dòng ${order + 1}: ${first.productName}`}>
     <span className={pos.index}>{order + 1}</span>
     <button type="button" className={`${purchaseStyles.remove} ${pos.remove}`} aria-label={`Bỏ dòng ${firstPosition}`} title="Bỏ hàng này" onClick={() => group.lines.forEach((line) => onRemove(line.key))}><InterfaceIcon name="trash" /></button>
@@ -71,9 +72,9 @@ function ProductCard({ group, order, vat, lines, catalogue, lots, saved, notWhol
     <div className={pos.detail}>
       <InvoiceLotPicker group={group} lines={lines} lots={lots} saved={saved} notWholeLots={notWholeLots} onTake={(lotId) => onTakeLot(group.key, lotId)} onDrop={onDropLot} onChange={onChange} onWholeLot={onWholeLot} />
       <div className={pos.facts}>
-        {!kg && group.lines.map((line) => <label key={line.key} className={styles.kgField}>Kg cân{!single && line.lotCode ? ` ${shortLotLabel(line.lotCode, lots.find((lot) => lot.id === line.lotId)?.zoneCode)}` : ""}
-          <input aria-label={`Kg cân dòng ${position(line)}`} inputMode="decimal" className={purchaseStyles.cellInput} value={line.kg}
-            onChange={(event) => onChange(line.key, (current) => ({ ...current, kg: event.target.value.replace(/[^\d.,]/g, "") }))} />kg</label>)}
+        {/* The kg that leave the lot with this line (stock, traceability); the money follows the line's own unit. A stepper, not free text, so only a number can go in. */}
+        {!kg && group.lines.map((line) => <div key={line.key} className={styles.kgField}><span>Kg bán{!single && line.lotCode ? ` ${shortLotLabel(line.lotCode, lots.find((lot) => lot.id === line.lotId)?.zoneCode)}` : ""}</span>
+          <QuantityStepper label={`Kg bán dòng ${position(line)}`} suffix="kg" value={line.kg} onChange={(value) => onChange(line.key, (current) => ({ ...current, kg: value }))} /></div>)}
         {deliveredBefore && ordered !== null && <span className={state} title={stateTitle}>Giao {fmt(delivered)}/{fmt(ordered)} {unitShort}</span>}
       </div>
     </div>
