@@ -16,6 +16,7 @@ import { NurseryCompletionSteps, type NurseryCompletionStep } from "./nursery-co
 import { useNurseryMutation } from "./use-nursery-mutation";
 import { RecordCrewReadOnly, outsiderCountOf, planCrewOf } from "@/features/cultivation-api/record-crew-readonly";
 import type { WorkDayPlan } from "@/features/work-day-plans/contracts";
+import { LockNowForFailure } from "@/features/work-day-plans/lock-now-button";
 import { AttendanceGatePanel, openAttendanceOf, openCrewOf, ownerOverride, useIsCooperativeOwner } from "@/features/cultivation-api/record-crew-attendance";
 
 export type CompletionMode = "complete" | "survivors";
@@ -33,8 +34,9 @@ function NurseryCompletionForm({ batch, mode, fromPlan, onClose, onSaved }: Comp
   const [photos, setPhotos] = useState<NurseryPhotoDraft[]>([]), [photoBusy, setPhotoBusy] = useState(false), [reason, setReason] = useState("");
   const [step, setStep] = useState<NurseryCompletionStep>("result"), [error, setError] = useState<string>();
   const mutation = useNurseryMutation(), confirmation = useActionDialog();
-  // MSG-LABOR-37: employees of this batch are not checked out yet; only the Owner may complete anyway, with a reason.
-  const openCrew = openAttendanceOf(mutation.failure as never) ?? (mode === "complete" ? openCrewOf(batch.crew) : undefined), isOwner = useIsCooperativeOwner(), [approval, setApproval] = useState("");
+  // MSG-LABOR-37: the crew of the completion plan (a completion without a plan: the crew of the batch) is not checked out yet; only the Owner may complete anyway, with a reason. With a plan the API names who is open, so
+  // the batch's own crew (the start plan's) does not close the form before the first try.
+  const openCrew = openAttendanceOf(mutation.failure as never) ?? (mode === "complete" && !fromPlan ? openCrewOf(batch.crew) : undefined), isOwner = useIsCooperativeOwner(), [approval, setApproval] = useState("");
   const review = step === "review", disabled = mutation.pending || mutation.blocked || photoBusy, gateClosed = !!openCrew && !isOwner;
 
   async function close() {
@@ -68,6 +70,7 @@ function NurseryCompletionForm({ batch, mode, fromPlan, onClose, onSaved }: Comp
       </fieldset>
       {openCrew ? <AttendanceGatePanel employees={openCrew} isOwner={isOwner} reason={approval} onReason={value => { setApproval(value); setError(undefined); }} /> : <ErrorNotice error={error ?? mutation.error} />}
       {openCrew && error && <ErrorNotice error={error} />}
+      <LockNowForFailure failure={mutation.failure} plan={fromPlan} onLocked={mutation.reviewed} />
       {mutation.blocked && <p role="alert" className="text-sm">Đóng cửa sổ và tải lại bản ghi để đối chiếu trước khi ghi lại.</p>}
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         <Button key="cancel-completion" type="button" variant="secondary" className="w-auto" disabled={mutation.pending || photoBusy} onClick={() => void close()}>Bỏ qua</Button>

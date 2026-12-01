@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { UnitField } from "@/components/form/number-fields";
 import { farmingStepLink } from "@/features/farming-management/entity-links";
 import { LanePicker } from "@/features/farming-management/lane-picker";
+import { LockNowForFailure } from "@/features/work-day-plans/lock-now-button";
 import { PlanFactsRow } from "@/features/work-day-plans/plan-facts-row";
 import { SeedingNurseryQuantitySummary } from "./seeding-nursery-quantity-summary";
 import { backdateProblem, backdateWindow } from "@/shared/format/backdate-window";
@@ -185,6 +186,7 @@ export function SeedingForm({ zoneId, raftId, cycleId, cycleStartDate, data, rec
       <RecordFormFooter>
         {/* The sticky footer is what the user is looking at when pressing Lưu, so every refusal is repeated here (the dialog's top notice may be scrolled out of view). */}
         {footerProblem && <p role="alert" className="w-full rounded-control border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{footerProblem}</p>}
+        <LockNowForFailure failure={editor.mutation.failure} plan={fromPlan} onLocked={editor.mutation.reviewed} />
         <Button className="w-auto" key="discard-seeding" type="button" variant="secondary" disabled={editor.pending} onClick={() => void editor.close()}>Bỏ qua</Button>
         {editable && <Button className="w-auto" key="save-seeding" type="submit" disabled={editor.disabled || lots.loading || !!lots.error || question || nurseryExhausted || !fromNursery && plan.hard}>Lưu</Button>}
       </RecordFormFooter>

@@ -1,4 +1,4 @@
-import { planGateText } from "@/shared/messages/plan-gate-text";
+import { planGateText, planNotLockedText } from "@/shared/messages/plan-gate-text";
 import { nurseryPoolExceededText, stockShortageText, type FarmingProblem } from "./farming-problem";
 
 const harvestFieldText: Record<string, string> = {
@@ -33,6 +33,7 @@ export function farmingErrorText(result: FailedResult, unit?: string): string | 
   if ([result.code, problem?.code, problem?.reasonCode].includes("NURSERY_POOL_EXCEEDED")) return nurseryPoolExceededText(problem);
   if (!problem) return undefined;
   // The work-day plan gates (409 MSG-GEN-09) of a record or a check-in: one explanation for every form.
+  if (result.httpStatus === 409 && problem.reasonCode === "PLAN_NOT_LOCKED" && problem.planCode) return planNotLockedText(problem.planCode);
   const gate = result.httpStatus === 409 ? planGateText(problem.reasonCode) : undefined;
   if (gate) return gate;
   if (result.httpStatus === 409 && problem.reasonCode === "CAGES_LOCKED") return CAGES_LOCKED_TEXT;

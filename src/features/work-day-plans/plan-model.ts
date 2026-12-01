@@ -39,6 +39,16 @@ export const isLockedIn = (status: PlanStatus) => status === "Locked" || status 
 export const isStaffing = (status: PlanStatus) => status === "Staffing" || status === "Ready";
 /** What the blocked buttons say until the team is fixed. */
 export const lockFirstHint = "Chốt lịch trước";
+/**
+ * Whether recording work from the plan must wait for "Chốt lịch": the plan is still being staffed (Chưa đủ người / Đủ người) and its day is today. A plan of a past day records as before, and a plan of a later day
+ * is not at work yet (`notYetDay`). `today` is the business day as "yyyy-MM-dd".
+ */
+export const recordNeedsLock = (plan: Pick<WorkDayPlan, "status" | "workDate">, today: string) => isStaffing(plan.status) && plan.workDate === today;
+/** An open plan of a later day: nothing can be recorded from it yet, whatever its status (the API answers PLAN_NOT_RUNNING); locking it is no help. */
+export const notYetDay = (plan: Pick<WorkDayPlan, "status" | "workDate">, today: string) => !isClosed(plan.status) && plan.workDate > today;
+export const notYetDayHint = "Chưa đến ngày làm";
+/** What a person who may not lock the plan (only its person in charge and the Owner may) is told instead of "Chốt lịch ngay". */
+export const askToLockText = (plan: Pick<WorkDayPlan, "responsible">) => `Nhờ ${plan.responsible?.name ? `người phụ trách ${plan.responsible.name}` : "người phụ trách hoặc chủ hợp tác xã"} chốt lịch.`;
 /** The plan is short of people: only a warning, never a block. */
 export const shortWarning = (plan: Pick<WorkDayPlan, "status" | "staffing">) => isClosed(plan.status) || plan.staffing.missing <= 0 ? undefined : plan.staffing.warning || `Thiếu ${plan.staffing.missing} người`;
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { formatMessage, messageCatalog, type MessageCode, type MessageParams } from "./message-catalog";
-import { planGateText } from "./plan-gate-text";
+import { planGateText, planNotLockedText } from "./plan-gate-text";
 
 /**
  * The allow-listed part of a failed payroll / attendance answer that the screens act on (the BFF passes on nothing else of the
@@ -64,7 +64,7 @@ export function hrProblemMessage(code: string | undefined, problem: HrProblem | 
   if (!problem) return undefined;
   const parameters = problem.parameters;
   // The work-day plan gates of a check-in (409 MSG-GEN-09): the workforce answers carry them as `reasonCode`.
-  if (code === "MSG-GEN-09" && problem.reasonCode === "PLAN_NOT_LOCKED" && problem.planCode) return `Kế hoạch ${problem.planCode} chưa chốt lịch. Hãy chốt lịch trước.`;
+  if (code === "MSG-GEN-09" && problem.reasonCode === "PLAN_NOT_LOCKED" && problem.planCode) return planNotLockedText(problem.planCode);
   const gate = code === "MSG-GEN-09" ? planGateText(problem.reasonCode) : undefined;
   if (gate) return gate;
   if (problem.reasonCode === "TOTALS_CHANGED" && parameters) return formatMessage({ code: "PAYROLL_TOTALS_CHANGED", params: fillParams(parameters) });

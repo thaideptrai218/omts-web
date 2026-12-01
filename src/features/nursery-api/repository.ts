@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { planGateText } from "@/shared/messages/plan-gate-text";
+import { planGateText, planNotLockedText } from "@/shared/messages/plan-gate-text";
 import { bffFetch } from "@/features/auth/api/bff-fetch";
 import type { WorkspaceResult } from "@/features/api-workspace/workspace-repository";
 
@@ -11,12 +11,12 @@ const reasons: Record<string, string> = {
   NURSERY_ALREADY_CLOSED: "Đợt ươm đã đóng. Hãy tải lại để đối chiếu.",
   NURSERY_NOTHING_TO_CLOSE: "Kho ươm đã hết mảnh nên đợt tự đóng khi thả hết, không cần đóng tay. Hãy tải lại để đối chiếu.",
 };
-const problemSchema = z.object({ field: z.string().optional(), fields: z.array(z.string()).optional(), hint: z.string().optional(), message: z.string().optional(), reasonCode: z.string().optional() });
+const problemSchema = z.object({ field: z.string().optional(), fields: z.array(z.string()).optional(), hint: z.string().optional(), message: z.string().optional(), reasonCode: z.string().optional(), planCode: z.string().optional() });
 export function nurseryProblemText(value: unknown, code?: string) {
   const problem = problemSchema.safeParse(value);
   if (!problem.success) return undefined;
   const p = problem.data, label = [...(p.fields ?? []), ...(p.field ? [p.field] : [])].map(field => fields[field] ?? (/[À-ỹ]/.test(field) ? field : "Dữ liệu nhập")).join(", ");
-  const message = p.reasonCode && (reasons[p.reasonCode] ?? planGateText(p.reasonCode)) || (code === "MSG-INPUT-01" ? "Tồn kho đã thay đổi hoặc không đủ số mảnh. Hãy đối chiếu lại lô giống." : p.hint || (p.message && /[À-ỹ]/.test(p.message) ? p.message : undefined));
+  const message = p.reasonCode && (reasons[p.reasonCode] ?? (p.reasonCode === "PLAN_NOT_LOCKED" && p.planCode ? planNotLockedText(p.planCode) : planGateText(p.reasonCode))) || (code === "MSG-INPUT-01" ? "Tồn kho đã thay đổi hoặc không đủ số mảnh. Hãy đối chiếu lại lô giống." : p.hint || (p.message && /[À-ỹ]/.test(p.message) ? p.message : undefined));
   return message ? `${label ? `${label}: ` : ""}${message}` : label ? `${label}: dữ liệu không hợp lệ. Hãy kiểm tra lại.` : undefined;
 }
 async function send<T>(action: string, query: Record<string, string>, schema: z.ZodType<T>, body?: unknown, signal?: AbortSignal): Promise<WorkspaceResult<T>> {
