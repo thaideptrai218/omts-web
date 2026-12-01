@@ -15,7 +15,6 @@ vi.mock("@/features/cash-book/repository", () => ({ listBook: state.cash }));
 vi.mock("@/features/payroll/repository", () => ({ payrollRepository: { list: state.payroll } }));
 vi.mock("@/features/work-day-plans/repository", () => ({ planRepository: { outsiderHires: state.hires } }));
 import { FinanceHome } from "./finance-home";
-import { RoleToday } from "./role-today";
 
 const grant = (functionCode: string, actions: string[]): FunctionPermission[] => actions.map((action) => ({ functionCode, action: action as FunctionPermission["action"], scope: { kind: "all-zones" }, dataScope: "AssignedZone" }));
 const full = ["View", "Create", "Edit", "Delete"];
@@ -135,15 +134,5 @@ describe("the Accountant's finance overview", () => {
     state.cash.mockResolvedValue(success({ items: [], page: 1, pageSize: 10, total: 0, summary: { opening: 1, totalIn: 0, totalOut: 0, closing: 1_000 } }));
     fireEvent.click(retry);
     await waitFor(() => expect(within(tileGroup()).getAllByRole("link")).toHaveLength(4));
-  });
-});
-
-describe("the field block of the home screen", () => {
-  it("is empty for the Accountant and for the Owner", () => {
-    expect(render(<RoleToday />).container.firstChild).toBeNull();
-    cleanup();
-    state.identity = { subjectType: "CooperativeOwner" }; state.grants = [];
-    expect(render(<RoleToday />).container.firstChild).toBeNull();
-    expect(state.operation).not.toHaveBeenCalled();
   });
 });

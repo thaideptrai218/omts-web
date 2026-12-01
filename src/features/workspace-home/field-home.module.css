@@ -1,0 +1,40 @@
+/*
+ * Việc trong vùng hôm nay (Quản lý vùng). Khung trang, tiêu đề, ô chỉ số và mục Cần xử lý dùng lại owner-overview.module.css
+ * và finance-home.module.css để các màn Tổng quan cùng một kiểu; file này chỉ thêm phần riêng: lưới hai cột, dòng việc có nút,
+ * hai ô nút của dòng việc. Màu chỉ lấy từ biến --omts-color-*.
+ */
+
+/* Cột chính (Cần xử lý, Kế hoạch hôm nay) rộng hơn cột phụ (đợt ươm, kế hoạch thu hoạch); màn vừa và hẹp xếp dọc. */
+.layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.layout > :only-child { grid-column: 1 / -1; }
+.main, .side { display: grid; gap: 1rem; min-width: 0; }
+@media (max-width: 1023px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+/* Một dòng: biểu tượng, nội dung (cắt bằng dấu ba chấm), hai ô nút cố định rộng bằng nhau; lỗi của lần làm trước nằm dưới dòng. */
+.row.row { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "icon main slots" "error error error"; padding: .5rem 0; }
+.row .titleLine { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.row .titleLine strong { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .titleLine > :not(strong) { flex: none; }
+.text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.overdue { color: var(--omts-color-danger); font-weight: 600; }
+.slots { grid-area: slots; display: grid; grid-template-columns: repeat(2, 6.5rem); gap: .5rem; align-items: center; }
+.slots.single { grid-template-columns: 6.5rem; }
+.slots > a, .slots > button { width: 100%; }
+/* Cùng một kiểu nút ở cả hai ô: cao ít nhất 36px, viền, bo góc và chữ như nhau; việc huỷ chỉ khác tông đỏ. */
+.slot.slot { min-height: 2.25rem; width: 100%; padding-block: .25rem; white-space: nowrap; }
+.danger.danger { border-color: var(--omts-color-danger); color: var(--omts-color-danger); background: var(--omts-color-surface); }
+.danger.danger:hover:not(:disabled) { background: var(--omts-color-surface-subtle); border-color: var(--omts-color-danger); }
+.rowError { grid-area: error; }
+.rowError [role="alert"] { margin: .25rem 0 0; }
+.codeButton { min-height: 0; padding: 0; border: 0; background: none; font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--omts-color-primary); text-decoration: underline; cursor: pointer; }
+.codeButton:focus-visible { outline: 2px solid var(--omts-color-focus-ring); outline-offset: 2px; }
+@media (max-width: 600px) {
+  .row.row { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "icon main" "slots slots" "error error"; gap: .5rem .75rem; padding: .625rem 0; }
+  .slots { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .slots.single { grid-template-columns: minmax(0, 1fr); }
+}
+
+.emptyPlans { margin: 0; padding: 1rem .5rem; text-align: center; font-size: .8125rem; color: var(--omts-color-text-muted); }
+.skeleton { height: 6rem; border-radius: var(--omts-radius-card); background: var(--omts-color-surface-subtle); animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }

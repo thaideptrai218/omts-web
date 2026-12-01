@@ -1,5 +1,3 @@
-import { attendanceSummary, todayPeople, todayState, type AttendanceAllowed } from "@/features/attendance-today/attendance-today-model";
-import type { TodaySnapshot } from "@/features/attendance-today/attendance-today-service";
 import { requestsHref } from "@/features/purchase-requests/request-links";
 import { claimsHref } from "@/features/quality-claims/claim-links";
 import { lineCanHarvest } from "@/features/harvest-plans/plan-logic";
@@ -10,18 +8,6 @@ import { isOutside, type WaterRow } from "@/features/operations/water-history-mo
 
 type Plan = z.infer<typeof planView>;
 const NURSING = 4001;
-
-/**
- * "Chưa vào làm hôm nay" with the very same people and numbers as the screen "Chấm công hôm nay" (/work/today):
- * assignments plus internal staff, zones limited to the grants, one person counted once (the model of that screen does the counting).
- */
-export function homeAttendance(snapshot: TodaySnapshot, day: string, allowed: AttendanceAllowed, limit = 5) {
-  const people = todayPeople(snapshot, day, "", allowed);
-  const sum = attendanceSummary(people, day);
-  const working = new Set(people.filter((row) => todayState(row) === "working").map((row) => row.employeeId));
-  const names = [...new Set(people.filter((row) => todayState(row) === "planned" && !working.has(row.employeeId)).map((row) => row.name))].slice(0, limit);
-  return { total: sum.total, waiting: sum.waiting, working: sum.working, names };
-}
 
 /** Kế hoạch thu hoạch quản lý vùng cần xử lý: còn dòng bè để thu. */
 export function plansToHandle(plans: readonly Plan[]) {

@@ -8,7 +8,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard", useSearchPa
 vi.mock("@/features/auth/api/api-auth-client", () => ({ logoutWithApi: vi.fn() }));
 vi.mock("@/features/inbox-api/inbox-bell", () => ({ InboxBell: () => null }));
 vi.mock("@/features/water-overview/dashboard-water-overview", () => ({ DashboardWaterOverview: () => <div data-testid="water-overview" /> }));
-vi.mock("@/features/workspace-home/role-today", () => ({ RoleToday: () => <div data-testid="role-today" /> }));
+vi.mock("@/features/workspace-home/field-home", () => ({ FieldHome: () => <div data-testid="field-home" /> }));
 vi.mock("@/features/workspace-home/finance-home", () => ({ FinanceHome: () => <div data-testid="finance-home" /> }));
 vi.mock("./owner-overview", () => ({ OwnerOverview: () => <div data-testid="owner-overview" /> }));
 afterEach(cleanup);
@@ -34,7 +34,7 @@ describe("home screen by role", () => {
   it("gives the Accountant the finance overview, without the lists of functions and without farming content, though it may read the farm records", () => {
     home("Staff", accountant);
     expect(screen.getByTestId("finance-home")).toBeTruthy();
-    expect(screen.queryByTestId("role-today")).toBeNull();
+    expect(screen.queryByTestId("field-home")).toBeNull();
     expect(screen.queryByTestId("water-overview")).toBeNull();
     expect(screen.queryByRole("heading", { name: "Danh mục quản lý" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Công việc" })).toBeNull();
@@ -43,20 +43,20 @@ describe("home screen by role", () => {
     for (const farming of ["/operations/water", "/operations/material-usages", "/operations/harvest-yield", "/operations/lot-tracing", "/workspace/zones", "/workspace/rafts"]) expect(links).not.toContain(farming);
   });
 
-  it("keeps the water overview and the water screen for the field staff", () => {
+  it("gives the Zone Manager the field home, without the water overview or the lists of functions", () => {
     home("Staff", zoneManager);
-    expect(screen.getByTestId("water-overview")).toBeTruthy();
-    expect(screen.getByTestId("role-today")).toBeTruthy();
+    expect(screen.getByTestId("field-home")).toBeTruthy();
     expect(screen.queryByTestId("finance-home")).toBeNull();
-    expect(screen.getByRole("heading", { name: "Danh mục quản lý" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Công việc" })).toBeTruthy();
-    expect(hrefs()).toContain("/operations/water");
+    expect(screen.queryByTestId("water-overview")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Danh mục quản lý" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Công việc" })).toBeNull();
+    expect(screen.queryByText("Tổng quan hoạt động")).toBeNull();
   });
 
   it("opens the Owner on the overview, not on the staff home", () => {
     home("CooperativeOwner", []);
     expect(screen.getByTestId("owner-overview")).toBeTruthy();
-    expect(screen.getByTestId("role-today")).toBeTruthy();
+    expect(screen.queryByTestId("field-home")).toBeNull();
     expect(screen.queryByTestId("finance-home")).toBeNull();
   });
 });

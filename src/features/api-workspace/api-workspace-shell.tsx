@@ -8,9 +8,9 @@ import { resources, resourceKeys, resourceAllowed } from "./resources";
 import { operationModules, operationAllowed } from "@/features/operations/permissions";
 import { OwnerOverview } from "./owner-overview";
 import { DashboardWaterOverview } from "@/features/water-overview/dashboard-water-overview";
-import { RoleToday } from "@/features/workspace-home/role-today";
+import { FieldHome } from "@/features/workspace-home/field-home";
 import { FinanceHome } from "@/features/workspace-home/finance-home";
-import { moneyBlocks } from "@/features/workspace-home/home-blocks";
+import { fieldAccess, moneyBlocks } from "@/features/workspace-home/home-blocks";
 import { cashBookFirst, orderGroups, roleProfile } from "@/features/workspace-home/role-profile";
 import { canSeeOverview } from "./overview-access";
 import { InboxBell } from "@/features/inbox-api/inbox-bell";
@@ -112,13 +112,15 @@ export function ApiWorkspaceHome() {
   if (context.identity.subjectType === "SystemAdministrator") return <section><ManagementHeading title="Quản trị hệ thống" description="Quản lý truy cập của các tài khoản trên hệ thống." icon="roles" />{!SYSTEM_ADMIN_ACCOUNTS_ENABLED ? <p className="mt-6 text-sm text-text-muted">Chức năng quản trị tài khoản chưa có trên hệ thống.</p> : <Link href="/system/accounts" className="mt-6 flex items-center justify-between rounded-card border border-border bg-surface p-5 font-semibold hover:border-primary">Tài khoản và nhật ký quản trị<span aria-hidden="true">→</span></Link>}</section>;
   // Chủ HTX: số liệu tổng quan, khối "Chờ chủ duyệt" nằm trong OwnerOverview. Kế toán không qua màn đó (xem overview-access.ts): nó có Tổng quan tài chính riêng,
   // không kèm danh sách chức năng vì thanh menu đã có đủ.
-  if (canSeeOverview(context.identity)) return <div className="grid gap-6"><RoleToday /><OwnerOverview /></div>;
+  if (canSeeOverview(context.identity)) return <OwnerOverview />;
   if (moneyBlocks(context.identity, context.permissions.functionPermissions).length) return <FinanceHome />;
+  // Quản lý vùng (nhân viên hiện trường): việc trong vùng hôm nay, không kèm biểu đồ nước hay danh sách chức năng vì thanh menu đã có đủ.
+  const field = fieldAccess(context.identity, context.permissions.functionPermissions);
+  if (field) return <FieldHome access={field} />;
   const farmFree = roleProfile(context.identity, context.permissions.functionPermissions) === "finance";
   const hiddenOnHome = farmFree ? [...HIDDEN_FROM_HOME, ...FARMING_AREAS] : HIDDEN_FROM_HOME;
   const visible = resourceKeys.filter((key) => resourceAllowed(key, context.identity, context.permissions.functionPermissions) && !(farmFree && (key === "zones" || key === "rafts")));
   return <section><ManagementHeading title="Tổng quan hoạt động" description="Chọn công việc trong phạm vi được cấp." icon="dashboard" />
-    <div className="mt-7 empty:hidden"><RoleToday /></div>
     <div className="mt-7 empty:hidden">{!farmFree && <DashboardWaterOverview />}</div>
     <div className="mt-7 grid gap-6 xl:grid-cols-2"><section className="min-w-0"><h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-text-muted">Danh mục quản lý</h2><div className="divide-y divide-border overflow-hidden rounded-card border border-border bg-surface">{visible.map((key) => <a key={key} href={`/workspace/${key}`}
       className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 text-sm font-semibold hover:bg-surface-subtle hover:text-primary">{resources[key].title}<span aria-hidden="true">↗</span></a>)}</div></section>

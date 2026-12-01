@@ -1,11 +1,9 @@
 "use client";
 import Link from "next/link";
-import type { ReactNode } from "react";
-import owner from "@/features/api-workspace/owner-overview.module.css";
 import type { RemoteView } from "@/features/api-workspace/overview-card";
 import { buttonClassName } from "@/components/ui/button";
 import { InterfaceIcon, type InterfaceIconName } from "@/components/ui/interface-icon";
-import { ListStateMessage } from "@/components/ui/management-screen/management-table";
+import { HomeTodoGroup } from "./home-todo-group";
 import { ReportCard } from "@/features/sales-reports/report-parts";
 import { formatVndWithSymbol as vnd } from "@/shared/format/vnd";
 import { CUSTOMER_LIST_HREF, SCHEDULE_HREF, type AwaitingSummary, type PayrollDue } from "./money-today-model";
@@ -27,23 +25,6 @@ function TodoRow({ todo }: Readonly<{ todo: Todo }>) {
   );
 }
 
-type GroupProps<T> = Readonly<{ title: string; remote: RemoteView<T>; meta(data: T): string; todos(data: T): readonly Todo[]; more?(data: T): ReactNode }>;
-
-/** Một nhóm việc của một nguồn: khung chờ khi tải, lỗi kèm Thử lại; không có việc thì không hiện nhóm. */
-function TodoGroup<T>({ title, remote, meta, todos, more }: GroupProps<T>) {
-  if (remote.error) return <section className={local.group} aria-label={title}><div className={local.groupHead}><h3>{title}</h3></div><ListStateMessage error={remote.error} onRetry={remote.reload} /></section>;
-  if (remote.data === undefined) return <div className={`${local.group} ${local.groupSkeleton} ${owner.skeleton}`} role="status" aria-label={`Đang tải ${title.toLocaleLowerCase("vi")}`} />;
-  const rows = todos(remote.data);
-  if (!rows.length) return null;
-  return (
-    <section className={local.group} aria-label={title}>
-      <div className={local.groupHead}><h3>{title}</h3><span>{meta(remote.data)}</span></div>
-      <ul className={local.todos}>{rows.map((todo) => <TodoRow key={todo.key} todo={todo} />)}</ul>
-      {more?.(remote.data)}
-    </section>
-  );
-}
-
 const awaitingTodos = (data: AwaitingSummary): Todo[] => [
   ...data.groups.slice(0, ROWS).map((group) => ({ key: group.code, icon: "receipt" as const, title: group.name, detail: `${group.code} · ${group.count} khoản`, amount: group.amount, href: group.href, action: "Xác nhận" })),
   ...(data.unlinked ? [{ key: "unlinked", icon: "help" as const, title: `${data.unlinked} khoản chưa gắn với khách nào`, detail: "Cần tìm khách đã chuyển tiền", href: CUSTOMER_LIST_HREF, action: "Xem" }] : []),
@@ -62,10 +43,10 @@ export function FinanceTodoPanel({ awaiting, payroll }: Props) {
   const failed = !!awaiting?.error || !!payroll?.error;
   return (
     <ReportCard title="Cần xử lý" actions={loaded && count > 0 ? <span className={local.count}>{count} mục</span> : undefined}>
-      {awaiting && <TodoGroup title="Khách chuyển tiền chờ xác nhận" remote={awaiting} todos={awaitingTodos}
+      {awaiting && <HomeTodoGroup title="Khách chuyển tiền chờ xác nhận" remote={awaiting} items={awaitingTodos} row={(todo) => <TodoRow key={todo.key} todo={todo} />}
         meta={(data) => `${data.count} khoản · ${vnd(data.amount)}`}
         more={(data) => data.groups.length > ROWS ? <p className={local.more}>Còn {data.groups.length - ROWS} khách khác trong danh sách khách hàng.</p> : null} />}
-      {payroll && <TodoGroup title="Lương chờ chi" remote={payroll} todos={payrollTodos}
+      {payroll && <HomeTodoGroup title="Lương chờ chi" remote={payroll} items={payrollTodos} row={(todo) => <TodoRow key={todo.key} todo={todo} />}
         meta={(data) => `${data.sheets.length} bảng lương · ${vnd(data.total)}`}
         more={(data) => data.sheets.length > ROWS ? <p className={local.more}>Còn {data.sheets.length - ROWS} bảng lương khác ở màn Bảng lương.</p> : null} />}
       {loaded && !failed && count === 0 && (
