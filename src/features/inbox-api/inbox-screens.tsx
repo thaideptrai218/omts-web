@@ -3,16 +3,19 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { FilterWorkspace } from "@/components/ui/filter-workspace";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
-import { ErrorNotice, Paging, Skeleton, useMutation, useRemote } from "@/features/operations/ui";
+import { FilterHead, FilterPills, ManagementLayout, ToolbarIconButton } from "@/components/ui/management-screen/management-layout";
+import { ListStateMessage, ManagementPagination, ManagementScroller } from "@/components/ui/management-screen/management-table";
+import { ListSkeleton } from "@/features/farming-management/detail-parts";
+import { ErrorNotice, Skeleton, useMutation, useRemote } from "@/features/operations/ui";
 import { categoryInfo, categoryOf, groupByDay } from "./notification-kinds";
 import { CategoryTile, InboxEmpty, TimeText, UnreadDot } from "./notification-parts";
 import { markInboxRead, readInbox } from "./repository";
 import { NotificationDetailBody } from "./notification-detail";
 import styles from "./inbox.module.css";
 
-const readFilters = [{ value: false, label: "Tất cả" }, { value: true, label: "Chưa đọc" }];
+/** The backend fixes the page at 20 (see inbox-http), so the pager shows no size chooser. */
+const INBOX_PAGE_SIZE = 20;
 
 export function InboxListScreen({ initialPage = 1 }: { initialPage?: number }) {
   const [page, setPage] = useState(initialPage), [unreadOnly, setUnreadOnly] = useState(false), [expanded, setExpanded] = useState<string>();
@@ -23,23 +26,30 @@ export function InboxListScreen({ initialPage = 1 }: { initialPage?: number }) {
   async function markAll() {
     if (await mutation.run(() => markInboxRead({ action: "read-all" }))) { setNotice("Đã đánh dấu tất cả thông báo là đã đọc."); setPage(1); setExpanded(undefined); inbox.reload(); }
   }
-  return <section>
-    <header className="flex min-w-0 flex-wrap items-center justify-between gap-3 pb-4">
-      <div className="flex min-w-0 items-center gap-2.5"><InterfaceIcon name="bell" className="size-[18px] shrink-0 text-[#75857b]" /><h1 className="text-[1.5rem] font-semibold tracking-[-.035em] text-text sm:text-[1.65rem]">Thông báo</h1>
-        {inbox.data && <span className="text-[13px] text-text-muted">{inbox.data.unreadCount ? `${inbox.data.unreadCount} chưa đọc` : "Đã đọc hết"}</span>}</div>
-      <div className="flex flex-wrap items-center gap-2.5">
-        <Button className="w-auto" variant="secondary" disabled={inbox.loading || mutation.pending} onClick={inbox.reload}><InterfaceIcon name="refresh" className="size-4" />Tải lại</Button>
-        <Button className="w-auto" disabled={!inbox.data?.unreadCount || mutation.pending || mutation.blocked} onClick={() => void markAll()}><InterfaceIcon name="check" className="size-4" />Đánh dấu tất cả đã đọc</Button>
-      </div>
-    </header>
-    <FilterWorkspace filters={<><fieldset className="space-y-2"><legend className="mb-2 text-sm font-semibold">Trạng thái</legend><div className={styles.pills}>{readFilters.map(option =>
-      <button key={option.label} type="button" aria-pressed={unreadOnly === option.value} className={`${styles.pill} ${unreadOnly === option.value ? styles.pillOn : ""}`}
-        onClick={() => { setUnreadOnly(option.value); setPage(1); setExpanded(undefined); }}>{option.label}</button>)}</div></fieldset>
-      <p className="text-xs leading-5 text-text-muted">Thông báo chỉ thuộc tài khoản đang đăng nhập. Quyền mở bản ghi được kiểm tra lại khi bạn bấm xem.</p></>}>
-      <ErrorNotice error={inbox.error || mutation.error} />
-      {mutation.uncertain && <p role="alert" className="text-sm">Chưa xác định được kết quả. Hãy tải lại để đối chiếu; thao tác không được tự gửi lại.</p>}
-      {notice && <p role="status" className="mb-3 text-sm text-primary">{notice}</p>}
-      {inbox.loading ? <Skeleton /> : inbox.data && (!inbox.data.items.length ? <InboxEmpty unreadOnly={unreadOnly} /> : groups.map(group => <div key={group.key}>
+  const unreadCount = inbox.data?.unreadCount;
+  const rail = <>
+    <FilterHead canReset={unreadOnly} onReset={() => { setUnreadOnly(false); setPage(1); setExpanded(undefined); }} />
+    <FilterPills legend="Trạng thái" name="inbox-read-state" value={unreadOnly ? "unread" : ""} options={[["unread", unreadCount ? `Chưa đọc (${unreadCount})` : "Chưa đọc"]]}
+      onChange={value => { setUnreadOnly(value === "unread"); setPage(1); setExpanded(undefined); }} />
+    <p className="text-xs leading-5 text-text-muted">Thông báo chỉ thuộc tài khoản đang đăng nhập. Quyền mở bản ghi được kiểm tra lại khi bạn bấm xem.</p>
+  </>;
+  return <ManagementLayout storageKey="notifications" icon="bell" title="Thông báo" filters={rail} filterLabel="Bộ lọc thông báo" filtersActive={unreadOnly}
+    actions={<>
+      <Button className="w-auto" disabled={!unreadCount || mutation.pending || mutation.blocked} onClick={() => void markAll()}><InterfaceIcon name="check" className="mr-1 size-4" />Đánh dấu tất cả đã đọc</Button>
+      <ToolbarIconButton icon="refresh" label="Tải lại" disabled={inbox.loading || mutation.pending} onClick={inbox.reload} />
+    </>}
+    footer={<ManagementPagination page={page} pageSize={INBOX_PAGE_SIZE} total={inbox.data?.total ?? 0} unit="thông báo" disabled={inbox.loading || mutation.pending}
+      onPage={next => { setPage(next); setExpanded(undefined); }} />}>
+    <ManagementScroller busy={inbox.loading}>
+      {(mutation.error || mutation.uncertain || notice) && <div className={styles.notices}>
+        {mutation.error && <ErrorNotice error={mutation.error} />}
+        {mutation.uncertain && <p role="alert" className="text-sm">Chưa xác định được kết quả. Hãy tải lại để đối chiếu; thao tác không được tự gửi lại.</p>}
+        {notice && <p role="status" className="text-sm text-primary">{notice}</p>}
+      </div>}
+      {inbox.error ? <ListStateMessage error={inbox.error} onRetry={inbox.reload} retryLabel="Tải lại" />
+        : inbox.loading || !inbox.data ? <ListSkeleton />
+        : !inbox.data.items.length ? <InboxEmpty unreadOnly={unreadOnly} />
+        : groups.map(group => <div key={group.key}>
         <h2 className={styles.dayHead}>{group.label}<span className={styles.dayCount}>{group.items.length} thông báo</span></h2>
         <ul className={styles.list}>{group.items.map(row => {
           const open = expanded === row.id, unread = !row.readAt;
@@ -57,10 +67,9 @@ export function InboxListScreen({ initialPage = 1 }: { initialPage?: number }) {
               <NotificationDetailBody row={row} onMarked={() => { if (unreadOnly && page > 1) { setPage(1); setExpanded(undefined); } else inbox.reload(); }} />
             </div>}
           </li>;
-        })}</ul></div>))}
-      {inbox.data && inbox.data.total > 0 && <div className="mt-5"><Paging page={page} total={inbox.data.total} disabled={inbox.loading || mutation.pending} onChange={next => { setPage(next); setExpanded(undefined); }} /></div>}
-    </FilterWorkspace>
-  </section>;
+        })}</ul></div>)}
+    </ManagementScroller>
+  </ManagementLayout>;
 }
 
 export function InboxDetailScreen({ id, page, unreadOnly = false }: { id: string; page: number; unreadOnly?: boolean }) {

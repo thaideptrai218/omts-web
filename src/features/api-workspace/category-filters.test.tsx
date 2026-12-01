@@ -25,7 +25,7 @@ it("hydrates and replaces a linked search when navigating within the same direct
 });
 it.each([["input-items", "Nhóm vật tư", "Material", "group"]] as const)("combines category, status and search and resets paging for %s", async (resource, label, value, key) => {
   render(<ApiResourceScreen resource={resource} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Sau" })); await vi.waitFor(() => expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: "2" }), expect.any(AbortSignal)));
+  fireEvent.click(await screen.findByRole("button", { name: "Trang sau" })); await vi.waitFor(() => expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: "2" }), expect.any(AbortSignal)));
   const category = within(screen.getByRole("group",{name:label}));
   fireEvent.click(category.getByRole("checkbox",{name:"Tất cả"})); fireEvent.click(category.getByRole("checkbox",{name:"Vật tư"}));
   const status = within(screen.getByRole("group",{name:"Trạng thái"})); fireEvent.click(status.getByRole("checkbox",{name:"Tất cả"})); fireEvent.click(status.getByRole("checkbox",{name:"Đang dùng"}));

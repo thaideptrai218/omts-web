@@ -15,14 +15,15 @@
 
 .dot { flex: none; width: 8px; height: 8px; border-radius: 999px; background: var(--omts-brand, #086f78); }
 
-.dayHead { display: flex; align-items: baseline; gap: 8px; margin: 18px 2px 8px; font-size: 12px; font-weight: 650; letter-spacing: .02em; text-transform: uppercase; color: var(--omts-color-text-muted); }
-.dayHead:first-child { margin-top: 4px; }
+/* The list lives inside the management screen's bordered box: day heads are sticky bands and rows are divided, not boxed. */
+.notices { display: grid; gap: 6px; padding: 8px 14px 0; }
+.dayHead { position: sticky; top: 0; z-index: 1; display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 8px 14px; border-bottom: 1px solid var(--omts-color-border); background: var(--omts-color-surface-subtle); font-size: 12px; font-weight: 650; letter-spacing: .02em; text-transform: uppercase; color: var(--omts-color-text-muted); }
 .dayCount { font-weight: 500; text-transform: none; letter-spacing: 0; }
 
-.list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.item { overflow: hidden; border: 1px solid var(--omts-color-border); border-radius: var(--omts-radius-card); background: var(--omts-color-surface); }
-.itemUnread { border-color: color-mix(in srgb, var(--omts-brand, #086f78) 35%, var(--omts-color-border)); background: color-mix(in srgb, var(--omts-brand, #086f78) 4%, var(--omts-color-surface)); }
-.itemOpen { box-shadow: var(--omts-shadow-card); }
+.list { display: grid; margin: 0; padding: 0; list-style: none; }
+.item { border-bottom: 1px solid var(--omts-color-border); background: var(--omts-color-surface); }
+.itemUnread { background: color-mix(in srgb, var(--omts-brand, #086f78) 4%, var(--omts-color-surface)); }
+.itemOpen { background: var(--omts-color-surface-subtle); }
 
 .row { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 12px 14px; text-align: left; }
 .row:hover { background: var(--omts-color-surface-subtle); }

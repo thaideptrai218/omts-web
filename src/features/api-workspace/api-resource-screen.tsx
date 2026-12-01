@@ -384,14 +384,12 @@ function GenericResourceWorkspace({ resource }: { resource: ResourceKey }) {
           resource={resource}
           page={page}
           pageNumber={pageNumber}
-          pageSize={pageSize}
           loading={loading}
           onPageSizeChange={(size) => {
             setPageSize(size);
             setPageNumber(1);
           }}
-          onPrevious={() => setPageNumber((value) => value - 1)}
-          onNext={() => setPageNumber((value) => value + 1)}
+          onPage={setPageNumber}
         />
       )}
     </>

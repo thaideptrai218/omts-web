@@ -65,7 +65,7 @@ it("shows an empty state, and a different one when only the unread are asked for
   api.readInbox.mockResolvedValue({ status: "success", data: { items: [], total: 0, unreadCount: 0 } });
   render(<InboxListScreen />);
   await screen.findByText("Chưa có thông báo");
-  fireEvent.click(screen.getByRole("button", { name: "Chưa đọc" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Chưa đọc" }));
   await screen.findByText("Bạn đã đọc hết thông báo"); expect(api.readInbox.mock.calls.at(-1)?.[2]).toBe(true);
 });
 
