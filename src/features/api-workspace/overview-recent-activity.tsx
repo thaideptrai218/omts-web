@@ -5,7 +5,7 @@ import { actionNames, auditAction, auditTime, recordNames } from "@/features/aud
 import { OverviewCard, type RemoteView } from "./overview-card";
 import styles from "./owner-overview.module.css";
 
-const SHOWN = 10;
+const SHOWN = 6;
 type Event =AuditPage["page"]["items"][number];
 
 /** Một dòng hoạt động: "Cập nhật Hóa đơn bán HD000001" (thao tác, loại bản ghi, mã), người làm và giờ. */
@@ -14,7 +14,7 @@ function describe(event: Event) {
   return `${verb} ${(recordNames[event.recordType] ?? "bản ghi").toLocaleLowerCase("vi")}${event.recordCode ? ` ${event.recordCode}` : ""}`;
 }
 
-/** 10 thao tác gần nhất trong nhật ký (chỉ Chủ hợp tác xã xem được nhật ký). */
+/** 6 thao tác gần nhất (xem đủ ở nhật ký) trong nhật ký (chỉ Chủ hợp tác xã xem được nhật ký). */
 export function OverviewRecentActivity({ remote }: Readonly<{ remote: RemoteView<AuditPage | null> }>) {
   return (
     <OverviewCard title="Hoạt động gần đây" remote={remote}>
