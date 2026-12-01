@@ -1,29 +1,19 @@
 .section { padding-block: clamp(3rem, 7vw, 5.5rem); scroll-margin-top: 4rem; }
 .white { background: var(--paper); }
-.head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1.25rem; }
-.headActions { display: flex; flex-wrap: wrap; gap: .75rem; }
-.products { margin-top: 2rem; display: grid; gap: 1.25rem; }
 
-.photo { position: relative; margin: 0; aspect-ratio: 3 / 2; border-radius: 1.25rem; overflow: hidden; background: var(--sea-deep); }
-.photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .9s ease; }
-.photo:hover img { transform: scale(1.05); }
-.photo figcaption { position: absolute; left: .75rem; right: .75rem; bottom: .75rem; width: fit-content; padding: .375rem .875rem; border-radius: .875rem; background: rgb(255 255 255 / .94); color: var(--ink); font-weight: 700; font-size: .875rem; }
-.mosaic, .row { margin-top: 2rem; display: grid; gap: .875rem; }
+/* Giấy chứng nhận: ảnh nghiêng nhẹ bên trái, lời cam kết bên phải. */
+.certGrid { display: grid; gap: 2.5rem; align-items: center; margin-top: 2.5rem; }
+@media (min-width: 52rem) { .certGrid { grid-template-columns: minmax(0, 26rem) minmax(0, 1fr); gap: 4rem; } }
+.paper { display: block; width: min(100%, 26rem); justify-self: center; border-radius: .25rem; background: #fff; box-shadow: 0 1.5rem 3rem rgb(12 48 52 / .22), 0 .25rem .75rem rgb(12 48 52 / .14); transform: rotate(-2deg); transition: transform .25s ease; }
+.paper:hover, .paper:focus-visible { transform: rotate(0deg) scale(1.03); }
+.paper img { display: block; width: 100%; height: auto; border-radius: inherit; }
 
-.certs { list-style: none; margin: 2rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; }
-.certs li { display: grid; align-content: start; justify-items: start; gap: .375rem; padding: 1.25rem; border: 1px solid var(--line); border-radius: 1.25rem; background: var(--foam); }
-.certs strong { font-size: 1.0625rem; line-height: 1.4; }
-.certs li > span { color: var(--ink-soft); font-size: .9375rem; }
-.certs li > span:last-child { color: var(--sea-deep); }
-.certImage { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: .75rem; overflow: hidden; background: #fff; }
-.certImage img { width: 100%; height: 100%; object-fit: contain; }
-
-@media (min-width: 48rem) {
-  .mosaic { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 13rem; grid-auto-flow: dense; }
-  .mosaic .photo { aspect-ratio: auto; }
-  .mosaic .photo:first-child { grid-row: span 2; grid-column: span 2; }
-  /* 3 ảnh: hai ảnh bên phải rộng đủ hai cột; 4 ảnh: ảnh cuối lấp ô còn lại. */
-  .mosaic .photo:nth-child(2):nth-last-child(2), .mosaic .photo:nth-child(3):last-child, .mosaic .photo:nth-child(4):last-child { grid-column: span 2; }
-  .row { grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); }
-}
-@media (prefers-reduced-motion: reduce) { .photo img, .photo:hover img { transition: none; transform: none; } }
+.pledge { position: relative; margin: 0; padding: 1.75rem 1.5rem 1.75rem 2rem; border-radius: 1.5rem; border-left: .375rem solid var(--sea); background: linear-gradient(135deg, var(--foam), #fff 70%); box-shadow: var(--shadow); }
+.pledge::before { content: "\201C"; position: absolute; top: -.25rem; right: 1.25rem; font-family: Georgia, "Times New Roman", serif; font-size: 7rem; line-height: 1; color: var(--sand); opacity: .55; pointer-events: none; }
+.pledge p { margin: 0; }
+.pledgeLead { font-size: clamp(1.25rem, 2.6vw, 1.625rem); font-weight: 500; line-height: 1.55; color: var(--ink-soft); }
+.pledgeLead strong { font-weight: 800; color: var(--sea-deep); background: linear-gradient(transparent 62%, var(--sand) 62%); }
+.pledgeBody { margin-top: .875rem; font-size: clamp(1.1875rem, 2.4vw, 1.4375rem); font-weight: 700; line-height: 1.5; color: var(--ink); }
+.promises { list-style: none; margin: 1.125rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .625rem; }
+.promises li { padding: .5rem 1.125rem; border-radius: 999px; background: linear-gradient(135deg, var(--sea-deep), #0b6b70); color: #fff; font-size: 1.125rem; font-weight: 800; box-shadow: 0 .5rem 1rem -.5rem rgb(11 107 112 / .6); }
+@media (prefers-reduced-motion: reduce) { .paper { transition: none; } }

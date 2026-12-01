@@ -12,6 +12,8 @@
 .badge { padding: .0625rem .625rem; border-radius: 999px; background: var(--sand-soft); color: var(--amber-ink); font-size: .8125rem; font-weight: 700; }
 .date { color: var(--sea); font-weight: 700; font-variant-numeric: tabular-nums; }
 .detail { color: var(--ink-soft); }
+.photo { margin: .75rem 0 0; width: 100%; aspect-ratio: 16 / 9; border-radius: 1rem; overflow: hidden; background: var(--sea-deep); box-shadow: 0 .75rem 1.75rem -1rem rgb(12 48 52 / .45); }
+.photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
 @supports (animation-timeline: view()) {
   .step { view-timeline: --step block; }

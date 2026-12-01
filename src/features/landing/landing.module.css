@@ -8,12 +8,19 @@
 .eyebrow { margin: 0; color: #a8ece0; font-weight: 700; }
 .h1 { margin: .75rem 0 0; font-size: clamp(2.25rem, 7vw, 4rem); line-height: 1.12; letter-spacing: -.025em; font-weight: 800; text-shadow: 0 2px 18px rgb(0 0 0 / .35); }
 .lead { margin: 1.25rem 0 0; max-width: 32rem; font-size: 1.1875rem; color: #e2f2f0; }
-.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.75rem; }
-.primary, .secondary { display: inline-flex; align-items: center; justify-content: center; min-height: 3rem; padding: 0 1.5rem; border-radius: 999px; font-weight: 700; text-decoration: none; }
-.primary { background: var(--sand); color: var(--ink); }
-.primary:hover { background: #ffd27a; }
-.secondary { border: 1.5px solid #fff; color: #fff; }
-.secondary:hover { background: rgb(255 255 255 / .16); }
+
+/* Thanh tra cứu: ô nhập mã, nút quét mã (sang trang quét) và nút gửi tròn. */
+.search { display: flex; align-items: center; gap: .5rem; max-width: 34rem; margin-top: 1.75rem; padding: .5rem .5rem .5rem 1.125rem; border-radius: 999px; background: #fff; color: var(--ink); box-shadow: 0 1rem 2.5rem -1rem rgb(0 0 0 / .6); }
+.search:focus-within { box-shadow: 0 0 0 4px rgb(168 236 224 / .55), 0 1rem 2.5rem -1rem rgb(0 0 0 / .6); }
+.searchIcon { flex: none; color: #8aa0a6; }
+.searchInput { flex: 1 1 auto; min-width: 0; min-height: 2.75rem; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 1.0625rem; font-weight: 600; text-transform: uppercase; letter-spacing: .02em; }
+.searchInput::placeholder { color: #8aa0a6; font-weight: 600; text-transform: none; letter-spacing: 0; }
+.searchInput:focus { outline: none; }
+.searchScan { flex: none; display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: 0 1.125rem; border-radius: 999px; background: var(--foam); color: var(--sea-deep); font-weight: 700; text-decoration: none; }
+.searchScan:hover, .searchScan:focus-visible { background: #d6efe9; }
+.searchGo { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 50%; background: var(--sea-deep); color: #fff; cursor: pointer; }
+.searchGo:hover, .searchGo:focus-visible { background: var(--sea); }
+@media (max-width: 30rem) { .search { padding-left: .875rem; } .searchIcon { display: none; } .searchScan { padding: 0 .75rem; } }
 
 
 @keyframes zoom { from { transform: scale(1.09); } to { transform: scale(1); } }
