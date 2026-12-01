@@ -10,7 +10,9 @@ export function useActionDialog() {
   const resolve = useRef<((result: string | null) => void) | undefined>(undefined);
   useEffect(() => () => { resolve.current?.(null); resolve.current = undefined; }, []);
   function ask(message: string, reason: boolean): Promise<string | null> {
-    if (resolve.current) return Promise.resolve(null);
+    // An earlier question that is still unanswered (its dialog was never shown, or was removed with its host) is cancelled
+    // and replaced. Refusing the new one instead would leave every later confirm answering "no" until the page is reloaded.
+    resolve.current?.(null); resolve.current = undefined;
     setValue(""); setRequest({ message, reason });
     return new Promise((done) => { resolve.current = done; });
   }

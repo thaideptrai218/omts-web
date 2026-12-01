@@ -2,9 +2,9 @@
 import { formatVndWithSymbol } from "@/shared/format/vnd";
 import { SelectBox } from "@/components/ui/select-box";
 import { BackToOverviewLink, isPermissionDenied } from "@/components/feedback/permission-denied-notice";
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { Button } from "@/components/ui/button";
+import { useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { DataGrid, type DataGridSort } from "@/components/ui/data-grid";
+import { ManagementPagination } from "@/components/ui/management-screen/management-table";
 import { DateInputField } from "@/components/ui/management-screen/date-input-field";
 import { TimeInputField } from "@/components/ui/management-screen/time-input-field";
 import { ManagementHeading } from "@/components/ui/management-page";
@@ -79,8 +79,8 @@ export function DataTable({ headings, children, empty, responsive, sort }: { hea
   return <div className="my-4"><DataGrid headings={headings} empty={empty} responsive={responsive} sort={sort}>{children}</DataGrid></div>;
 }
 export function Paging({ page, total, pageSize = 20, disabled, onChange }: { page: number; total: number; pageSize?: number; disabled?: boolean; onChange(page: number): void }) {
-  return <div className="flex flex-wrap items-center justify-between gap-3"><p>{total} bản ghi · Trang {page}</p><div className="flex gap-2"><Button className="w-auto" variant="secondary" disabled={disabled || page <= 1} onClick={() => onChange(page - 1)}>Trước</Button>
-    <Button className="w-auto" variant="secondary" disabled={disabled || page * pageSize >= total} onClick={() => onChange(page + 1)}>Sau</Button></div></div>;
+  // One look for every pager: the management screens' footer (first/previous/page box/next/last and the range). Size stays the caller's.
+  return <ManagementPagination page={page} pageSize={pageSize} total={total} unit="bản ghi" disabled={disabled} onPage={onChange} />;
 }
 export function useRemote<T>(loader: (signal: AbortSignal) => Promise<WorkspaceResult<T>>) {
   const [data, setData] = useState<T>(), [error, setError] = useState<string>(), [loading, setLoading] = useState(true), [version, setVersion] = useState(0);
@@ -93,7 +93,8 @@ export function useRemote<T>(loader: (signal: AbortSignal) => Promise<WorkspaceR
       const quiet = silent.current; silent.current = false;
       if (!quiet) { setLoading(true); setData(undefined); }
       setError(undefined);
-      return loader(controller.signal).then((result) => {
+      // A loader that throws instead of returning an error result must still end the loading state, or the screen waits forever.
+      return Promise.resolve().then(() => loader(controller.signal)).catch((): WorkspaceResult<T> => ({ status: "error", httpStatus: 0, uncertain: false })).then((result) => {
         if (controller.signal.aborted) return;
         setLoading(false);
         if (result.status === "success") setData(result.data); else { if (quiet) setData(undefined); setError(operationError(result)); }
@@ -101,7 +102,10 @@ export function useRemote<T>(loader: (signal: AbortSignal) => Promise<WorkspaceR
     });
     return () => controller.abort();
   }, [loader, version]);
-  return { data, error, loading, reload: () => setVersion((current) => current + 1), refresh: () => { silent.current = true; setVersion((current) => current + 1); } };
+  // Stable identities: callers list them as dependencies, and a new function every render re-ran their effects and memos.
+  const reload = useCallback(() => setVersion((current) => current + 1), []);
+  const refresh = useCallback(() => { silent.current = true; setVersion((current) => current + 1); }, []);
+  return { data, error, loading, reload, refresh };
 }
 export function useMutation() {
   const [pending, setPending] = useState(false), [error, setError] = useState<string>(), [blocked, setBlocked] = useState(false);

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { WorkspaceResult } from "@/features/api-workspace/workspace-repository";
 import { operationError } from "@/features/operations/ui";
 
@@ -15,12 +15,14 @@ export function useStickyRemote<T>(loader: (signal: AbortSignal) => Promise<Work
     void Promise.resolve().then(async () => {
       if (controller.signal.aborted) return;
       setLoading(true); setError(undefined);
-      const result = await loader(controller.signal);
+      // A loader that throws must still end the loading state, or the list stays on its skeleton until a reload.
+      const result = await Promise.resolve().then(() => loader(controller.signal)).catch((): WorkspaceResult<T> => ({ status: "error", httpStatus: 0, uncertain: false }));
       if (controller.signal.aborted) return;
       setLoading(false);
       if (result.status === "success") setData(result.data); else setError(operationError(result));
     });
     return () => controller.abort();
   }, [loader, attempt]);
-  return { data, error, loading, reload: () => setAttempt(value => value + 1), replace: setData };
+  const reload = useCallback(() => setAttempt(value => value + 1), []);
+  return { data, error, loading, reload, replace: setData };
 }
