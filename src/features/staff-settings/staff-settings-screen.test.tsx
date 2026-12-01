@@ -5,6 +5,7 @@ import { ToastProvider } from "@/components/ui/toast-provider";
 
 const mocks = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn(), options: vi.fn(), subjectType: "CooperativeOwner" }));
 vi.mock("@/features/operations/repository", () => ({ createOperationsRepository: () => ({ read: mocks.read, write: mocks.write }) }));
+vi.mock("@/features/attendance-sheet/repository", async (original) => ({ ...(await original<typeof import("@/features/attendance-sheet/repository")>()), sheetRepository: { locationSettings: () => Promise.resolve({ status: "success", data: { radiusMeters: 150, sessionMinutes: 15, requireLocation: true, rowVersion: "LLLL" } }) } }));
 vi.mock("@/features/operations/lookups", () => ({ loadOptions: (...args: unknown[]) => mocks.options(...args) }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => ({ identity: { subjectType: mocks.subjectType }, permissions: { functionPermissions: [] } }) }));
 import { businessToday } from "@/features/operations/ui";
@@ -43,6 +44,9 @@ describe("Thiết lập nhân viên", () => {
     expect((screen.getByRole("radio", { name: /Giờ làm thực tế/ }) as HTMLInputElement).checked).toBe(true);
     // The server's setting is shown as a state, with no control that looks editable.
     expect(screen.queryByRole("switch", { name: "Chấm công không cần KNL" })).toBeNull();
+    // The settings of the attendance by QR and position sit below, with their own save bar.
+    expect(await screen.findByText("Điểm danh bằng mã QR và vị trí")).toBeTruthy();
+    expect((screen.getByLabelText("Bán kính điểm danh (m)") as HTMLInputElement).value).toBe("150");
   });
 
   it("works the example box through the table that is on screen", async () => {

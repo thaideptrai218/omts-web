@@ -20,16 +20,18 @@ type DialogProps = Readonly<{
   onCloseRequest?(): void;
   open: boolean;
   mobileLayout?: "fullscreen" | "compact";
-  size?: "md" | "lg" | "xl";
+  /** `full` fills the whole screen (a tablet that shows a QR code); the others are centred cards. */
+  size?: "md" | "lg" | "xl" | "full";
   title: string;
   /** Beside the title in the header row (a status pill, a code chip). */
   titleAside?: ReactNode;
 }>;
 
 const dialogWidthStyles = {
-  md: "max-w-2xl",
-  lg: "max-w-4xl",
-  xl: "max-w-6xl",
+  md: "m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-2xl rounded-card",
+  lg: "m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-4xl rounded-card",
+  xl: "m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-6xl rounded-card",
+  full: "m-0 h-dvh max-h-dvh w-full max-w-none rounded-none",
 } as const;
 
 const focusableSelector = [
@@ -113,7 +115,7 @@ export function Dialog({
     <dialog
       aria-describedby={description ? descriptionId : undefined}
       aria-labelledby={titleId}
-      className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] ${dialogWidthStyles[size]} overflow-y-auto overscroll-contain rounded-card border border-border bg-surface p-0 text-text shadow-2xl backdrop:bg-slate-950/45 open:motion-safe:animate-[omts-dialog-enter_220ms_cubic-bezier(0.22,1,0.36,1)_both] ${mobileLayout === "fullscreen" ? "max-sm:m-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none" : ""}`}
+      className={`${dialogWidthStyles[size]} overflow-y-auto overscroll-contain border border-border bg-surface p-0 text-text shadow-2xl backdrop:bg-slate-950/45 open:motion-safe:animate-[omts-dialog-enter_220ms_cubic-bezier(0.22,1,0.36,1)_both] ${mobileLayout === "fullscreen" && size !== "full" ? "max-sm:m-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none" : ""}`}
       onCancel={(event) => {
         event.preventDefault();
         // React also propagates cancel to ancestor dialogs. Escape belongs only

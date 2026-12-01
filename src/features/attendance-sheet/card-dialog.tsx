@@ -10,14 +10,15 @@ import { LockNowButton, notLockedPlanOf } from "@/features/work-day-plans/lock-n
 import { ErrorNotice, Note, Select, Skeleton, businessTime, useRemote } from "@/features/operations/ui";
 import { formatVietnameseDate } from "@/shared/format/date-only";
 import type { SheetCard, SheetEmployee } from "./contracts";
-import { isLeave, movableTo, needsReason, planTitle, statusLabel, timeOf, weekdayOf } from "./model";
+import { cardMethods, hasEvidence, isLeave, movableTo, needsReason, needsRefusalReason, planTitle, statusLabel, timeOf, weekdayOf } from "./model";
 import { sheetRepository } from "./repository";
+import { ScanEvidencePanel } from "./scan-evidence-panel";
 import { useSheetCall } from "./use-sheet-call";
 import styles from "./attendance-sheet.module.css";
 
-type Tab = "mark" | "history";
+type Tab = "mark" | "evidence" | "history";
 type Mark = "Present" | "ExcusedLeave" | "UnexcusedLeave";
-const tabs: readonly { key: Tab; label: string }[] = [{ key: "mark", label: "Chấm công" }, { key: "history", label: "Lịch sử chấm công" }];
+const markTab = { key: "mark", label: "Chấm công" } as const, evidenceTab = { key: "evidence", label: "Bằng chứng" } as const, historyTab = { key: "history", label: "Lịch sử chấm công" } as const;
 const markLabels: readonly { key: Mark; label: string }[] = [{ key: "Present", label: "Đi làm" }, { key: "ExcusedLeave", label: "Nghỉ có phép" }, { key: "UnexcusedLeave", label: "Nghỉ không phép" }];
 
 const initialMark = (card: SheetCard): Mark => card.status === "ExcusedLeave" ? "ExcusedLeave" : card.status === "UnexcusedLeave" ? "UnexcusedLeave" : "Present";
@@ -47,7 +48,7 @@ function History({ card }: { card: SheetCard }) {
 export function CardDialog({ employee, card, canEdit, today, onClose, onSaved, onPlan }: {
   employee: SheetEmployee; card: SheetCard; canEdit: boolean; today: string; onClose(): void; onSaved(message: string): void; onPlan(planId: string): void;
 }) {
-  const [tab, setTab] = useState<Tab>("mark"), [mark, setMark] = useState<Mark>(() => initialMark(card));
+  const [tab, setTab] = useState<Tab>(card.suspicious ? "evidence" : "mark"), [mark, setMark] = useState<Mark>(() => initialMark(card));
   const [checkIn, setCheckIn] = useState(() => initialIn(card)), [checkOut, setCheckOut] = useState(() => initialOut(card));
   const [reason, setReason] = useState(() => card.absenceReason ?? ""), [substitute, setSubstitute] = useState(card.substituteEmployeeId ?? "");
   const [moving, setMoving] = useState(false), [target, setTarget] = useState(""), [at, setAt] = useState(() => businessTime().slice(11, 16));
@@ -59,12 +60,14 @@ export function CardDialog({ employee, card, canEdit, today, onClose, onSaved, o
   const people = useRemote(useCallback((signal: AbortSignal) => planId && mark !== "Present" ? sheetRepository.planPeople(planId, signal) : Promise.resolve({ status: "success" as const, data: [] }), [planId, mark]));
   const substitutes = (people.data ?? []).filter((person) => person.employeeId !== employee.id);
   const editable = canEdit && !future;
-  const reasonNeeded = mark === "Present" && needsReason(card, checkIn, checkOut);
+  const refusedReason = mark === "Present" && needsRefusalReason(card, checkIn, checkOut);
+  const reasonNeeded = mark === "Present" && (needsReason(card, checkIn, checkOut) || refusedReason);
+  const tabs: readonly { key: Tab; label: string }[] = hasEvidence(card) || card.checkInMethod || card.checkOutMethod ? [markTab, evidenceTab, historyTab] : [markTab, historyTab];
   const ref = { employeeId: employee.id, date: card.date, planId: planId ?? null };
 
   async function save() {
     if (mark === "Present" && !checkIn && !checkOut) return setProblem("Nhập giờ vào hoặc giờ ra.");
-    if (reasonNeeded && !reason.trim()) return setProblem("Nhập lý do vì giờ vào hoặc giờ ra khác giờ của kế hoạch.");
+    if (reasonNeeded && !reason.trim()) return setProblem(refusedReason ? "Nhập lý do ghi tay vì nhân viên có lần quét bị từ chối." : "Nhập lý do vì giờ vào hoặc giờ ra khác giờ của kế hoạch.");
     setProblem(undefined);
     const saved = await call.run(() => sheetRepository.mark({
       ...ref, mark, checkIn: mark === "Present" ? checkIn || null : null, checkOut: mark === "Present" ? checkOut || null : null, reason: reason.trim() || null,
@@ -89,6 +92,7 @@ export function CardDialog({ employee, card, canEdit, today, onClose, onSaved, o
     <dl className={styles.facts}>
       <dt>Thời gian</dt><dd>{weekdayOf(card.date)}, {formatVietnameseDate(card.date)}</dd>
       <dt>Kế hoạch</dt><dd>{card.planId && card.planCode ? <><button type="button" onClick={() => onPlan(card.planId!)}>{card.planCode}</button> · {planTitle({ planCode: null, job: card.job, raftCode: card.raftCode })}</> : "Không thuộc kế hoạch nào"}</dd>
+      {cardMethods(card) && <><dt>Cách ghi</dt><dd>{cardMethods(card)}{card.suspicious && <> · <b className={styles.danger}>Nghi vấn</b></>}</dd></>}
       {card.shiftName && <><dt>Ca làm việc</dt><dd>{card.shiftName} ({timeOf(card.plannedStart)} – {timeOf(card.plannedEnd)})</dd></>}
       {card.planNote && <><dt>Ghi chú</dt><dd>{card.planNote}</dd></>}
     </dl>
@@ -96,7 +100,7 @@ export function CardDialog({ employee, card, canEdit, today, onClose, onSaved, o
     <div className={styles.panel} role="tabpanel" id={`sheet-card-panel-${tab}`} aria-labelledby={`sheet-card-tab-${tab}`}>
       <ErrorNotice error={problem ?? call.error} />
       {notLockedPlanOf(call.failure) && <LockNowButton {...notLockedPlanOf(call.failure)!} onLocked={() => call.clear()} />}
-      {tab === "history" ? <History card={card} /> : <>
+      {tab === "history" ? <History card={card} /> : tab === "evidence" ? <ScanEvidencePanel card={card} /> : <>
         {future && <p role="status" className={styles.muted}>Ngày chưa tới nên chưa chấm công được.</p>}
         <fieldset disabled={!editable || call.pending} className="grid gap-3 border-0 p-0">
           <div className={styles.radios} role="radiogroup" aria-label="Chấm công">
@@ -107,7 +111,7 @@ export function CardDialog({ employee, card, canEdit, today, onClose, onSaved, o
               <TimePickerField label="Vào" value={checkIn} onChange={setCheckIn} allowClear placeholder="HH:mm" />
               <TimePickerField label="Ra" value={checkOut} onChange={setCheckOut} allowClear placeholder="HH:mm" />
             </div>
-            {reasonNeeded && <Note label="Lý do sửa giờ *" required maxLength={1000} value={reason} onChange={(event) => setReason(event.target.value)} />}
+            {reasonNeeded && <Note label={refusedReason ? "Lý do ghi tay (sau lần quét bị từ chối) *" : "Lý do sửa giờ *"} required maxLength={1000} value={reason} onChange={(event) => setReason(event.target.value)} />}
           </> : <>
             {card.planId && <Select label="Người làm thay (không bắt buộc)" value={substitute} onChange={(event) => setSubstitute(event.target.value)}>
               <option value="">Không có</option>

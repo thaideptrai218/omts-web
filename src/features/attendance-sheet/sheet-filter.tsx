@@ -29,6 +29,9 @@ export function SheetFilterButton({ value, onChange }: { value: SheetFilter; onC
         <fieldset><legend>Trạng thái</legend>
           {filterStatuses.map((status) => <label key={status}><input type="checkbox" className="omts-check" checked={draft.statuses.includes(status)} onChange={() => toggle(status)} />{filterStatusLabel[status]}</label>)}
         </fieldset>
+        <fieldset><legend>Điểm danh QR</legend>
+          <label><input type="checkbox" className="omts-check" checked={!!draft.suspiciousOnly} onChange={(event) => setDraft((current) => ({ ...current, suspiciousOnly: event.target.checked }))} />Chỉ có nghi vấn</label>
+        </fieldset>
         <div className={styles.filterFooter}>
           <Button className="w-auto" variant="ghost" onClick={() => { setDraft(noFilter); onChange(noFilter); close(true); }}>Đặt lại</Button>
           <Button className="w-auto" onClick={() => { onChange(draft); close(true); }}>Áp dụng</Button>

@@ -22,6 +22,8 @@ const refusal = problemExtras.extend({ detail: problemExtras.shape.message });
 type Access = { any: readonly (readonly [string, string])[] };
 const view: Access = { any: [["ATTENDANCE", "View"]] };
 const edit: Access = { any: [["ATTENDANCE", "Edit"]] };
+/** No staff grant opens the location settings: only the Owner passes. */
+const owner: Access = { any: [] };
 
 type Query = Record<string, string>;
 type Call = { path: string; method: "GET" | "POST" | "PUT"; access: Access; schema: z.ZodType; body?: unknown };
@@ -40,12 +42,13 @@ function forward(query: Query, names: readonly string[]) {
 }
 
 const reads: Record<string, (q: Query) => Call> = {
-  sheet: (q) => ({ path: `${A}/sheet${forward(q, ["from", "to", "zoneIds", "search"])}`, method: "GET", access: view, schema: c.attendanceSheet }),
+  sheet: (q) => ({ path: `${A}/sheet${forward(q, ["from", "to", "zoneIds", "search", "suspiciousOnly"])}`, method: "GET", access: view, schema: c.attendanceSheet }),
   "plan-people": (q) => ({ path: `${A}/plans/${q.planId}/people`, method: "GET", access: view, schema: c.sheetPeople }),
   history: (q) => ({ path: `${A}/history${forward(q, ["employeeId", "day"])}`, method: "GET", access: view, schema: c.historyList }),
+  "location-settings": () => ({ path: "/api/attendance-location-settings", method: "GET", access: owner, schema: c.locationSettings }),
   requests: (q) => ({ path: `${A}/requests${forward(q, ["statusId", "types", "search", "sentFrom", "sentTo"])}`, method: "GET", access: view, schema: c.requestList }),
 };
-const readNames = new Set(["action", "from", "to", "zoneIds", "search", "planId", "employeeId", "day", "statusId", "types", "sentFrom", "sentTo"]);
+const readNames = new Set(["action", "from", "to", "zoneIds", "search", "planId", "employeeId", "day", "statusId", "types", "sentFrom", "sentTo", "suspiciousOnly"]);
 
 const card = { employeeId: id, date: z.iso.date(), planId: id.nullable().optional() };
 const write = z.discriminatedUnion("action", [
@@ -63,6 +66,12 @@ const write = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("clear"), body: z.strictObject(card) }),
   z.strictObject({ action: z.literal("move"), body: z.strictObject({ employeeId: id, date: z.iso.date(), toPlanId: id, at: clock.nullable().optional() }) }),
   z.strictObject({
+    action: z.literal("location-settings"),
+    body: z.strictObject({
+      radiusMeters: z.number().int().min(c.radiusLimits.min).max(c.radiusLimits.max), sessionMinutes: z.number().int().min(c.sessionMinuteLimits.min).max(c.sessionMinuteLimits.max), requireLocation: z.boolean(), rowVersion,
+    }),
+  }),
+  z.strictObject({
     action: z.literal("review"),
     body: z.strictObject({ items: z.array(z.strictObject({ id, rowVersion })).min(1).max(100), approved: z.boolean(), response: text(500) }),
   }),
@@ -74,6 +83,7 @@ function writeCall(p: z.infer<typeof write>): Call {
     case "mark-bulk": return { path: `${A}/cards/bulk`, method: "POST", access: edit, schema: c.saved, body: p.body };
     case "clear": return { path: `${A}/cards/clear`, method: "POST", access: edit, schema: c.saved, body: p.body };
     case "move": return { path: `${A}/cards/move`, method: "POST", access: edit, schema: c.saved, body: p.body };
+    case "location-settings": return { path: "/api/attendance-location-settings", method: "PUT", access: owner, schema: c.locationSettingsSaved, body: p.body };
     case "review": return { path: `${A}/requests/review`, method: "POST", access: edit, schema: c.reviewOutcomes, body: p.body };
   }
 }
@@ -98,6 +108,7 @@ function readCall(query: URLSearchParams): Call | undefined {
   if (action === "sheet" && (!values.from || !values.to)) return;
   if (action === "plan-people" && !values.planId) return;
   if (action === "history" && (!values.employeeId || !values.day)) return;
+  if (values.suspiciousOnly && !["true", "false"].includes(values.suspiciousOnly)) return;
   if (values.zoneIds && !idList.safeParse(values.zoneIds).success) return;
   if (values.statusId && !["3801", "3802", "3803"].includes(values.statusId)) return;
   if (values.types && !values.types.split(",").every((type) => (c.requestTypes as readonly string[]).includes(type))) return;

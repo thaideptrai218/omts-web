@@ -63,7 +63,17 @@ export const planRepository = {
   updateOutsider: (id: string, outsiderId: string, body: OutsiderBody, rowVersion?: string) => json("outsider-update", { id, outsiderId, body: { ...body, ...(rowVersion ? { rowVersion } : {}) } }, c.workDayPlan),
   removeOutsider: (id: string, outsiderId: string) => json("outsider-remove", { id, outsiderId }, c.workDayPlan),
   payOutsider: (id: string, outsiderId: string, body: OutsiderPayBody) => json("outsider-pay", { id, outsiderId, body }, c.workDayPlan),
+  /** Điểm danh QR. The open session of the plan with who scanned and who was refused, and a fresh code while it is open (404 = none open). Poll it while the code is on the screen. */
+  sessionCurrent: (id: string, action: c.AttendanceAction, signal?: AbortSignal) => read("session-current", { id, attendanceAction: action }, c.sessionLive, signal),
+  /** Opens the session with the position of the browser (`accuracy` in metres; none is accepted only when the cooperative asks for no position); the API refuses a plan that is not locked or running today (409 PLAN_NOT_LOCKED, PLAN_CLOSED), no position (409 LOCATION_REQUIRED) and a second session (409 SESSION_ALREADY_OPEN). */
+  openSession: (id: string, action: c.AttendanceAction, browserLocation?: BrowserLocation) => json("session-open", { id, body: { action, ...(browserLocation ? { browserLocation } : {}) } }, c.sessionOpened),
+  extendSession: (id: string, sessionId: string) => json("session-extend", { id, sessionId }, c.attendanceSession),
+  closeSession: (id: string, sessionId: string) => json("session-close", { id, sessionId }, c.attendanceSession),
+  /** "Ghi tay": the person in charge records the check-in or check-out of a confirmed person; a `reason` is required after a refused scan of the person (400 `Reason`). Answers the whole plan. */
+  recordMember: (id: string, memberId: string, action: c.AttendanceAction, reason?: string) =>
+    json(action === "CheckIn" ? "member-check-in" : "member-check-out", { id, memberId, body: reason?.trim() ? { reason: reason.trim() } : {} }, c.workDayPlan),
 };
+export type BrowserLocation = { lat: number; lng: number; accuracy?: number | null };
 
 /** The fields a refused plan form names, in the words of the screen. */
 const fieldNames: Record<string, string> = {

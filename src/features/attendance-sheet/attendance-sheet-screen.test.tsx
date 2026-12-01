@@ -205,7 +205,7 @@ describe("Bảng chấm công", () => {
       const panel = await screen.findByRole("dialog", { name: "Bộ lọc bảng chấm công" });
       expect(within(panel).getByRole("button", { name: "Thời vụ" })).toBeTruthy();
       expect(within(panel).getByRole("checkbox", { name: "Nghỉ" })).toBeTruthy();
-      expect(within(panel).queryByText(/nghi vấn/i)).toBeNull();
+      expect((within(panel).getByRole("checkbox", { name: "Chỉ có nghi vấn" }) as HTMLInputElement).checked).toBe(false);
     });
 
     it("applies the kind and the statuses, shows the count on the button, and resets", async () => {
