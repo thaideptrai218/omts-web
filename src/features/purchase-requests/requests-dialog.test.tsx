@@ -40,33 +40,38 @@ const mount = (props: Partial<Parameters<typeof PurchaseRequestsDialog>[0]> = {}
   render(<ToastProvider><PurchaseRequestsDialog onClose={onClose} onChanged={onChanged} {...props} /></ToastProvider>);
   return { onClose, onChanged };
 };
-const rowOf = async (name = "Thương lái An") => (await screen.findByText(name)).closest("tr") as HTMLElement;
+const cardOf = async (name = "Thương lái An") => (await screen.findByText(name)).closest("button") as HTMLElement;
+const answer = (name: string) => screen.findByRole("button", { name });
+const tab = (name: string) => screen.getByRole("tab", { name });
 
-describe("the table", () => {
-  it("lists what waits for the cooperative with the date over the time, the customer, the content and the plan", async () => {
+describe("the list", () => {
+  it("lists what waits for the cooperative as cards with the code and time, the customer, the content, the plan and the status", async () => {
     mount();
-    const row = await rowOf();
-    expect(within(row).getByText("29/11/2026")).toBeTruthy(); expect(within(row).getByText("08:15")).toBeTruthy();
-    expect(within(row).getByText("KH000007 · 0900000001")).toBeTruthy();
-    expect(row.textContent).toContain("Hàu sữa · 12 lồng (~300 kg) · 50.000 ₫/kg · nhận 12/12");
-    expect(within(row).getByText("Giao sáng")).toBeTruthy();
-    expect(await within(row).findByText("KHT000005")).toBeTruthy();
-    expect(within(row).getByText("Chưa đủ người 2/5")).toBeTruthy();
+    const card = await cardOf();
+    expect(within(card).getByText("YC000012")).toBeTruthy(); expect(within(card).getByText("29/11/2026 08:15")).toBeTruthy();
+    expect(within(card).getByText("KH000007 · 0900000001")).toBeTruthy();
+    expect(card.textContent).toContain("Hàu sữa · 12 lồng (~300 kg) · 50.000 ₫/kg · nhận 12/12");
+    expect(within(card).getByText("Giao sáng")).toBeTruthy(); expect(within(card).getByText("Chờ HTX phản hồi")).toBeTruthy();
+    expect(await within(card).findByText("KHT000005")).toBeTruthy();
+    expect(within(card).getByText(/Chưa đủ người 2\/5/)).toBeTruthy();
+    expect(within(card).queryAllByRole("button")).toHaveLength(0);
+    expect(screen.queryByRole("table")).toBeNull(); expect(screen.queryByRole("complementary")).toBeNull();
+    expect(screen.getAllByRole("tab").map((item) => item.textContent)).toEqual(["Chờ HTX phản hồi", "Chờ thương lái đồng ý", "Đã xử lý"]);
     // Both waiting statuses are read: 3201 and the older 3205.
     expect(mocks.read.mock.calls.filter((call) => call[0] === "list").map((call) => call[1].status).sort()).toEqual(["3201", "3205"]);
   });
   it("disables Nhận đơn with the reason until the harvest plan has enough people, and enables it once staffed", async () => {
     mount();
-    const accept = await screen.findByRole("button", { name: "Nhận đơn YC000012" });
+    const accept = await answer("Nhận đơn");
     await waitFor(() => expect(accept.closest("span")?.getAttribute("title")).toContain("chưa đủ người (2/5)"));
     expect((accept as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole("button", { name: "Từ chối YC000012" }) as HTMLButtonElement).disabled).toBe(false);
-    expect((screen.getByRole("button", { name: "Gửi điều chỉnh YC000012" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("button", { name: "Từ chối" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("button", { name: "Gửi điều chỉnh" }) as HTMLButtonElement).disabled).toBe(false);
     cleanup();
     mocks.planDetail.mockResolvedValue({ status: "success", data: harvestPlan("Ready") });
     mount();
-    await waitFor(() => expect((screen.getByRole("button", { name: "Nhận đơn YC000012" }) as HTMLButtonElement).disabled).toBe(false));
-    expect(screen.getByText("Đủ người 5/5")).toBeTruthy();
+    await waitFor(() => expect((screen.getByRole("button", { name: "Nhận đơn" }) as HTMLButtonElement).disabled).toBe(false));
+    expect(screen.getAllByText("Đủ người 5/5").length).toBeGreaterThan(0);
   });
   it("filters the customer by name, code or phone and by the day sent", async () => {
     lists["3201"] = [request(), request({ id: "529ec3ce-af8f-42f7-a08f-4bab36ba7e90", code: "YC000013", customer: { id: "x", name: "Bình Nguyên", phoneNumber: null, currentDebt: 0, code: "KH000008" }, sentAt: "2026-10-01T10:00:00+07:00" })];
@@ -77,18 +82,29 @@ describe("the table", () => {
     await user.clear(screen.getByRole("searchbox", { name: "Tìm khách hàng" })); await user.type(screen.getByRole("searchbox", { name: "Tìm khách hàng" }), "KH000007");
     expect(screen.getByText("Thương lái An")).toBeTruthy(); expect(screen.queryByText("Bình Nguyên")).toBeNull();
   });
-  it("reads the other groups of the rail by their statuses", async () => {
+  it("reads the other groups of the toolbar by their statuses", async () => {
     lists["3207"] = [request({ statusId: 3207, proposal: { cages: 8, pricePerKg: 48000, pickupDate: "2999-12-13", note: null, proposedAt: "2026-11-29T09:00:00+07:00", agreedAt: null } })];
     const user = userEvent.setup(); mount();
     await screen.findByText("Thương lái An");
-    await user.click(screen.getByRole("radio", { name: "Chờ thương lái đồng ý" }));
-    const row = await rowOf();
-    expect(row.textContent).toContain("Đã đề xuất 8 lồng · 48.000 ₫/kg · nhận 13/12");
-    expect((within(row).getByRole("button", { name: "Nhận đơn YC000012" }) as HTMLButtonElement).disabled).toBe(true);
-    expect((within(row).getByRole("button", { name: "Gửi điều chỉnh YC000012" }) as HTMLButtonElement).disabled).toBe(true);
-    expect((within(row).getByRole("button", { name: "Từ chối YC000012" }) as HTMLButtonElement).disabled).toBe(false);
-    await user.click(screen.getByRole("radio", { name: "Đã xử lý" }));
+    await user.click(tab("Chờ thương lái đồng ý"));
+    const card = await cardOf();
+    expect(card.textContent).toContain("Đã đề xuất 8 lồng · 48.000 ₫/kg · nhận 13/12");
+    expect(((await answer("Từ chối")) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByText("Đang chờ thương lái trả lời")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Nhận đơn" })).toBeNull(); expect(screen.queryByRole("button", { name: "Gửi điều chỉnh" })).toBeNull();
+    await user.click(tab("Đã xử lý"));
     await waitFor(() => expect(mocks.read.mock.calls.filter((call) => call[0] === "list").map((call) => call[1].status)).toEqual(expect.arrayContaining(["3202", "3203", "3204", "3206"])));
+  });
+  it("opens the first card beside the list and the detail of another card when it is chosen or reached with the arrow keys", async () => {
+    lists["3201"] = [request(), request({ id: "529ec3ce-af8f-42f7-a08f-4bab36ba7e90", code: "YC000013", customer: { id: "x", name: "Bình Nguyên", phoneNumber: null, currentDebt: 0, code: "KH000008" }, sentAt: "2026-10-01T10:00:00+07:00" })];
+    const user = userEvent.setup(); mount();
+    expect(await screen.findByRole("region", { name: "Chi tiết yêu cầu YC000012" })).toBeTruthy();
+    const second = await cardOf("Bình Nguyên");
+    await user.click(second);
+    expect(await screen.findByRole("region", { name: "Chi tiết yêu cầu YC000013" })).toBeTruthy(); expect(screen.queryByRole("region", { name: "Chi tiết yêu cầu YC000012" })).toBeNull();
+    expect(second.getAttribute("aria-current")).toBe("true");
+    await user.keyboard("{ArrowUp}");
+    expect(await screen.findByRole("region", { name: "Chi tiết yêu cầu YC000012" })).toBeTruthy();
   });
   it("says so when nothing waits", async () => {
     lists["3201"] = [];
@@ -97,19 +113,19 @@ describe("the table", () => {
   });
   it("shows the staff only what they may see: no buttons to answer", async () => {
     mocks.subjectType = "Staff"; mount();
-    const row = await rowOf();
-    expect(within(row).queryByRole("button", { name: /Nhận đơn/ })).toBeNull();
+    await cardOf();
+    await screen.findByRole("list", { name: "Các bước của yêu cầu mua" });
+    expect(screen.queryByRole("button", { name: /Nhận đơn/ })).toBeNull(); expect(screen.queryByRole("button", { name: /Từ chối/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Lập yêu cầu thay khách/ })).toBeNull();
   });
 });
 
-describe("the open row", () => {
+describe("the detail", () => {
   it("shows the five steps with the blocked one and its reason, the terms, the plan and the history", async () => {
-    const user = userEvent.setup(); mount();
-    await user.click(await screen.findByRole("button", { name: "Mở yêu cầu YC000012" }));
+    mount();
     const steps = await screen.findByRole("list", { name: "Các bước của yêu cầu mua" });
     await waitFor(() => expect(within(steps).getByText(/Kế hoạch & người/).closest("li")?.getAttribute("aria-current")).toBe("step"));
-    expect(within(steps).getByText(/Bị chặn: Kế hoạch KHT000005 chưa đủ người/)).toBeTruthy();
+    expect(await within(steps).findByText(/Bị chặn: Kế hoạch KHT000005 chưa đủ người/)).toBeTruthy();
     const terms = screen.getByRole("region", { name: "Điều kiện đang áp dụng" });
     expect(terms.textContent).toContain("12 lồng (~300 kg)"); expect(terms.textContent).toContain("50.000 ₫/kg"); expect(terms.textContent).toContain("15.000.000 ₫"); expect(terms.textContent).toContain("12/12/2999");
     const plan = screen.getByRole("region", { name: "Kế hoạch thu hoạch" });
@@ -121,14 +137,12 @@ describe("the open row", () => {
   it("offers to plan the harvest through the KHT stepper of the order when there is no plan yet", async () => {
     mocks.orderDetail.mockResolvedValue({ status: "success", data: { id: orderId, harvestPlans: [] } });
     const user = userEvent.setup(); mount();
-    await user.click(await screen.findByRole("button", { name: "Mở yêu cầu YC000012" }));
     await user.click(await screen.findByRole("button", { name: "Lập kế hoạch thu hoạch" }));
     expect(mocks.push).toHaveBeenCalledWith(`/farming/harvest-plans/new?order=${orderId}`);
   });
   it("shows the plan made in the mobile app and links it, without offering to make one", async () => {
     lists["3201"] = [request({ workPlan: { id: "529ec3ce-af8f-42f7-a08f-4bab36ba7e95", code: "KN000020", status: "Staffing", workDate: "2999-12-12", requiredPeople: 3, staffed: false } })];
-    const user = userEvent.setup(); mount();
-    await user.click(await screen.findByRole("button", { name: "Mở yêu cầu YC000012" }));
+    mount();
     const plan = await screen.findByRole("region", { name: "Kế hoạch thu hoạch" });
     expect(within(plan).getByRole("link", { name: "Mở kế hoạch ngày làm KN000020" }).getAttribute("href")).toBe("/work/schedule?code=KN000020");
     expect(within(plan).queryByRole("button", { name: "Lập kế hoạch thu hoạch" })).toBeNull();
@@ -136,8 +150,7 @@ describe("the open row", () => {
   });
   it("shows Hủy only when the API says the request can be cancelled", async () => {
     lists["3201"] = [request({ canCancel: true, placedByCooperative: true })];
-    const user = userEvent.setup(); mount();
-    await user.click(await screen.findByRole("button", { name: "Mở yêu cầu YC000012" }));
+    mount();
     const detail = await screen.findByRole("region", { name: "Chi tiết yêu cầu YC000012" });
     expect(within(detail).getByRole("button", { name: /Hủy yêu cầu/ })).toBeTruthy();
     expect(within(detail).getByRole("button", { name: /Từ chối/ })).toBeTruthy();
@@ -147,11 +160,9 @@ describe("the open row", () => {
     lists["3207"] = [request({ statusId: 3207 })]; lists["3202"] = [request({ id: "529ec3ce-af8f-42f7-a08f-4bab36ba7e91", code: "YC000014", statusId: 3202, response: { acceptedCages: 10, pickupDate: "2999-12-13", payLaterAgreed: false, note: null, respondedAt: "2026-11-29T11:00:00+07:00" } })];
     const user = userEvent.setup(); mount();
     await screen.findByText("Thương lái An");
-    await user.click(screen.getByRole("radio", { name: "Chờ thương lái đồng ý" }));
-    await user.click(await screen.findByRole("button", { name: "Mở yêu cầu YC000012" }));
+    await user.click(tab("Chờ thương lái đồng ý"));
     expect(await screen.findByText("Đang chờ thương lái trả lời")).toBeTruthy();
-    await user.click(screen.getByRole("radio", { name: "Đã xử lý" }));
-    await user.click(await screen.findByRole("button", { name: "Mở yêu cầu YC000014" }));
+    await user.click(tab("Đã xử lý"));
     expect((await screen.findByRole("link", { name: "Mở đơn DH000031" })).getAttribute("href")).toBe("/sales/orders?code=DH000031");
   });
   it("opens on the request a link names by its code", async () => {
@@ -171,8 +182,8 @@ describe("answering", () => {
   it("accepts with the cages, the delivery day and pay later, then links the order", async () => {
     mocks.write.mockResolvedValue({ status: "success", data: request({ statusId: 3202, response: { acceptedCages: 10, pickupDate: "2999-12-12", payLaterAgreed: true, note: null, respondedAt: "2026-11-29T11:00:00+07:00" } }) });
     const user = userEvent.setup(), { onChanged } = mount();
-    await waitFor(() => expect((screen.getByRole("button", { name: "Nhận đơn YC000012" }) as HTMLButtonElement).disabled).toBe(false));
-    await user.click(screen.getByRole("button", { name: "Nhận đơn YC000012" }));
+    await waitFor(() => expect((screen.getByRole("button", { name: "Nhận đơn" }) as HTMLButtonElement).disabled).toBe(false));
+    await user.click(screen.getByRole("button", { name: "Nhận đơn" }));
     const dialog = await screen.findByRole("dialog", { name: "Nhận đơn YC000012" });
     const cages = within(dialog).getByLabelText(/Số lồng nhận/);
     await user.clear(cages); await user.type(cages, "10");
@@ -185,8 +196,8 @@ describe("answering", () => {
   });
   it("does not accept more cages than the trader asked for", async () => {
     const user = userEvent.setup(); mount();
-    await waitFor(() => expect((screen.getByRole("button", { name: "Nhận đơn YC000012" }) as HTMLButtonElement).disabled).toBe(false));
-    await user.click(screen.getByRole("button", { name: "Nhận đơn YC000012" }));
+    await waitFor(() => expect((screen.getByRole("button", { name: "Nhận đơn" }) as HTMLButtonElement).disabled).toBe(false));
+    await user.click(screen.getByRole("button", { name: "Nhận đơn" }));
     const dialog = await screen.findByRole("dialog", { name: "Nhận đơn YC000012" });
     const cages = within(dialog).getByLabelText(/Số lồng nhận/);
     await user.clear(cages); await user.type(cages, "13");
@@ -197,7 +208,7 @@ describe("answering", () => {
   it("asks for a reason before declining and sends it", async () => {
     mocks.write.mockResolvedValue({ status: "success", data: request({ statusId: 3203 }) });
     const user = userEvent.setup(), { onChanged } = mount();
-    await user.click(await screen.findByRole("button", { name: "Từ chối YC000012" }));
+    await user.click(await screen.findByRole("button", { name: "Từ chối" }));
     const dialog = await screen.findByRole("dialog", { name: /Từ chối yêu cầu YC000012\?/ });
     const agree = within(dialog).getByRole("button", { name: "Đồng ý" });
     expect((agree as HTMLButtonElement).disabled).toBe(true);
@@ -209,7 +220,7 @@ describe("answering", () => {
   it("sends other terms and shows the kg and amount they come to as they are typed", async () => {
     mocks.write.mockResolvedValue({ status: "success", data: request({ statusId: 3207 }) });
     const user = userEvent.setup(), { onChanged } = mount();
-    await user.click(await screen.findByRole("button", { name: "Gửi điều chỉnh YC000012" }));
+    await user.click(await screen.findByRole("button", { name: "Gửi điều chỉnh" }));
     const dialog = await screen.findByRole("dialog", { name: "Gửi điều chỉnh YC000012" });
     const cages = within(dialog).getByLabelText(/Số lồng \*/);
     await user.clear(cages); await user.type(cages, "8");
@@ -223,7 +234,7 @@ describe("answering", () => {
   });
   it("refuses an adjustment that changes nothing", async () => {
     const user = userEvent.setup(); mount();
-    await user.click(await screen.findByRole("button", { name: "Gửi điều chỉnh YC000012" }));
+    await user.click(await screen.findByRole("button", { name: "Gửi điều chỉnh" }));
     const dialog = await screen.findByRole("dialog", { name: "Gửi điều chỉnh YC000012" });
     await user.click(within(dialog).getByRole("button", { name: "Gửi điều chỉnh" }));
     expect(await within(dialog).findByText("Điều chỉnh phải khác điều kiện hiện tại ở số lồng, giá hoặc ngày nhận.")).toBeTruthy();
@@ -232,7 +243,7 @@ describe("answering", () => {
   it("shows what the API refuses inside the dialog and keeps it open", async () => {
     mocks.write.mockResolvedValue({ status: "error", httpStatus: 400, code: "MSG-GEN-01", uncertain: false });
     const user = userEvent.setup(); mount();
-    await user.click(await screen.findByRole("button", { name: "Nhận đơn YC000012" }));
+    await user.click(await screen.findByRole("button", { name: "Nhận đơn" }));
     const dialog = await screen.findByRole("dialog", { name: "Nhận đơn YC000012" });
     await user.click(within(dialog).getByRole("button", { name: "Nhận đơn" }));
     expect(await within(dialog).findByRole("alert")).toBeTruthy();

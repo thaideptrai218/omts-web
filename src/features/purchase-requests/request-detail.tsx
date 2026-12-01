@@ -7,12 +7,13 @@ import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { WarningMark } from "@/features/harvest-plans/warning-mark";
 import { newPlanHref, planHref } from "@/features/harvest-plans/plan-labels";
 import type { PurchaseRequest } from "@/features/operations/new-module-contracts";
+import { ReviewDetailFrame } from "@/components/ui/review-dialog-layout";
 import { money } from "@/features/operations/ui";
 import { viDate, viDateTime } from "@/features/purchase-documents/document-parts";
 import { orderHref } from "@/features/sales-orders/order-labels";
 import { REQUEST_STATUS_IDS as S } from "@/features/trader-purchases/contracts";
 import { formatDate } from "@/features/trader-purchases/presentation";
-import { acceptGate, agreementHistory, blockedReason, declineGate, flowSteps, peopleText, planGate, proposeGate, termsOf, type PlanInfo, type PlanState, type StepState } from "./request-flow";
+import { acceptGate, agreementHistory, blockedReason, declineGate, flowSteps, peopleText, planGate, proposeGate, statusLabel, termsOf, type PlanInfo, type PlanState, type StepState } from "./request-flow";
 import s from "./purchase-requests.module.css";
 
 export type RequestAction = "accept" | "propose" | "decline" | "cancel";
@@ -84,29 +85,33 @@ function History({ request }: { request: PurchaseRequest }) {
   </section>;
 }
 
-/** The detail of a request, opened under its row: the five steps, the terms in force, the harvest plan, the history of the agreement, and the buttons its status allows. */
+/** The right pane for the selected request: the code and status on top, the five steps, who asked, the terms in force, the harvest plan, the history of the agreement, and a footer with the buttons its status allows. */
 export function RequestDetail({ request, plan, owner, planAccess, kgPerCage, onAction }: { request: PurchaseRequest; plan: PlanState; owner: boolean; planAccess: boolean; kgPerCage?: number; onAction(action: RequestAction): void }) {
   const accept = acceptGate(request, plan), propose = proposeGate(request), decline = declineGate(request);
   const open = request.statusId === S.awaiting || request.statusId === S.awaitingStaff || request.statusId === S.awaitingTrader;
   const orderCode = request.salesOrderCode;
   const closedNote = request.statusId === S.declined ? `HTX đã từ chối${request.response?.note ? `: ${request.response.note}` : "."}` : request.statusId === S.cancelled ? `Yêu cầu đã hủy${request.cancelReason ? `: ${request.cancelReason}` : "."}` : undefined;
-  return <section className={s.detailPanel} aria-label={`Chi tiết yêu cầu ${request.code ?? ""}`.trim()}>
+  const who = [request.customer.code, request.customer.phoneNumber].filter(Boolean).join(" · ");
+  const footerStart = <>
+    {owner && open && request.canCancel && <Button className="w-auto" variant="ghost" onClick={() => onAction("cancel")}><InterfaceIcon name="trash" className="size-4" />Hủy yêu cầu</Button>}
+    {owner && open && <Gated reason={decline.reason}><Button className="w-auto" variant="ghost" disabled={!decline.allowed} onClick={() => onAction("decline")}><span aria-hidden="true">⊘</span>Từ chối</Button></Gated>}
+    {closedNote && <p className="text-sm text-text-muted">{closedNote}</p>}
+  </>;
+  const footerEnd = <>
+    {request.statusId === S.awaitingTrader && <p className={s.waiting}>Đang chờ thương lái trả lời</p>}
+    {owner && open && request.statusId !== S.awaitingTrader && <>
+      <Gated reason={propose.reason}><Button className="w-auto" variant="secondary" disabled={!propose.allowed} onClick={() => onAction("propose")}><InterfaceIcon name="pencil" className="size-4" />Gửi điều chỉnh</Button></Gated>
+      <Gated reason={accept.reason}><Button className="w-auto" disabled={!accept.allowed} onClick={() => onAction("accept")}><InterfaceIcon name="check" className="size-4" />Nhận đơn</Button></Gated></>}
+    {(request.statusId === S.accepted || request.statusId === S.ordered) && orderCode && <Link href={orderHref(orderCode)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-primary bg-primary px-3 py-2 text-[13px] font-medium text-white hover:border-primary-hover hover:bg-primary-hover lg:min-h-0 lg:py-1">Mở đơn {orderCode}</Link>}
+  </>;
+  return <ReviewDetailFrame label={`Chi tiết yêu cầu ${request.code ?? ""}`.trim()} title={request.code ?? "Yêu cầu mua"} aside={<span className={s.statusChip}>{statusLabel(request)}</span>} footerStart={footerStart} footerEnd={footerEnd}>
     <Steps request={request} plan={plan} />
+    <dl className={s.facts}>
+      <div><dt>Khách hàng</dt><dd>{request.customer.name}{who ? ` · ${who}` : ""}</dd></div>
+      <div><dt>Gửi lúc</dt><dd>{viDateTime(request.sentAt)}</dd></div>
+      {request.note && <div><dt>Ghi chú</dt><dd>{request.note}</dd></div>}
+    </dl>
     <div className={s.cards}><TermsCard request={request} kgPerCage={kgPerCage} /><PlanCard request={request} plan={plan} canPlan={owner} planAccess={planAccess} /></div>
     <History request={request} />
-    <footer className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-      <div className="flex flex-wrap items-center gap-2">
-        {owner && open && request.canCancel && <Button className="w-auto" variant="ghost" onClick={() => onAction("cancel")}><InterfaceIcon name="trash" className="size-4" />Hủy yêu cầu</Button>}
-        {owner && open && <Gated reason={decline.reason}><Button className="w-auto" variant="ghost" disabled={!decline.allowed} onClick={() => onAction("decline")}><span aria-hidden="true">⊘</span>Từ chối</Button></Gated>}
-        {closedNote && <p className="text-sm text-text-muted">{closedNote}</p>}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {request.statusId === S.awaitingTrader && <p className={s.waiting}>Đang chờ thương lái trả lời</p>}
-        {owner && open && request.statusId !== S.awaitingTrader && <>
-          <Gated reason={propose.reason}><Button className="w-auto" variant="secondary" disabled={!propose.allowed} onClick={() => onAction("propose")}><InterfaceIcon name="pencil" className="size-4" />Gửi điều chỉnh</Button></Gated>
-          <Gated reason={accept.reason}><Button className="w-auto" disabled={!accept.allowed} onClick={() => onAction("accept")}><InterfaceIcon name="check" className="size-4" />Nhận đơn</Button></Gated></>}
-        {(request.statusId === S.accepted || request.statusId === S.ordered) && orderCode && <Link href={orderHref(orderCode)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-primary bg-primary px-3 py-2 text-[13px] font-medium text-white hover:border-primary-hover hover:bg-primary-hover lg:min-h-0 lg:py-1">Mở đơn {orderCode}</Link>}
-      </div>
-    </footer>
-  </section>;
+  </ReviewDetailFrame>;
 }

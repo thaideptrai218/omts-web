@@ -1,6 +1,5 @@
 "use client";
 import { useCallback, useState } from "react";
-import { MoneyField } from "@/components/form/number-fields";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast-provider";
@@ -10,6 +9,7 @@ import { acceptBody, MAX_NOTE, rejectBody, type ClaimRow, type ClaimOffer } from
 import { respondErrorText } from "./claim-errors";
 import { vnd } from "./claim-labels";
 import { claimApi } from "./claim-repositories";
+import { PriceCutInput } from "./price-cut-input";
 
 export type ClaimAction = "reject" | "offer-return" | "offer-cut";
 type Props = { kind: ClaimAction; claim: ClaimRow; onClose(): void; onChanged(): void };
@@ -22,12 +22,12 @@ const titles: Record<ClaimAction, string> = { reject: "Từ chối khiếu nại
 export function ClaimActionDialog({ kind, claim, onClose, onChanged }: Props) {
   const detail = useRemote(useCallback((signal: AbortSignal) => claimApi.detail(claim.id, signal), [claim.id]));
   const { notify } = useToast(), mutation = useMutation();
-  const [note, setNote] = useState(""), [amount, setAmount] = useState(""), [problem, setProblem] = useState<string>();
+  const [note, setNote] = useState(""), [amount, setAmount] = useState(0), [problem, setProblem] = useState<string>();
   const data = detail.data, rejecting = kind === "reject", cutting = kind === "offer-cut";
 
   async function submit() {
     if (!data) return;
-    const offer: ClaimOffer = cutting ? "PriceCutWholeInvoice" : "ReturnAllGoods", cut = Number(amount.replace(/\D/g, ""));
+    const offer: ClaimOffer = cutting ? "PriceCutWholeInvoice" : "ReturnAllGoods", cut = amount;
     if (cutting && (!cut || cut > data.invoice.total)) { setProblem(`Nhập số tiền giảm từ 1 đồng đến tổng hóa đơn ${vnd(data.invoice.total)}.`); return; }
     const parsed = rejecting ? rejectBody.safeParse({ note, rowVersion: data.rowVersion }) : acceptBody.safeParse({ offer, note: note.trim() || null, rowVersion: data.rowVersion, ...(cutting ? { priceCutAmount: cut } : {}) });
     if (!parsed.success) { setProblem(rejecting && !note.trim() ? "Nhập lý do từ chối để gửi cho thương lái." : `Ghi chú tối đa ${MAX_NOTE.toLocaleString("vi-VN")} ký tự.`); return; }
@@ -44,7 +44,7 @@ export function ClaimActionDialog({ kind, claim, onClose, onChanged }: Props) {
     {detail.loading ? <Skeleton /> : detail.error || !data ? <div role="alert"><ErrorNotice error={detail.error ?? "Chưa tải được khiếu nại."} /><Button className="w-auto" variant="secondary" onClick={detail.reload}>Tải lại</Button></div>
       : <form className={s.form} noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }}>
         <p className={s.note}>{subtitle} {rejecting ? "Lý do được gửi cho thương lái; phản hồi không đổi được." : "Thương lái đồng ý hoặc từ chối đề nghị; việc trả hàng hoặc giảm giá chỉ thực hiện sau khi thương lái đồng ý."}</p>
-        {cutting && <MoneyField label={`Số tiền giảm * (tối đa ${vnd(data.invoice.total)})`} required min={1} autoThousands value={amount} disabled={mutation.pending} onChange={(next) => { setAmount(next); setProblem(undefined); }} />}
+        {cutting && <PriceCutInput total={data.invoice.total} value={amount} disabled={mutation.pending} onChange={(next) => { setAmount(next); setProblem(undefined); }} />}
         {kind === "offer-return" && <p className={s.note}>Hợp tác xã đề nghị nhận lại toàn bộ hàng của hóa đơn {data.invoice.code} ({vnd(data.invoice.total)}).</p>}
         <Note label={rejecting ? "Lý do từ chối *" : "Ghi chú cho thương lái (không bắt buộc)"} required={rejecting} maxLength={MAX_NOTE} value={note} disabled={mutation.pending} onChange={(event) => { setNote(event.target.value); setProblem(undefined); }} />
         <ErrorNotice error={problem ?? shown} />

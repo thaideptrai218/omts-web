@@ -1,0 +1,59 @@
+/* Master-detail frame of the review dialogs (quality claims, purchase requests): a toolbar, a list of compact cards on the left, the detail of the selected card on the right. */
+.root { display:grid; gap:10px; min-width:0; }
+.toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; min-width:0; }
+.tabs { display:flex; flex-wrap:wrap; gap:6px; min-width:0; }
+.tab { display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 12px; border:1px solid var(--omts-color-border-strong); border-radius:999px; background:var(--omts-color-surface); color:var(--omts-color-text); font-size:13px; cursor:pointer; }
+.tab:hover { border-color:var(--omts-brand, var(--omts-color-primary)); }
+.tab[aria-selected="true"] { border-color:var(--omts-brand, var(--omts-color-primary)); background:var(--omts-brand-soft, var(--omts-color-primary-soft)); color:var(--omts-brand, var(--omts-color-primary)); font-weight:650; }
+.count { min-width:20px; padding:0 6px; border-radius:999px; background:var(--omts-color-surface-subtle, #edf3f5); color:var(--omts-color-text); font-size:12px; font-weight:600; line-height:18px; text-align:center; font-variant-numeric:tabular-nums; }
+.tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-left:auto; min-width:0; }
+.search { display:flex; align-items:center; gap:6px; width:240px; max-width:100%; height:32px; padding:0 8px; border:1px solid var(--omts-color-border-strong); border-radius:6px; background:var(--omts-color-surface); }
+.search input { flex:1; min-width:0; border:0; outline:0; background:transparent; font-size:13px; }
+.search:focus-within { border-color:var(--omts-brand, var(--omts-color-primary)); box-shadow:0 0 0 2px var(--omts-brand-soft, var(--omts-color-primary-soft)); }
+.time { display:flex; min-width:0; }
+
+.body { display:grid; grid-template-columns:360px minmax(0,1fr); gap:12px; height:min(calc(100dvh - 300px),680px); min-height:380px; min-width:0; }
+.listPane, .detailPane { min-width:0; min-height:0; overflow-x:hidden; overflow-y:auto; border:1px solid var(--omts-color-border); border-radius:8px; background:var(--omts-color-surface); scrollbar-width:thin; }
+.listPane::-webkit-scrollbar, .detailPane::-webkit-scrollbar { display:block; width:8px; }
+.listPane::-webkit-scrollbar-thumb, .detailPane::-webkit-scrollbar-thumb { border-radius:4px; background:var(--omts-color-border-strong); }
+.detailPane { display:flex; flex-direction:column; }
+.cards { display:grid; gap:6px; margin:0; padding:8px; list-style:none; }
+.card { position:relative; display:grid; gap:3px; width:100%; min-width:0; padding:9px 10px 9px 14px; border:1px solid var(--omts-color-border); border-radius:8px; background:var(--omts-color-surface); color:var(--omts-color-text); font-size:13px; text-align:left; cursor:pointer; overflow:hidden; }
+.card::before { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:transparent; }
+.card:hover { background:var(--omts-color-surface-subtle, #f4f8fa); }
+.card[aria-current="true"] { border-color:var(--omts-brand, var(--omts-color-primary)); background:var(--omts-brand-soft, var(--omts-color-primary-soft)); }
+.card[aria-current="true"]::before { background:var(--omts-brand, var(--omts-color-primary)); }
+.card:focus-visible { outline:2px solid var(--omts-brand, var(--omts-color-primary)); outline-offset:1px; }
+/* The lines of a card. */
+.cardTop { display:flex; align-items:baseline; justify-content:space-between; gap:8px; min-width:0; }
+.cardTop strong { font-weight:700; }
+.cardTop time { color:var(--omts-color-text-muted); font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.cardLine { min-width:0; overflow:hidden; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
+.cardMuted { min-width:0; overflow:hidden; color:var(--omts-color-text-muted); font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
+.cardDescription { min-width:0; overflow:hidden; color:var(--omts-color-text-muted); text-overflow:ellipsis; white-space:nowrap; }
+.cardBottom { display:flex; align-items:center; gap:6px; min-width:0; margin-top:2px; }
+.cardBottom .cardMuted { flex:1 1 0; }
+.cardBottom { flex-wrap:wrap; }
+.empty { display:grid; place-items:center; min-height:160px; padding:16px; color:var(--omts-color-text-muted); font-size:13px; text-align:center; flex:1; }
+.note { margin:0; padding:0 8px 8px; font-size:12px; color:var(--omts-color-text-muted); }
+.back { display:none; align-self:flex-start; margin:8px 10px 0; padding:4px 0; border:0; background:transparent; color:var(--omts-brand, var(--omts-color-primary)); font-size:13px; font-weight:600; cursor:pointer; }
+.footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-top:12px; }
+
+/* The detail pane: a sticky header, the body that scrolls, a sticky footer with the actions of the status. */
+.frame { display:flex; flex:1 0 auto; flex-direction:column; min-width:0; }
+.frameHead { position:sticky; top:0; z-index:2; display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; padding:10px 14px; border-bottom:1px solid var(--omts-color-border); background:var(--omts-color-surface); }
+.frameHead h3 { margin:0; font-size:15px; font-weight:700; overflow-wrap:anywhere; }
+.frameBody { display:grid; align-content:start; gap:12px; flex:1 0 auto; min-width:0; padding:12px 14px; }
+.frameFoot { position:sticky; bottom:0; z-index:2; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-top:auto; padding:10px 14px; border-top:1px solid var(--omts-color-border); background:var(--omts-color-surface); }
+.footGroup { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
+
+@media (max-width:900px) {
+  .body { grid-template-columns:minmax(0,1fr); height:auto; min-height:0; }
+  .listPane, .detailPane { overflow:visible; }
+  .body[data-view="detail"] .listPane, .body[data-view="list"] .detailPane { display:none; }
+  .back { display:inline-block; }
+  .tools { margin-left:0; width:100%; }
+  .search { flex:1 1 200px; width:auto; }
+  .frameHead, .frameFoot { position:static; }
+}
+.frameFoot:not(:has(.footGroup > *)) { display:none; }
