@@ -14,6 +14,17 @@ const harvestFieldText: Record<string, string> = {
 export const CAGES_LOCKED_TEXT = "Số lồng đã khóa sau khi ghi thu hoạch. Đếm nhầm thì xóa lô rồi ghi lại.";
 type FailedResult = { httpStatus: number; code?: string; problem?: FarmingProblem };
 /**
+ * The refusals of a sale of a lot (409 on an invoice), worded for the invoice screens only: a lot waiting for the trader to agree to the weighing, and a lot that cannot be sold any more (the API names the lot and no
+ * reason). Only a caller that sells reads the second: a lot code on another screen's refusal means something else.
+ */
+export function saleRefusalText(result: FailedResult): string | undefined {
+  const problem = result.problem;
+  if (result.httpStatus !== 409 || !problem?.lotCode) return undefined;
+  if (problem.reasonCode === "WEIGHING_NOT_AGREED") return `Lô ${problem.lotCode} đang chờ thương lái đồng ý số cân. Nhờ thương lái xác nhận trên Zalo Mini App rồi lập lại hóa đơn.`;
+  if (!problem.reasonCode && (result.code === "MSG-GEN-09" || problem.code === "MSG-GEN-09")) return `Lô ${problem.lotCode} không còn bán được. Hãy bỏ lô này và chọn lô khác.`;
+  return undefined;
+}
+/**
  * Vietnamese sentence for the refusals the Nuôi trồng forms understand (stock check, coordinates, harvest numbers, issue owned by a record).
  * Undefined means "use the generic wording of the status".
  */
@@ -25,11 +36,7 @@ export function farmingErrorText(result: FailedResult, unit?: string): string | 
   const gate = result.httpStatus === 409 ? planGateText(problem.reasonCode) : undefined;
   if (gate) return gate;
   if (result.httpStatus === 409 && problem.reasonCode === "CAGES_LOCKED") return CAGES_LOCKED_TEXT;
-  if (result.httpStatus === 409 && problem.reasonCode === "WEIGHING_NOT_AGREED" && problem.lotCode)
-    return `Lô ${problem.lotCode} đang chờ thương lái đồng ý số cân. Nhờ thương lái xác nhận trên Zalo Mini App rồi lập lại hóa đơn.`;
-  // A lot that cannot be sold any more (closed, not weighed): the API names the lot and no reason.
-  if (result.httpStatus === 409 && !problem.reasonCode && problem.lotCode && (result.code === "MSG-GEN-09" || problem.code === "MSG-GEN-09"))
-    return `Lô ${problem.lotCode} không còn bán được. Hãy bỏ lô này và chọn lô khác.`;
+  if (problem.reasonCode === "WEIGHING_NOT_AGREED") return saleRefusalText(result);
   if (problem.reasonCode === "SEEDING_COMPLETED") return "Chu kỳ đã đánh dấu hoàn tất thả giống nên không thể ghi nhận, sửa hoặc xóa lần thả. Hãy tải lại để xem trạng thái mới.";
   if (problem.hint && /[À-ỹ]/.test(problem.hint)) return problem.hint;
   // A question the backend asks (over plan, empty seeding, owner approval) is answered in the form; it is not an error to show.

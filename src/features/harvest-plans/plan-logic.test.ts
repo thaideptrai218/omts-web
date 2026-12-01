@@ -107,6 +107,13 @@ describe("coverage of the linked orders", () => {
     expect(only(coverage([need({ factor: 50, quantity: 20 })], planned(20)))).toMatchObject({ kgPerCage: 50, state: "enough" });
   });
 
+  it("judges the one-cage difference on the exact figures, not on the rounded ones", () => {
+    // 1 cage of 10 kg against 19,96 kg: 9,96 kg short is less than a cage, although the rounded figures (10 against 20,0) differ by a whole cage.
+    const small = need({ unitName: "kg", unitId: id(8), factor: 1, quantity: 19.96, kgPerCage: 10 });
+    expect(only(coverage([small], planned(1)))).toMatchObject({ gap: -10, state: "enough", cagesShort: 0 });
+    expect(only(coverage([{ ...small, quantity: 20.04 }], planned(1)))).toMatchObject({ state: "short", cagesShort: 1 });
+  });
+
   it("keeps one row per product, sorted by name", () => {
     const rows = coverage([need({ productId: id(2), productName: "Cá bớp", quantity: 5 }), need(), need({ quantity: 20 })], new Map([[id(1), 100]]));
     expect(rows.map((row) => [row.productName, row.need, row.state])).toEqual([["Cá bớp", 5, "short"], ["Hàu béo", 100, "enough"]]);

@@ -102,8 +102,10 @@ export function coverage(lines: readonly OrderNeedLine[], plannedCages: Readonly
     else if (oneUnit && first.factor > 0) { unit = first.unitName; need = remaining; perCage = cageKg && cageKg / first.factor; }
     else { unit = "kg"; need = rows.reduce((sum, row) => sum + row.remaining * row.factor, 0); perCage = cageKg; }
     const planned = perCage == null ? null : round1(cages * perCage), gap = planned == null ? null : round1(planned - round1(need));
+    // Whether the plan is less than one cage off is judged on the exact figures, not on the rounded ones shown.
+    const exactGap = perCage == null ? null : cages * perCage - need;
     // Less than one cage off is "Đủ"; a unit that cannot say what a cage is falls back to an exact match.
-    const oneCage = perCage ?? 0, state: CoverageState = gap == null ? "unknown" : gap === 0 || Math.abs(gap) < oneCage - 1e-6 ? "enough" : gap < 0 ? "short" : "over";
+    const oneCage = perCage ?? 0, state: CoverageState = gap == null || exactGap == null ? "unknown" : Math.abs(exactGap) < 1e-9 || Math.abs(exactGap) < oneCage - 1e-9 ? "enough" : exactGap < 0 ? "short" : "over";
     return { productId, productName, unit, need: round1(need), planned, gap, state, cagesShort: state === "short" && gap != null && perCage ? Math.max(1, Math.round(-gap / perCage)) : 0, perCage, kgPerCage: cageKg };
   }).sort((a, b) => a.productName.localeCompare(b.productName, "vi"));
 }

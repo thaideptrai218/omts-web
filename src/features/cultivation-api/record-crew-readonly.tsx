@@ -25,12 +25,12 @@ export function RecordCrewReadOnly({ plan, responsible, crew, outsiders = 0, emp
 }) {
   const [open, setOpen] = useState(false);
   const people = crew ?? [];
-  if (compact) return <p aria-label="Người tham gia" className="min-w-0 text-sm">
+  if (compact) return <div aria-label="Người tham gia" role="group" className="min-w-0 text-sm">
     <span className="text-text-muted">Người làm:</span> {people.length ? <><strong>{people.length} người</strong> · {people.map(person => person.name).join(", ")}</> : <span className="text-text-muted">Chưa có người làm</span>}
     {outsiders > 0 && <span className="text-text-muted"> · cùng {outsiders} người thuê ngoài</span>}
     {plan && <span className="text-text-muted"> (theo {plan.code}; <button type="button" className="font-semibold text-primary underline" onClick={() => setOpen(true)}>đổi người</button>)</span>}
     {open && plan && <WorkDayPlanDialog planId={plan.id} startOn="people" onClose={() => setOpen(false)} />}
-  </p>;
+  </div>;
   return <section aria-label="Người tham gia" className="min-w-0 space-y-1 rounded-control border border-border bg-surface-subtle p-3 text-sm">
     {!hideResponsible && <p><span className="text-text-muted">Người phụ trách:</span> <strong>{responsible || emptyResponsible}</strong>{plan && <span className="text-text-muted"> (theo {plan.code})</span>}</p>}
     <p><span className="text-text-muted">Người làm:</span> {people.length ? <><strong>{people.length} người</strong> · {people.map(person => person.name).join(", ")}</> : <span className="text-text-muted">Chưa có người làm</span>}

@@ -62,7 +62,9 @@ export function CageSheetTable({ sheet, entries, target, editable, onUpdate, onR
               <td>{entry.status === "failed"
                 ? <span className="inline-flex flex-wrap items-center gap-2"><span role="alert" className="text-xs text-danger">Lỗi{entry.error ? ` · ${entry.error}` : ""}</span>
                   <Button type="button" variant="secondary" className="w-auto" aria-label={`Gửi lại ${number == null ? "lồng" : `lồng số ${number}`} (${fmt(entry.kg)} kg)`} onClick={() => onRetry(entry)}>Lỗi · Gửi lại</Button>
-                  <Button type="button" variant="ghost" className="w-auto" aria-label={`Bỏ lồng ${fmt(entry.kg)} kg chưa lưu`} onClick={() => onDiscard(entry)}>Bỏ</Button></span>
+                  {entry.uncertain
+                    ? <span className="text-xs text-text-muted">Chưa biết đã lưu hay chưa: chỉ gửi lại được.</span>
+                    : <Button type="button" variant="ghost" className="w-auto" aria-label={`Bỏ lồng ${fmt(entry.kg)} kg chưa lưu`} onClick={() => onDiscard(entry)}>Bỏ</Button>}</span>
                 : <span className="text-text-muted">đang lưu…</span>}</td></>
             : <><td className={`${styles.num} text-text-muted`}>{next ? "Lồng tiếp theo" : "—"}</td><td className="text-text-muted">—</td></>}
       {trader && <>

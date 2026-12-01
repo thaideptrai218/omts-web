@@ -7,7 +7,7 @@ vi.mock("./repository", () => ({ lotRepository: repo }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => ({ identity: { subjectType: "CooperativeOwner" }, permissions: { functionPermissions: [] } }) }));
 import { ToastProvider } from "@/components/ui/toast-provider";
 import { LotWeighTab } from "./lot-weigh-tab";
-import { resetCageQueues } from "./cage-write-queue";
+import { clearCageQueues } from "./cage-write-queue";
 
 const p1 = "0f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d0b01", p2 = "0f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d0b02", lotId = "122bb318-a72e-49aa-a8d7-a6169f889007";
 const cageId = (n: number) => `0f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d1b0${n}`;
@@ -25,7 +25,7 @@ beforeAll(() => {
   Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value(this: HTMLDialogElement) { this.removeAttribute("open"); } });
 });
 beforeEach(() => { repo.cages.mockResolvedValue(ok(sheet())); });
-afterEach(() => { cleanup(); vi.clearAllMocks(); resetCageQueues(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); clearCageQueues(); });
 const next = () => screen.findByLabelText(/Kg của lồng tiếp theo/) as Promise<HTMLInputElement>;
 const type = (input: HTMLInputElement, value: string) => { fireEvent.change(input, { target: { value } }); fireEvent.submit(input.closest("form")!); };
 
@@ -115,6 +115,66 @@ it("sends the cage again without its slot, same operation id, when the API says 
   expect(second).not.toHaveProperty("number");
   expect(second.clientOperationId).toBe(first.clientOperationId);
   await waitFor(() => expect(screen.queryByText("đang lưu…")).toBeNull());
+});
+
+it("offers only Gửi lại for a cage whose save may have gone through, and Bỏ only for a certain failure", async () => {
+  repo.addCage.mockResolvedValueOnce({ status: "error", httpStatus: 0, uncertain: true }).mockResolvedValueOnce({ status: "error", httpStatus: 409, code: "MSG-GEN-09", uncertain: false });
+  mount();
+  const input = await next();
+  type(input, "9");
+  expect(await screen.findByText(/chỉ gửi lại được/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /^Bỏ lồng/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Gửi lại lồng số 1 (9 kg)" }));
+  const discard = await screen.findByRole("button", { name: "Bỏ lồng 9 kg chưa lưu" });
+  fireEvent.click(discard);
+  await waitFor(() => expect(screen.queryByRole("button", { name: /Gửi lại/ })).toBeNull());
+});
+
+it("tells the user where a cage went when its slot was taken and it landed in another one", async () => {
+  repo.addCage.mockResolvedValueOnce({ status: "error", httpStatus: 400, code: "MSG-GEN-01", problem: { field: "Number" }, uncertain: false }).mockResolvedValue(ok(sheet({ cages: [cage(1, 5), cage(3, 7)] })));
+  repo.cages.mockResolvedValue(ok(sheet({ cages: [cage(1, 5)], needsCompleting: true })));
+  mount();
+  type(await next(), "7");
+  expect(await screen.findByText("Lồng 2 đã có người cân, đã lưu vào lồng 3.")).toBeTruthy();
+});
+
+it("takes the fresh read when it is newer than the sheet the queue kept, so a cage that is gone disappears", async () => {
+  repo.cages.mockResolvedValueOnce(ok(sheet({ cages: [cage(1, 12), cage(2, 13)], needsCompleting: true }))).mockResolvedValue(ok(sheet({ cages: [cage(1, 12)], needsCompleting: true })));
+  repo.addCage.mockResolvedValue(ok(sheet({ cages: [cage(1, 12), cage(2, 13), cage(3, 4)], needsCompleting: true })));
+  repo.removeCage.mockResolvedValue({ status: "error", httpStatus: 404, uncertain: false });
+  mount();
+  type(await next(), "4");
+  await waitFor(() => expect(repo.addCage).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Sửa lồng số 3" })).toBeTruthy());
+  fireEvent.click(screen.getByRole("button", { name: "Xóa lồng số 2" }));
+  fireEvent.click(await screen.findByRole("button", { name: /Xác nhận|Đồng ý|Xóa$/ }));
+  await waitFor(() => expect(repo.cages).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Sửa lồng số 2" })).toBeNull());
+  expect(screen.queryByRole("button", { name: "Sửa lồng số 3" })).toBeNull();
+});
+
+it("completes after the cages typed before it and keeps Hoàn tất off while a write is running", async () => {
+  repo.cages.mockResolvedValue(ok(sheet({ cages: [cage(1, 12)], needsCompleting: true })));
+  let release: () => void = () => {};
+  repo.addCage.mockImplementation(() => new Promise((resolve) => { release = () => resolve(ok(sheet({ cages: [cage(1, 12), cage(2, 5)], needsCompleting: true }))); }));
+  repo.weigh.mockResolvedValue(ok({ lot: {} }));
+  mount();
+  type(await next(), "5");
+  await waitFor(() => expect(repo.addCage).toHaveBeenCalledTimes(1));
+  expect((screen.getByRole("button", { name: /^Hoàn tất/ }) as HTMLButtonElement).disabled).toBe(true);
+  expect(repo.weigh).not.toHaveBeenCalled();
+  release();
+  await waitFor(() => expect((screen.getByRole("button", { name: /^Hoàn tất/ }) as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(screen.getByRole("button", { name: /^Hoàn tất/ }));
+  await waitFor(() => expect(repo.weigh).toHaveBeenCalledTimes(1));
+});
+
+it("says a lot with no slots cannot be weighed, instead of claiming it is fully weighed", async () => {
+  repo.cages.mockResolvedValue(ok(sheet({ harvestedCages: 0, cageSlots: 0 })));
+  mount();
+  expect(await screen.findByText("Lô chưa có số lồng nên chưa cân được.")).toBeTruthy();
+  expect(screen.queryByText(/Đã cân đủ/)).toBeNull();
+  expect(screen.queryByLabelText(/Kg của lồng tiếp theo/)).toBeNull();
 });
 
 it("keeps the queue when the tab is closed and opened again, and shows the cage that is still waiting", async () => {

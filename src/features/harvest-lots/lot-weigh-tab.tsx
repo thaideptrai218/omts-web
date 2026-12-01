@@ -11,11 +11,12 @@ import { useAllowed } from "@/features/cultivation-api/records-shared";
 import { fmt } from "@/features/purchase-documents/document-parts";
 import { ErrorNotice, Skeleton, operationError, useRemote } from "@/features/operations/ui";
 import listStyles from "@/features/suppliers-api/suppliers.module.css";
+import type { WorkspaceResult } from "@/features/api-workspace/workspace-repository";
 import type { CageRow, CageSheet } from "./cage-contracts";
 import { CageNextInput } from "./cage-next-input";
 import { CageSheetTable } from "./cage-sheet-table";
 import { CageSheetTotals, CageTraderStatus } from "./cage-sheet-summary";
-import { discardCage, forgetSheet, latestSheet, queueCage, queueWrite, queuedCages, retryCage, useLatestSheet, useQueuedCages } from "./cage-write-queue";
+import { discardCage, dismissCageNotices, latestWritten, queueCage, queueWrite, queuedCages, releaseLot, retryCage, runInQueue, useCageNotices, useLatestSheet, useQueueBusy, useQueuedCages, watchLot, writeSequence } from "./cage-write-queue";
 import { cageErrorText, nextFreeSlot, slotCount, sumKg } from "./cage-weighing-math";
 import { LOT } from "./contracts";
 import { lotRepository } from "./repository";
@@ -30,29 +31,34 @@ type Lot = z.infer<typeof harvestDetail>;
  */
 export function LotWeighTab({ lot, zoneId, onSaved }: { lot: Lot; zoneId: string; onSaved(): void }) {
   const { notify } = useToast(), confirmation = useActionDialog(), allowed = useAllowed("harvest", zoneId);
-  const remote = useRemote(useCallback((signal: AbortSignal) => lotRepository.cages(lot.id, zoneId, signal), [lot.id, zoneId]));
+  // A read remembers the order of the writes when it started: a sheet answered by a write after that is newer than the read.
+  const remote = useRemote(useCallback(async (signal: AbortSignal): Promise<WorkspaceResult<{ sheet: CageSheet; seq: number }>> => {
+    const seq = writeSequence(), result = await lotRepository.cages(lot.id, zoneId, signal);
+    return result.status === "success" ? { status: "success", data: { sheet: result.data, seq } } : result;
+  }, [lot.id, zoneId]));
   const [error, setError] = useState<string>(), [completing, setCompleting] = useState(false);
-  const entries = useQueuedCages(lot.id), written = useLatestSheet(lot.id);
-  // A sheet read when the tab opens is newer than one kept from an earlier visit, unless cages are still waiting in the queue.
-  useEffect(() => { forgetSheet(lot.id); }, [lot.id]);
-  const sheet = written ?? remote.data;
-  const sheetRef = useRef<CageSheet>(undefined);
-  useEffect(() => { sheetRef.current = sheet; }, [sheet]);
+  const entries = useQueuedCages(lot.id), written = useLatestSheet(lot.id), notices = useCageNotices(lot.id), busy = useQueueBusy(lot.id);
+  // The sheet kept from an earlier visit is dropped when the tab opens (unless writes are still going); the queue is released when it closes.
+  useEffect(() => { watchLot(lot.id); return () => releaseLot(lot.id); }, [lot.id]);
+  const read = remote.data, sheet = written && (!read || written.seq > read.seq) ? written.sheet : read?.sheet;
+  const sheetRef = useRef<CageSheet>(undefined), readRef = useRef<typeof read>(undefined);
+  useEffect(() => { sheetRef.current = sheet; readRef.current = read; }, [sheet, read]);
 
   /** The slot the next cage goes to: the lowest one that is neither weighed nor waiting in the queue. Read from the queue itself so two quick Enters never target the same slot. */
   const targetSlot = (current: CageSheet) => nextFreeSlot(slotCount(current), new Set([...current.cages.map((cage) => cage.number), ...queuedCages(lot.id).flatMap((entry) => entry.number == null ? [] : [entry.number])]));
 
   function add(kg: number, productId: string | undefined) {
-    const current = latestSheet(lot.id) ?? sheetRef.current;
+    // The sheet as the writes and the last read leave it, read from the store itself so a quick Enter never works from a stale render.
+    const kept = latestWritten(lot.id), seen = readRef.current, current = kept && (!seen || kept.seq > seen.seq) ? kept.sheet : seen?.sheet ?? sheetRef.current;
     const number = current && targetSlot(current);
-    if (number === undefined) return;
+    if (!current || number === undefined) return;
     setError(undefined);
-    queueCage(lot.id, zoneId, { number, kg, ...(productId ? { productId } : {}) });
+    queueCage(lot.id, zoneId, { number, kg, baseline: current.cages.map((cage) => cage.number), ...(productId ? { productId } : {}) });
   }
   async function update(cage: CageRow, kg: number, productId: string | undefined) {
     setError(undefined);
     const { refusal, gone } = await queueWrite(lot.id, () => lotRepository.updateCage(lot.id, zoneId, { cageId: cage.id, kg, ...(productId ? { productId } : {}) }));
-    if (gone) { forgetSheet(lot.id); remote.reload(); }
+    if (gone) remote.reload();
     if (refusal) setError(refusal);
     return !refusal;
   }
@@ -61,12 +67,12 @@ export function LotWeighTab({ lot, zoneId, onSaved }: { lot: Lot; zoneId: string
     setError(undefined);
     const { refusal, gone } = await queueWrite(lot.id, () => lotRepository.removeCage(lot.id, zoneId, cage.id));
     // The cage was already gone (removed by an earlier send whose answer was lost): the removal is done; read the sheet again.
-    if (gone) { forgetSheet(lot.id); remote.reload(); } else if (refusal) setError(refusal);
+    if (gone) remote.reload(); else if (refusal) setError(refusal);
   }
   async function complete(current: CageSheet) {
     setCompleting(true); setError(undefined);
-    let result: Awaited<ReturnType<typeof lotRepository.weigh>>;
-    try { result = await lotRepository.weigh(lot.id, zoneId, { rowVersion: current.rowVersion }); } catch { result = { status: "error", httpStatus: 0, uncertain: true }; }
+    // In the same line as the cage writes, so it runs after every cage typed before it; the version is the one of the sheet as the writes left it.
+    const result = await runInQueue(lot.id, () => lotRepository.weigh(lot.id, zoneId, { rowVersion: (sheetRef.current ?? current).rowVersion }));
     setCompleting(false);
     if (result.status !== "success") { setError(cageErrorText(result, "complete") ?? operationError(result)); return; }
     notify({ tone: "success", title: `Đã hoàn tất cân lô ${lot.lotCode}: ${fmt(sumKg(current.cages.map((cage) => cage.kg)))} kg.` });
@@ -74,16 +80,19 @@ export function LotWeighTab({ lot, zoneId, onSaved }: { lot: Lot; zoneId: string
   }
 
   if (remote.loading && !sheet) return <Skeleton />;
-  if (!sheet) return <ListStateMessage error={remote.error ?? "Không tải được phiếu cân."} onRetry={() => { forgetSheet(lot.id); remote.reload(); }} retryLabel="Tải lại phiếu cân" />;
+  if (!sheet) return <ListStateMessage error={remote.error ?? "Không tải được phiếu cân."} onRetry={() => remote.reload()} retryLabel="Tải lại phiếu cân" />;
 
   const closed = sheet.statusId === LOT.closed, editable = sheet.canEdit && allowed("Edit") && !closed;
   const total = sumKg(sheet.cages.map((cage) => cage.kg)), slots = slotCount(sheet), target = targetSlot(sheet), unsaved = entries.length;
-  const full = slots !== undefined && target === undefined;
+  const noSlots = slots === 0, full = !noSlots && slots !== undefined && target === undefined;
   return <div className="grid gap-3">
     {confirmation.dialog}
     {!editable && <p role="status" className="rounded-control border border-border bg-surface-subtle p-3 text-sm">{closed ? "Lô đã đóng, phiếu cân chỉ để xem." : "Bạn chỉ xem được phiếu cân của lô này."}</p>}
     <CageSheetTotals sheet={sheet} queued={unsaved} />
-    {editable && (target !== undefined
+    {notices.length > 0 && <div role="status" className="flex flex-wrap items-center gap-2 rounded-control border border-border bg-surface-subtle p-2 text-[13px]">
+      <span>{notices.join(" ")}</span><Button type="button" variant="ghost" className="w-auto" onClick={() => dismissCageNotices(lot.id)}>Đã hiểu</Button></div>}
+    {editable && (noSlots ? <p role="status" className="text-[13px] text-warning">Lô chưa có số lồng nên chưa cân được.</p>
+      : target !== undefined
       ? <CageNextInput products={sheet.products} target={target} onAdd={add} />
       : full && <p role="status" className="text-[13px] text-success">{unsaved > 0 ? `Đã nhập đủ ${fmt(slots)} lồng, còn ${fmt(unsaved)} lồng chưa lưu.` : `Đã cân đủ ${fmt(slots)} lồng.`}</p>)}
     <ErrorNotice error={error} />
@@ -96,7 +105,7 @@ export function LotWeighTab({ lot, zoneId, onSaved }: { lot: Lot; zoneId: string
     {editable && unsaved > 0 && <p role="status" className="text-[13px] text-warning">Còn {fmt(unsaved)} lồng chưa lưu xong. Hoàn tất sau khi các lồng này đã lưu.</p>}
     <footer className={listStyles.tabFooter}>
       <div />
-      <div>{editable && <Button type="button" className="w-auto" isPending={completing} disabled={completing || unsaved > 0 || !sheet.needsCompleting || !sheet.cages.length} onClick={() => void complete(sheet)}><InterfaceIcon name="check" className="size-4" />Hoàn tất · {fmt(total)} kg</Button>}</div>
+      <div>{editable && <Button type="button" className="w-auto" isPending={completing} disabled={completing || busy || unsaved > 0 || !sheet.needsCompleting || !sheet.cages.length} onClick={() => void complete(sheet)}><InterfaceIcon name="check" className="size-4" />Hoàn tất · {fmt(total)} kg</Button>}</div>
     </footer>
   </div>;
 }

@@ -21,7 +21,9 @@ export { localFileTarget } from "./evidence-target";
 
 const responseHeaders = { "Cache-Control": "private, no-store, max-age=0", Vary: "Cookie", "X-Content-Type-Options": "nosniff" };
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: responseHeaders });
-const farmingAreas = new Set<string>(["harvest", "seeding", "material-usages", "cultivation-cycles", "lot-tracing"]);
+const farmingAreas = new Set<string>(["harvest", "seeding", "material-usages", "cultivation-cycles"]);
+/** The only calls of lot tracing that carry a farming problem: the correction of a harvest lot (its preview and its save), where the cage count can be refused as locked. */
+const lotCorrectionActions = new Set<string>(["lot-preview", "lot-trace-correct"]);
 const hrAreas = new Set<string>(["payroll", "payroll-payments", "workforce"]);
 const uploadQuery = z.strictObject({ action: z.enum(["recognize", ...farmingRecordUploadActions, ...lotTracingUploadActions, ...claimUploadActions]), id: z.guid().optional(), zoneId: z.guid().optional() });
 
@@ -158,7 +160,7 @@ export async function handleOperationRequest(request: Request, areaName: string)
         const result = await readBackendResponse(upstream, "profileRead", false, ["sales-invoices", "customer-payments", "sales-invoice-list", "sales-returns"].includes(area.data));
         if (result.status === "http-error") {
           // Nuôi trồng questions and stock checks (MSG-GEN-04, MSG-CYCLE-01/07, MSG-INPUT-01) travel as an allow-listed problem.
-          const problem = farmingAreas.has(area.data) ? await readFarmingProblem(failedCopy) : undefined;
+          const problem = farmingAreas.has(area.data) || area.data === "lot-tracing" && lotCorrectionActions.has(plan.action) ? await readFarmingProblem(failedCopy) : undefined;
           // Payroll and attendance rules answer with the names, dates and amounts of their message (hr-backend-contracts.md).
           const hrProblem = await readHrProblem(hrCopy);
           // A refused sale of a lot (waiting for the trader's agreement, lot not for sale) names only its reason code and the lot code.

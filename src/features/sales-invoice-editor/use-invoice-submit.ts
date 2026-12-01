@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import type { WorkspaceResult } from "@/features/api-workspace/workspace-repository";
+import { saleRefusalText } from "@/features/cultivation-api/farming-error-text";
 import { operationError } from "@/features/operations/ui";
 import { answerPatch } from "@/features/sales-invoices/confirmation-problem";
 import { useQuestion } from "@/features/sales-invoices/invoice-question-dialog";
@@ -27,6 +28,9 @@ export function useInvoiceSubmit() {
         if (result.status === "success") return { status: "saved", data: result.data };
         // A VietQR sale whose creation is not certain is not sent again by itself: pressing again uses the same key, so the API answers the same sale.
         if (options.vietQr && result.uncertain) return { status: "stopped", message: "Chưa xác nhận được giao dịch VietQR đã được tạo hay chưa. Nếu đã tạo, giao dịch hiện ở mục “Giao dịch VietQR đang chờ”. Bấm lại để lấy đúng giao dịch đó, hệ thống không tạo trùng." };
+        // A lot the sale cannot take (waiting for the trader, not for sale) is told as it is, before any generic VietQR wording.
+        const refusal = saleRefusalText(result) ?? (result.problem?.reasonCode || result.problem?.lotCode ? operationError(result) : undefined);
+        if (refusal) return { status: "stopped", message: refusal };
         if (options.vietQr && result.httpStatus === 409 && !result.invoiceConfirmation) return { status: "stopped", message: "Chưa tạo được giao dịch VietQR: hợp tác xã có thể chưa thiết lập tài khoản ngân hàng nhận tiền, hoặc lô hàng đã thay đổi. Hãy kiểm tra rồi thử lại." };
         const patch = result.invoiceConfirmation && answerPatch(result.invoiceConfirmation.field);
         if (!result.invoiceConfirmation || !patch) return { status: "stopped", message: operationError(result) };
