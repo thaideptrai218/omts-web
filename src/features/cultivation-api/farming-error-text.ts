@@ -12,15 +12,20 @@ const harvestFieldText: Record<string, string> = {
   "Weighed kg": "Kg cân phải lớn hơn 0 và có tối đa 3 số lẻ.",
 };
 export const CAGES_LOCKED_TEXT = "Số lồng đã khóa sau khi ghi thu hoạch. Đếm nhầm thì xóa lô rồi ghi lại.";
+/** The reason codes of a refused sale of a lot, worded the same on every screen that shows one. */
+const SALE_REASONS: ReadonlySet<string> = new Set(["WEIGHING_NOT_AGREED", "LOT_FOR_ANOTHER_ORDER", "WEIGHING_NOT_COMPLETED"]);
 type FailedResult = { httpStatus: number; code?: string; problem?: FarmingProblem };
 /**
- * The refusals of a sale of a lot (409 on an invoice), worded for the invoice screens only: a lot waiting for the trader to agree to the weighing, and a lot that cannot be sold any more (the API names the lot and no
+ * The refusals of a sale of a lot (409 on an invoice), worded for the invoice screens only: a lot waiting for the trader to agree to the weighing, a lot of another open order, a lot whose
+ * cages were corrected since its weighing, and a lot that cannot be sold any more (the API names the lot and no
  * reason). Only a caller that sells reads the second: a lot code on another screen's refusal means something else.
  */
 export function saleRefusalText(result: FailedResult): string | undefined {
   const problem = result.problem;
   if (result.httpStatus !== 409 || !problem?.lotCode) return undefined;
   if (problem.reasonCode === "WEIGHING_NOT_AGREED") return `Lô ${problem.lotCode} đang chờ thương lái đồng ý số cân. Nhờ thương lái xác nhận trên Zalo Mini App rồi lập lại hóa đơn.`;
+  if (problem.reasonCode === "LOT_FOR_ANOTHER_ORDER") return `Lô ${problem.lotCode} được thu cho một đơn khác chưa hoàn tất nên chưa bán cho đơn này được. Hãy chọn lô của đơn này.`;
+  if (problem.reasonCode === "WEIGHING_NOT_COMPLETED") return `Lô ${problem.lotCode} có lồng đã sửa sau lần cân gần nhất. Hãy hoàn tất phiếu cân lại rồi lập hóa đơn.`;
   if (!problem.reasonCode && (result.code === "MSG-GEN-09" || problem.code === "MSG-GEN-09")) return `Lô ${problem.lotCode} không còn bán được. Hãy bỏ lô này và chọn lô khác.`;
   return undefined;
 }
@@ -37,7 +42,7 @@ export function farmingErrorText(result: FailedResult, unit?: string): string | 
   const gate = result.httpStatus === 409 ? planGateText(problem.reasonCode) : undefined;
   if (gate) return gate;
   if (result.httpStatus === 409 && problem.reasonCode === "CAGES_LOCKED") return CAGES_LOCKED_TEXT;
-  if (problem.reasonCode === "WEIGHING_NOT_AGREED") return saleRefusalText(result);
+  if (problem.reasonCode && SALE_REASONS.has(problem.reasonCode)) return saleRefusalText(result);
   if (problem.reasonCode === "SEEDING_COMPLETED") return "Chu kỳ đã đánh dấu hoàn tất thả giống nên không thể ghi nhận, sửa hoặc xóa lần thả. Hãy tải lại để xem trạng thái mới.";
   if (problem.hint && /[À-ỹ]/.test(problem.hint)) return problem.hint;
   // A question the backend asks (over plan, empty seeding, owner approval) is answered in the form; it is not an error to show.

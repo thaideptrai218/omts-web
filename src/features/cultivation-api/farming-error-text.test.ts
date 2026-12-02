@@ -10,6 +10,10 @@ describe("the sentences of a refused sale of a lot and of a locked cage count", 
     expect(operationError(failed("MSG-GEN-09", { reasonCode: "WEIGHING_NOT_AGREED", lotCode: "B02" })))
       .toBe("Lô B02 đang chờ thương lái đồng ý số cân. Nhờ thương lái xác nhận trên Zalo Mini App rồi lập lại hóa đơn.");
   });
+  it("says the lot belongs to another open order, or has cages corrected since its weighing", () => {
+    expect(operationError(failed("MSG-GEN-09", { reasonCode: "LOT_FOR_ANOTHER_ORDER", lotCode: "B02" }))).toBe("Lô B02 được thu cho một đơn khác chưa hoàn tất nên chưa bán cho đơn này được. Hãy chọn lô của đơn này.");
+    expect(saleRefusalText(failed("MSG-GEN-09", { reasonCode: "WEIGHING_NOT_COMPLETED", lotCode: "B02" }))).toBe("Lô B02 có lồng đã sửa sau lần cân gần nhất. Hãy hoàn tất phiếu cân lại rồi lập hóa đơn.");
+  });
   it("names the lot that is not for sale any more for the sale callers only", () => {
     expect(saleRefusalText(failed("MSG-GEN-09", { lotCode: "B02" }))).toBe("Lô B02 không còn bán được. Hãy bỏ lô này và chọn lô khác.");
     // Any other screen keeps the generic wording: a lot code there means something else.
