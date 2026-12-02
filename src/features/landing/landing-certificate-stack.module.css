@@ -1,0 +1,40 @@
+.stack { width: min(100%, 26rem); justify-self: center; }
+/* Mọi tờ nằm chung một ô nên chiều cao chồng giấy theo tờ cao nhất, không nhảy khi chuyển. */
+.frame { position: relative; }
+.pile { width: 86%; margin-inline: auto; display: grid; place-items: center; isolation: isolate; }
+.paper { grid-area: 1 / 1; display: block; width: 100%; border-radius: .25rem; background: #fff; box-shadow: 0 1.5rem 3rem rgb(12 48 52 / .22), 0 .25rem .75rem rgb(12 48 52 / .14); transition: transform .5s cubic-bezier(.22, .8, .3, 1), opacity .4s ease; }
+.paper img { display: block; width: 100%; height: auto; border-radius: inherit; user-select: none; transition: filter .4s ease; }
+.paper:focus-visible { outline: 3px solid var(--sea); outline-offset: 4px; }
+
+/* Các tờ sau lệch xen kẽ phải, trái. */
+.paper[data-depth="0"] { transform: rotate(-2deg); }
+.paper[data-depth="1"] { transform: translate(7%, -2%) rotate(4deg) scale(.97); }
+.paper[data-depth="2"] { transform: translate(-6%, 1%) rotate(-7deg) scale(.95); }
+.paper[data-depth="3"] { transform: rotate(1deg) scale(.93); opacity: 0; pointer-events: none; }
+.paper[data-depth="1"] img, .paper[data-depth="2"] img { filter: brightness(.88); }
+.paper[data-depth="0"]:hover, .paper[data-depth="0"]:focus-visible { transform: rotate(0deg) scale(1.03); }
+
+.tuck { animation: tuck .6s ease-in-out; }
+.pull { animation: pull .6s ease-in-out; }
+/* Keyframe cuối không khai báo transform: tờ giấy tự về vị trí theo data-depth. */
+@keyframes tuck {
+  0% { transform: rotate(-2deg); opacity: 1; z-index: 60; }
+  50% { transform: translateX(-45%) rotate(-9deg) scale(.98); opacity: 1; z-index: 60; }
+  51% { opacity: 1; z-index: 0; }
+  100% { z-index: 0; }
+}
+@keyframes pull {
+  0% { transform: translate(-6%, 1%) rotate(-7deg) scale(.95); z-index: 0; }
+  49% { z-index: 0; }
+  50% { transform: translateX(-45%) rotate(-9deg) scale(.98); z-index: 60; }
+  100% { z-index: 60; }
+}
+
+.caption { margin: 2rem 0 0; text-align: center; font-weight: 700; line-height: 1.4; color: var(--ink); }
+.caption span { display: block; font-size: .9375rem; font-weight: 500; color: var(--ink-soft); }
+.arrow { position: absolute; top: 50%; z-index: 2; margin-top: -1.5rem; display: grid; place-items: center; width: 3rem; height: 3rem; border: 0; border-radius: 50%; background: #fff; color: var(--sea-deep); box-shadow: 0 .5rem 1.5rem rgb(12 48 52 / .3); cursor: pointer; transition: background-color .15s, transform .15s; }
+.arrow:hover, .arrow:focus-visible { background: var(--sea-deep); color: #fff; transform: scale(1.06); }
+.prev { left: -.5rem; }
+.next { right: -.5rem; }
+.counter { display: block; margin-top: .375rem; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+@media (prefers-reduced-motion: reduce) { .paper, .paper img, .arrow { transition: none; } .tuck, .pull { animation: none; } }

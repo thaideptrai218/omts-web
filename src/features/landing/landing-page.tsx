@@ -10,6 +10,7 @@ import { LandingJourneySection } from "./landing-content-sections";
 import type { TraceExample } from "./landing-example";
 import { LandingFooter } from "./landing-footer";
 import { LandingHero } from "./landing-hero";
+import { LandingLoader } from "./landing-loader";
 import { LandingScrollSpyNav } from "./landing-scroll-spy-nav";
 import { LandingProductsSection } from "./landing-products-section";
 import { LandingCertificationsSection, LandingGallerySection } from "./landing-showcase-sections";
@@ -40,6 +41,7 @@ export function LandingPage({ data, example, signedIn = false }: Props) {
       action={<Link className={site.button} href={entry.href}>{entry.label}</Link>}
       footer={<LandingFooter links={links} entry={entry} />}
     >
+      <LandingLoader />
       <LandingHero background={background.url} credit={background.caption} example={example} />
       <LandingAboutSection cooperativeName={data?.cooperative.fullName} />
       <LandingCertificationsSection certifications={data?.cooperative.certifications ?? []} />
