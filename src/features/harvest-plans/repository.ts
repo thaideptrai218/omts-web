@@ -32,6 +32,8 @@ export const planRepository = {
   /** "Chốt kế hoạch": a Phiếu tạm becomes Đã chốt and every open raft work-day plan is locked with it, in one go. A short raft refuses with 409 CONFIRM_SHORT (nothing saved) until `confirmShort`; see `confirmHarvestPlan`. */
   confirm: (id: string, rowVersion?: string, confirmShort = false) => json("plan-confirm", { id, body: { ...(rowVersion ? { rowVersion } : {}), ...(confirmShort ? { confirmShort } : {}) } }, c.confirmed),
   cancel: (id: string, reason: string, rowVersion?: string) => json("plan-cancel", { id, body: { reason, ...(rowVersion ? { rowVersion } : {}) } }, c.ack),
+  /** "Đã đủ lồng": the person in charge closes the rafts not harvested yet; refused (409) while fewer cages than ordered are recorded. */
+  enoughCages: (id: string, rowVersion?: string) => json("plan-enough-cages", { id, body: rowVersion ? { rowVersion } : {} }, c.ack),
   skipLanes: (id: string, lineId: string, laneNumbers: number[], reason: string) => json("plan-skip-lanes", { id, lineId, body: { laneNumbers, reason } }, c.ack),
   unskipLanes: (id: string, lineId: string, laneNumbers: number[]) => json("plan-unskip-lanes", { id, lineId, body: { laneNumbers } }, c.ack),
 };

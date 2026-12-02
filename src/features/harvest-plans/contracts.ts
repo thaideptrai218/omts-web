@@ -14,9 +14,10 @@ export const laneStates = ["Planned", "Harvested", "Skipped"] as const;
 export type PlanLaneState = (typeof laneStates)[number];
 /**
  * What the caller may do with a plan now (`allowedActions`); the screens show exactly these buttons. A plan is Phiếu tạm, then "Chốt kế hoạch" makes it Đã chốt (only when every raft's work-day plan is Đủ người),
- * the first lot makes it Đang thu, and it becomes Hoàn thành by itself when every line is done: there is no one to give it to, to receive it, to hand it over or to finish it by hand.
+ * the first lot makes it Đang thu, and it becomes Hoàn thành by itself when every line is done: there is no one to give it to, to receive it or to hand it over. "EnoughCages" ("Đã đủ lồng") is given to the person in
+ * charge of the plan once the cages of its order are recorded: the rafts not harvested yet are closed and the plan is Hoàn thành.
  */
-export type PlanAction = "Edit" | "Confirm" | "Cancel" | "Harvest" | "SkipLane";
+export type PlanAction = "Edit" | "Confirm" | "Cancel" | "Harvest" | "SkipLane" | "EnoughCages";
 
 const account = z.object({ id, name: text });
 export const zoneRef = z.object({ id, code: text, name: text });
@@ -28,6 +29,8 @@ export const planLine = z.object({
   /** The product the raft farms, read from the raft when the plan was saved: never typed on the plan. */
   expectedProduct: z.object({ id, code: text, name: text, sizeMinCm: z.number().nullish(), sizeMaxCm: z.number().nullish() }).nullish(), expectedCageCount: cages.nullish(), note: opt,
   state: z.enum(["Open", "Harvested", "Skipped"]), lot: planLot.nullish(), lanes: z.array(planLane),
+  /** Closed without a lot because the plan had enough cages ("Đã đủ lồng"); an older API leaves it out. */
+  closed: z.boolean().nullish(),
   /** A lot can be recorded from the line now, or lanes left out (the caller still needs HARVESTS Create). */
   canHarvest: z.boolean(),
   /** The line has its lot or a lane left out: the Owner can no longer change it. */
@@ -43,6 +46,8 @@ export const planView = z.object({
   id, code: text, statusId: count, status: text, zones: z.array(zoneRef), plannedAt: text, note: opt, createdBy: account.nullish(),
   assignedAt: opt, assignedBy: account.nullish(), completedAt: opt, cancelledAt: opt, cancelledBy: account.nullish(), cancelReason: opt,
   lines: z.array(planLine), orders: z.array(planOrder), progress: planProgress, allowedActions: z.array(text), createdAt: text, rowVersion: text,
+  /** The person in charge of the order of the plan, the cages the order asks for (null when they cannot be worked out) and the cages recorded; an older API leaves them out. */
+  responsible: account.nullish(), orderedCages: cages.nullish(), harvestedCages: cages.nullish(),
   /** The people of the plan's rafts against the people needed, summed over their work-day plans. */
   staffing: z.object({ requiredPeople: count.nullish(), confirmed: count, invited: count, missing: count, ready: z.boolean() }).nullish(),
 });

@@ -18,7 +18,7 @@ import listStyles from "@/features/suppliers-api/suppliers.module.css";
 import { PLAN, type PlanAction, type PlanView } from "./contracts";
 import type { PlanAccess } from "./plan-access";
 import { PLANS_PATH, PlanStatus } from "./plan-labels";
-import { planNextStepHint, planTotals } from "./plan-logic";
+import { orderCagesText, planNextStepHint, planTotals } from "./plan-logic";
 import { PlanLineActions } from "./plan-line-actions";
 import { confirmHarvestPlan, confirmWarnings } from "./plan-confirm-flow";
 import { PlanWorkPlansTab, unlockedRaftsText } from "./plan-work-plans-tab";
@@ -45,7 +45,7 @@ function Body({ plan, access, onChanged }: { plan: PlanView; access: PlanAccess;
   const router = useRouter(), confirmation = useActionDialog(), { notify } = useToast();
   const [error, setError] = useState<string>(), [pending, setPending] = useState(false);
   const can = (action: PlanAction) => plan.allowedActions.includes(action);
-  const totals = planTotals(plan.lines);
+  const totals = planTotals(plan.lines), orderCages = orderCagesText(plan);
   const hint = planNextStepHint(plan.statusId, access.owner ? "owner" : "zone");
   // A plan cannot be confirmed while a raft's work-day plan is not locked; a raft short of people only warns.
   const unlocked = unlockedRaftsText(plan);
@@ -65,6 +65,12 @@ function Body({ plan, access, onChanged }: { plan: PlanView; access: PlanAccess;
     const reason = await confirmation.prompt(`Hủy kế hoạch thu hoạch ${plan.code}? Nhập lý do hủy.`);
     if (reason) await run(() => planRepository.cancel(plan.id, reason, plan.rowVersion), `Đã hủy kế hoạch thu hoạch ${plan.code}.`);
   }
+  async function enoughCages() {
+    const waiting = plan.lines.filter((line) => line.state === "Open").map((line) => line.raftCode);
+    const closing = waiting.length ? ` Bè chưa thu (${waiting.join(", ")}) sẽ được đóng, lịch làm của các bè đó bị hủy.` : " Mọi bè chưa thu của kế hoạch sẽ được đóng.";
+    if (!await confirmation.confirm(`Kế hoạch ${plan.code} đã thu ${orderCages ?? "đủ lồng"}. Kết thúc thu hoạch?${closing}`)) return;
+    await run(() => planRepository.enoughCages(plan.id, plan.rowVersion), `Đã kết thúc kế hoạch ${plan.code}: đã đủ lồng.`);
+  }
   async function confirmPlan() {
     if (!await confirmation.confirm(`Chốt kế hoạch thu hoạch ${plan.code}? Các bè chưa chốt lịch được chốt đội cùng lúc; sau đó các bè ghi nhận thu hoạch theo kế hoạch ngày làm.`)) return;
     // One call confirms the KHT and locks the rafts; a raft short of people comes back as a question (CONFIRM_SHORT) and the call is sent again.
@@ -80,6 +86,7 @@ function Body({ plan, access, onChanged }: { plan: PlanView; access: PlanAccess;
       <div><span>Vùng:</span>{plan.zones.length ? <strong className="flex flex-wrap gap-x-2">{plan.zones.map((zone) => <Link key={zone.id} className={docStyles.link} href={farmingReferenceHref("zone", { recordId: zone.id, search: zone.code })}>{zone.code}</Link>)}</strong> : <strong>—</strong>}</div>
       <div><span>Đơn đặt hàng:</span>{plan.orders.length ? <strong className="flex flex-wrap gap-x-2">{plan.orders.map((order) => <Link key={order.id} className={docStyles.link} href={orderHref(order.code)}>{order.code}</Link>)}</strong> : <strong>—</strong>}</div>
       <div><span>Người tạo:</span><strong>{dash(plan.createdBy?.name)}</strong></div>
+      {plan.responsible && <div><span>Người phụ trách:</span><strong>{plan.responsible.name}</strong></div>}
       <div><span>Chốt lúc:</span><strong>{plan.assignedAt ? viDateTime(plan.assignedAt) : "—"}</strong></div>
       {plan.statusId === PLAN.cancelled
         ? <><div><span>Hủy lúc:</span><strong>{plan.cancelledAt ? viDateTime(plan.cancelledAt) : "—"}</strong></div>
@@ -92,7 +99,7 @@ function Body({ plan, access, onChanged }: { plan: PlanView; access: PlanAccess;
         <td><Link className={docStyles.link} href={farmingReferenceHref("raft", { zoneId: line.zone.id, recordId: line.raftId, search: line.raftCode })}>{line.raftCode}</Link>{line.note && <span className={docStyles.sub}>{line.note}</span>}</td>
         <td>{line.expectedProduct ? <><Link className={docStyles.link} href={productHref(line.expectedProduct.code)}>{line.expectedProduct.name} ({line.expectedProduct.code})</Link></> : "—"}</td>
         <td className={docStyles.num}>{line.expectedCageCount == null ? "—" : line.expectedCageCount.toLocaleString("vi-VN")}</td>
-        <td>{line.lot ? <LotLink className={docStyles.link} code={line.lot.lotCode} /> : "—"}</td>
+        <td>{line.lot ? <LotLink className={docStyles.link} code={line.lot.lotCode} /> : line.closed ? "Không thu, đã đủ lồng" : "—"}</td>
         <td><PlanLineActions plan={plan} line={line} access={access} onChanged={onChanged} /></td>
       </tr>)}
       {!plan.lines.length && <tr><td colSpan={6} className={docStyles.empty}>Kế hoạch chưa có dòng nào.</td></tr>}</tbody></table></div>
@@ -102,6 +109,7 @@ function Body({ plan, access, onChanged }: { plan: PlanView; access: PlanAccess;
         <div><span>Số bè</span><span>{totals.rafts}</span></div>
         <div><span>Lồng dự kiến</span><span>{totals.cages == null ? "—" : totals.cages.toLocaleString("vi-VN")}</span></div>
         <div><span>Đã thu</span><span>{plan.progress.linesDone}/{plan.progress.lines} bè</span></div>
+        {orderCages && <div><span>Lồng của đơn</span><span>{orderCages}</span></div>}
       </div>
     </div>
     <ErrorNotice error={error} />
@@ -113,6 +121,7 @@ function Body({ plan, access, onChanged }: { plan: PlanView; access: PlanAccess;
       <div>
         {can("Edit") && access.edit && <Button className="w-auto" disabled={pending} onClick={() => router.push(`${PLANS_PATH}/${plan.id}/edit`)}><InterfaceIcon name="pencil" className="size-4" />Chỉnh sửa</Button>}
         {can("Confirm") && access.edit && <Button className="w-auto" disabled={pending} onClick={() => void confirmPlan()}><InterfaceIcon name="check" className="size-4" />Chốt kế hoạch</Button>}
+        {can("EnoughCages") && <Button className="w-auto" isPending={pending} onClick={() => void enoughCages()}><InterfaceIcon name="check" className="size-4" />Đã đủ lồng</Button>}
       </div>
     </footer>
   </div>;

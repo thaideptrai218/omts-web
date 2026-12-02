@@ -57,6 +57,26 @@ describe("harvest plans BFF", () => {
     expect((await handleHarvestPlans(get(`action=plan&id=${id}`))).status).toBe(502);
   });
 
+  it("ends a plan with enough cages for whoever reads plans and leaves who may to the API", async () => {
+    setup([["HARVEST_PLANS", "View"]]);
+    const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ plan: view, message: "", messageCode: "MSG-GEN-05" }));
+    expect((await handleHarvestPlans(post({ action: "plan-enough-cages", id, body: { rowVersion: "v1" } }))).status).toBe(200);
+    expect([String(fetcher.mock.calls[0][0]).endsWith(`/api/harvest-plans/${id}/enough-cages`), fetcher.mock.calls[0][1]?.method, fetcher.mock.calls[0][1]?.body]).toEqual([true, "POST", JSON.stringify({ rowVersion: "v1" })]);
+    expect((await handleHarvestPlans(post({ action: "plan-enough-cages", id: "nope", body: {} }))).status).toBe(400);
+    setup([["HARVESTS", "Create"]]);
+    expect((await handleHarvestPlans(post({ action: "plan-enough-cages", id, body: {} }))).status).toBe(403);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes one order and an optional person in charge", async () => {
+    setup([["HARVEST_PLANS", "Create"]]);
+    const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ plan: view, message: "", messageCode: "MSG-GEN-05" }, { status: 201 }));
+    expect((await handleHarvestPlans(post({ action: "plan-create", body: { ...body, salesOrderIds: [other, id] } }))).status).toBe(400);
+    expect((await handleHarvestPlans(post({ action: "plan-create", body: { ...body, salesOrderIds: [] } }))).status).toBe(400);
+    expect((await handleHarvestPlans(post({ action: "plan-create", body: { ...body, responsibleAccountId: line } }))).status).toBe(200);
+    expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toMatchObject({ salesOrderIds: [other], responsibleAccountId: line });
+  });
+
   it("reads the rafts a plan can use for one zone or all, for who may create plans, and refuses a bad zone before the API", async () => {
     const rafts = { rafts: [{ raftId: other, raftCode: "B1", zone: { id, code: "Z1", name: "Vùng 1" }, product: { id: line, code: "SP1", name: "Hàu sữa" }, lanes: [{ laneId: id, laneNumber: 1, state: "Free", planCode: null }, { laneId: other, laneNumber: 2, state: "InAnotherPlan", planCode: "KHT000002" }] }] };
     setup([["HARVEST_PLANS", "Create"]]);

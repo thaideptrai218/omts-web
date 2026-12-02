@@ -4,11 +4,11 @@ import userEvent from "@testing-library/user-event";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 const id = (n: number) => `00000000-0000-4000-8000-0000000000${String(n).padStart(2, "0")}`;
-const state = vi.hoisted(() => ({ detail: vi.fn(), confirm: vi.fn(), workDetail: vi.fn(), lock: vi.fn() }));
+const state = vi.hoisted(() => ({ detail: vi.fn(), confirm: vi.fn(), enoughCages: vi.fn(), workDetail: vi.fn(), lock: vi.fn() }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => ({ identity: { subjectType: "CooperativeOwner" }, permissions: { functionPermissions: [] } }) }));
 vi.mock("@/features/work-day-plans/repository", async (original) => ({ ...(await original<typeof import("@/features/work-day-plans/repository")>()), planRepository: { detail: state.workDetail, lock: state.lock } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
-vi.mock("./repository", async (original) => ({ ...(await original<typeof import("./repository")>()), planRepository: { detail: state.detail, confirm: state.confirm } }));
+vi.mock("./repository", async (original) => ({ ...(await original<typeof import("./repository")>()), planRepository: { detail: state.detail, confirm: state.confirm, enoughCages: state.enoughCages } }));
 vi.mock("@/features/products/lot-link", async () => {
   const { lotHref } = await import("@/features/products/product-helpers");
   return { LotLink: ({ code }: { code: string }) => <a href={lotHref(code)}>{code}</a> };
@@ -242,4 +242,29 @@ it("offers Ghi nhận on the row of a raft whose work-day plan is Đủ người
   await user.click(screen.getByRole("tab", { name: "Bè và nhân công" }));
   const row = within(screen.getByRole("table", { name: "Bè và nhân công của kế hoạch" })).getByRole("row", { name: /B1-01/ });
   expect(within(row).getByRole("button", { name: "Ghi nhận thu hoạch B1-01" })).toBeTruthy();
+});
+
+it("shows the person in charge and the cages against the order, and ends the plan for the person in charge after a question naming the rafts it closes", async () => {
+  const base = view().lines[0];
+  const plan = view({ statusId: 4203, responsible: { id: id(8), name: "QLV Lan" }, orderedCages: 10, harvestedCages: 10, allowedActions: ["EnoughCages"],
+    lines: [base, { ...base, id: id(3), raftId: id(5), raftCode: "B2-01", lot: null, state: "Open", lanes: [] }] });
+  state.enoughCages.mockResolvedValue({ status: "success", data: {} });
+  await open(plan, { ...owner, edit: false } as PlanAccess);
+  expect(screen.getByText("QLV Lan")).toBeTruthy();
+  expect(screen.getByText("10/10 lồng")).toBeTruthy();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Đã đủ lồng" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog.textContent).toContain("B2-01");
+  expect(dialog.textContent).not.toContain("B1-01");
+  await user.click(within(dialog).getByRole("button", { name: "" }));
+  await waitFor(() => expect(state.enoughCages).toHaveBeenCalledWith(plan.id, "p1"));
+});
+
+it("names a raft closed with enough cages and leaves the new facts out for an older API", async () => {
+  await open(view({ lines: [{ ...view().lines[0], lot: null, state: "Skipped", closed: true }] }));
+  expect(screen.getByText("Không thu, đã đủ lồng")).toBeTruthy();
+  expect(screen.queryByText("Người phụ trách:")).toBeNull();
+  expect(screen.queryByText("Lồng của đơn")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Đã đủ lồng" })).toBeNull();
 });
