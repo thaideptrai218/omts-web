@@ -40,7 +40,8 @@ export function planTotals(lines: readonly PlanLine[]) {
  * the Zone Manager of the zone, the Owner when it has none). The product is the one the raft farms and is never typed. A line with a lot or a skipped lane cannot be changed once the plan is given out.
  */
 export type FormLine = { key: string; id?: string; zoneId: string; raftId: string; cages: string; note: string; people: string; responsibleId: string; locked: boolean };
-export type PlanForm = { code: string; plannedAt: string; note: string; orderIds: string[]; lines: FormLine[]; rowVersion?: string };
+/** `responsibleId` is the person in charge of the order when one is chosen; empty keeps the one the plan has (a new plan: who makes it). */
+export type PlanForm = { code: string; plannedAt: string; note: string; orderIds: string[]; lines: FormLine[]; responsibleId?: string; rowVersion?: string };
 
 /** A new line starts with the people needed empty: the Owner must say how many, nothing is assumed. */
 export const blankFormLine = (zoneId = ""): FormLine => ({ key: crypto.randomUUID(), zoneId, raftId: "", cages: "", note: "", people: "", responsibleId: "", locked: false });
@@ -185,8 +186,16 @@ export function buildPlanBody(form: PlanForm) {
       expectedCageCount: cageCount(line.cages), note: line.note.trim() || null,
       requiredPeople: peopleCount(line.people) ?? 1, ...(line.responsibleId ? { responsibleAccountId: line.responsibleId } : {}),
     })),
+    ...(form.responsibleId ? { responsibleAccountId: form.responsibleId } : {}),
     ...(form.rowVersion ? { rowVersion: form.rowVersion } : {}),
   };
+}
+
+/** "8/10 lồng": the cages recorded against the cages of the order; only the cages recorded when the order does not say its cages; nothing from an older API. */
+export function orderCagesText(plan: Pick<PlanView, "orderedCages" | "harvestedCages">): string | undefined {
+  if (plan.harvestedCages == null) return undefined;
+  const harvested = plan.harvestedCages.toLocaleString("vi-VN");
+  return plan.orderedCages == null ? `${harvested} lồng` : `${harvested}/${plan.orderedCages.toLocaleString("vi-VN")} lồng`;
 }
 
 /** What the harvest form needs of a plan line: the raft, what the line expects (to start the cages from) and the orders the plan serves, with their customers. */

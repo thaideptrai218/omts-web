@@ -63,7 +63,7 @@ const needsId = new Set(["plan", "plan-order-draft"]);
 // Raft plans send no lanes; [] also retains an existing plan's legacy lanes. A line also names the people its work needs and who is in charge of it (an Owner or a Zone Manager of its zone).
 const lineBody = z.strictObject({ id: id.optional(), raftId: id, laneNumbers: lanes.or(z.tuple([])), expectedCageCount: z.number().positive().max(100_000).refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6).nullable().optional(), note: text(500), requiredPeople: z.number().int().min(1).max(500).optional(), responsibleAccountId: id.optional() });
 const planBody = z.strictObject({
-  code, plannedAt: instant, note: text(1000), salesOrderIds: z.array(id).length(1), lines: z.array(lineBody).min(1).max(50), rowVersion: rowVersion.optional(),
+  code, plannedAt: instant, note: text(1000), salesOrderIds: z.array(id).length(1), lines: z.array(lineBody).min(1).max(50), responsibleAccountId: id.optional(), rowVersion: rowVersion.optional(),
 });
 const versioned = z.strictObject({ rowVersion: rowVersion.optional() });
 const write = z.discriminatedUnion("action", [
@@ -71,6 +71,7 @@ const write = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("plan-update"), id, body: planBody.required({ rowVersion: true }) }),
   z.strictObject({ action: z.literal("plan-confirm"), id, body: versioned.extend({ confirmShort: z.boolean().optional() }) }),
   z.strictObject({ action: z.literal("plan-cancel"), id, body: z.strictObject({ reason: cancelReason, rowVersion: rowVersion.optional() }) }),
+  z.strictObject({ action: z.literal("plan-enough-cages"), id, body: versioned }),
   z.strictObject({ action: z.literal("plan-skip-lanes"), id, lineId: id, body: z.strictObject({ laneNumbers: lanes, reason }) }),
   z.strictObject({ action: z.literal("plan-unskip-lanes"), id, lineId: id, body: z.strictObject({ laneNumbers: lanes }) }),
 ]);
@@ -81,6 +82,8 @@ function planWrite(p: z.infer<typeof write>): Plan {
     case "plan-update": return { path: `${P}/${p.id}`, method: "PUT", access: plans("Edit"), schema: c.planAnswer, body: p.body };
     case "plan-confirm": return { path: `${P}/${p.id}/confirm`, method: "POST", access: plans("Edit"), schema: c.confirmed, body: p.body };
     case "plan-cancel": return { path: `${P}/${p.id}/cancel`, method: "POST", access: plans("Delete"), schema: c.ack, body: p.body };
+    // Whoever reads plans may ask: the API answers only the person in charge of the plan.
+    case "plan-enough-cages": return { path: `${P}/${p.id}/enough-cages`, method: "POST", access: plans("View"), schema: c.ack, body: p.body };
     case "plan-skip-lanes": return { path: `${P}/${p.id}/lines/${p.lineId}/skip-lanes`, method: "POST", access: harvests("Create"), schema: c.ack, body: p.body };
     case "plan-unskip-lanes": return { path: `${P}/${p.id}/lines/${p.lineId}/unskip-lanes`, method: "POST", access: harvests("Create"), schema: c.ack, body: p.body };
   }

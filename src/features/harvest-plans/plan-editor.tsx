@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { DatePickerField } from "@/components/ui/management-screen/date-picker-field";
 import { ListStateMessage } from "@/components/ui/management-screen/management-table";
+import { SelectBox } from "@/components/ui/select-box";
 import { useToast } from "@/components/ui/toast-provider";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
 import type { WorkspaceResult } from "@/features/api-workspace/workspace-repository";
@@ -102,6 +103,8 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
   const linked = form.orderIds.length > 0 && !orders.error && !orders.loading, wanted = useMemo(() => new Set(rows.map((row) => row.productId)), [rows]);
   const restrict = linked && wanted.size > 0;
   const responsibles = useLineResponsibles(form.lines.map((line) => line.zoneId));
+  // Who may be in charge of the order: an Owner or a Zone Manager of a zone of the rafts (the API checks it again).
+  const inCharge = [...new Map(form.lines.flatMap((line) => responsibles.ofZone(line.zoneId)).map((person) => [person.accountId, person])).values()];
   const plannedDate = form.plannedAt.slice(0, 10);
 
   const existingOf = (line: FormLine) => line.id ? plan?.lines.find((item) => item.id === line.id)?.workPlan ?? undefined : undefined;
@@ -200,6 +203,12 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
               onToggle={(orderId, picked) => patch({ orderIds: picked ? [orderId] : form.orderIds.filter((value) => value !== orderId) })} />
           </section>
         </div>}
+        {step === 1 && <section className={styles.stepCard} aria-label="Người phụ trách đơn">
+          <SideRow label="Người phụ trách đơn"><SelectBox aria-label="Người phụ trách đơn" value={form.responsibleId ?? ""} disabled={pending} onChange={(event) => patch({ responsibleId: event.target.value })}>
+            <option value="">{plan ? plan.responsible?.name ?? "Giữ người đang phụ trách" : "Người lập kế hoạch"}</option>
+            {inCharge.filter((person) => person.accountId !== plan?.responsible?.id).map((person) => <option key={person.accountId} value={person.accountId}>{person.name}</option>)}</SelectBox></SideRow>
+          <p className={styles.muted}>Người phụ trách bấm «Đã đủ lồng» khi thu đủ số lồng của đơn. Bè mới để «Mặc định» thì theo người này nếu người đó phụ trách được vùng của bè.</p>
+        </section>}
         {step === 1 && <PlanRaftStep lines={form.lines} catalog={catalog} restrict={restrict} wanted={wanted} plannedDate={plannedDate} disabled={pending}
           coverage={{ rows, loading: orders.loading, error: orders.error, reload: orders.reload, linked: form.orderIds.length > 0 }}
           responsiblesOf={(zoneId) => responsibles.ofZone(zoneId)} responsibleNameOf={(line) => existingOf(line)?.responsible?.name}
