@@ -12,7 +12,7 @@ export function LandingAboutSection({ cooperativeName }: { cooperativeName?: str
   return (
     <section id="gioi-thieu" className={`${s.section} ${s.white}`} aria-labelledby="about-title">
       <div className={site.wrap}>
-        <div className={s.grid}>
+        <div className={s.grid} data-reveal-group>
           <div className={s.text}>
             <h2 id="about-title" className={site.heading}>Về {name}</h2>
             {paragraphs.map((text) => <p key={text}>{text}</p>)}

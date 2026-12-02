@@ -10,7 +10,7 @@ export type JourneyStep = {
   badge?: string;
   date?: { iso: string; text: string };
   detail?: ReactNode;
-  /** Ảnh minh họa chặng, hiện dưới mô tả (trang giới thiệu); trang truy xuất không dùng. */
+  /** Ảnh minh họa chặng, hiện dưới mô tả, hoặc nhỏ bên phải mô tả khi `compact` (trang giới thiệu); trang truy xuất không dùng. */
   photo?: { url: string; alt: string };
 };
 
@@ -18,9 +18,9 @@ export type JourneyStep = {
  * Đường hành trình của lô hàu, cuộn tới đâu đường nối và mốc sáng tới đó (chỉ bằng CSS; trình duyệt không hỗ trợ thì
  * hiện đủ ngay). Trang giới thiệu kể các chặng, trang truy xuất điền ngày thật vào đúng đường này.
  */
-export function JourneyLine({ steps, label }: { steps: readonly JourneyStep[]; label: string }) {
+export function JourneyLine({ steps, label, compact = false }: { steps: readonly JourneyStep[]; label: string; compact?: boolean }) {
   return (
-    <ol className={s.line} aria-label={label}>
+    <ol className={compact ? `${s.line} ${s.compact}` : s.line} aria-label={label}>
       {steps.map((step) => (
         <li key={step.key} className={s.step}>
           <span className={s.mark}><JourneyIcon name={step.icon} /></span>

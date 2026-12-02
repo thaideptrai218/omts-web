@@ -1,3 +1,10 @@
+.columns { display: grid; gap: 2.25rem; width: 100%; }
+@media (min-width: 48rem) { .columns { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 4rem; } }
+.heading { margin: 0 0 1rem; color: #fff; font-size: 1.125rem; font-weight: 800; line-height: 1.3; }
+.heading::after { content: ""; display: block; width: 3rem; height: .1875rem; margin-top: .5rem; border-radius: 999px; background: var(--sand); }
+.links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.5rem; }
+.links a { display: inline-flex; align-items: center; min-height: 2.75rem; text-decoration: none; }
+.links a:hover, .links a:focus-visible { text-decoration: underline; }
 .info { display: grid; gap: .375rem; min-width: 0; }
 .info p { margin: 0; }
 .info strong { display: block; margin-bottom: .25rem; }

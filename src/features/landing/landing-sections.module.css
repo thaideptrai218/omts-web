@@ -1,9 +1,15 @@
 .section { padding-block: clamp(3rem, 7vw, 5.5rem); scroll-margin-top: 4rem; }
 .white { background: var(--paper); }
-.journeyIntro { max-width: 44rem; margin-inline: auto; text-align: center; }
-.journeyIntro p { margin-inline: auto; }
-.journeyNote { margin: 1rem 0 0; color: var(--ink-soft); font-size: .875rem; }
-.journeyCard { max-width: 46rem; margin: 2rem auto 0; background: var(--paper); border: 1px solid var(--line); border-radius: 1.25rem; padding: 1.5rem; box-shadow: var(--shadow); }
+.journeySection { padding-block: clamp(2.5rem, 4vw, 4.5rem); }
+.journeyGrid { display: grid; gap: 2.5rem; align-items: center; }
+.journeyText h2::after { content: ""; display: block; width: 5.5rem; height: .3125rem; margin-top: .875rem; border-radius: 999px; background: linear-gradient(90deg, var(--sea), var(--sand)); }
+.journeyText p { margin: 1rem 0 0; color: var(--ink-soft); font-size: 1.0625rem; line-height: 1.7; }
+.journeyText .journeyLead { font-size: clamp(1.1875rem, 2.2vw, 1.4375rem); font-weight: 500; line-height: 1.5; color: var(--ink); }
+.journeyLead strong { font-weight: 800; color: var(--sea-deep); background: linear-gradient(transparent 62%, var(--sand) 62%); }
+.journeyText .journeyQuote { padding: .875rem 1.125rem; border-left: .25rem solid var(--sea); border-radius: .75rem; background: var(--paper); color: var(--sea-deep); font-weight: 700; line-height: 1.55; box-shadow: var(--shadow); }
+.journeyText .journeyNote { font-size: .875rem; font-style: italic; }
+.journeyCard { background: var(--paper); border: 1px solid var(--line); border-radius: 1.25rem; padding: 1.25rem; box-shadow: var(--shadow); }
+@media (min-width: 60rem) { .journeyGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 3.5rem; } }
 
 .seedGrid { display: grid; gap: 2rem; align-items: center; }
 .seedCard { margin: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 1.25rem; padding: .5rem 1.5rem; box-shadow: var(--shadow); }
@@ -32,7 +38,7 @@
 
 
 @media (min-width: 48rem) {
-  .journeyCard { padding: 2rem; }
+  .journeyCard { padding: 1.5rem; }
   .scanSteps { grid-template-columns: repeat(3, 1fr); gap: 2rem; }
   .compare { grid-template-columns: 1.6fr 1fr; }
 }
