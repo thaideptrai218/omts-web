@@ -37,8 +37,8 @@ const steps = ["Đơn & thời gian", "Bè & sản lượng", "Nhân công", "Xe
 const LAST = steps.length - 1;
 
 /**
- * Create a harvest plan, or change one that is not finished (Owner), in four steps like a work-day plan: Đơn & thời gian, Bè & sản lượng, Nhân công and Xem lại. `orderIds` starts a new plan for those orders:
- * they are linked and the pickup time of the first one is the planned time. A plan needs at least one order and one raft. Nothing is saved until the last step: "Lưu nháp" saves the plan and then sends the people of
+ * Create a harvest plan, or change one that is not finished (Owner), in four steps like a work-day plan: Đơn & thời gian, Bè & sản lượng, Nhân công and Xem lại. `orderIds` (at most one) starts a new plan for that order:
+ * it is linked and its pickup time is the planned time. A plan needs exactly one order and at least one raft. Nothing is saved until the last step: "Lưu nháp" saves the plan and then sends the people of
  * each raft to its work-day plan; "Chốt kế hoạch" does the same and confirms the plan, and is open only when every raft is "Đủ người". If a call fails after the plan is saved the page stays on it, lists what failed
  * and "Thử lại" sends only what is left, never a second plan. A plan already given out only lets the lines without a lot change.
  */
@@ -196,8 +196,8 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
             <textarea className={purchaseStyles.sideNote} aria-label="Ghi chú" placeholder="Ghi chú" maxLength={1000} value={form.note} onChange={(event) => patch({ note: event.target.value })} />
           </section>
           <section className={styles.stepCard} aria-label="Đơn đặt hàng">
-            <PlanOrderPicker ownPlanId={plan?.id} value={form.orderIds} known={known} details={orders.byOrder} detailsLoading={orders.loading} disabled={pending}
-              onToggle={(orderId, picked) => patch({ orderIds: picked ? [...form.orderIds, orderId] : form.orderIds.filter((value) => value !== orderId) })} />
+            <PlanOrderPicker ownPlanId={plan?.id} value={form.orderIds} known={known} details={orders.byOrder} detailsLoading={orders.loading} disabled={pending} locked={!!plan?.lines.some((line) => line.lot)}
+              onToggle={(orderId, picked) => patch({ orderIds: picked ? [orderId] : form.orderIds.filter((value) => value !== orderId) })} />
           </section>
         </div>}
         {step === 1 && <PlanRaftStep lines={form.lines} catalog={catalog} restrict={restrict} wanted={wanted} plannedDate={plannedDate} disabled={pending}

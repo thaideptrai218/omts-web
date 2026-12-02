@@ -27,10 +27,11 @@ function Remaining({ order, loading }: { order?: OrderView; loading: boolean }) 
 }
 
 /**
- * The orders a plan serves, as many as needed: a search box over the orders that are still open (Phiếu tạm or Đang giao) of any zone, and each chosen order as a
- * chip that can be taken off, with what is left to deliver of it for reference. Orders already linked stay listed even when the order has since closed.
+ * The one order a plan serves: a search box over the orders that are still open (Phiếu tạm or Đang giao) of any zone until one is chosen, then the chosen order as a
+ * chip that can be taken off, with what is left to deliver of it for reference. An order already linked stays listed even when it has since closed. Once the plan has a lot
+ * (`locked`) the order can no longer be changed: the lot was harvested for its customer.
  */
-export function PlanOrderPicker({ value, known, ownPlanId, details, detailsLoading, disabled, onToggle }: { value: readonly string[]; known: PlanView["orders"]; ownPlanId?: string; details?: ReadonlyMap<string, OrderView>; detailsLoading: boolean; disabled?: boolean; onToggle(orderId: string, picked: boolean): void }) {
+export function PlanOrderPicker({ value, known, ownPlanId, details, detailsLoading, disabled, locked, onToggle }: { value: readonly string[]; known: PlanView["orders"]; ownPlanId?: string; details?: ReadonlyMap<string, OrderView>; detailsLoading: boolean; disabled?: boolean; locked?: boolean; onToggle(orderId: string, picked: boolean): void }) {
   const [term, setTerm] = useState(""), [query, setQuery] = useState(""), [open, setOpen] = useState(false);
   const [seen, setSeen] = useState(() => new Map<string, Entry>(known.map((order) => [order.id, { id: order.id, code: order.code, customer: order.customer?.name ?? "", pickupAt: null }])));
   const root = useRef<HTMLDivElement>(null);
@@ -53,15 +54,18 @@ export function PlanOrderPicker({ value, known, ownPlanId, details, detailsLoadi
     setSeen((current) => new Map(current).set(row.id, { id: row.id, code: row.code, customer: row.walkInCustomer ? "Khách lẻ" : row.customerName ?? "", pickupAt: row.pickupAt ?? null }));
     onToggle(row.id, true); setTerm("");
   };
+  // A plan saved with several orders before the rule can still drop the extra ones, also once it has a lot.
+  const removable = !disabled && (!locked || value.length > 1);
   return <fieldset className="grid min-w-0 gap-2" aria-label="Đơn đặt hàng liên kết">
     <legend className="mb-1 text-[13px] font-semibold">Đơn đặt hàng liên kết</legend>
     {value.map((id) => {
       const order = seen.get(id);
       return <div key={id} className={purchaseStyles.supplierChosen}><InterfaceIcon name="request" />
         <span><strong>{order?.code ?? "Đơn đặt hàng"}</strong>{(order?.customer || order?.pickupAt) && <small>{[order.customer, order.pickupAt ? `hẹn ${viDateTime(order.pickupAt)}` : ""].filter(Boolean).join(" · ")}</small>}<Remaining order={details?.get(id)} loading={detailsLoading} /></span>
-        {!disabled && <button type="button" aria-label={`Bỏ đơn ${order?.code ?? ""}`.trim()} title="Bỏ đơn" onClick={() => onToggle(id, false)}><InterfaceIcon name="close" /></button>}</div>;
+        {removable && <button type="button" aria-label={`Bỏ đơn ${order?.code ?? ""}`.trim()} title="Bỏ đơn" onClick={() => onToggle(id, false)}><InterfaceIcon name="close" /></button>}</div>;
     })}
-    {!disabled && <div ref={root} className={`${purchaseStyles.finder} ${purchaseStyles.supplierFinder}`} onKeyDown={(event) => { if (event.key === "Escape") setOpen(false); }}>
+    {locked && <small>Kế hoạch đã có lô thu hoạch nên không đổi được đơn.</small>}
+    {!disabled && !locked && !value.length && <div ref={root} className={`${purchaseStyles.finder} ${purchaseStyles.supplierFinder}`} onKeyDown={(event) => { if (event.key === "Escape") setOpen(false); }}>
       <InterfaceIcon name="search" />
       <input type="search" aria-label="Tìm đơn đặt hàng" placeholder="Tìm đơn theo mã hoặc khách hàng" maxLength={100} value={term} onFocus={() => setOpen(true)} onChange={(event) => { setTerm(event.target.value); setOpen(true); }} />
       {open && <div className={purchaseStyles.finderList}>

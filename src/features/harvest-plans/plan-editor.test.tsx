@@ -272,7 +272,7 @@ it("refuses a plan with no order before anything else and keeps the later steps 
   const user = userEvent.setup();
   render(<ToastProvider><PlanEditorPage /></ToastProvider>);
   await click(user, "Tiếp tục");
-  expect((await screen.findByRole("alert")).textContent).toContain("Chọn ít nhất một đơn đặt hàng");
+  expect((await screen.findByRole("alert")).textContent).toContain("Chọn đơn đặt hàng");
   expect((screen.getByRole("button", { name: /Bè & sản lượng/ }) as HTMLButtonElement).disabled).toBe(true);
   expect(state.create).not.toHaveBeenCalled();
 });
@@ -411,9 +411,29 @@ it("lists an order that already has an active plan with the code of the plan and
   state.plans.mockResolvedValue({ status: "success", data: { items: [planRow(ids.line, "KHT000009", 4202, ids.order2), planRow(ids.line2, "KHT000008", 4205, ids.order)], page: 1, pageSize: 100, total: 2 } });
   const user = userEvent.setup();
   render(<ToastProvider><PlanEditorPage orderIds={[ids.order]} /></ToastProvider>);
-  await screen.findByRole("button", { name: "Bỏ đơn DH000001" });
+  await user.click(await screen.findByRole("button", { name: "Bỏ đơn DH000001" }));
   await user.click(screen.getByLabelText("Tìm đơn đặt hàng"));
   expect(await screen.findByText("KHT000009")).toBeTruthy();
   expect(screen.getByText(/Đã có kế hoạch/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: /DH000002/ })).toBeNull();
+});
+
+it("serves one order: the search is open only while no order is chosen, and choosing one saves it alone", async () => {
+  const user = userEvent.setup();
+  render(<ToastProvider><PlanEditorPage orderIds={[ids.order]} /></ToastProvider>);
+  await user.click(await screen.findByRole("button", { name: "Bỏ đơn DH000001" }));
+  await user.click(screen.getByLabelText("Tìm đơn đặt hàng"));
+  await user.click(await screen.findByRole("button", { name: /DH000002/ }));
+  expect(await screen.findByRole("button", { name: "Bỏ đơn DH000002" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Bỏ đơn DH000001" })).toBeNull();
+  expect(screen.queryByLabelText("Tìm đơn đặt hàng")).toBeNull();
+});
+
+it("keeps the order of a plan that has a lot", async () => {
+  const lot = { id: ids.line2, lotCode: "L1", cageCount: 8, estimatedKg: 100, harvestedAt: "2026-11-14T06:00:00+07:00", weighedKg: null };
+  state.detail.mockResolvedValue({ status: "success", data: saved({ statusId: 4203, status: "Harvesting", lines: [line(ids.line, ids.raft, "B1", zone, { state: "Harvested", lot, locked: true })] }) });
+  render(<ToastProvider><PlanEditorPage id={ids.plan} /></ToastProvider>);
+  expect(await screen.findByText(/không đổi được đơn/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Bỏ đơn DH000001" })).toBeNull();
+  expect(screen.queryByLabelText("Tìm đơn đặt hàng")).toBeNull();
 });
