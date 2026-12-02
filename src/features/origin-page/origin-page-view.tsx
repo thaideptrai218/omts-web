@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ProductIntro } from "@/features/public-site/product-intro";
 import { SeaScene } from "@/features/public-site/sea-scene";
+import { ZoomableImage } from "@/features/public-site/zoomable-image";
 import site from "@/features/public-site/public-site.module.css";
 import type { ProvenancePage } from "@/server/public/origin-page-schema";
 import { originCopy } from "./origin-copy";
@@ -9,6 +10,7 @@ import { formatOriginDate, telHref } from "./origin-format";
 import { ShieldCheckIcon } from "./origin-icons";
 import { OriginLotCard } from "./origin-lot-card";
 import { OriginPageShell } from "./origin-page-shell";
+import { originCoverPhoto } from "./origin-sample";
 import { OriginTabs } from "./origin-tabs";
 import s from "./origin-base.module.css";
 
@@ -22,6 +24,8 @@ export function OriginPageView({ page, sampleNotice }: Props) {
   const published = page.lots.filter((lot) => lot.originState === "Published");
   const products = [...new Set(published.flatMap((lot) => lot.products))];
   const cooperativeName = page.cooperative.fullName;
+  // Ảnh đầu trang khớp ảnh bìa của thẻ "xem thử" ở trang giới thiệu; chưa có lô công bố thì dùng ảnh bìa HTX.
+  const coverPhoto = originCoverPhoto(page) ?? page.cooperative.coverPhotoUrl ?? null;
   return (
     <OriginPageShell
       copy={copy}
@@ -40,9 +44,8 @@ export function OriginPageView({ page, sampleNotice }: Props) {
             <p className={s.lead}>{copy.lead}</p>
           </div>
           <div className={s.cover}>
-            {page.cooperative.coverPhotoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element -- ảnh bìa HTX qua proxy ảnh của trang công khai, không đi qua trình tối ưu ảnh của Next
-              <img src={page.cooperative.coverPhotoUrl} alt="" decoding="async" referrerPolicy="no-referrer" />
+            {coverPhoto ? (
+              <ZoomableImage src={coverPhoto} alt={products.length > 0 ? `Ảnh ${products.join(", ")}` : `Ảnh bìa ${cooperativeName}`} loading="eager" />
             ) : <SeaScene />}
           </div>
         </div>

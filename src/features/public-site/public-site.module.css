@@ -14,18 +14,35 @@
 .main { flex: 1; }
 .main:focus { outline: none; }
 
-.header { position: sticky; top: 0; z-index: 20; background: rgb(255 255 255 / .96); border-bottom: 1px solid var(--line); }
-.bar { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 4rem; }
+.header { position: sticky; top: 0; z-index: 20; background: rgb(255 255 255 / .86); -webkit-backdrop-filter: saturate(180%) blur(16px); backdrop-filter: saturate(180%) blur(16px); border-bottom: 1px solid rgb(7 67 75 / .08); box-shadow: 0 10px 28px -20px rgb(7 67 75 / .55); }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; min-height: 4.25rem; width: min(100% - 2.5rem, 80rem); }
 .brand { display: flex; align-items: center; gap: .625rem; min-width: 0; color: inherit; text-decoration: none; }
 .brand span { white-space: normal; }
 .brandLogo { width: 2.25rem; height: 2.25rem; flex: none; object-fit: contain; border-radius: .5rem; border: 1px solid var(--line); background: #fff; }
 .brandName { font-weight: 700; font-size: 1.0625rem; line-height: 1.25; }
-.nav { display: none; gap: .25rem; }
-.nav a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 .875rem; border-radius: .5rem; color: var(--ink); font-weight: 500; text-decoration: none; }
-.nav a:hover { background: var(--foam); color: var(--sea-deep); }
+/* Tên hợp tác xã luôn trên một dòng; phần chữ do BrandMark dùng chung dựng sẵn cỡ lớn nên ghi đè tại đầu trang. */
+.header .brand [data-brand-name] { font-size: 1.0625rem; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.header .brand { flex: 1 1 auto; }
+.header .brand > div { min-width: 0; }
+.header .brand span:has(> [data-brand-name]) { min-width: 0; overflow: hidden; }
+.header .bar > :last-child { flex: none; }
+@media (max-width: 30rem) { .header .button { min-height: 2.25rem; padding: 0 .875rem; font-size: .875rem; } .header .brand [data-brand-name] { font-size: .9375rem; } }
+.nav { display: none; gap: .125rem; margin-inline: auto; }
+.nav a { position: relative; display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 .875rem; border-radius: .5rem; color: var(--ink-soft); font-size: .9375rem; font-weight: 600; white-space: nowrap; text-decoration: none; transition: color .15s; }
+.nav a::after { content: ""; position: absolute; left: .875rem; right: .875rem; bottom: .5rem; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--sea), var(--sand)); transform: scaleX(0); transform-origin: left; transition: transform .2s ease; }
+.nav a:hover, .nav a:focus-visible { color: var(--sea-deep); }
+.nav a:hover::after, .nav a:focus-visible::after { transform: scaleX(1); }
+/* Mục đang cuộn tới (scroll-spy): cùng dấu gạch chân với hover, kèm chữ đậm màu. */
+.nav a[aria-current="location"] { color: var(--sea-deep); }
+.nav a[aria-current="location"]::after { transform: scaleX(1); }
 
 .button { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem; padding: 0 1.25rem; border-radius: 999px; border: 1.5px solid var(--sea-deep); background: var(--sea-deep); color: #fff; font-weight: 700; text-decoration: none; touch-action: manipulation; transition: background-color .15s, color .15s; }
 .button:hover { background: var(--sea); border-color: var(--sea); }
+.header .button { min-height: 2.5rem; padding: 0 1.375rem; background: linear-gradient(135deg, var(--sea-deep), var(--sea)); border-color: transparent; box-shadow: 0 8px 18px -10px rgb(7 67 75 / .8); transition: transform .15s, box-shadow .15s, filter .15s; }
+/* Nút viền trong đầu trang giữ kiểu viền: chỉ nút đặc mới có nền chuyển màu. */
+.header .buttonGhost { background: transparent; color: var(--sea-deep); border-color: var(--sea-deep); box-shadow: none; }
+.header .buttonGhost:hover { background: var(--sea-deep); color: #fff; filter: none; transform: none; box-shadow: none; }
+.header .button:hover { background: linear-gradient(135deg, var(--sea-deep), var(--sea)); filter: brightness(1.08); transform: translateY(-1px); box-shadow: 0 12px 22px -12px rgb(7 67 75 / .9); }
 .buttonGhost { composes: button; background: transparent; color: var(--sea-deep); }
 .buttonGhost:hover { color: #fff; }
 
@@ -40,9 +57,13 @@
 
 .eyebrow { margin: 0; color: var(--sea); font-size: .9375rem; font-weight: 700; }
 .heading { margin: .25rem 0 0; font-size: clamp(1.625rem, 4vw, 2.5rem); font-weight: 800; line-height: 1.2; letter-spacing: -.015em; }
+/* Tiêu đề căn giữa kèm gạch chân màu biển và cát. */
+.headingCentered { text-align: center; }
+.headingCentered::after { content: ""; display: block; width: 5.5rem; height: .3125rem; margin: .875rem auto 0; border-radius: 999px; background: linear-gradient(90deg, var(--sea), var(--sand)); }
 .sub { margin: .75rem 0 0; max-width: 40rem; color: var(--ink-soft); font-size: 1.0625rem; }
 .chip { display: inline-flex; align-items: center; gap: .375rem; padding: .3125rem .75rem; border-radius: 999px; background: #dff2ee; color: var(--sea-deep); font-size: .875rem; font-weight: 700; }
 
-@media (min-width: 56rem) { .nav { display: flex; } }
+@media (min-width: 64rem) { .nav { display: flex; } }
+@media (min-width: 64rem) and (max-width: 74rem) { .nav a { padding: 0 .625rem; font-size: .875rem; } .nav a::after { left: .625rem; right: .625rem; } .bar { gap: 1rem; } }
 @media (prefers-reduced-motion: reduce) { .site * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
 @media print { .skip, .nav, .button, .footLinks { display: none; } }

@@ -10,6 +10,7 @@ import { ColumnPicker, ListStateMessage, ManagementPagination, ManagementScrolle
 import { useStoredValue } from "@/components/ui/management-screen/use-stored-value";
 import { resourceAllowed } from "@/features/api-workspace/resources";
 import { useApiWorkspace } from "@/features/api-workspace/api-workspace-shell";
+import { useSelectedZones } from "@/features/api-workspace/selected-zones";
 import { GlobalZoneMap } from "@/features/farming-api/global-zone-map";
 import { ListSkeleton, RailHead } from "@/features/farming-management/detail-parts";
 import { useStickyRemote } from "@/features/farming-management/use-sticky-remote";
@@ -19,7 +20,7 @@ import styles from "@/features/farming-management/farming-management.module.css"
 import type { ZoneAccess } from "./zone-detail-panel";
 import { ZoneCreateDialog } from "./zone-create-dialog";
 import { useZoneLicenseFlags } from "./zone-license-flags";
-import { emptyZoneFilters, filterZones, licenseFilterOptions, readAllZones, sortZones, type ZoneFilters, type ZoneSortKey } from "./zone-model";
+import { emptyZoneFilters, filterZones, licenseFilterOptions, readAllZones, scopeZonesToHeader, sortZones, type ZoneFilters, type ZoneSortKey } from "./zone-model";
 import { useZoneLatestWater } from "./zone-latest-water";
 import { ZoneTable, zoneColumns } from "./zone-table";
 
@@ -54,7 +55,10 @@ function ZoneDirectory({ helpHref }: { helpHref?: string }) {
   // The list has no "missing" flag (only an expiry badge): compute it from each zone's licence overview while the column, sort or filter needs it.
   const needLicense = owner && (visible.includes("license") || !!filters.license || sort.key === "license");
   const licenseFlags = useZoneLicenseFlags(useMemo(() => (list.data ?? []).map(zone => zone.id), [list.data]), needLicense);
-  const rows = useMemo(() => sortZones(filterZones(list.data ?? [], filters, licenseFlags.flags), sort.key as ZoneSortKey, sort.direction, latestTimes, licenseFlags.flags), [list.data, filters, sort, latestTimes, licenseFlags.flags]);
+  // The header zone picker narrows the directory; a zone opened by link stays listed so the link still lands on it.
+  const header = useSelectedZones(), headerIds = header.status === "ready" && !header.allSelected ? header.selectedIds : undefined;
+  const scoped = useMemo(() => scopeZonesToHeader(list.data ?? [], headerIds, linkedId), [list.data, headerIds, linkedId]);
+  const rows = useMemo(() => sortZones(filterZones(scoped, filters, licenseFlags.flags), sort.key as ZoneSortKey, sort.direction, latestTimes, licenseFlags.flags), [scoped, filters, sort, latestTimes, licenseFlags.flags]);
   // A link from another screen opens its zone on whichever page it sits on, once the list is known.
   if (!linkPlaced && list.data) { setLinkPlaced(true); const index = rows.findIndex(row => row.id === linkedId); if (index >= 0) setPage(Math.floor(index / pageSize) + 1); }
   useEffect(() => {

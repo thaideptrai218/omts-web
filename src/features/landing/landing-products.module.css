@@ -1,0 +1,38 @@
+.section { padding-block: clamp(3rem, 7vw, 5.5rem); scroll-margin-top: 4rem; }
+.white { background: var(--paper); }
+.eyebrow { width: fit-content; margin: 0 auto .75rem; padding: .3125rem .875rem; border-radius: 999px; background: #dff2ee; color: var(--sea-deep); font-size: .8125rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.title { margin: 0; text-align: center; }
+
+/* Lưới sản phẩm: thẻ ảnh nhỏ, tên đè lên ảnh. */
+.grid { list-style: none; margin: 1.5rem 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: .875rem; }
+.grid > li { flex: 0 1 12.5rem; min-width: 9.5rem; }
+.card { position: relative; aspect-ratio: 1 / 1.05; border-radius: 1rem; overflow: hidden; background: var(--sea-deep); color: #fff; }
+.card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .6s ease; }
+.card:hover img { transform: scale(1.06); }
+.card::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgb(0 0 0 / 0) 45%, rgb(3 30 36 / .85)); }
+.card strong { position: absolute; left: .75rem; right: .75rem; bottom: .625rem; z-index: 1; font-size: 1.0625rem; line-height: 1.25; text-shadow: 0 1px 6px rgb(0 0 0 / .5); }
+.badge { position: absolute; top: .625rem; left: .625rem; z-index: 1; display: inline-flex; align-items: center; gap: .375rem; padding: .1875rem .625rem; border-radius: 999px; background: var(--sea-deep); color: #fff; font-size: .6875rem; font-weight: 700; }
+.badge::before { content: ""; width: .4375rem; height: .4375rem; border-radius: 50%; background: #6fe3b0; }
+
+/* Ví dụ kết quả truy xuất. */
+.exampleEyebrow { margin-top: clamp(2.5rem, 6vw, 4rem); }
+.example { display: grid; margin-top: 1.5rem; border: 1px solid var(--line); border-radius: 1.5rem; overflow: hidden; background: var(--paper); box-shadow: var(--shadow); }
+.exampleImage { display: block; width: 100%; height: 14rem; object-fit: cover; }
+.exampleBody { display: grid; align-content: start; gap: .875rem; padding: 1.25rem 1.25rem 1.5rem; min-width: 0; }
+.exampleHead { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.exampleHead h3 { margin: 0 .5rem 0 0; font-size: clamp(1.375rem, 3vw, 1.875rem); font-weight: 800; line-height: 1.2; }
+.chip { padding: .25rem .75rem; border-radius: 999px; background: #dff2ee; color: var(--sea-deep); font-size: .8125rem; font-weight: 700; }
+.exampleMeta { margin: 0; color: var(--ink-soft); }
+.facts { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+.facts li { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: .75rem; align-items: center; }
+.facts div { display: grid; min-width: 0; }
+.facts strong { font-size: 1.0625rem; }
+.facts div > span { color: var(--ink-soft); overflow-wrap: anywhere; }
+.factIcon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: #dff2ee; color: var(--sea-deep); }
+.exampleBody > a { width: fit-content; }
+@media (min-width: 52rem) {
+  .example { grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); }
+  .exampleImage { height: 100%; min-height: 20rem; }
+  .exampleBody { padding: 2rem 2.25rem; }
+}
+@media (prefers-reduced-motion: reduce) { .card img, .card:hover img { transition: none; transform: none; } }

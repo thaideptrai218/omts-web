@@ -339,3 +339,40 @@ input.omts-check:focus-visible { outline: 2px solid var(--omts-brand, var(--omts
 body:has([data-guide-button]) main {
   padding-bottom: 5rem;
 }
+
+/* A field FieldHints found empty or wrong, and the explanation shown beside it. */
+[data-field-problem] {
+  border-color: #d97706 !important;
+  box-shadow: 0 0 0 1px #d97706 !important;
+}
+.omts-field-tip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  display: grid;
+  gap: 4px;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 10px 12px;
+  border: 1px solid #f0c48a;
+  border-left: 4px solid #d97706;
+  border-radius: 8px;
+  background: #fffaf2;
+  color: #3b2a10;
+  font-size: 13px;
+  line-height: 18px;
+  box-shadow: 0 8px 22px rgb(15 23 42 / 0.16);
+  pointer-events: none;
+  z-index: 70;
+  animation: omts-tip-in 0.12s ease-out both;
+}
+.omts-field-tip strong {
+  color: #8a4600;
+}
+@keyframes omts-tip-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .omts-field-tip { animation: none; }
+}

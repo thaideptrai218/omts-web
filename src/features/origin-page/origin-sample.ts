@@ -10,6 +10,17 @@ export const samplePhotos = {
   floats: "/landing/mau/khu-nuoi-hau.webp",
 } as const;
 
+/**
+ * Ảnh bìa của lô đang công bố đầu tiên: ảnh sản phẩm của lô, rồi ảnh thu hoạch, rồi ảnh mặc định.
+ * Thẻ "xem thử" ở trang giới thiệu và ảnh đầu trang truy xuất cùng dùng hàm này để luôn khớp nhau.
+ */
+export function originCoverPhoto(page: ProvenancePage): string | null {
+  const lot = page.lots.find((item) => item.originState === "Published" && item.origin);
+  if (!lot?.origin) return null;
+  const detail = page.productDetails?.find((item) => lot.products.includes(item.name));
+  return detail?.photoUrls[0] ?? lot.origin.harvestPhotoUrls[0] ?? samplePhotos.harvest;
+}
+
 /** Dữ liệu cố định cho trang mẫu: cùng hình dạng với dữ liệu công khai thật nên dùng đúng giao diện thật. */
 export function samplePage(cooperativeName: string): ProvenancePage {
   return {

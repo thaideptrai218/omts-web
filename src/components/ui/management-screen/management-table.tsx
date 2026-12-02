@@ -62,7 +62,8 @@ export function BulkBar({ count, onClear, children }: { count: number; onClear()
 }
 
 export function ManagementPagination({ page, pageSize, total, pageSizes = [10, 30, 50], unit, disabled, onPage, onPageSize }: {
-  page: number; pageSize: number; total: number; pageSizes?: readonly number[]; unit: string; disabled?: boolean; onPage(page: number): void; onPageSize(size: number): void;
+  /** Without `onPageSize` the size is fixed (the server decides it) and the "Hiển thị" chooser is not shown. */
+  page: number; pageSize: number; total: number; pageSizes?: readonly number[]; unit: string; disabled?: boolean; onPage(page: number): void; onPageSize?(size: number): void;
 }) {
   const last = Math.max(1, Math.ceil(total / pageSize));
   const [draft, setDraft] = useState<string>();
@@ -75,7 +76,7 @@ export function ManagementPagination({ page, pageSize, total, pageSizes = [10, 3
   const nav = (label: string, icon: "first" | "chevron-left" | "chevron-right" | "last", target: number, off: boolean) =>
     <button type="button" className={styles.pageButton} aria-label={label} title={label} disabled={disabled || off} onClick={() => onPage(target)}><InterfaceIcon name={icon} /></button>;
   return <nav className={styles.pagination} aria-label="Phân trang">
-    <label>Hiển thị<SelectBox value={pageSize} disabled={disabled} onChange={(event) => onPageSize(Number(event.target.value))}>{pageSizes.map((size) => <option key={size} value={size}>{size} dòng</option>)}</SelectBox></label>
+    {onPageSize && <label>Hiển thị<SelectBox value={pageSize} disabled={disabled} onChange={(event) => onPageSize(Number(event.target.value))}>{pageSizes.map((size) => <option key={size} value={size}>{size} dòng</option>)}</SelectBox></label>}
     {nav("Trang đầu", "first", 1, page <= 1)}{nav("Trang trước", "chevron-left", page - 1, page <= 1)}
     <input aria-label="Số trang" inputMode="numeric" value={draft ?? page} disabled={disabled} onChange={(event) => setDraft(event.target.value.replace(/\D/g, ""))} onBlur={commit} onKeyDown={(event) => { if (event.key === "Enter") commit(); }} />
     {nav("Trang sau", "chevron-right", page + 1, page >= last)}{nav("Trang cuối", "last", last, page >= last)}

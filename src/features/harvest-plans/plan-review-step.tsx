@@ -1,6 +1,5 @@
 "use client";
 import { StatusPill } from "@/components/ui/management-page";
-import { ProductSizeChip } from "@/features/products/product-size";
 import { viDateTime } from "@/features/purchase-documents/document-parts";
 import purchaseStyles from "@/features/purchase-documents/purchases.module.css";
 import type { SendFailure } from "@/features/work-day-plans/plan-draft";
@@ -34,7 +33,7 @@ export function PlanReviewStep({ form, orderCodes, entries, crews, coverage, not
         const draft = crewOf(crews, line.key);
         return <tr key={line.key}>
           <td>{label}</td>
-          <td>{raft?.product ? <>{raft.product.name} <ProductSizeChip size={raft.product} /></> : "—"}</td>
+          <td>{raft?.product ? raft.product.name : "—"}</td>
           <td className={purchaseStyles.num}>{line.cages.trim() || "—"}</td>
           <td className={purchaseStyles.num}>{staffing.required}</td>
           <td>{responsible}</td>

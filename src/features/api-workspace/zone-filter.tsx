@@ -5,6 +5,7 @@ import { SelectBox } from "@/components/ui/select-box";
 import { FilterGroup } from "@/components/ui/management-screen/management-layout";
 import { useSelectedZones } from "./selected-zones";
 import type { ZoneOption } from "./selected-zones-model";
+import { zoneLabel } from "./zone-label";
 
 /** Select value for "every zone of the header" and for "a subset of several zones chosen in the header". */
 export const ALL_ZONES = "", SEVERAL_ZONES = "__several";
@@ -64,7 +65,7 @@ export function ZoneFilterField({ filter, legend = "Vùng nuôi", className, bef
     <SelectBox aria-label={legend} className={className ?? "omts-control"} value={filter.value} onChange={event => change(event.target.value)}>
       <option value={ALL_ZONES}>Tất cả vùng nuôi</option>
       {filter.value === SEVERAL_ZONES && <option value={SEVERAL_ZONES}>{filter.selectedIds.length} vùng đã chọn</option>}
-      {filter.zones.map(zone => <option key={zone.id} value={zone.id}>{zone.code ? `${zone.code} · ${zone.name}` : zone.name}</option>)}
+      {filter.zones.map(zone => <option key={zone.id} value={zone.id}>{zoneLabel(zone)}</option>)}
     </SelectBox>
   </FilterGroup>;
 }

@@ -5,7 +5,6 @@ import { MoneyInput, QuantityStepper, fmt } from "@/features/purchase-documents/
 import purchaseStyles from "@/features/purchase-documents/purchases.module.css";
 import { UnitCell } from "@/features/purchase-documents/unit-cell";
 import { productHref } from "@/features/products/product-helpers";
-import { ProductSizeChip } from "@/features/products/product-size";
 import styles from "./order-lines.module.css";
 import pos from "@/features/sales-pos/pos.module.css";
 import { LineVatCell, showsLineVat } from "@/features/sales-pos/line-vat-field";
@@ -48,7 +47,7 @@ export function OrderLinesTable({ lines, catalogue, onChange, onRemove }: { line
       {line.delivered > 0 ? <span className={pos.remove} /> : <button type="button" className={`${purchaseStyles.remove} ${pos.remove}`} aria-label={`Bỏ dòng ${position}`} title="Bỏ dòng" onClick={() => onRemove(line.key)}><InterfaceIcon name="trash" /></button>}
       <span className={pos.name}>
         <span className={pos.title}><Link className={pos.code} href={productHref(line.productCode)} target="_blank">{line.productCode}</Link><strong>{line.productName}</strong></span>
-        {(line.group || line.sizeMinCm != null) && <span className={styles.chips}>{line.group && <span className={styles.chip}>{line.group}</span>}<ProductSizeChip size={line} /></span>}</span>
+        {line.group && <span className={styles.chips}><span className={styles.chip}>{line.group}</span></span>}</span>
       <span className={pos.unit}><UnitCell line={unitCellLine(line)} index={index} onPick={(unitId) => {
         const next = line.units.find((row) => row.id === unitId);
         if (next) onChange(line.key, { unitId: next.id, unitPrice: next.salePrice, listPrice: next.salePrice });

@@ -44,6 +44,9 @@ export const emptyZoneFilters: ZoneFilters = { search: "", statusId: "", license
 
 /** The list only has a badge (Expired / ExpiringSoon); `flags` is the flag computed from each zone's licence overview. No badge is NOT "Missing". */
 export const licenseOf = (row: ZoneRow, flags?: ReadonlyMap<string, string>): string | null => flags?.get(row.id) ?? row.licenseState ?? null;
+/** Rows of the zones chosen in the header (`undefined` = no narrowing); `keepId` stays listed so a link to one zone still lands on it. */
+export const scopeZonesToHeader = (rows: readonly ZoneRow[], headerIds: readonly string[] | undefined, keepId?: string): readonly ZoneRow[] =>
+  headerIds ? rows.filter(row => headerIds.includes(row.id) || row.id === keepId) : rows;
 export function filterZones(rows: readonly ZoneRow[], filters: ZoneFilters, flags?: ReadonlyMap<string, string>): ZoneRow[] {
   const term = foldVietnamese(filters.search.trim());
   return rows.filter(row => (!filters.statusId || String(row.statusId) === filters.statusId)

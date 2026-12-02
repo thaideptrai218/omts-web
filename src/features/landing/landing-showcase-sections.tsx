@@ -1,95 +1,51 @@
-import Link from "next/link";
-import { SAMPLE_PATH } from "@/features/origin-page/origin-sample";
-import { formatOriginDate } from "@/features/origin-page/origin-format";
-import { ProductIntro } from "@/features/public-site/product-intro";
 import site from "@/features/public-site/public-site.module.css";
 import type { LandingData } from "@/server/public/landing-page-fetch";
-import { defaultImages, type LandingImage } from "./landing-content";
-import type { TraceExample } from "./landing-example";
+import type { LandingImage } from "./landing-content";
+import { LandingGalleryCarousel } from "./landing-gallery-carousel";
 import s from "./landing-showcase.module.css";
 
-const CERT_STATE = { Valid: "Còn hiệu lực", ExpiringSoon: "Sắp hết hạn", Expired: "Đã hết hạn" } as const;
-
-function Photo({ image, className }: { image: LandingImage; className?: string }) {
+/** Hình ảnh hợp tác xã dạng dải ảnh chuyển trái phải; chú thích từng ảnh do chủ hợp tác xã nhập khi đăng ảnh. */
+export function LandingGallerySection({ images }: { images: readonly LandingImage[] }) {
+  if (images.length === 0) return null;
   return (
-    <figure className={`${s.photo} ${className ?? ""}`}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- ảnh do chủ HTX đăng, đi qua proxy ảnh công khai */}
-      <img src={image.url} alt={image.caption} loading="lazy" />
-      {image.caption ? <figcaption>{image.caption}</figcaption> : null}
-    </figure>
-  );
-}
-
-/** Giới thiệu sản phẩm, lấy từ danh mục sản phẩm (mô tả, cỡ, ảnh); không có giá. */
-export function LandingProductsSection({ products, example }: { products: LandingData["products"]; example: TraceExample }) {
-  if (products.length === 0) return null;
-  // Thông tin nuôi lấy từ lô mẫu, chỉ ghi cho sản phẩm bán ra từ chính lô đó.
-  const factsOf = (name: string): (readonly [string, string])[] => {
-    const { seed } = example;
-    if (!seed || !example.lotProducts.includes(name)) return [];
-    return [
-      ["Con giống", seed.itemName],
-      ["Vùng nuôi", seed.zone],
-      ...(seed.days == null ? [] : [["Thời gian nuôi", `${seed.days} ngày (lô ${example.lot})`] as const]),
-    ];
-  };
-  return (
-    <section id="san-pham" className={`${s.section} ${s.white}`} aria-labelledby="products-title">
+    <section id="hinh-anh" className={s.section} aria-labelledby="gallery-title">
       <div className={site.wrap}>
-        <h2 id="products-title" className={site.heading}>Sản phẩm của hợp tác xã</h2>
-        <div className={s.products}>
-          {products.map((product) => <ProductIntro key={product.name} product={product} fallbackPhoto={defaultImages.product} facts={factsOf(product.name)} />)}
-        </div>
+        <h2 id="gallery-title" className={`${site.heading} ${site.headingCentered}`}>Hình ảnh hợp tác xã</h2>
+        <LandingGalleryCarousel images={images} />
       </div>
     </section>
   );
 }
 
-/** Hình ảnh vùng nuôi và lối vào trang truy xuất. */
-export function LandingTraceGallerySection({ images, exampleHref }: { images: readonly LandingImage[]; exampleHref: string }) {
-  return (
-    <section id="xem-mau" className={s.section} aria-labelledby="sample-title">
-      <div className={site.wrap}>
-        <div className={s.head}>
-          <div>
-            <h2 id="sample-title" className={site.heading}>Xem thử một trang truy xuất</h2>
-            <p className={site.sub}>Đây là những gì người mua thấy sau khi quét mã: lô hàu, hành trình theo ngày, vị trí bè và hình ảnh.</p>
-          </div>
-          <div className={s.headActions}>
-            <Link className={site.button} href={exampleHref}>Mở trang truy xuất</Link>
-            {exampleHref === SAMPLE_PATH ? null : <Link className={site.buttonGhost} href={SAMPLE_PATH}>Xem trang mẫu</Link>}
-          </div>
-        </div>
-        <div className={images.length >= 3 ? s.mosaic : s.row}>
-          {images.map((image) => <Photo key={image.url} image={image} />)}
-        </div>
-      </div>
-    </section>
-  );
-}
+type Certification = LandingData["cooperative"]["certifications"][number];
 
+/** Giấy chứng nhận an toàn thực phẩm: tiêu đề ở giữa; ảnh giấy nghiêng nhẹ bên trái, lời cam kết bên phải. Không liệt kê giấy tờ khác. */
 export function LandingCertificationsSection({ certifications }: { certifications: LandingData["cooperative"]["certifications"] }) {
-  if (certifications.length === 0) return null;
+  const featured = certifications.find((cert): cert is Certification & { fileUrl: string } => !!cert.fileUrl && cert.state !== "Expired");
+  if (!featured) return null;
   return (
     <section id="chung-nhan" className={`${s.section} ${s.white}`} aria-labelledby="cert-title">
       <div className={site.wrap}>
-        <h2 id="cert-title" className={site.heading}>Giấy chứng nhận</h2>
-        <ul className={s.certs}>
-          {certifications.map((cert) => (
-            <li key={`${cert.name}-${cert.number ?? ""}`}>
-              {cert.fileUrl ? (
-                <a href={cert.fileUrl} target="_blank" rel="noopener noreferrer" className={s.certImage}>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- ảnh giấy chứng nhận qua proxy ảnh công khai */}
-                  <img src={cert.fileUrl} alt={`Ảnh ${cert.name}`} loading="lazy" />
-                </a>
-              ) : null}
-              <strong>{cert.name}</strong>
-              {cert.number ? <span>Số {cert.number}</span> : null}
-              {cert.issuer ? <span>Nơi cấp: {cert.issuer}</span> : null}
-              <span className={site.chip}>{CERT_STATE[cert.state]}{cert.expiryDate ? ` đến ${formatOriginDate(cert.expiryDate)}` : ""}</span>
-            </li>
-          ))}
-        </ul>
+        <h2 id="cert-title" className={`${site.heading} ${site.headingCentered}`}>Chứng nhận vệ sinh an toàn thực phẩm</h2>
+        <div className={s.certGrid}>
+          <a href={featured.fileUrl} target="_blank" rel="noopener noreferrer" className={s.paper} aria-label={`${featured.name} (mở ảnh cỡ lớn, tab mới)`}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- ảnh giấy chứng nhận qua proxy ảnh công khai */}
+            <img src={featured.fileUrl} alt={`Ảnh ${featured.name}`} loading="lazy" />
+          </a>
+          <blockquote className={s.pledge}>
+            <p className={s.pledgeLead}>
+              Với kinh nghiệm hơn <strong>20 năm</strong> trong việc nuôi trồng thủy hải sản, đặc biệt là <strong>Hàu</strong>,
+            </p>
+            <p className={s.pledgeBody}>
+              HTX Thủy sản Trung Nam cam kết mang đến cho khách hàng những sản phẩm
+            </p>
+            <ul className={s.promises}>
+              <li>sạch nhất</li>
+              <li>tươi nhất</li>
+              <li>an toàn nhất</li>
+            </ul>
+          </blockquote>
+        </div>
       </div>
     </section>
   );

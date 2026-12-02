@@ -1,8 +1,9 @@
 .section { padding-block: clamp(3rem, 7vw, 5.5rem); scroll-margin-top: 4rem; }
 .white { background: var(--paper); }
-.journeyGrid { display: grid; gap: 2rem; align-items: start; }
+.journeyIntro { max-width: 44rem; margin-inline: auto; text-align: center; }
+.journeyIntro p { margin-inline: auto; }
 .journeyNote { margin: 1rem 0 0; color: var(--ink-soft); font-size: .875rem; }
-.journeyCard { background: var(--paper); border: 1px solid var(--line); border-radius: 1.25rem; padding: 1.5rem; box-shadow: var(--shadow); }
+.journeyCard { max-width: 46rem; margin: 2rem auto 0; background: var(--paper); border: 1px solid var(--line); border-radius: 1.25rem; padding: 1.5rem; box-shadow: var(--shadow); }
 
 .seedGrid { display: grid; gap: 2rem; align-items: center; }
 .seedCard { margin: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 1.25rem; padding: .5rem 1.5rem; box-shadow: var(--shadow); }
@@ -35,6 +36,5 @@
   .scanSteps { grid-template-columns: repeat(3, 1fr); gap: 2rem; }
   .compare { grid-template-columns: 1.6fr 1fr; }
 }
-@media (min-width: 56rem) { .journeyGrid { grid-template-columns: 1fr 1.4fr; gap: 3.5rem; } .journeyIntro { position: sticky; top: 7rem; } }
 .sea { line-height: 0; }
 .scene { display: block; width: 100%; height: clamp(12rem, 30vw, 22rem); }

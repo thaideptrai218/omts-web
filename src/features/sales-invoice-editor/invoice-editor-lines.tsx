@@ -8,7 +8,6 @@ import pos from "@/features/sales-pos/pos.module.css";
 import type { VatCatalogue } from "@/features/input-items/vat-rate";
 import { UnitCell } from "@/features/purchase-documents/unit-cell";
 import { productHref } from "@/features/products/product-helpers";
-import { ProductSizeChip } from "@/features/products/product-size";
 import type { LotForSale } from "@/features/sales-invoices/contracts";
 import { InvoiceLotPicker } from "./invoice-lot-picker";
 import { countsInKg, groupDelivery, groupLines, groupTake, isActive, lineMoney, shortLotLabel, unitLeftForLine, withQuantity, type EditorLine, type LineGroup } from "./invoice-editor-logic";
@@ -59,7 +58,7 @@ function ProductCard({ group, order, vat, lines, catalogue, lots, saved, notWhol
     <span className={pos.index}>{order + 1}</span>
     <button type="button" className={`${purchaseStyles.remove} ${pos.remove}`} aria-label={`Bỏ dòng ${firstPosition}`} title="Bỏ hàng này" onClick={() => group.lines.forEach((line) => onRemove(line.key))}><InterfaceIcon name="trash" /></button>
     <span className={pos.name}>
-      <span className={pos.title}>{first.productCode ? <Link className={pos.code} href={productHref(first.productCode)} target="_blank">{first.productCode}</Link> : null}<strong>{first.productName}<ProductSizeChip size={first} /></strong></span>
+      <span className={pos.title}>{first.productCode ? <Link className={pos.code} href={productHref(first.productCode)} target="_blank">{first.productCode}</Link> : null}<strong>{first.productName}</strong></span>
       {outside && <span className={pos.extra}>Thêm ngoài đơn đặt hàng</span>}</span>
     <span className={pos.unit}><UnitCell line={unitCellLine(first)} index={firstPosition - 1} locked={!outside} onPick={(unitId) => group.lines.forEach((line) => onPickUnit(line.key, unitId))} /></span>
     <span className={pos.qty}><span className={`${styles.qtyCell} ${state}`} title={stateTitle}>{single

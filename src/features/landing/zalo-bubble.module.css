@@ -1,0 +1,13 @@
+/* Cả khung bong bóng không nhận chuột: ô chữ ẩn bên trái không được che nút ở dưới; chỉ biểu tượng Zalo nhận bấm. */
+.bubble { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 40; display: flex; align-items: center; gap: .625rem; text-decoration: none; pointer-events: none; }
+.logo { pointer-events: auto; position: relative; display: grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 1rem; background: #fff; box-shadow: 0 .5rem 1.5rem rgb(0 104 255 / .35), 0 0 0 1px rgb(0 0 0 / .06); transition: transform .2s ease; }
+.logo::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 0 rgb(0 104 255 / .45); animation: ring 2.4s ease-out infinite; }
+.logo:hover, .bubble:focus-visible .logo { transform: scale(1.08); }
+.bubble:focus-visible { outline: 3px solid #0068ff; outline-offset: 4px; border-radius: 1rem; }
+.logo svg { display: block; border-radius: 1rem; }
+.tip { padding: .5rem .875rem; border-radius: 999px; background: #0b2a30; color: #fff; font-size: .875rem; font-weight: 700; white-space: nowrap; box-shadow: 0 .5rem 1.25rem rgb(0 0 0 / .25); opacity: 0; transform: translateX(.5rem); pointer-events: none; transition: opacity .2s ease, transform .2s ease; }
+.bubble:has(.logo:hover) .tip, .bubble:focus-visible .tip { opacity: 1; transform: none; }
+@keyframes ring { 0% { box-shadow: 0 0 0 0 rgb(0 104 255 / .45); } 70%, 100% { box-shadow: 0 0 0 .875rem rgb(0 104 255 / 0); } }
+@media (prefers-reduced-motion: reduce) { .logo::after { animation: none; } .logo, .tip { transition: none; } }
+@media (max-width: 30rem) { .tip { display: none; } }
+@media print { .bubble { display: none; } }

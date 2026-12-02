@@ -1,0 +1,10 @@
+.info { display: grid; gap: .375rem; min-width: 0; }
+.info p { margin: 0; }
+.info strong { display: block; margin-bottom: .25rem; }
+.info span:not(.zaloText) { opacity: .75; }
+.info a { color: inherit; }
+.zalo { display: inline-flex; align-items: center; gap: .625rem; width: fit-content; margin-top: .75rem; padding: .375rem .875rem .375rem .375rem; border-radius: .875rem; background: rgb(255 255 255 / .1); font-weight: 700; text-decoration: none; transition: background-color .15s; }
+.zalo:hover, .zalo:focus-visible { background: rgb(255 255 255 / .2); }
+.zalo svg { display: block; border-radius: .625rem; }
+.info .zalo span { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .zalo { transition: none; } }

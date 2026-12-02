@@ -4,7 +4,6 @@ import { UnitInput } from "@/components/form/unit-input";
 import { Button } from "@/components/ui/button";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { SelectBox } from "@/components/ui/select-box";
-import { ProductSizeChip } from "@/features/products/product-size";
 import purchaseStyles from "@/features/purchase-documents/purchases.module.css";
 import type { EligibleRaft } from "./contracts";
 import { PlanCoverage } from "./plan-coverage";
@@ -55,7 +54,7 @@ export function PlanRaftStep({ lines, catalog, restrict, wanted, plannedDate, di
           <td><SelectBox aria-label={`Bè dòng ${position}`} className={purchaseStyles.cellSelect} value={line.raftId} disabled={off} onChange={(event) => onPickRaft(line, event.target.value)}>
             <option value="">{catalog.length ? "Chọn bè" : "Chưa có bè nào đang nuôi để thu"}</option>
             {options.map((item) => { const reason = raftBlockReason(item, restrict, wanted); return <option key={item.raftId} value={item.raftId} disabled={!!reason && item.raftId !== line.raftId}>{item.zone.code} · {item.raftCode}{reason ? ` — ${reason}` : ""}</option>; })}</SelectBox></td>
-          <td className={styles.oneLine}>{raft?.product ? <>{raft.product.name} <ProductSizeChip size={raft.product} /></> : <span className={styles.muted}>{raft ? "Chưa có sản phẩm" : "—"}</span>}</td>
+          <td className={styles.oneLine}>{raft?.product ? raft.product.name : <span className={styles.muted}>{raft ? "Chưa có sản phẩm" : "—"}</span>}</td>
           <td className={purchaseStyles.num}><UnitInput label={`lồng dự kiến dòng ${position}`} unit="lồng" decimals={2} step={0.5} min={0.01} max={100000} disabled={off} value={line.cages.trim() === "" ? null : Number(line.cages.replace(",", "."))}
             onChange={(value) => onPatchLine(line.key, { cages: value === null ? "" : String(value) })} /></td>
           <td className={purchaseStyles.num}><UnitInput label={`người cần dòng ${position}`} unit="người" decimals={0} step={1} min={1} max={500} disabled={disabled} invalid={!peopleCount(line.people)} value={line.people.trim() === "" ? null : Number(line.people)}

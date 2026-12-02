@@ -19,6 +19,12 @@ it("requires a nonblank reason and trims only at confirmation", async () => {
   expect(button.disabled).toBe(true); fireEvent.change(screen.getByRole("textbox", { name: "Lý do" }), { target: { value: " QA reason " } }); expect(result).not.toHaveBeenCalled();
   fireEvent.click(button); await waitFor(() => expect(result).toHaveBeenCalledWith("QA reason"));
 });
+it("replaces an unanswered question instead of refusing every later one", async () => {
+  const result = vi.fn(); render(<Harness result={result} />);
+  fireEvent.click(screen.getByText("Close draft")); fireEvent.click(screen.getByText("Close draft"));
+  await waitFor(() => expect(result).toHaveBeenCalledWith(false));
+  fireEvent.click(screen.getByRole("button", { name: "Đồng ý" })); await waitFor(() => expect(result).toHaveBeenLastCalledWith(true));
+});
 it("cancels a pending decision if its editor unmounts", async () => {
   const result = vi.fn(), view = render(<Harness result={result} />); fireEvent.click(screen.getByText("Reason")); view.unmount(); await waitFor(() => expect(result).toHaveBeenCalledWith(null));
 });

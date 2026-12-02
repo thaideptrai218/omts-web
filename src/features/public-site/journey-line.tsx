@@ -10,6 +10,8 @@ export type JourneyStep = {
   badge?: string;
   date?: { iso: string; text: string };
   detail?: ReactNode;
+  /** Ảnh minh họa chặng, hiện dưới mô tả (trang giới thiệu); trang truy xuất không dùng. */
+  photo?: { url: string; alt: string };
 };
 
 /**
@@ -29,6 +31,12 @@ export function JourneyLine({ steps, label }: { steps: readonly JourneyStep[]; l
             </div>
             {step.date ? <time className={s.date} dateTime={step.date.iso}>{step.date.text}</time> : null}
             {step.detail ? <span className={s.detail}>{step.detail}</span> : null}
+            {step.photo ? (
+              <figure className={s.photo}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- ảnh minh họa tĩnh trong thư mục public */}
+                <img src={step.photo.url} alt={step.photo.alt} loading="lazy" />
+              </figure>
+            ) : null}
           </div>
         </li>
       ))}

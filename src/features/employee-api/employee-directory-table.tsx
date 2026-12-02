@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { OpenableTableRow } from "@/components/ui/openable-table-row";
 import { StatusPill } from "@/components/ui/management-page";
@@ -14,13 +14,12 @@ import type { EmployeeDetailCache } from "./use-employee-detail";
 import type { Employee } from "./contracts";
 import type { EmployeeViewerAccess } from "./employee-viewer-access";
 import { DetailRow } from "@/components/ui/management-screen/detail-pane";
-import { fitColumns, usernameColumnWidth } from "./employee-column-fit";
+import { usernameColumnWidth } from "./employee-column-fit";
 import styles from "./employee-directory.module.css";
 
 type Row = EmployeeListItemDto;
 /**
- * `field`: the list row key the column reads; a column whose key no loaded row carries is not offered, so a column is never a wall of dashes
- * (the backend sends personal fields in the list only to who may maintain the employee).
+ * `field`: the list row key the column reads (the backend sends personal fields in the list only to who may maintain the employee; absent = dash).
  * `keep`: stays beside an open detail pane (photo, code and name identify the row there).
  */
 type Column = { key: string; label: string; width: number; sort?: string; defaultHidden?: boolean; field?: keyof Row; keep?: boolean; render(row: Row): ReactNode };
@@ -51,8 +50,11 @@ export const employeeColumns: readonly Column[] = [
 ];
 export const defaultEmployeeColumns = employeeColumns.filter(column => !column.defaultHidden).map(column => column.key);
 
-/** Whether some loaded row carries the key (null counts: the backend sent it, the employee has no value). */
-export const columnAvailable = (column: Column, items: readonly Row[]) => !column.field || items.some(row => row[column.field!] !== undefined);
+/**
+ * A default column whose key no loaded row carries (an older backend) is left out, so it is not a wall of dashes.
+ * A column the user ticked in the picker (default-hidden ones) always shows: the choice must take effect, a missing value is a dash.
+ */
+export const columnAvailable = (column: Column, items: readonly Row[]) => column.defaultHidden || !column.field || items.some(row => row[column.field!] !== undefined);
 
 /** Pointer row opening supplements a native chevron button; rows add no extra keyboard stop. */
 export function EmployeeDirectoryTable({ items, disabled, cache, detailRevision = 0, visible = defaultEmployeeColumns, access, initialExpandedId, sort, onSort, selection, onEdit, onChanged, onEditSalary }: {
@@ -68,25 +70,15 @@ export function EmployeeDirectoryTable({ items, disabled, cache, detailRevision 
   const [expandedId, setExpandedId] = useState<string | undefined>(initialExpandedId);
   // Fixed columns (chevron, checkbox) are taken off the width the others may use.
   const fixed = selection ? 56 : 28;
-  // Width of the pane the table sits in; 0 until measured. Columns that do not fit are dropped (least important first) instead of truncating text or showing a scrollbar.
-  const tableRef = useRef<HTMLTableElement>(null), [available, setAvailable] = useState(0);
-  useEffect(() => {
-    const pane = tableRef.current?.parentElement;
-    if (!pane || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => setAvailable(pane.clientWidth));
-    observer.observe(pane);
-    return () => observer.disconnect();
-  }, []);
   const usernameWidth = usernameColumnWidth(items.flatMap(row => row.account ? [`@${row.account.username}`] : []));
   const widthOf = (key: string) => key === "username" ? usernameWidth : employeeColumns.find(column => column.key === key)?.width ?? 100;
-  const offered = employeeColumns.filter(column => visible.includes(column.key) && columnAvailable(column, items)).map(column => column.key);
-  const shown = fitColumns(offered, widthOf, available, fixed);
-  const columns = employeeColumns.filter(column => shown.includes(column.key));
+  // Every ticked column is shown: the picker must take effect. A pane too narrow for them scrolls sideways (ManagementScroller).
+  const columns = employeeColumns.filter(column => visible.includes(column.key) && columnAvailable(column, items));
   const span = columns.length + (selection ? 2 : 1);
   const allSelected = !!selection && items.length > 0 && items.every(row => selection.selected.has(row.id));
   const toggle = (id: string) => setExpandedId(current => current === id ? undefined : id);
   // Full width of the pane with a floor per column, so a few columns never shrink to a narrow strip beside empty space.
-  return <table ref={tableRef} className={styles.table} style={{ width: "100%", minWidth: columns.reduce((sum, column) => sum + widthOf(column.key), fixed) }}>
+  return <table className={styles.table} style={{ width: "100%", minWidth: columns.reduce((sum, column) => sum + widthOf(column.key), fixed) }}>
     {/* Explicit px widths so no text is cut. The name column takes whatever the others leave, so beside an open detail pane (other columns hidden by the kit) it fills the pane. */}
     <colgroup>{selection && <col style={{ width: 28 }} />}<col style={{ width: 28 }} />{columns.map(column => <col key={column.key} className={column.keep ? styles.keep : undefined} style={column.key === "name" ? undefined : { width: widthOf(column.key) }} />)}</colgroup>
     <thead><tr>

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { SalesGroup, SalesReport } from "@/features/sales-reports/contracts";
 import { kg, vnd } from "@/features/sales-reports/report-format";
 import { OverviewCard, type RemoteView } from "./overview-card";
@@ -17,18 +17,26 @@ function top(report: SalesReport, pick: (group: SalesGroup) => number): Item[] {
     .filter((item) => item.value > 0).sort((a, b) => b.value - a.value).slice(0, TOP_N);
 }
 
-function Ranking({ items, format }: Readonly<{ items: readonly Item[]; format(value: number): string }>) {
+const PREVIEW_N = 5;
+
+/** Xếp hạng gọn: mặc định 5 dòng đầu, nút bên dưới mở đủ 10 (chỉ hiện khi có hơn 5 dòng). */
+function Ranking({ items, format, children }: Readonly<{ items: readonly Item[]; format(value: number): string; children?: ReactNode }>) {
+  const [expanded, setExpanded] = useState(false);
   if (!items.length) return <p className={styles.empty}>Tháng này chưa có số liệu.</p>;
-  const max = items[0].value;
+  const max = items[0].value, shown = expanded ? items : items.slice(0, PREVIEW_N);
   return (
-    <ol className={styles.ranking}>
-      {items.map((item, index) => (
-        <li key={item.key}>
-          <span className={styles.rank}>{index + 1}</span><span className={styles.rankName} title={item.label}>{item.label}</span><span className={styles.rankValue}>{format(item.value)}</span>
-          <span className={styles.bar} aria-hidden="true"><span style={{ width: `${Math.max(2, item.value / max * 100)}%` }} /></span>
-        </li>
-      ))}
-    </ol>
+    <>
+      <ol className={styles.ranking}>
+        {shown.map((item, index) => (
+          <li key={item.key}>
+            <span className={styles.rank}>{index + 1}</span><span className={styles.rankName} title={item.label}>{item.label}</span><span className={styles.rankValue}>{format(item.value)}</span>
+            <span className={styles.bar} aria-hidden="true"><span style={{ width: `${Math.max(2, item.value / max * 100)}%` }} /></span>
+          </li>
+        ))}
+      </ol>
+      {items.length > PREVIEW_N && <button type="button" className={styles.more} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? "Thu gọn" : `Xem đủ ${items.length} dòng`}</button>}
+      {children}
+    </>
   );
 }
 
@@ -41,16 +49,18 @@ export function OverviewTopLists({ byProduct, byCustomer, reportHref, customerHr
     <>
       <OverviewCard title="Top 10 hàng bán chạy tháng này" remote={byProduct}
         actions={<div className={styles.tabs} role="group" aria-label="Xếp hạng theo">{([[false, "Doanh thu"], [true, "Khối lượng"]] as const).map(([kgMode, text]) => <button key={text} type="button" className={styles.tab} aria-pressed={byKg === kgMode} onClick={() => setByKg(kgMode)}>{text}</button>)}</div>}>
-        {(report) => <>
-          <Ranking items={top(report, (group) => byKg ? group.soldKg : group.netRevenue)} format={byKg ? kg : vnd} />
-          {reportHref && <Link href={reportHref} className={styles.more}>Xem báo cáo bán hàng</Link>}
-        </>}
+        {(report) => (
+          <Ranking items={top(report, (group) => byKg ? group.soldKg : group.netRevenue)} format={byKg ? kg : vnd}>
+            {reportHref && <Link href={reportHref} className={styles.more}>Xem báo cáo bán hàng</Link>}
+          </Ranking>
+        )}
       </OverviewCard>
       <OverviewCard title="Top 10 khách mua nhiều tháng này" remote={byCustomer}>
-        {(report) => <>
-          <Ranking items={top(report, (group) => group.netRevenue)} format={vnd} />
-          {customerHref && <Link href={customerHref} className={styles.more}>Xem báo cáo khách hàng</Link>}
-        </>}
+        {(report) => (
+          <Ranking items={top(report, (group) => group.netRevenue)} format={vnd}>
+            {customerHref && <Link href={customerHref} className={styles.more}>Xem báo cáo khách hàng</Link>}
+          </Ranking>
+        )}
       </OverviewCard>
     </>
   );

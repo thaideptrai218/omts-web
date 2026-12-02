@@ -72,6 +72,18 @@ export function QrScanner() {
 
   return (
     <div className={s.scanner}>
+      <div className={s.frame}>
+        <video ref={video} className={s.video} hidden={!scanning} playsInline muted aria-label="Hình từ camera" />
+        {scanning ? null : (
+          <span className={s.frameHint}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" />
+              <path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3" />
+            </svg>
+            Đưa mã QR vào khung
+          </span>
+        )}
+      </div>
       <div className={s.scanActions}>
         <button type="button" className={site.button} onClick={scanning ? stop : start}>{scanning ? "Tắt camera" : "Quét bằng camera"}</button>
         <label className={`${site.buttonGhost} ${s.file}`}>
@@ -79,7 +91,6 @@ export function QrScanner() {
           <input type="file" accept="image/*" onChange={(event) => pick(event.currentTarget)} />
         </label>
       </div>
-      <video ref={video} className={s.video} hidden={!scanning} playsInline muted aria-label="Hình từ camera" />
       <p className={s.status} role="status">{scanning ? message ?? "Đưa mã QR vào giữa khung hình." : message}</p>
     </div>
   );
