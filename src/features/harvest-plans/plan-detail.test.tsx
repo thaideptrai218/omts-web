@@ -257,7 +257,7 @@ it("shows the person in charge and the cages against the order, and ends the pla
   const dialog = await screen.findByRole("dialog");
   expect(dialog.textContent).toContain("B2-01");
   expect(dialog.textContent).not.toContain("B1-01");
-  await user.click(within(dialog).getByRole("button", { name: "" }));
+  await user.click(within(dialog).getByRole("button", { name: "Đồng ý" }));
   await waitFor(() => expect(state.enoughCages).toHaveBeenCalledWith(plan.id, "p1"));
 });
 
