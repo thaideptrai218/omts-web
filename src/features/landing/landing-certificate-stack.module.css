@@ -2,12 +2,12 @@
 /* Mọi tờ nằm chung một ô nên chiều cao chồng giấy theo tờ cao nhất, không nhảy khi chuyển. */
 .frame { position: relative; }
 .pile { width: 86%; margin-inline: auto; display: grid; place-items: center; isolation: isolate; }
-.paper { grid-area: 1 / 1; display: block; width: 100%; border-radius: .25rem; background: #fff; box-shadow: 0 1.5rem 3rem rgb(12 48 52 / .22), 0 .25rem .75rem rgb(12 48 52 / .14); transition: transform .5s cubic-bezier(.22, .8, .3, 1), opacity .4s ease; }
+.paper { grid-area: 1 / 1; display: block; width: 100%; margin: 0; padding: 0; border: 0; cursor: pointer; border-radius: .25rem; background: #fff; box-shadow: 0 1.5rem 3rem rgb(12 48 52 / .22), 0 .25rem .75rem rgb(12 48 52 / .14); transition: transform .5s cubic-bezier(.22, .8, .3, 1), opacity .4s ease; }
 .paper img { display: block; width: 100%; height: auto; border-radius: inherit; user-select: none; transition: filter .4s ease; }
 .paper:focus-visible { outline: 3px solid var(--sea); outline-offset: 4px; }
 
 /* Các tờ sau lệch xen kẽ phải, trái. */
-.paper[data-depth="0"] { transform: rotate(-2deg); }
+.paper[data-depth="0"] { cursor: zoom-in; transform: rotate(-2deg); }
 .paper[data-depth="1"] { transform: translate(7%, -2%) rotate(4deg) scale(.97); }
 .paper[data-depth="2"] { transform: translate(-6%, 1%) rotate(-7deg) scale(.95); }
 .paper[data-depth="3"] { transform: rotate(1deg) scale(.93); opacity: 0; pointer-events: none; }

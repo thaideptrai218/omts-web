@@ -1,5 +1,6 @@
 /* Màn hình đầu: ảnh nền phủ lớp tối để chữ trắng đạt tương phản; màu lấy từ public-site.module.css. */
-.hero { position: relative; isolation: isolate; background: var(--sea-deep); color: #fff; overflow: hidden; }
+/* Phủ kín màn hình còn lại dưới đầu trang (4.25rem và viền 1px); nội dung dài hơn thì tự cao thêm. */
+.hero { display: grid; grid-template-rows: 1fr auto; min-height: calc(100vh - 4.25rem - 1px); min-height: calc(100svh - 4.25rem - 1px); position: relative; isolation: isolate; background: var(--sea-deep); color: #fff; overflow: hidden; }
 .background { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: center 65%; animation: zoom 24s ease-out both; }
 .hero::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, rgb(3 30 36 / .9) 0%, rgb(3 30 36 / .68) 48%, rgb(3 30 36 / .3) 100%); }
 .heroGrid { display: grid; gap: 2.5rem; align-items: center; padding-block: 3rem; }
@@ -25,5 +26,7 @@
 
 @keyframes zoom { from { transform: scale(1.09); } to { transform: scale(1); } }
 @media (min-width: 56rem) {
-  .heroGrid { grid-template-columns: 1.25fr 1fr; padding-block: 5rem; gap: 4rem; min-height: 34rem; }
+  .heroGrid { grid-template-columns: 1.25fr 1fr; padding-block: 5rem; gap: 4rem; }
 }
+/* Màn hình ngang nhưng thấp (laptop): bớt đệm để cả đầu trang vừa một màn. */
+@media (min-width: 56rem) and (max-height: 54rem) { .heroGrid { padding-block: 1.5rem; } }
