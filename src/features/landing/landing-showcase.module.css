@@ -1,15 +1,9 @@
 .section { padding-block: clamp(3rem, 7vw, 5.5rem); scroll-margin-top: 4rem; }
 .white { background: var(--paper); overflow-x: clip; }
 
-/* Giấy chứng nhận: chồng ảnh bên trái, lời cam kết bên phải. */
-.certGrid { display: grid; gap: 2.5rem; align-items: center; margin-top: 2.5rem; }
-@media (min-width: 52rem) { .certGrid { grid-template-columns: minmax(0, 26rem) minmax(0, 1fr); gap: 4rem; } }
+/* Giấy chứng nhận: chồng ảnh bên trái, tiêu đề và lời cam kết bên phải (màn hình hẹp: chữ trước, ảnh sau). */
+.certGrid { display: grid; gap: 2.5rem; align-items: center; }
+@media (min-width: 52rem) { .certGrid { grid-template-columns: minmax(0, 26rem) minmax(0, 1fr); gap: 4rem; } .certGrid > :first-child { order: 1; } }
 
-.pledge { position: relative; margin: 0; padding: 1.75rem 1.5rem 1.75rem 2rem; border-radius: 1.5rem; border-left: .375rem solid var(--sea); background: linear-gradient(135deg, var(--foam), #fff 70%); box-shadow: var(--shadow); }
-.pledge::before { content: "\201C"; position: absolute; top: -.25rem; right: 1.25rem; font-family: Georgia, "Times New Roman", serif; font-size: 7rem; line-height: 1; color: var(--sand); opacity: .55; pointer-events: none; }
-.pledge p { margin: 0; }
-.pledgeLead { font-size: clamp(1.25rem, 2.6vw, 1.625rem); font-weight: 500; line-height: 1.55; color: var(--ink-soft); }
-.pledgeLead strong { font-weight: 800; color: var(--sea-deep); background: linear-gradient(transparent 62%, var(--sand) 62%); }
-.pledgeBody { margin-top: .875rem; font-size: clamp(1.1875rem, 2.4vw, 1.4375rem); font-weight: 700; line-height: 1.5; color: var(--ink); }
 .promises { list-style: none; margin: 1.125rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .625rem; }
 .promises li { padding: .5rem 1.125rem; border-radius: 999px; background: linear-gradient(135deg, var(--sea-deep), #0b6b70); color: #fff; font-size: 1.125rem; font-weight: 800; box-shadow: 0 .5rem 1rem -.5rem rgb(11 107 112 / .6); }

@@ -19,3 +19,7 @@
 .more { justify-self: stretch; margin-top: .25rem; padding: .625rem; border-radius: 999px; background: var(--sea-deep); color: #fff; font-size: .9375rem; font-weight: 700; text-align: center; }
 @media (min-width: 56rem) { .card { justify-self: end; } }
 @media (prefers-reduced-motion: reduce) { .card, .card:hover { transform: none; transition: none; } }
+@media (min-width: 56rem) and (max-height: 54rem) {
+  .cover { aspect-ratio: auto; height: clamp(7rem, 24vh, 15rem); }
+  .thumbs img { aspect-ratio: auto; height: clamp(3rem, 9vh, 5rem); }
+}
