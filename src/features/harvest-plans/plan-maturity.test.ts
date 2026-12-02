@@ -59,7 +59,7 @@ describe("cages with their weight", () => {
 describe("a plan needs an order", () => {
   const form = (orderIds: string[]): PlanForm => ({ code: "", plannedAt: "2026-10-02T07:00", note: "", orderIds, lines: [] });
   it("refuses a form with no order before anything else about its lines", () => {
-    expect(planFormProblem(form([]))).toBe("Chọn ít nhất một đơn đặt hàng cho kế hoạch thu hoạch.");
+    expect(planFormProblem(form([]))).toBe("Chọn đơn đặt hàng cho kế hoạch thu hoạch.");
     expect(planFormProblem(form([id(1)]))).toBe("Thêm ít nhất một dòng bè.");
   });
 });

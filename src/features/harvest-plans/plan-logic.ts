@@ -147,11 +147,12 @@ export const cageCount = (value: string) => { const parsed = Number(value.trim()
 /** People a line needs: a whole number from 1 to 500. */
 export const peopleCount = (value: string) => /^\d+$/.test(value.trim()) && Number(value) >= 1 && Number(value) <= 500 ? Number(value) : null;
 
-/** What is wrong with the first step (the orders and the time), in the user's words; undefined when it is fine. */
+/** What is wrong with the first step (the order and the time), in the user's words; undefined when it is fine. */
 export function ordersStepProblem(form: Pick<PlanForm, "plannedAt" | "orderIds">): string | undefined {
   if (!form.plannedAt) return "Chọn thời gian dự kiến.";
-  // A plan is made for sales orders (MSG-PLAN-07): one plan may serve many orders, never none.
-  if (!form.orderIds.length) return "Chọn ít nhất một đơn đặt hàng cho kế hoạch thu hoạch.";
+  // A plan is made for exactly one sales order (MSG-PLAN-07), so every lot of it belongs to one customer.
+  if (!form.orderIds.length) return "Chọn đơn đặt hàng cho kế hoạch thu hoạch.";
+  if (form.orderIds.length > 1) return "Mỗi kế hoạch chỉ gắn một đơn đặt hàng. Hãy bỏ bớt đơn.";
   return undefined;
 }
 

@@ -128,7 +128,8 @@ describe("plan form", () => {
     expect(planFormProblem(filled())).toBeUndefined();
     expect(planFormProblem({ ...filled(), plannedAt: "" })).toBe("Chọn thời gian dự kiến.");
     expect(planFormProblem({ ...filled(), lines: [] })).toBe("Thêm ít nhất một dòng bè.");
-    expect(planFormProblem({ ...filled(), orderIds: [] })).toBe("Chọn ít nhất một đơn đặt hàng cho kế hoạch thu hoạch.");
+    expect(planFormProblem({ ...filled(), orderIds: [] })).toBe("Chọn đơn đặt hàng cho kế hoạch thu hoạch.");
+    expect(planFormProblem({ ...filled(), orderIds: [id(7), id(8)] })).toBe("Mỗi kế hoạch chỉ gắn một đơn đặt hàng. Hãy bỏ bớt đơn.");
     expect(planFormProblem({ ...filled(), lines: [{ ...filled().lines[0], raftId: "" }] })).toBe("Dòng 1: chọn bè.");
     expect(planFormProblem({ ...filled(), lines: [{ ...filled().lines[0], cages: "2,555" }] })).toBe("Dòng 1: lồng dự kiến phải lớn hơn 0 và có tối đa 2 số lẻ (được nhập 0,5).");
     expect(planFormProblem({ ...filled(), lines: [{ ...filled().lines[0], cages: "2,5" }] })).toBeUndefined();
