@@ -12,7 +12,8 @@
 .detailCell { padding:0!important; white-space:normal!important; background:var(--omts-color-surface); }
 .detail { min-width:0; padding:4px 16px 16px; border-left:3px solid var(--omts-color-primary); }
 .tabBody { padding-top:14px; min-width:0; }
-.tabFooter { display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; margin-top:14px; padding-top:12px; border-top:1px solid var(--omts-color-border); }
+/* Sticks to the bottom of the list while its record is open, so the actions stay in reach without scrolling to the end. */
+.tabFooter { position:sticky; bottom:0; z-index:3; display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; margin-top:14px; padding:10px 0; border-top:1px solid var(--omts-color-border); background:var(--omts-color-surface); }
 .tabFooter > div { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .tabFooter > div:last-child { margin-left:auto; }
 .infoHead { display:flex; align-items:center; gap:12px; margin-bottom:12px; }

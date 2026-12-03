@@ -4,6 +4,7 @@ import { useCallback, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { StatusPill } from "@/components/ui/management-page";
+import { SignedImage } from "@/components/ui/signed-image";
 import { ListStateMessage, Subtabs } from "@/components/ui/management-screen/management-table";
 import { useToast } from "@/components/ui/toast-provider";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
@@ -30,7 +31,7 @@ export function ProductDetailPanel({ id, unit, access, onEdit, onChanged, onRemo
   if (remote.loading) return <section className={listStyles.detail}><Skeleton /></section>;
   if (remote.error || !record) return <section className={listStyles.detail}><ListStateMessage error={remote.error ?? "Không tải được sản phẩm."} onRetry={remote.reload} retryLabel="Tải lại" /></section>;
   const changed = () => { remote.reload(); onChanged(); };
-  const props = { record, unit, access, onEdit, onChanged: changed, onRemoved };
+  const props = { record, unit, access, onEdit, onChanged: changed, onRemoved, onPhotoExpired: remote.refresh };
   return <section className={listStyles.detail} aria-label={`Chi tiết ${record.code}`}>
     <Subtabs<Tab> label="Nội dung sản phẩm" tabs={tabs} value={tab} onChange={setTab} />
     {tab === "info" && <InfoTab {...props} />}
@@ -41,7 +42,7 @@ export function ProductDetailPanel({ id, unit, access, onEdit, onChanged, onRemo
   </section>;
 }
 
-type TabProps = { record: ProductView; unit?: ProductUnit; access: ProductAccess; onEdit(record: ProductView, copy: boolean): void; onChanged(): void; onRemoved(): void };
+type TabProps = { record: ProductView; unit?: ProductUnit; access: ProductAccess; onEdit(record: ProductView, copy: boolean): void; onChanged(): void; onRemoved(): void; onPhotoExpired?(): void };
 
 function InfoTab(props: TabProps) {
   const { record } = props, [shown, setShown] = useState(0);
@@ -69,13 +70,10 @@ function InfoTab(props: TabProps) {
     <header className={inputStyles.infoHead}><h3>{record.name}{props.unit ? ` - ${props.unit.name}` : ""}</h3><StatusPill tone={discontinued ? "neutral" : "success"}>{discontinued ? "Ngừng bán" : "Đang bán"}</StatusPill></header>
     <div className={inputStyles.infoBody}>
       <div className={inputStyles.gallery}>
-        <span className={inputStyles.photoMain}>{photos[shown] ? (
-          // eslint-disable-next-line @next/next/no-img-element -- address signed by the storage and valid for a short time, not for the image optimiser of Next
-          <img src={photos[shown].url} alt={`Ảnh ${record.name}`} referrerPolicy="no-referrer" />
-        ) : initials}</span>
+        {/* The signed addresses live only minutes: a broken photo reloads the record once for fresh ones. */}
+        <span className={inputStyles.photoMain}>{photos[shown] ? <SignedImage src={photos[shown].url} alt={`Ảnh ${record.name}`} onExpired={props.onPhotoExpired} /> : initials}</span>
         {photos.length > 1 && <span className={inputStyles.thumbs}>{photos.map((photo, index) => <button key={photo.id} type="button" aria-label={`Xem ảnh ${index + 1}`} aria-current={index === shown} onClick={() => setShown(index)}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- address signed by the storage */}
-          <img src={photo.url} alt="" referrerPolicy="no-referrer" /></button>)}</span>}
+          <SignedImage src={photo.url} alt="" onExpired={props.onPhotoExpired} /></button>)}</span>}
       </div>
       <dl className={listStyles.facts}>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || "—"}</dd></div>)}</dl>
     </div>

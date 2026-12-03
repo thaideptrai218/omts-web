@@ -22,7 +22,7 @@
 .notice { margin-top:12px; padding:8px 10px; border-radius:6px; background:var(--omts-color-primary-soft); color:var(--omts-color-primary); font-size:13px; }
 .conflict { display:grid; justify-items:start; gap:8px; margin-top:12px; padding:10px; border:1px solid var(--omts-color-border-strong); border-radius:6px; font-size:13px; }
 .hint { margin-top:8px; font-size:12px; color:var(--omts-color-text-muted); }
-.tabFooter { display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; margin-top:14px; padding-top:12px; border-top:1px solid var(--omts-color-border); }
+.tabFooter { position:sticky; bottom:0; z-index:3; display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; margin-top:14px; padding:10px 0; border-top:1px solid var(--omts-color-border); background:var(--omts-color-surface); }
 .tabFooter > div { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .tabFooter > div:last-child { margin-left:auto; }
 .tabFooter button { min-height:30px; height:auto; padding:5px 10px; font-size:12px; }

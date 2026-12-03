@@ -90,8 +90,8 @@ describe("workforce day board in the management design", () => {
     fireEvent.change(select, { target: { value: ids.otherZone } });
     await waitFor(() => expect(screen.queryByText("Nhân viên An")).toBeNull());
     expect(screen.getByText("Nhân viên Bình")).toBeTruthy();
-    fireEvent.change(screen.getByRole("combobox", { name: "Vùng làm việc" }), { target: { value: "" } });
-    expect(await screen.findByText("Nhân viên Cường")).toBeTruthy();
+    // One zone chosen: the header says it, so the rail field is gone.
+    expect(screen.queryByRole("combobox", { name: "Vùng làm việc" })).toBeNull();
   });
   it("lets a zone-level assignment with no raft be checked in and out", async () => {
     mocks.read.mockResolvedValue({ status: "success", data: [row("z", "Nhân viên Zin", { raftId: null, raftCode: null })] });

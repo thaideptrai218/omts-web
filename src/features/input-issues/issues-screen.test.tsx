@@ -98,10 +98,8 @@ it("follows the header zones both ways for use issues and keeps the Bè filter f
   await waitFor(() => expect(raft().disabled).toBe(false));
   fireEvent.change(raft(), { target: { value: "0f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d0b30" } });
   await waitFor(() => expect(last()).toMatchObject({ zoneIds: headerZoneIds[1], raftId: "0f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d0b30" }));
-  // Another zone: the raft belonged to the first one.
-  fireEvent.change(zone(), { target: { value: headerZoneIds[2] } });
-  await waitFor(() => expect(last()).toMatchObject({ zoneIds: headerZoneIds[2] }));
-  expect(last().raftId).toBeUndefined();
+  // One zone chosen: the header says it, so the rail field is gone.
+  expect(screen.queryByLabelText("Vùng")).toBeNull();
 });
 
 it("sends a header subset of several zones for use issues, and never a zone for disposals", async () => {

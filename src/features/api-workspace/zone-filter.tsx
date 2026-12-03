@@ -55,11 +55,12 @@ export function useZoneFilter({ followLink = true }: { followLink?: boolean } = 
 /**
  * The rail filter "Vùng nuôi" bound to the header: Tất cả vùng nuôi · (N vùng đã chọn, only while the header holds a subset) · each zone.
  * `beforeChange` lets a screen guard unsaved edits or reset paging before the header changes.
+ * Once the header holds exactly one zone the field would only repeat the header chip, so it is hidden; the header picks another zone or "Tất cả".
  */
 export function ZoneFilterField({ filter, legend = "Vùng nuôi", className, beforeChange }: {
   filter: ZoneFilter; legend?: string; className?: string; beforeChange?(apply: () => void): void;
 }) {
-  if (filter.zones.length <= 1) return null;
+  if (filter.zones.length <= 1 || filter.value !== ALL_ZONES && filter.value !== SEVERAL_ZONES) return null;
   const change = (next: string) => (beforeChange ?? (apply => apply()))(() => filter.set(next));
   return <FilterGroup legend={legend}>
     <SelectBox aria-label={legend} className={className ?? "omts-control"} value={filter.value} onChange={event => change(event.target.value)}>

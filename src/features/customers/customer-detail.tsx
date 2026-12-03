@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
+import { SignedImage } from "@/components/ui/signed-image";
 import { StatusPill } from "@/components/ui/management-page";
 import { ListStateMessage, ManagementPagination, Subtabs, managementStyles } from "@/components/ui/management-screen/management-table";
 import { toQueryDate } from "@/components/ui/management-screen/time-range-model";
@@ -79,10 +80,7 @@ function InfoTab({ id, access, required, onChanged, onRemoved }: { id: string; a
   const initials = record.name.split(/\s+/).filter(Boolean).slice(-2).map((part) => part[0]).join("").toUpperCase();
   return <div className={listStyles.tabBody}>{confirmation.dialog}
     <header className={styles.infoHead}>
-      <span className={`${styles.photo} ${styles.infoPhoto}`}>{record.photoUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element -- address signed by the storage and valid for a short time, not for the image optimiser of Next
-        <img src={record.photoUrl} alt={`Ảnh ${record.name}`} referrerPolicy="no-referrer" />
-      ) : initials}</span>
+      <span className={`${styles.photo} ${styles.infoPhoto}`}>{record.photoUrl ? <SignedImage src={record.photoUrl} alt={`Ảnh ${record.name}`} onExpired={remote.refresh} /> : initials}</span>
       <h3>{record.name}</h3><StatusPill tone={discontinued ? "neutral" : "success"}>{discontinued ? "Ngừng hoạt động" : "Đang hoạt động"}</StatusPill>
       {record.traderAccount && <span className={`${styles.badge} ${styles.badgeWarn}`} title={`Tài khoản ${record.traderAccount.username ?? record.traderAccount.displayName}`}>Tài khoản thương lái</span>}
     </header>

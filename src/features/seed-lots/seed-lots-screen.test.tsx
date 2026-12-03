@@ -137,8 +137,8 @@ it("follows the header zones both ways and sends them as one comma list", async 
   fireEvent.change(zone(), { target: { value: headerZoneIds[1] } });
   await waitFor(() => expect(last()).toMatchObject({ zoneIds: headerZoneIds[1], page: "1" }));
   expect(JSON.parse(localStorage.getItem("omts.selected-zones.v1.header-zones-test")!)).toEqual({ kind: "ids", ids: [headerZoneIds[1]] });
-  fireEvent.change(zone(), { target: { value: "" } });
-  await waitFor(() => expect(last().zoneIds).toBeUndefined());
+  // One zone chosen: the header says it, so the rail field is gone.
+  expect(screen.queryByLabelText("Vùng")).toBeNull();
 });
 
 it("opens on a header subset: the rail says how many zones are chosen and the list asks for exactly those", async () => {

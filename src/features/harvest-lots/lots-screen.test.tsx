@@ -84,10 +84,8 @@ it("sends every filter to the server and returns to page 1", async () => {
   await waitFor(() => expect(last()).toMatchObject({ productId: "0f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d0b01" }));
   fireEvent.change(screen.getByLabelText("Tìm lô thu hoạch"), { target: { value: "KHT000003" } });
   await waitFor(() => expect(last()).toMatchObject({ search: "KHT000003" }));
-  // Choosing every zone again leaves no single zone, so the raft no longer applies and its filter is off.
-  fireEvent.change(screen.getByLabelText("Vùng", { selector: "select" }), { target: { value: "" } });
-  await waitFor(() => expect(last().raftId).toBeUndefined());
-  expect((screen.getByLabelText("Bè", { selector: "select" }) as HTMLSelectElement).disabled).toBe(true);
+  // One zone chosen: the header says it, so the rail field is gone.
+  expect(screen.queryByLabelText("Vùng", { selector: "select" })).toBeNull();
 });
 
 it("sorts on the server by the header that was clicked", async () => {

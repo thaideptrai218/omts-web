@@ -4,7 +4,7 @@
 .fields > div { min-width:0; }
 .fields dt { font-size:12px; line-height:1.3; color:var(--omts-color-text-muted); margin-bottom:1px; }
 .fields dd { font-size:14px; line-height:1.35; overflow-wrap:anywhere; }
-.footer { display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; margin-top:14px; padding-top:12px; border-top:1px solid var(--omts-color-border); }
+.footer { position:sticky; bottom:0; z-index:3; display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; margin-top:14px; padding:10px 0; border-top:1px solid var(--omts-color-border); background:var(--omts-color-surface); }
 .footer > div { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .footer > div:last-child { margin-left:auto; }
 .footer button { min-height:30px; height:auto; padding:5px 10px; width:auto; font-size:12px; }
