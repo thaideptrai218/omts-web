@@ -142,7 +142,7 @@ function RequestsTab({ id }: { id: string }) {
 }
 
 type Dialog = { kind: "pay" | "discount" | "adjust" | "qr" } | { kind: "payment"; id: string } | { kind: "reprint"; id: string };
-const filterKinds = ["Invoice", "PriceCut", "Payment", "Discount", "PaidBack", "Adjustment"] as const;
+const filterKinds = ["Invoice", "PriceCut", "Return", "Payment", "Discount", "PaidBack", "Adjustment"] as const;
 
 function DebtTab({ id, access, onChanged }: { id: string; access: CustomerAccess; onChanged(): void }) {
   const [kind, setKind] = useState(""), [page, setPage] = useState(1), [pageSize, setPageSize] = useState(10), [dialog, setDialog] = useState<Dialog>();
