@@ -11,6 +11,12 @@ const landingSchema = z.object({
   photos: z.array(z.object({ section: z.enum(["Background", "Press", "Gallery"]), caption: z.string().max(300).nullish(), url: z.string().max(2048) })).max(40),
   products: z.array(productDetailSchema).max(100),
   featuredQrToken: z.string().max(64).nullish(),
+  // Trang riêng của hợp tác xã: người đại diện, ngành nghề và các vùng nuôi. Mã số thuế chưa công khai.
+  profile: z.object({
+    legalRepresentative: z.string().max(300).nullish(),
+    businessLines: z.array(z.string().max(500)).max(100),
+    zones: z.array(z.object({ name: z.string().max(300), area: z.number().min(0).nullish(), raftCount: z.number().int().min(0) })).max(100),
+  }).nullish(),
 });
 
 export type LandingData = z.infer<typeof landingSchema>;
@@ -35,6 +41,9 @@ export async function fetchLandingData(requestHeaders: Headers, environment: Rea
       ...data,
       cooperative: {
         ...data.cooperative,
+        // Logo và ảnh bìa đi qua proxy ảnh như trên trang truy xuất.
+        logoUrl: data.cooperative.logoUrl ? safe(data.cooperative.logoUrl) : null,
+        coverPhotoUrl: data.cooperative.coverPhotoUrl ? safe(data.cooperative.coverPhotoUrl) : null,
         // Chỉ giấy chứng nhận dạng ảnh mới hiện được; tệp PDF không đi qua proxy ảnh.
         certifications: data.cooperative.certifications.map((c) => ({ ...c, fileUrl: c.fileUrl && /\.(jpg|png|webp)(\?|$)/u.test(c.fileUrl) ? safe(c.fileUrl) : null })),
       },

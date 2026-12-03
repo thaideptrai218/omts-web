@@ -15,12 +15,3 @@ a.thumb:focus-visible { outline: 3px solid var(--sea); outline-offset: 2px; }
 .photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .photo figcaption { position: absolute; left: .75rem; bottom: .75rem; padding: .375rem .875rem; border-radius: .875rem; background: rgb(255 255 255 / .94); font-weight: 700; font-size: .875rem; }
 @media (min-width: 56rem) { .grid { grid-template-columns: 1.1fr 1fr; gap: 3.5rem; } }
-
-.articles { margin-top: clamp(2rem, 5vw, 3.5rem); }
-.articles h3 { margin: 0; font-size: 1.25rem; font-weight: 800; }
-.articles ul { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; }
-.articles a { display: grid; align-content: start; gap: .375rem; height: 100%; padding: 1.125rem 1.25rem; border: 1px solid var(--line); border-radius: 1.125rem; background: var(--foam); color: var(--ink); text-decoration: none; transition: border-color .15s, box-shadow .15s, transform .15s; }
-.articles a:hover, .articles a:focus-visible { border-color: var(--sea); box-shadow: var(--shadow); transform: translateY(-2px); }
-.articles strong { font-size: 1.0625rem; line-height: 1.45; }
-.outlet { color: var(--sea-deep); font-size: .8125rem; font-weight: 700; }
-@media (prefers-reduced-motion: reduce) { .articles a { transition: none; transform: none; } }

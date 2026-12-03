@@ -1,0 +1,42 @@
+/* Mục sản phẩm, quy mô và nhật ký nuôi của trang truy xuất; màu lấy từ public-site.module.css. */
+.stack { display: grid; gap: 1.25rem; min-width: 0; }
+.panel { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.25rem; display: grid; gap: 1rem; min-width: 0; box-shadow: var(--shadow); }
+.heading { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; font-size: 1.25rem; font-weight: 800; }
+.heading span { font-size: .875rem; font-weight: 500; color: var(--ink-soft); }
+.highlights { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .625rem; }
+.highlights div { background: var(--foam); border-radius: .75rem; padding: .75rem .875rem; }
+.highlights dt { color: var(--ink-soft); font-size: .875rem; }
+.highlights dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.scale { display: grid; gap: .5rem; }
+.scaleName { margin: 0; font-weight: 700; color: var(--sea-deep); }
+.tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .625rem; }
+.tiles li { display: grid; gap: .125rem; border: 1px solid var(--line); border-radius: .75rem; padding: .875rem; text-align: center; }
+.tiles strong { font-size: 1.25rem; font-weight: 800; color: var(--sea-deep); font-variant-numeric: tabular-nums; }
+.tiles span { font-size: .8125rem; color: var(--ink-soft); }
+
+.journal { list-style: none; margin: 0; padding: 0; display: grid; }
+.journal > li { position: relative; display: grid; grid-template-columns: 2.75rem minmax(0, 1fr); gap: .875rem; padding-bottom: 1rem; }
+.journal > li:not(:last-child)::before { content: ""; position: absolute; left: 1.3125rem; top: 2.75rem; bottom: 0; width: 2px; background: var(--line); }
+.mark { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--foam); border: 2px solid var(--sea); color: var(--sea-deep); }
+.entry { display: grid; gap: .25rem; align-content: start; border: 1px solid var(--line); border-radius: .75rem; padding: .75rem 1rem; min-width: 0; }
+.entry time { justify-self: start; font-size: .8125rem; font-weight: 700; color: var(--sea-deep); background: var(--foam); border-radius: 999px; padding: .125rem .625rem; }
+.entry h3 { margin: 0; font-size: 1.0625rem; font-weight: 700; }
+.entry p { margin: 0; color: var(--ink-soft); font-size: .9375rem; }
+.shots { list-style: none; margin: .375rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+.shots li { width: 7.5rem; height: 7.5rem; border-radius: .625rem; overflow: hidden; background: #dcebe8; }
+.shots img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.scroll { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-size: .9375rem; font-variant-numeric: tabular-nums; }
+.table th, .table td { padding: .5rem .625rem; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.table th { font-size: .8125rem; color: var(--ink-soft); font-weight: 600; }
+.ok, .warn { font-size: .8125rem; font-weight: 700; border-radius: 999px; padding: .125rem .625rem; }
+.ok { background: var(--foam); color: var(--sea-deep); }
+.warn { background: var(--sand-soft); color: var(--amber-ink); }
+
+.more { justify-self: start; }
+.back { justify-self: start; font-weight: 700; color: var(--sea-deep); text-underline-offset: 3px; }
+.page { padding-block: 1.5rem 3rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+.banner { background: var(--sea-deep); color: #fff; border-radius: var(--radius); padding: 1.25rem; display: grid; gap: .25rem; }
+.banner h1 { margin: 0; font-size: 1.5rem; font-weight: 800; line-height: 1.3; }
+.banner p { margin: 0; color: #d6ecea; }

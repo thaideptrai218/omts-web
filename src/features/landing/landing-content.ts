@@ -5,8 +5,8 @@ import type { JourneyStep } from "@/features/public-site/journey-line";
 export const navLinks = [
   { href: "/tra-cuu", label: "Tra cứu" },
   { href: "#gioi-thieu", label: "Giới thiệu" },
-  { href: "#chung-nhan", label: "Chứng nhận" },
   { href: "#hinh-anh", label: "Hình ảnh" },
+  { href: "#chung-nhan", label: "Chứng nhận" },
   { href: "#hanh-trinh", label: "Hành trình" },
   { href: "#san-pham", label: "Sản phẩm" },
 ] as const;
