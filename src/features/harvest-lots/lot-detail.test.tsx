@@ -160,14 +160,14 @@ describe("lot detail, buttons by status", () => {
   it("Cân lại opens the Cân tab of the row, which keeps the tabs", async () => {
     const panel = await open();
     fireEvent.click(panel.getByRole("button", { name: "Cân lại" }));
-    expect(await screen.findByLabelText(/Kg của lồng tiếp theo/)).toBeTruthy();
+    expect(await screen.findByRole("table", { name: "Các phiếu cân của lô" })).toBeTruthy();
     expect(panel.getByRole("tab", { name: "Cân" }).getAttribute("aria-selected")).toBe("true");
     expect(panel.getByRole("tab", { name: "Thông tin" })).toBeTruthy();
   });
   it("opens on the Cân tab when the row is linked for weighing", async () => {
     state.detail.mockResolvedValue({ status: "success", data: lotDetail() });
     render(<LotDetailPanel id={ids.lot} zoneId={ids.zone} startWeighing onChanged={vi.fn()} onRemoved={vi.fn()} />);
-    expect(await screen.findByLabelText(/Kg của lồng tiếp theo/)).toBeTruthy();
+    expect(await screen.findByRole("table", { name: "Các phiếu cân của lô" })).toBeTruthy();
   });
   it("every button is gated by the right of the account as well as the API flag", async () => {
     staffWith(["HARVESTS", "View"]);

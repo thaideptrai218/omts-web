@@ -75,6 +75,39 @@ describe("the tiles of a sheet", () => {
   });
 });
 
+describe("the tiles of a sheet that lists its cages ahead", () => {
+  const queued = (key: string, number: number | undefined, status: "waiting" | "saving" | "failed" = "waiting", kg = 9) => ({ key, number, kg, status });
+  it("makes an empty tile of every number up to the slots that is not weighed, and no next tile", () => {
+    const tiles = buildTiles(sheet([cage(1, 50), cage(3, 49)]), [], true, 5);
+    expect(tiles.map((tile) => [tile.number, tile.state])).toEqual([[1, "weighed"], [2, "empty"], [3, "weighed"], [4, "empty"], [5, "empty"]]);
+    expect(tiles.some((tile) => tile.state === "next")).toBe(false);
+  });
+  it("lists every number as empty on a new sheet, and nothing for 0 slots", () => {
+    expect(buildTiles(sheet(), [], true, 3).map((tile) => [tile.key, tile.state])).toEqual([["e:1", "empty"], ["e:2", "empty"], ["e:3", "empty"]]);
+    expect(buildTiles(sheet(), [], true, 0)).toEqual([]);
+  });
+  it("keeps the next tile when there are no slots, as before", () => {
+    expect(buildTiles(sheet([cage(1, 50)]), [], true).map((tile) => tile.state)).toEqual(["weighed", "next"]);
+    expect(buildTiles(sheet([cage(1, 50)]), [], true, undefined).map((tile) => tile.state)).toEqual(["weighed", "next"]);
+  });
+  it("shows a cage waiting or failed at its number instead of an empty tile", () => {
+    const tiles = buildTiles(sheet([cage(1, 50)]), [queued("a", 2, "saving"), queued("b", 3, "failed")], true, 4);
+    expect(tiles.map((tile) => [tile.number, tile.state])).toEqual([[1, "weighed"], [2, "saving"], [3, "failed"], [4, "empty"]]);
+  });
+  it("carries the kg the trader weighed for that number on an empty tile, and no trader tile for a number inside the slots", () => {
+    const tiles = buildTiles(sheet([cage(1, 50)], [{ number: 2, kg: 48 }]), [], true, 3);
+    expect(tiles.map((tile) => [tile.number, tile.state, tile.traderKg])).toEqual([[1, "weighed", undefined], [2, "empty", 48], [3, "empty", undefined]]);
+  });
+  it("still lists a trader cage above the slots, as a trader tile after the listed ones", () => {
+    const tiles = buildTiles(sheet([cage(1, 50)], [{ number: 7, kg: 48 }]), [], true, 3);
+    expect(tiles.map((tile) => [tile.number, tile.state])).toEqual([[1, "weighed"], [2, "empty"], [3, "empty"], [7, "trader"]]);
+    expect(tiles[3]).toMatchObject({ kg: 48, key: "t:7" });
+  });
+  it("lists the empty tiles of a read only sheet too, for the grid to show them locked", () => {
+    expect(buildTiles(sheet([cage(1, 50)]), [], false, 2).map((tile) => tile.state)).toEqual(["weighed", "empty"]);
+  });
+});
+
 describe("the last cages typed", () => {
   it("lists the last three, newest first, with the ones still in the queue as the newest", () => {
     const cages = [{ number: 1, kg: 50, weighedAt: "2026-12-03T08:00:00+07:00" }, { number: 2, kg: 51, weighedAt: "2026-12-03T08:01:00+07:00" }, { number: 3, kg: 52, weighedAt: "2026-12-03T08:02:00+07:00" }];
