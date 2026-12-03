@@ -46,7 +46,7 @@ export const endOfDayReport = z.object({
   }),
   sales: z.object({
     groups: z.array(z.object({
-      kind: z.enum(["Order", "Invoice", "Return"]), count: z.number().int(), quantityKg: amount, revenue: amount, discount: amount, otherCharges: amount, paid: amount, debt: amount,
+      kind: z.enum(["Order", "Invoice", "Return", "Payment"]), count: z.number().int(), quantityKg: amount, revenue: amount, discount: amount, otherCharges: amount, paid: amount, debt: amount,
       rows: z.array(salesRow),
     })),
     totals: z.object({ quantityKg: amount, revenue: amount, discount: amount, otherCharges: amount, paid: amount, debt: amount, netRevenue: amount }),
@@ -57,6 +57,7 @@ export const endOfDayReport = z.object({
     sales: z.object({
       orderCount: z.number().int(), orderValue: amount, deposits: amount, invoiceCount: z.number().int(), revenue: amount, discount: amount,
       returnCount: z.number().int(), returnValue: amount, netRevenue: amount, paid: amount, debt: amount,
+      debtCollected: amount.default(0), paidBack: amount.default(0),
     }),
     money: z.object({ byFund: z.array(fundRow), totals: moneyTotals }),
     goods: z.object({ productCount: z.number().int(), soldKg: amount, returnedKg: amount, lotCount: z.number().int(), weighedKg: amount }),

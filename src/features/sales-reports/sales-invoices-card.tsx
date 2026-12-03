@@ -13,6 +13,7 @@ const columns: ReportColumn<SalesInvoiceList["invoices"][number]>[] = [
   { key: "customer", header: "Khách hàng", cell: (row) => row.customer?.name ?? "Khách lẻ" },
   { key: "zone", header: "Vùng nuôi", cell: (row) => row.zone.name },
   { key: "total", header: "Tổng tiền", numeric: true, cell: (row) => vnd(row.total) },
+  { key: "cuts", header: "Giảm giá sau bán", numeric: true, cell: (row) => vnd(row.priceCuts) },
   { key: "return", header: "Hàng trả", numeric: true, cell: (row) => vnd(row.returnValue) },
   { key: "net", header: "Thành tiền ròng", numeric: true, cell: (row) => vnd(row.net) },
 ];

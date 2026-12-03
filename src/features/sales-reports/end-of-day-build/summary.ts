@@ -23,6 +23,7 @@ export function buildSummary(summary: NonNullable<EndOfDayReport["summary"]>): E
         ["Số đặt hàng", count(sales.orderCount)], ["Giá trị đặt hàng", money(sales.orderValue)], ["Tiền cọc nhận trong kỳ", money(sales.deposits)],
         ["Số hóa đơn", count(sales.invoiceCount)], ["Doanh thu", money(sales.revenue)], ["Giảm giá", money(sales.discount)],
         ["Số phiếu trả hàng", count(sales.returnCount)], ["Giá trị trả hàng", money(sales.returnValue)], ["Doanh thu thuần", money(sales.netRevenue)],
+        ["Thu nợ trong kỳ", money(sales.debtCollected)], ["Hoàn tiền cho khách", money(sales.paidBack)],
         ["Thực thu", money(sales.paid)], ["Công nợ", money(sales.debt)],
       ]),
       fundTable(cash.byFund, cash.totals),
@@ -31,6 +32,6 @@ export function buildSummary(summary: NonNullable<EndOfDayReport["summary"]>): E
         ["Số lô đã cân", count(goods.lotCount)], ["Khối lượng cân (kg)", plainKg(goods.weighedKg)],
       ]),
     ],
-    note: "Đặt hàng không cộng vào doanh thu; tiền cọc của đặt hàng chỉ tính vào thực thu của kỳ nhận tiền.",
+    note: "Đặt hàng không cộng vào doanh thu; tiền cọc của đặt hàng chỉ tính vào thực thu của kỳ nhận tiền. Thực thu gồm cả thu nợ và đã trừ tiền hoàn cho khách.",
   };
 }
