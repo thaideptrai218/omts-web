@@ -61,9 +61,9 @@ function listsOf(valueOf: (key: ListKey) => readonly string[]): Record<ListKey, 
 const validDate = (value: string | null): value is string => !!value && ISO_DATE.test(value) && toQueryDate(fromQueryDate(value)) === value;
 const pick = <T extends string>(value: string | null, allowed: readonly T[], fallback: T): T => allowed.includes(value as T) ? value as T : fallback;
 
-/** Điều kiện mặc định: bán hàng của hôm nay, cả ngày, dạng bảng, in dọc. */
+/** Điều kiện mặc định: tổng hợp của hôm nay, cả ngày, dạng bảng, in dọc. */
 export function defaultFilters(today: string): EndOfDayFilters {
-  return { concern: "sales", layout: "table", orientation: "portrait", timeMode: "day", day: today, startTime: "", endTime: "", range: presetValue("today"), ...listsOf(() => []) };
+  return { concern: "summary", layout: "table", orientation: "portrait", timeMode: "day", day: today, startTime: "", endTime: "", range: presetValue("today"), ...listsOf(() => []) };
 }
 
 /** Đọc điều kiện từ query string của trang; giá trị lạ (từ URL gõ tay) bị bỏ và dùng mặc định. */

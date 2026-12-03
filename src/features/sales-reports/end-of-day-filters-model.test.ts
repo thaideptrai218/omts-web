@@ -6,11 +6,11 @@ const TODAY = "2026-11-19";
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 describe("điều kiện báo cáo Cuối ngày", () => {
-  it("mặc định: bán hàng hôm nay, cả ngày, dạng bảng, in dọc", () => {
+  it("mặc định: tổng hợp hôm nay, cả ngày, dạng bảng, in dọc", () => {
     const filters = defaultFilters(TODAY);
-    expect(filters).toMatchObject({ concern: "sales", layout: "table", orientation: "portrait", timeMode: "day", day: TODAY });
+    expect(filters).toMatchObject({ concern: "summary", layout: "table", orientation: "portrait", timeMode: "day", day: TODAY });
     expect(timeWindow(filters)).toEqual({ from: "2026-11-19T00:00", to: "2026-11-19T23:59" });
-    expect(toQuery(filters)).toEqual({ concern: "sales", from: "2026-11-19T00:00", to: "2026-11-19T23:59" });
+    expect(toQuery(filters)).toEqual({ concern: "summary", from: "2026-11-19T00:00", to: "2026-11-19T23:59" });
   });
   it("một ngày có giờ Từ/Đến; khoảng ngày lấy trọn ngày hai đầu", () => {
     expect(timeWindow({ ...defaultFilters(TODAY), startTime: "08:30", endTime: "17:00" })).toEqual({ from: "2026-11-19T08:30", to: "2026-11-19T17:00" });
@@ -38,7 +38,7 @@ describe("điều kiện báo cáo Cuối ngày", () => {
     const range = readFilters(new URLSearchParams("mode=range&from=2026-11-01&to=2026-11-10"), TODAY);
     expect(range).toMatchObject({ timeMode: "range", range: { from: "2026-11-01", to: "2026-11-10" } });
     const bad = readFilters(new URLSearchParams(`concern=x&view=y&orient=z&mode=w&day=2026-13-40&ft=25:00&zones=abc,${id(1)}&pay=Credit,Cash&funds=Gold&from=2026-11-10&to=2026-11-01`), TODAY);
-    expect(bad).toMatchObject({ concern: "sales", layout: "table", orientation: "portrait", timeMode: "day", day: TODAY, startTime: "", zoneIds: [id(1)], paymentMethods: ["Cash"], funds: [] });
+    expect(bad).toMatchObject({ concern: "summary", layout: "table", orientation: "portrait", timeMode: "day", day: TODAY, startTime: "", zoneIds: [id(1)], paymentMethods: ["Cash"], funds: [] });
     expect(bad.range).toEqual(defaultFilters(TODAY).range);
   });
   it("kiểm tra điều kiện: ngày tương lai, giờ ngược, thiếu hoặc ngược khoảng ngày, quá 366 ngày", () => {

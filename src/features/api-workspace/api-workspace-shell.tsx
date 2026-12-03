@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import type { PermissionProjection } from "@/features/access/domain/function-permission";
 import type { BrowserIdentityDto } from "@/server/backend/browser-dto";
@@ -29,6 +29,8 @@ import { workspaceRoleLabel } from "@/shared/presentation/actor-label";
 import { createPersonalRepository } from "@/features/personal-api/repository";
 import { canReadProducts } from "@/features/products/product-permissions";
 import { buildSettingsGroups } from "@/features/settings/settings-hub-groups";
+import { QuickSearch } from "./quick-search";
+import { buildQuickEntries } from "./quick-search-model";
 import { CASH_GROUP, REPORT_GROUP, buildMenuGroups, type MenuGroup, type MenuLink } from "./workspace-menu";
 import { SYSTEM_ADMIN_ACCOUNTS_ENABLED } from "@/features/admin-api/availability";
 
@@ -93,7 +95,7 @@ export function ApiWorkspaceShell({ context, children }: { context: Context; chi
   };
   const accountPhone = useAccountPhone(context.identity.accountId);
   return <WorkspaceContext.Provider value={context}><SelectedZonesProvider accountId={context.identity.accountId} enabled={resourceAllowed("zones", context.identity, context.permissions.functionPermissions)}>
-    <AppShell navigation={navigation} settingsSections={settingsSections} topAction={() => <><ZonePicker /><InboxBell /></>} accountLabel={context.identity.username} accountPhone={accountPhone} accountInitials={context.identity.username.slice(0,2).toUpperCase()} accountRole={workspaceRoleLabel(context.identity.subjectType, context.permissions.functionPermissions)} isLoggingOut={pending} onLogout={async () => {
+    <AppShell navigation={navigation} settingsSections={settingsSections} brandAction={<QuickSearch entries={buildQuickEntries(menuGroups, settingsSections, cashBook)} />} topAction={() => <><ZonePicker /><InboxBell /></>} accountLabel={context.identity.username} accountPhone={accountPhone} accountInitials={context.identity.username.slice(0,2).toUpperCase()} accountRole={workspaceRoleLabel(context.identity.subjectType, context.permissions.functionPermissions)} isLoggingOut={pending} onLogout={async () => {
       if (pending) return;
       setPending(true); setError(undefined);
       const result = await logoutWithApi();

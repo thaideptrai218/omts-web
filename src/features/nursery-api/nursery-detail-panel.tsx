@@ -85,7 +85,7 @@ export function NurseryDetailPanel({ id, zoneId, onChanged, onComplete, onCorrec
   const popupActions = batch && <>
     {close && <Button key="close-nursery" type="button" variant="secondary" className="w-auto" disabled={busy} onClick={() => setClosing(true)}>Đóng đợt ươm</Button>}
     {seed && !busy && <Link key="seed-from-nursery" className={buttonClassName("secondary", "w-auto")} href={cycleFromBatchHref(batch.id)}>Thả giống</Link>}
-    {complete && <Button key="complete-nursery" type="button" variant="secondary" className="w-auto" disabled={busy || !!crewOpen && !isOwner} title={crewOpen && !isOwner ? `Còn ${crewOpen.length} nhân viên chưa điểm danh ra về` : undefined} onClick={() => onComplete(batch)}>Hoàn tất ươm</Button>}
+    {complete && <Button key="complete-nursery" type="button" variant="secondary" className="w-auto" disabled={busy || !!crewOpen && !isOwner} title={crewOpen && !isOwner ? `Còn ${crewOpen.length} nhân viên chưa điểm danh vào` : undefined} onClick={() => onComplete(batch)}>Hoàn tất ươm</Button>}
   </>;
   const canChange = edit || correct;
   if (popup) return <section aria-label="Chi tiết đợt ươm giống">{confirmation.dialog}
@@ -137,7 +137,7 @@ export function NurseryDetailPanel({ id, zoneId, onChanged, onComplete, onCorrec
               {correct && <Button key="correct-nursery" type="button" variant="secondary" className="w-auto" disabled={busy} onClick={() => onCorrect(batch)}>Sửa số sống sót</Button>}
               {close && <Button key="close-nursery" type="button" variant="secondary" className="w-auto" disabled={busy} onClick={() => setClosing(true)}>Đóng đợt ươm</Button>}
               {seed && !busy && <Link key="seed-from-nursery" className={buttonClassName("primary", "w-auto")} href={cycleFromBatchHref(batch.id)}>Thả giống</Link>}
-              {complete && <Button key="complete-nursery" type="button" className="w-auto" disabled={busy || !!crewOpen && !isOwner} title={crewOpen && !isOwner ? `Còn ${crewOpen.length} nhân viên chưa điểm danh ra về` : undefined} onClick={() => onComplete(batch)}>Hoàn tất ươm</Button>}</>} />
+              {complete && <Button key="complete-nursery" type="button" className="w-auto" disabled={busy || !!crewOpen && !isOwner} title={crewOpen && !isOwner ? `Còn ${crewOpen.length} nhân viên chưa điểm danh vào` : undefined} onClick={() => onComplete(batch)}>Hoàn tất ươm</Button>}</>} />
         </>)}
         {tab === "photos" && <NurseryPhotoGallery batch={batch} />}
         {tab === "history" && <NurseryHistoryTab key={batch.rowVersion} id={batch.id} zoneId={batch.zoneId} />}

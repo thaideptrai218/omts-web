@@ -7,7 +7,7 @@ import styles from "./zone-picker.module.css";
 
 /** Header chip that chooses which farming zones the workspace screens follow. */
 export function ZonePicker() {
-  const { status, zones, selectedIds, allSelected, label, selectAll, selectOnly, toggle, reload } = useSelectedZones();
+  const { status, zones, selectedIds, allSelected, label, selectAll, toggle, reload } = useSelectedZones();
   if (status === "idle") return null;
   if (status === "loading") return <span className={styles.chip} role="status" aria-label="Đang tải vùng nuôi"><InterfaceIcon name="zone" /><span className={styles.label}>Đang tải…</span></span>;
   if (status === "error") return <button type="button" className={`${styles.chip} ${styles.retry}`} aria-label="Không tải được danh sách vùng nuôi. Thử lại" onClick={reload}><InterfaceIcon name="zone" /><span className={styles.label}>Không tải được vùng nuôi · Thử lại</span></button>;
@@ -22,14 +22,14 @@ export function ZonePicker() {
   >
     <fieldset className={styles.options}>
       <legend>Khu nuôi hiển thị</legend>
-      <label className={styles.option}><input type="checkbox" checked={allSelected} disabled={allSelected} onChange={selectAll} /><span>Tất cả vùng nuôi</span></label>
-      {/* The name of a zone shows that zone alone (one click); the tick box beside it adds or removes a zone to compare several. */}
+      <label className={styles.option}><input type="checkbox" checked={allSelected} onChange={selectAll} /><span>Tất cả vùng nuôi</span></label>
+      {/* Anywhere on a row ticks or unticks that zone, so any combination can be built; one zone must stay chosen. */}
       {zones.map((zone) => {
-        const checked = selectedIds.includes(zone.id), name = zoneLabel(zone);
-        return <div key={zone.id} className={`${styles.option} ${styles.optionRow}`}>
-          <input type="checkbox" aria-label={name} checked={checked} disabled={checked && onlyOneLeft} onChange={() => toggle(zone.id)} />
-          <button type="button" className={styles.optionName} aria-pressed={onlyOneLeft && checked} title="Chỉ xem vùng này" onClick={() => selectOnly(zone.id)}>{name}</button>
-        </div>;
+        const checked = selectedIds.includes(zone.id), last = checked && onlyOneLeft;
+        return <label key={zone.id} className={styles.option} title={last ? "Cần chọn ít nhất một vùng: chọn thêm vùng khác trước rồi mới bỏ được vùng này" : undefined}>
+          <input type="checkbox" checked={checked} disabled={last} onChange={() => toggle(zone.id)} />
+          <span>{zoneLabel(zone)}</span>
+        </label>;
       })}
     </fieldset>
   </HeaderMenu>;
