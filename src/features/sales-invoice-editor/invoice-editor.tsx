@@ -37,14 +37,15 @@ import { VietQrDialog } from "@/features/sales-invoices/vietqr-dialog";
 import { VietQrResumeNotice } from "@/features/sales-invoices/vietqr-resume-notice";
 import { isPendingSale, type PendingSale } from "@/features/sales-invoices/vietqr-contracts";
 import type { z } from "zod";
+import type { OrderSheet } from "@/features/harvest-lots/order-sheet-contracts";
 import type { InvoiceDraft } from "./contracts";
 import { InvoiceEditorLines } from "./invoice-editor-lines";
 import { InvoiceTransferPanel } from "./invoice-transfer-panel";
-import { lotSurplus, sellWholeLot, withEstimatedKg, buildCreateBody, buildUpdateBody, capToLots, discountShare, firstProblem, groupLines, invoiceTotals, lineFromDraft, dropLot, lotKgLeft, savedTakes, takeLot, type EditorLine, type EditorUnit, type Form, type PaymentMode } from "./invoice-editor-logic";
+import { lotSurplus, sellWholeLot, withEstimatedKg, withSheetUnit, buildCreateBody, buildUpdateBody, capToLots, discountShare, firstProblem, groupLines, invoiceTotals, lineFromDraft, dropLot, lotKgLeft, prefillFromSheets, savedTakes, takeLot, takeSheet, type EditorLine, type EditorUnit, type Form, type PaymentMode } from "./invoice-editor-logic";
 import { invoiceEditorRepository as repository } from "./repository";
 import { useInvoiceSubmit } from "./use-invoice-submit";
 
-type Start = { kind: "new"; draft: InvoiceDraft; lots: LotForSale[]; pickedLotId?: string } | { kind: "edit"; invoice: SalesInvoice; order: OrderView | null; lots: LotForSale[] };
+type Start = { kind: "new"; draft: InvoiceDraft; lots: LotForSale[]; sheets: OrderSheet[]; pickedLotId?: string } | { kind: "edit"; invoice: SalesInvoice; order: OrderView | null; lots: LotForSale[]; sheets: OrderSheet[] };
 type Saved = z.infer<typeof salesInvoiceSaved>;
 const CANCELLED = 3502, PAYMENT_CANCELLED = 3603;
 
@@ -66,12 +67,12 @@ export function InvoiceEditorPage({ orderId, invoiceId, lotId }: { orderId?: str
       const orderRef = result.data.salesOrder?.id;
       const [order, lots] = await Promise.all([orderRef ? orderRepository.detail(orderRef, signal) : undefined, repository.lots(orderRef, signal)]);
       if (lots.status !== "success") return lots;
-      return { status: "success", data: { kind: "edit", invoice: result.data, order: order?.status === "success" ? order.data : null, lots: lots.data.lots } };
+      return { status: "success", data: { kind: "edit", invoice: result.data, order: order?.status === "success" ? order.data : null, lots: lots.data.lots, sheets: lots.data.orderSheets } };
     }
     if (!orderId) return { status: "error", httpStatus: 400, uncertain: false };
     const [draft, lots] = await Promise.all([repository.draft(orderId, signal), repository.lots(orderId, signal)]);
     if (draft.status !== "success") return draft;
-    return lots.status === "success" ? { status: "success", data: { kind: "new", draft: draft.data, lots: lots.data.lots, pickedLotId: lotId } } : lots;
+    return lots.status === "success" ? { status: "success", data: { kind: "new", draft: draft.data, lots: lots.data.lots, sheets: lots.data.orderSheets, pickedLotId: lotId } } : lots;
   }, [invoiceId, orderId, lotId]));
   const products = useRemote<ProductRow[]>(useCallback((signal: AbortSignal) => productRepository.all({}, signal), []));
   if (!operationAllowed("sales-invoices", identity, permissions.functionPermissions, invoiceId ? "Edit" : "Create")) return <ListStateMessage>Bạn không có quyền {invoiceId ? "sửa hóa đơn bán" : "lập hóa đơn bán"}.</ListStateMessage>;
@@ -88,15 +89,16 @@ function initialLines(start: Start, products: readonly ProductRow[]): EditorLine
   const productOf = (id: string) => products.find((row) => row.id === id);
   if (start.kind === "new") {
     const picked = start.lots.find((lot) => lot.id === start.pickedLotId);
-    // The weighed kg are the truth: what the order still asks for is lowered to what each lot holds, so nothing starts above the lot.
-    return capToLots(start.draft.lines.map((line) => {
+    // The sheets of the order that can be invoiced are taken as lines first (their kg are fixed); the weighed kg are the truth for the rest: what the order still asks for is lowered to what each lot holds, so nothing starts above the lot.
+    const proposed = start.draft.lines.map((line) => {
       const row = lineFromDraft(line, crypto.randomUUID(), unitsOf(productOf(line.productId)));
       // A lot split per product sells only its products; an old lot without product lines sells any.
       const holds = picked && (!picked.products?.length || picked.products.some((product) => product.productId === line.productId));
       const chosen = holds ? { ...row, lotId: picked.id, lotCode: picked.lotCode } : row;
       // Only a weighed lot with kg of the product left is offered: a suggested lot that has none is not kept.
       return chosen.lotId && !((lotKgLeft(start.lots.find((lot) => lot.id === chosen.lotId), chosen.productId) ?? 0) > 0) ? { ...chosen, lotId: "", lotCode: "" } : chosen;
-    }), start.lots).map(withEstimatedKg);
+    });
+    return capToLots(prefillFromSheets(proposed, start.sheets, () => crypto.randomUUID()), start.lots).map(withEstimatedKg);
   }
   const orderLines = new Map((start.order?.lines ?? []).map((line) => [line.id, line]));
   // The order counts what this invoice delivered too: what the other invoices delivered is what the "Giao" column adds this invoice's lines to.
@@ -110,8 +112,8 @@ function initialLines(start: Start, products: readonly ProductRow[]): EditorLine
       unitId: unit?.id ?? null, unitName: unit?.name ?? "kg", factor: unit?.factor ?? 1, quantity: String(line.quantity ?? line.kg), kg: String(line.kg), lotId: line.harvestLotId, lotCode: line.lotCode,
       // A price already on the invoice is not asked about again; only a price typed now is compared with it.
       unitPrice: line.unitPrice, referencePrice: line.unitPrice, ordered: orderLine?.quantity ?? null, delivered: orderLine ? Math.max(0, orderLine.deliveredQuantity - ownQuantity(orderLine.id)) : null,
-      // The line keeps the rate it took when it was made.
-      vatRateId: line.vatRateId ?? null, vatName: line.vatRateName ?? null, vatPercent: line.vatPercent,
+      // The line keeps the rate it took when it was made, and the sheet it takes its kg from.
+      vatRateId: line.vatRateId ?? null, vatName: line.vatRateName ?? null, vatPercent: line.vatPercent, sheetId: line.weighingSheetId ?? null, sheetCode: line.weighingSheetCode ?? null,
     };
   });
 }
@@ -130,6 +132,9 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
   const sellAll = useRef<boolean | undefined>(undefined);
   // What the saved invoice already takes from each lot: an edit may take it again.
   const [savedLotTakes] = useState(() => savedTakes(lines));
+  // The sheets of the order; the ones the saved invoice stands on stay available to it while it is changed.
+  const [ownSheets] = useState<ReadonlySet<string>>(() => new Set(lines.filter((line) => line.lineId !== null && line.sheetId).map((line) => line.sheetId!)));
+  const orderSheets = order && start.sheets.length ? { orderCode: order.code, customerName: walkIn ? null : customer?.name, sheets: start.sheets, own: ownSheets } : undefined;
   const [code, setCode] = useState(invoice?.code ?? ""), [note, setNote] = useState(invoice?.note ?? ""), [otherCharges, setOtherCharges] = useState(invoice?.otherCharges ?? 0);
   const [discountValue, setDiscountValue] = useState(invoice?.discount ?? 0), [discountTouched, setDiscountTouched] = useState(!!invoice);
   // How the rest after the cash is paid, as the payment radios of the KiotViet sale screen: all in cash, by VietQR transfer, or later (debt).
@@ -163,7 +168,7 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
   function pickUnit(key: string, unitId: string) {
     change(key, (line) => {
       const unit = line.units.find((row) => row.id === unitId);
-      return unit ? { ...line, unitId: unit.id, unitName: unit.name, factor: unit.factor, unitPrice: unit.salePrice, referencePrice: unit.salePrice, kg: unit.factor === 1 ? line.quantity : line.kg } : line;
+      return unit ? withSheetUnit({ ...line, unitId: unit.id, unitName: unit.name, factor: unit.factor, unitPrice: unit.salePrice, referencePrice: unit.salePrice, kg: unit.factor === 1 && !line.sheetId ? line.quantity : line.kg }) : line;
     });
   }
   /** Ticks a lot for the goods of a product: its first line without a lot takes it, else another line of the same goods does. */
@@ -173,6 +178,13 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
     setError(undefined);
     const taken = groupLines(next).find((group) => group.key === groupKey)?.lines.find((line) => line.lotId === lotId);
     if (taken) void offerWholeLot(next, taken.key);
+  }
+  /** Ticks a weighing sheet of the order for the goods of a product: the sheet's kg are taken as they are. */
+  function takeSheetOf(groupKey: string, sheetId: string) {
+    const sheet = start.sheets.find((row) => row.sheetId === sheetId);
+    if (!sheet) return;
+    setLines((current) => takeSheet(current, groupKey, sheet, crypto.randomUUID()));
+    setError(undefined);
   }
   /**
    * A lot that weighed more than the order asks: the line is offered all of it. The question is asked once; the answer then holds for the lots chosen after it (Có: every such line takes the whole lot,
@@ -237,7 +249,7 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
 
   const title = invoice ? `Sửa hóa đơn ${invoice.code}` : draft ? `Hóa đơn bán · đơn ${draft.order.code}` : "Hóa đơn bán";
   const sourceNote = invoice ? "Sửa số lượng, lô, giá hoặc giảm giá: công nợ của khách thay đổi đúng bằng phần chênh lệch; khách và vùng giữ nguyên."
-    : draft ? `Lập từ đơn đặt hàng ${draft.order.code}: số lượng còn lại và giá lấy từ đơn; chọn lô, nhập số kg cân. Chọn lô đã cân; hàng chưa đủ có thể lấy thêm từ lô khác. Dòng bỏ trống số lượng sẽ không vào hóa đơn.` : undefined;
+    : draft ? `Lập từ đơn đặt hàng ${draft.order.code}: số lượng còn lại và giá lấy từ đơn; chọn lô, nhập số kg cân. Phiếu cân đã sẵn sàng của đơn được lấy sẵn với kg của phiếu; hàng chưa đủ có thể lấy thêm từ tồn tự do của lô khác. Dòng bỏ trống số lượng sẽ không vào hóa đơn.` : undefined;
   return <EditorFrame title={title} backHref={backHref} source={sourceNote} tools={<ItemFinder placeholder="Thêm hàng ngoài đơn: tìm theo mã hoặc tên" items={products.filter((product) => product.statusId === IN_USE).map(optionOf)} onPick={add} />}>
     {confirmation.dialog}
     {submitter.question && <InvoiceQuestionDialog question={submitter.question} />}
@@ -245,7 +257,7 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
     <div className={purchaseStyles.editorBody}>
       <div className={posStyles.panel}><div className={posStyles.list}>
         {!invoice && !pending && <VietQrResumeNotice sales={pendingList.data ?? []} onResume={setPending} />}
-        {lines.length > 0 && <InvoiceEditorLines lines={lines} catalogue={catalogue} lots={start.lots} saved={savedLotTakes} kgPerCage={kgPerCage} onChange={change} onPickUnit={pickUnit} onTakeLot={takeLotOf} onDropLot={dropLotOf}
+        {lines.length > 0 && <InvoiceEditorLines lines={lines} catalogue={catalogue} lots={start.lots} saved={savedLotTakes} kgPerCage={kgPerCage} orderSheets={orderSheets} onChange={change} onPickUnit={pickUnit} onTakeLot={takeLotOf} onTakeSheet={takeSheetOf} onDropLot={dropLotOf}
           onRemove={(key) => setLines((current) => current.filter((line) => line.key !== key))} />}
         {!lines.length && <div className={purchaseStyles.emptyLines}><InterfaceIcon name="product" /><strong>Chưa có hàng trong hóa đơn</strong><span>Tìm hàng theo mã hoặc tên ở ô phía trên để thêm dòng.</span></div>}
       </div>

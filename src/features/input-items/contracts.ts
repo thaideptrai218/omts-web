@@ -110,6 +110,8 @@ export const problemExtras = z.object({
   field: z.string().max(60).optional(), fields: z.array(z.string().max(60)).max(20).optional(), existingId: id.optional(),
   references: z.array(z.object({ name: z.string().max(100), count })).max(20).optional(),
   message: z.string().max(1000).optional(), itemId: id.optional(), seedLotLineId: id.nullish(), balanceAfter: num.optional(),
+  /** The order and the weighing sheet a refusal names (PLAN_ORDER_INVOICED: the order cannot leave the plan while its sheet is invoiced). */
+  orderCode: z.string().regex(/^[A-Za-z0-9\-_/.]{1,40}$/).optional().catch(undefined), sheetCode: z.string().regex(/^[A-Za-z0-9\-_/.]{1,60}$/).optional().catch(undefined),
   /** The reason of a 409 MSG-GEN-09 (e.g. PLAN_SHORT_OF_PEOPLE), the employees of a 409 MSG-LABOR-06 and the work-day plans still short of people. */
   reasonCode: z.string().max(60).optional(), employeeIds: z.array(id).max(200).optional(),
   /** The values the API's sentence is built from (employee_name, raft_code, date, ...), for the screens that word the sentence in Vietnamese themselves. */

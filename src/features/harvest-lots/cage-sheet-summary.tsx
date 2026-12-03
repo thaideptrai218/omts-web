@@ -1,26 +1,25 @@
 "use client";
 import { fmt, viDateTime } from "@/features/purchase-documents/document-parts";
 import type { CageSheet } from "./cage-contracts";
-import { slotCount, sumKg } from "./cage-weighing-math";
+import { sumKg } from "./cage-weighing-math";
 
 const signed = (value: number, suffix: string) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${fmt(Math.abs(value))}${suffix}`;
 
 /**
- * The totals on top of the sheet: the cages of the cooperative with their kg, the trader's kg and whether the two scales agree, the orders the lot is for, and the sum per product when the lot has several.
+ * The totals on top of the sheet: the cages of the cooperative with their kg, the trader's kg and whether the two scales agree, and the sum per product when the lot has several.
  * `queued` is the number of cages typed but not saved yet; they are not in the totals.
  */
-export function CageSheetTotals({ sheet, queued = 0 }: { sheet: CageSheet; queued?: number }) {
-  const total = sumKg(sheet.cages.map((cage) => cage.kg)), slots = slotCount(sheet);
+export function CageSheetTotals({ sheet, queued = 0, showCount = true }: { sheet: CageSheet; queued?: number; /** The quick-entry bar already says how many cages and how many kg: the sheet then leaves them out here. */ showCount?: boolean }) {
+  const total = sumKg(sheet.cages.map((cage) => cage.kg));
   const trader = Boolean(sheet.traderName), theirs = sheet.traderCagesKg ?? sumKg(sheet.traderCages.map((cage) => cage.kg)), difference = Math.round((theirs - total) * 1000) / 1000;
   return <section aria-label="Tổng số cân" className="grid gap-1">
     <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
-      <p className="text-[13px] text-text-muted">Hợp tác xã đã cân {fmt(sheet.cages.length)}{slots ? ` / ${fmt(slots)}` : ""} lồng{queued > 0 ? ` (còn ${fmt(queued)} lồng đang lưu)` : ""}</p>
-      <p className="text-lg font-semibold tabular-nums" aria-label={`Tổng đã cân ${fmt(total)} kg`}>{fmt(total)} kg</p>
+      {showCount && <><p className="text-[13px] text-text-muted">Hợp tác xã đã cân {fmt(sheet.cages.length)} lồng{queued > 0 ? ` (còn ${fmt(queued)} lồng đang lưu)` : ""}</p>
+        <p className="text-lg font-semibold tabular-nums" aria-label={`Tổng đã cân ${fmt(total)} kg`}>{fmt(total)} kg</p></>}
       {trader && <p className="text-[13px]" aria-label="So với thương lái">
         <span className="text-text-muted">Thương lái:</span> <strong className="tabular-nums">{fmt(theirs)} kg</strong>
         {sheet.traderCages.length > 0 && <> · <strong className={difference ? "text-danger" : "text-success"}>{difference ? `lệch ${signed(difference, " kg")}` : "khớp"}</strong></>}
       </p>}
-      {sheet.orderCodes.length > 0 && <p className="text-[13px] text-text-muted">Đơn {sheet.orderCodes.join(", ")}</p>}
     </div>
     {sheet.products.length > 1 && <ul className="grid gap-1 text-[13px]" aria-label="Tổng theo sản phẩm">
       {sheet.products.map((product) => {

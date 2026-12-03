@@ -26,14 +26,20 @@ describe("lot list contract", () => {
 
 describe("lot writes", () => {
   it("weigh: only the version and an optional time (the kg come from the cages)", () => {
-    expect(weighValues.safeParse({ rowVersion: "v" }).success).toBe(true);
-    expect(weighValues.safeParse({ rowVersion: "v", weighedAt: "2026-11-17T10:30:00+07:00" }).success).toBe(true);
-    expect(weighValues.safeParse({ rowVersion: "v", weighedKg: 2 }).success).toBe(false);
+    expect(weighValues.safeParse({ sheetId: id, rowVersion: "v" }).success).toBe(true);
+    expect(weighValues.safeParse({ sheetId: id, rowVersion: "v", weighedAt: "2026-11-17T10:30:00+07:00" }).success).toBe(true);
+    expect(weighValues.safeParse({ sheetId: id, rowVersion: "v", weighedKg: 2 }).success).toBe(false);
+    expect(weighValues.safeParse({ rowVersion: "v" }).success).toBe(false);
   });
   it("cage kg: above 0, at most 3 decimals", () => {
-    expect(cageValues.safeParse({ kg: 12.125 }).success).toBe(true);
-    expect(cageValues.safeParse({ kg: 0 }).success).toBe(false);
-    expect(cageValues.safeParse({ kg: 1.0001 }).success).toBe(false);
+    expect(cageValues.safeParse({ sheetId: id, kg: 12.125 }).success).toBe(true);
+    expect(cageValues.safeParse({ sheetId: id, kg: 0 }).success).toBe(false);
+    expect(cageValues.safeParse({ sheetId: id, kg: 1.0001 }).success).toBe(false);
+  });
+  it("the sheet lists the sheets completed of a lot that has several, and reads a list without them", () => {
+    expect(lotPage.parse({ items: [{ ...row, sheetCount: 3, completedSheetCount: 2 }], total: 1, page: 1, pageSize: 15, totals }).items[0]).toMatchObject({ sheetCount: 3, completedSheetCount: 2 });
+    expect(lotPage.parse({ items: [{ ...row, autoCloseHeld: true }], total: 1, page: 1, pageSize: 15, totals }).items[0].autoCloseHeld).toBe(true);
+    expect(lotPage.parse({ items: [row], total: 1, page: 1, pageSize: 15, totals }).items[0].sheetCount).toBeUndefined();
   });
   it("reopen needs a reason; close needs a reason above 0 kg", () => {
     expect(reopenValues.safeParse({ rowVersion: "v", reason: " " }).success).toBe(false);

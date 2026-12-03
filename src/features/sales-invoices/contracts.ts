@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { orderSheet } from "@/features/harvest-lots/order-sheet-contracts";
 
 /**
  * Hợp đồng dữ liệu Hóa đơn bán (SCR-SALE-04 / SALE-05) khớp backend develop:
@@ -23,9 +24,12 @@ export const lotForSale = z.object({
   // Lô ghi từ kế hoạch thu hoạch (KHT) nào; `suggested` = kế hoạch đó phục vụ đơn đặt hàng đang xử lý (chỉ có khi hỏi theo đơn): các lô này đứng đầu danh sách.
   harvestPlanCode: z.string().nullish(), suggested: z.boolean().nullish(),
   // Sản phẩm của lô đã tách theo sản phẩm (rỗng với lô cũ); hóa đơn chỉ được bán các sản phẩm này từ lô.
-  products: z.array(z.object({ productId: id, productCode: z.string(), productName: z.string(), harvestedKg: z.number(), remainingKg: z.number() })).optional(),
+  products: z.array(z.object({ productId: id, productCode: z.string(), productName: z.string(), harvestedKg: z.number(), remainingKg: z.number(), freeKg: z.number().nullish() })).optional(),
+  // Kg còn lại trừ phần giữ cho phiếu cân của các đơn đang mở: chỉ phần này bán được cho dòng không theo phiếu cân. Backend cũ không trả thì dùng remainingKg.
+  freeKg: z.number().nullish(),
 });
-export const lotsForSale = z.object({ lots: z.array(lotForSale), message: z.string().nullable(), messageCode: z.string().nullable() });
+/** `orderSheets`: các phiếu cân của đơn đang xử lý (rỗng khi không hỏi theo đơn); mỗi phiếu có thể lập hóa đơn ngay (`canInvoice`) hoặc chưa (đang chờ thương lái...). */
+export const lotsForSale = z.object({ lots: z.array(lotForSale), message: z.string().nullable(), messageCode: z.string().nullable(), orderSheets: z.array(orderSheet).default([]) });
 
 const accountRef = z.object({ id, name: z.string() });
 const payment = z.object({
@@ -44,6 +48,8 @@ const line = z.object({
   unit: lineUnit.nullish(), quantity: money.nullish(), salesOrderLineId: id.nullish(),
   // Ngày thu hoạch của lô (dùng cho nhãn in QR); backend cũ không trả.
   harvestDate: z.iso.date().nullish(),
+  // Dòng lấy kg từ phiếu cân: kg khóa bằng kg của phiếu.
+  weighingSheetId: id.nullish(), weighingSheetCode: z.string().nullish(),
   ...lineVatFields,
 });
 const sending = z.object({ channel: z.string(), phoneNumber: z.string().nullable(), deliveryStatusId: z.number().int(), deliveryStatus: z.string(), deliveryStatusAt: at.nullable() });
@@ -79,7 +85,7 @@ const code = z.string().regex(/^[A-Za-z0-9._-]{1,30}$/);
 export const lineEntry = z.strictObject({
   productId: id, harvestLotId: id, kg: z.number().positive().max(1_000_000), salesOrderLineId: id.nullable().optional(), unitId: id.optional(),
   quantity: z.number().positive().max(1_000_000_000).optional(), unitPrice: z.number().int().positive().nullable().optional(), priceDecidedByOwner: z.boolean().optional(),
-  vatRateId: id.optional(),
+  vatRateId: id.optional(), weighingSheetId: id.optional(),
 });
 const invoiceFields = {
   code: code.nullable().optional(), note: z.string().max(1000).nullable().optional(),

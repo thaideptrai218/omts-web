@@ -1,28 +1,22 @@
+import { sheetRefusalText } from "@/features/cultivation-api/farming-error-text";
 import type { WorkspaceResult } from "@/features/api-workspace/workspace-repository";
-import { weighedKgValue } from "./contracts";
+import { MAX_SHEET_CAGES, weighedKgValue } from "./contracts";
 
-type SlotSheet = { cageSlots?: number | null; harvestedCages: number; cages: readonly { number: number }[]; traderCages: readonly { number: number }[] };
+/** The cage numbers a sheet has taken: the cages weighed and the cages typed that are not saved yet. */
+type Numbered = { number: number };
 
 /**
- * The cages to weigh, Lồng 1..N: what the API says (`cageSlots`), else the cages harvested rounded up (never fewer than the cages already weighed).
- * Undefined when nothing says (an old lot with no cage count): the sheet then has no end and never reads "full".
+ * The number the next cage of a sheet gets: the lowest one from 1 that is neither weighed nor waiting in the queue (a number freed by a removal is used again).
+ * Undefined when the sheet is full (1.000 cages).
  */
-export function slotCount(sheet: Pick<SlotSheet, "cageSlots" | "harvestedCages" | "cages">): number | undefined {
-  if (sheet.cageSlots != null) return sheet.cageSlots;
-  return sheet.harvestedCages > 0 ? Math.max(Math.ceil(sheet.harvestedCages), sheet.cages.length) : undefined;
-}
-
-/** The numbers the sheet lists: 1..N plus every cage number that exists, ours or the trader's, so a cage weighed outside 1..N (an older lot) is never hidden. Sorted ascending. */
-export function slotNumbers(sheet: SlotSheet, queued: readonly number[] = []): number[] {
-  const slots = slotCount(sheet) ?? 0;
-  return [...new Set([...Array.from({ length: slots }, (_, index) => index + 1), ...sheet.cages.map((cage) => cage.number), ...sheet.traderCages.map((cage) => cage.number), ...queued])].sort((a, b) => a - b);
-}
-
-/** The lowest slot in 1..N that is neither weighed nor queued: where the next cage goes. Undefined when every slot is taken. Without a known N the next number after the taken ones. */
-export function nextFreeSlot(slots: number | undefined, taken: ReadonlySet<number>): number | undefined {
-  const end = slots ?? Math.max(0, ...taken) + 1;
-  for (let slot = 1; slot <= end; slot += 1) if (!taken.has(slot)) return slot;
+export function nextFreeNumber(taken: ReadonlySet<number>): number | undefined {
+  for (let number = 1; number <= MAX_SHEET_CAGES; number += 1) if (!taken.has(number)) return number;
   return undefined;
+}
+
+/** The numbers the table lists, ascending: every cage of the sheet (ours or the trader's), the cages waiting in the queue and the number the next cage goes to. */
+export function sheetNumbers(sheet: { cages: readonly Numbered[]; traderCages: readonly Numbered[] }, queued: readonly number[] = [], next?: number): number[] {
+  return [...new Set([...sheet.cages.map((cage) => cage.number), ...sheet.traderCages.map((cage) => cage.number), ...queued, ...(next === undefined ? [] : [next])])].sort((a, b) => a - b);
 }
 
 /** Sum of kg rounded to the 3 decimals the API keeps, so 0.1 + 0.2 shows 0,3. */
@@ -38,14 +32,80 @@ export function parseCageKg(text: string): { kg?: number; error?: string } {
   return { kg };
 }
 
-/** A lot waiting for a trader to see the same cages: plain Vietnamese for the refusals of the cage routes; undefined leaves the generic text. */
-export function cageErrorText(result: Exclude<WorkspaceResult<unknown>, { status: "success" }>, action: "cage" | "complete"): string | undefined {
+/** The cages of a sheet in numbers: how many, their kg, and the middle kg (a few slips never move it, unlike the average). */
+export type KgStats = { count: number; sum: number; median: number };
+/** From this many cages on a sheet the usual weight says something about a typing slip. */
+const UNUSUAL_FROM = 5;
+/** A cage this many times heavier than the usual weight, or this many times lighter, is unusual (512 typed for 51,2 is ten times). */
+const UNUSUAL_FACTOR = 2;
+/**
+ * A kg far from the usual weight of the sheet (the median of its cages): probably a slip of the finger, maybe a half-filled cage. Never a block, only a hint.
+ * With fewer than 5 cages there is nothing worth comparing with. The median, not the average, so one slip (512) does not make the normal cages look light.
+ */
+export function isUnusualKg(kg: number, stats: KgStats): boolean {
+  if (stats.count < UNUSUAL_FROM || stats.median <= 0) return false;
+  return kg >= stats.median * UNUSUAL_FACTOR || kg <= stats.median / UNUSUAL_FACTOR;
+}
+export function statsOf(kgs: readonly number[]): KgStats {
+  const sorted = [...kgs].sort((a, b) => a - b), middle = Math.floor(sorted.length / 2);
+  return { count: sorted.length, sum: sorted.reduce((sum, value) => sum + value, 0), median: !sorted.length ? 0 : sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2 };
+}
+
+/** The look of one tile of the grid. */
+export type TileState = "weighed" | "next" | "saving" | "failed" | "trader";
+export type Tile = {
+  key: string; number: number | null; kg?: number; state: TileState;
+  /** The kg is far from the average of the sheet. */
+  unusual: boolean;
+  /** The trader weighed the same number and got another kg: `differs`, with his kg. */
+  differs: boolean; traderKg?: number;
+  /** Weighed tile: the id of the cage. Queued tile: the key of the queue entry. */
+  cageId?: string; entryKey?: string; productId?: string;
+};
+type QueuedLike = { key: string; number?: number; kg: number; productId?: string; status: "waiting" | "saving" | "failed" };
+
+/**
+ * The tiles of a sheet in number order, built in one pass with the two lookups made once: the weighed cages, the cages waiting in the queue or failed, the trader's cages that have no cage of ours yet,
+ * and the "next" tile where the following cage goes. A cage typed whose number the API refused (number dropped) comes last.
+ */
+export function buildTiles(sheet: { cages: readonly { id: string; number: number; kg: number; productId?: string | null }[]; traderCages: readonly { number: number; kg: number }[] }, queued: readonly QueuedLike[], editable: boolean): Tile[] {
+  const trader = new Map(sheet.traderCages.map((cage) => [cage.number, cage.kg]));
+  const stats = statsOf(sheet.cages.map((cage) => cage.kg));
+  const taken = new Set([...sheet.cages.map((cage) => cage.number), ...queued.flatMap((entry) => entry.number === undefined ? [] : [entry.number])]);
+  const next = editable ? nextFreeNumber(taken) : undefined;
+  const tiles: Tile[] = [];
+  for (const cage of sheet.cages) {
+    const theirs = trader.get(cage.number);
+    const differs = theirs !== undefined && Math.abs(theirs - cage.kg) > 0.0005;
+    tiles.push({ key: `c:${cage.id}`, number: cage.number, kg: cage.kg, state: "weighed", unusual: isUnusualKg(cage.kg, stats), differs, ...(differs ? { traderKg: theirs } : {}), cageId: cage.id, ...(cage.productId ? { productId: cage.productId } : {}) });
+  }
+  for (const entry of queued) {
+    tiles.push({ key: `q:${entry.key}`, number: entry.number ?? null, kg: entry.kg, state: entry.status === "failed" ? "failed" : "saving", unusual: isUnusualKg(entry.kg, stats), differs: false, entryKey: entry.key, ...(entry.productId ? { productId: entry.productId } : {}) });
+  }
+  if (next !== undefined) tiles.push({ key: "next", number: next, state: "next", unusual: false, differs: false });
+  for (const [number, kg] of trader) if (!taken.has(number) && number !== next) tiles.push({ key: `t:${number}`, number, kg, state: "trader", unusual: false, differs: false });
+  // A cage typed with no number goes after every numbered tile; ties keep the order they were typed in.
+  return tiles.map((tile, index) => ({ tile, index })).sort((a, b) => (a.tile.number ?? Infinity) - (b.tile.number ?? Infinity) || a.index - b.index).map(({ tile }) => tile);
+}
+
+/** The last cages typed on a sheet, newest first: the weighed ones by time, then those still in the queue (the newest of all). */
+export function recentCages(cages: readonly { number: number; kg: number; weighedAt?: string | null }[], queued: readonly { number?: number; kg: number }[], limit = 3): { number: number | null; kg: number }[] {
+  const weighed = [...cages].sort((a, b) => (a.weighedAt ?? "").localeCompare(b.weighedAt ?? "") || a.number - b.number).map((cage) => ({ number: cage.number as number | null, kg: cage.kg }));
+  return [...weighed, ...queued.map((entry) => ({ number: entry.number ?? null, kg: entry.kg }))].slice(-limit).reverse();
+}
+
+type Failed = Exclude<WorkspaceResult<unknown>, { status: "success" }>;
+/** Plain Vietnamese for the refusals of the cage routes; undefined leaves the generic text. A reason code the API sends (a sheet that is invoiced, a move only the Owner may do) is worded first. */
+export function cageErrorText(result: Failed, action: "cage" | "complete"): string | undefined {
+  const reason = sheetRefusalText(result);
+  if (reason) return reason;
   if (result.httpStatus === 403) return "Bạn không có quyền cân lô này.";
-  if (result.httpStatus === 404) return "Không tìm thấy lô hoặc lồng này. Hãy tải lại phiếu cân.";
+  if (result.httpStatus === 404) return "Không tìm thấy phiếu cân hoặc lồng này. Hãy tải lại phiếu cân.";
   if (result.code === "MSG06") return "Phiếu cân vừa được người khác thay đổi. Hãy tải lại phiếu rồi hoàn tất.";
   if (result.httpStatus === 409) return "Lô đã đóng hoặc đã đổi trạng thái nên không sửa được phiếu cân. Hãy tải lại phiếu.";
-  if (result.httpStatus === 400 && result.problem?.field?.toLowerCase() === "cages") return "Lô đã cân đủ số lồng. Hãy tải lại phiếu cân.";
-  if (result.httpStatus === 400 && result.problem?.field?.toLowerCase() === "number") return "Số lồng này đã có người cân hoặc nằm ngoài số lồng của lô. Hãy tải lại phiếu cân.";
+  const field = result.problem?.field?.toLowerCase();
+  if (result.httpStatus === 400 && field === "cages") return action === "cage" ? "Phiếu cân đã đủ 1.000 lồng." : "Phiếu cân chưa có lồng nào để hoàn tất.";
+  if (result.httpStatus === 400 && field === "number") return "Số lồng này đã có người cân trên phiếu. Hãy tải lại phiếu cân.";
   if (result.httpStatus === 400) return action === "cage" ? "Số kg phải lớn hơn 0 và có tối đa 3 số lẻ, sản phẩm phải thuộc lô này." : "Chưa hoàn tất được. Hãy cân ít nhất một lồng cho mỗi sản phẩm của lô.";
   return undefined;
 }

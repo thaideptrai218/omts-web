@@ -87,3 +87,9 @@ div.planFacts > div { grid-template-columns:118px minmax(0,1fr); }
 .noRafts { display:flex; align-items:flex-start; gap:8px; margin:0; padding:10px 12px; border:1px solid #f5c77e; border-radius:8px; background:#fff8eb; color:#7a4a00; font-size:13px; }
 .noRafts a { color:var(--omts-color-primary); text-decoration:underline; }
 .noRafts svg { flex:none; margin-top:2px; }
+
+/* "Cân và giao hàng": a row is chosen (radio + click) so the footer can make its invoice; there is no button on a row. */
+.pickRow { cursor:pointer; }
+.pickRow:hover td { background:var(--omts-color-surface-subtle, #f6f8fb); }
+.pickedRow td, .pickedRow:hover td { background:var(--omts-color-primary-soft); }
+.pickCol { width:36px; }

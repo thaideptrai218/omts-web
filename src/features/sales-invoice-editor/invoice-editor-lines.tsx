@@ -9,15 +9,19 @@ import type { VatCatalogue } from "@/features/input-items/vat-rate";
 import { UnitCell } from "@/features/purchase-documents/unit-cell";
 import { productHref } from "@/features/products/product-helpers";
 import type { LotForSale } from "@/features/sales-invoices/contracts";
-import { InvoiceLotPicker } from "./invoice-lot-picker";
-import { countsInKg, groupDelivery, groupLines, groupTake, isActive, lineMoney, shortLotLabel, unitLeftForLine, withQuantity, type EditorLine, type LineGroup } from "./invoice-editor-logic";
+import { InvoiceLotPicker, type OrderSheets } from "./invoice-lot-picker";
+import { countsInKg, groupDelivery, groupLines, groupTake, isActive, isSheetLine, lineMoney, shortLotLabel, unitLeftForLine, withQuantity, type EditorLine, type LineGroup } from "./invoice-editor-logic";
 import styles from "./invoice-lines.module.css";
 
 type Props = {
   lines: readonly EditorLine[]; catalogue: VatCatalogue; lots: readonly LotForSale[]; saved: ReadonlyMap<string, number>; kgPerCage?: number;
+  /** The weighing sheets of the order of the invoice, when it has an order. */
+  orderSheets?: OrderSheets;
   onChange(key: string, next: (line: EditorLine) => EditorLine): void; onRemove(key: string): void; onPickUnit(key: string, unitId: string): void;
   /** Ticks a lot for the product of a group (the group key): the goods of that product are taken from it too. */
   onTakeLot(groupKey: string, lotId: string): void;
+  /** Ticks a weighing sheet of the order for the product of a group: its kg are taken as they are. */
+  onTakeSheet(groupKey: string, sheetId: string): void;
   /** Unticks the lot of a line. */
   onDropLot(lineKey: string): void;
 };
@@ -38,7 +42,7 @@ export function InvoiceEditorLines(props: Props) {
   return <>{groupLines(props.lines).map((group, order) => <ProductCard key={group.key} {...props} group={group} order={order} vat={vat} />)}</>;
 }
 
-function ProductCard({ group, order, vat, lines, catalogue, lots, saved, onChange, onRemove, onPickUnit, onTakeLot, onDropLot }: Props & { group: LineGroup; order: number; vat: boolean }) {
+function ProductCard({ group, order, vat, lines, catalogue, lots, saved, orderSheets, onChange, onRemove, onPickUnit, onTakeLot, onTakeSheet, onDropLot }: Props & { group: LineGroup; order: number; vat: boolean }) {
   const position = (line: EditorLine) => lines.indexOf(line) + 1;
   const first = group.lines[0], firstPosition = position(first), kg = countsInKg(first), outside = first.orderLineId === null && first.lineId === null;
   const { ordered, delivered, short } = groupDelivery(group), { taken } = groupTake(group);
@@ -51,6 +55,8 @@ function ProductCard({ group, order, vat, lines, catalogue, lots, saved, onChang
   /** The quantity typed, never above what is left on the lot. */
   const capped = (value: string, left: number | null) => left !== null && (Number(value.replace(",", ".")) || 0) > left ? String(left) : value;
   const left = unitLeftForLine(first, lines, lots, saved);
+  // Every line of the group takes its kg from a sheet: the quantity is the sheet's and is only shown.
+  const sheetOnly = group.lines.every(isSheetLine);
   const amount = group.lines.filter(isActive).reduce((sum, line) => sum + lineMoney(line), 0);
   // The unit is already in the unit column next to it, so the stepper shows only what is left of the order ("10/10").
   const suffix = ordered === null || deliveredBefore ? undefined : `/${fmt(ordered)}`;
@@ -61,19 +67,19 @@ function ProductCard({ group, order, vat, lines, catalogue, lots, saved, onChang
       <span className={pos.title}>{first.productCode ? <Link className={pos.code} href={productHref(first.productCode)} target="_blank">{first.productCode}</Link> : null}<strong>{first.productName}</strong></span>
       {outside && <span className={pos.extra}>Thêm ngoài đơn đặt hàng</span>}</span>
     <span className={pos.unit}><UnitCell line={unitCellLine(first)} index={firstPosition - 1} locked={!outside} onPick={(unitId) => group.lines.forEach((line) => onPickUnit(line.key, unitId))} /></span>
-    <span className={pos.qty}><span className={`${styles.qtyCell} ${state}`} title={stateTitle}>{single
+    <span className={pos.qty}><span className={`${styles.qtyCell} ${state}`} title={sheetOnly ? "Số lượng lấy từ phiếu cân, không sửa tại đây" : stateTitle}>{single && !sheetOnly
       ? <QuantityStepper label={`số lượng dòng ${firstPosition}`} max={left ?? undefined} suffix={suffix} value={kg ? first.kg : first.quantity} onChange={(value) => onChange(first.key, (current) => withQuantity(current, capped(value, left)))} />
-      : <QuantityStepper readOnly label={`tổng số lượng dòng ${firstPosition}`} suffix={suffix} value={taken ? String(taken) : ""} onChange={() => undefined} />}</span></span>
+      : <QuantityStepper readOnly label={single ? `số lượng dòng ${firstPosition}` : `tổng số lượng dòng ${firstPosition}`} suffix={suffix} value={taken ? String(taken) : ""} onChange={() => undefined} />}</span></span>
     <span className={pos.price}><MoneyInput label={`Đơn giá dòng ${firstPosition}`} value={first.unitPrice} onChange={(unitPrice) => eachLine((current) => ({ ...current, unitPrice: unitPrice || null }))} />
       {first.referencePrice !== null && first.unitPrice !== first.referencePrice && <span className={pos.changed}>giá đã định {fmt(first.referencePrice)}</span>}</span>
     {vat && <span className={pos.vat}><LineVatCell position={firstPosition} rate={first} catalogue={catalogue} onPick={(rate) => eachLine((current) => ({ ...current, ...rate }))} /></span>}
     <span className={pos.amount}>{amount > 0 ? fmt(amount) : "—"}</span>
     <div className={pos.detail}>
-      <InvoiceLotPicker group={group} lines={lines} lots={lots} saved={saved} onTake={(lotId) => onTakeLot(group.key, lotId)} onDrop={onDropLot} onChange={onChange} />
+      <InvoiceLotPicker group={group} lines={lines} lots={lots} saved={saved} order={orderSheets} onTake={(lotId) => onTakeLot(group.key, lotId)} onTakeSheet={(sheetId) => onTakeSheet(group.key, sheetId)} onDrop={onDropLot} onChange={onChange} />
       <div className={pos.facts}>
         {/* The kg that leave the lot with this line (stock, traceability); the money follows the line's own unit. A stepper, not free text, so only a number can go in. */}
         {!kg && group.lines.map((line) => <div key={line.key} className={styles.kgField}><span>Kg bán{!single && line.lotCode ? ` ${shortLotLabel(line.lotCode, lots.find((lot) => lot.id === line.lotId)?.zoneCode)}` : ""}</span>
-          <QuantityStepper label={`Kg bán dòng ${position(line)}`} suffix="kg" value={line.kg} onChange={(value) => onChange(line.key, (current) => ({ ...current, kg: value }))} /></div>)}
+          <QuantityStepper readOnly={isSheetLine(line)} label={`Kg bán dòng ${position(line)}`} suffix="kg" value={line.kg} onChange={(value) => onChange(line.key, (current) => isSheetLine(current) ? current : ({ ...current, kg: value }))} /></div>)}
         {deliveredBefore && ordered !== null && <span className={state} title={stateTitle}>Giao {fmt(delivered)}/{fmt(ordered)} {unitShort}</span>}
       </div>
     </div>

@@ -4,10 +4,10 @@ import userEvent from "@testing-library/user-event";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 const id = (n: number) => `00000000-0000-4000-8000-0000000000${String(n).padStart(2, "0")}`;
-const state = vi.hoisted(() => ({ detail: vi.fn(), confirm: vi.fn(), workDetail: vi.fn(), lock: vi.fn() }));
+const state = vi.hoisted(() => ({ detail: vi.fn(), confirm: vi.fn(), workDetail: vi.fn(), lock: vi.fn(), push: vi.fn() }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => ({ identity: { subjectType: "CooperativeOwner" }, permissions: { functionPermissions: [] } }) }));
 vi.mock("@/features/work-day-plans/repository", async (original) => ({ ...(await original<typeof import("@/features/work-day-plans/repository")>()), planRepository: { detail: state.workDetail, lock: state.lock } }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: state.push }), useSearchParams: () => new URLSearchParams() }));
 vi.mock("./repository", async (original) => ({ ...(await original<typeof import("./repository")>()), planRepository: { detail: state.detail, confirm: state.confirm } }));
 vi.mock("@/features/products/lot-link", async () => {
   const { lotHref } = await import("@/features/products/product-helpers");
@@ -242,4 +242,39 @@ it("offers Ghi nhận on the row of a raft whose work-day plan is Đủ người
   await user.click(screen.getByRole("tab", { name: "Bè và nhân công" }));
   const row = within(screen.getByRole("table", { name: "Bè và nhân công của kế hoạch" })).getByRole("row", { name: /B1-01/ });
   expect(within(row).getByRole("button", { name: "Ghi nhận thu hoạch B1-01" })).toBeTruthy();
+});
+
+const overview = (code: string, over: object = {}) => ({ orderId: id(40 + Number(code.slice(-1))), orderCode: code, statusId: 4402, status: "Delivering", customer: { id: id(50), code: "KH000001", name: "Thương lái An" }, inPlan: true,
+  orderedKg: 500, weighedKg: 480.5, sheets: [{ sheetId: id(80), sheetCode: "TH-P1", lotId: id(11), lotCode: "TH", cageCount: 5, weighedKg: 480.5, products: [], stage: "Agreed", invoiceCode: null, canInvoice: true }], invoiceCodes: [], canInvoice: true, ...over });
+
+it("lists every order of the plan under Cân và giao hàng, with no button on a row, and makes the invoice of the chosen order from the footer", async () => {
+  const user = userEvent.setup();
+  const waiting = overview("DH000002", { customer: null, inPlan: false, weighedKg: 0, canInvoice: false, invoiceCodes: ["HD000007", "HD000008"],
+    sheets: [{ sheetId: id(81), sheetCode: "TH-P2", lotId: id(11), lotCode: "TH", cageCount: 2, weighedKg: null, products: [], stage: "AwaitingTrader", invoiceCode: null, canInvoice: false }] });
+  await open(view({ orderOverview: [overview("DH000001"), waiting] }), ownerAccess);
+  await user.click(screen.getByRole("tab", { name: "Cân và giao hàng" }));
+  const table = screen.getByRole("table", { name: "Cân và giao hàng của kế hoạch" });
+  const rows = within(table).getAllByRole("row").slice(1);
+  expect(within(rows[0]).getByRole("link", { name: "KH000001" }).getAttribute("href")).toContain("KH000001");
+  expect(within(rows[0]).getByRole("link", { name: "DH000001" }).getAttribute("href")).toContain("DH000001");
+  expect(within(rows[0]).getByText("1 phiếu")).toBeTruthy(); expect(within(rows[0]).getByText("Thương lái đã đồng ý")).toBeTruthy();
+  expect(within(rows[1]).getByText("Chờ thương lái đồng ý")).toBeTruthy(); expect(within(rows[1]).getByText("Ngoài kế hoạch")).toBeTruthy();
+  expect(within(rows[1]).getAllByRole("link").map((link) => link.textContent)).toEqual(["DH000002", "HD000007", "HD000008"]);
+  expect(within(table).queryAllByRole("button")).toHaveLength(0);
+  const invoice = screen.getByRole("button", { name: "Lập hóa đơn" }) as HTMLButtonElement;
+  expect(invoice.disabled).toBe(true);
+  await user.click(within(rows[1]).getByRole("radio", { name: "Chọn đơn DH000002" }));
+  expect(invoice.disabled).toBe(true);
+  await user.click(rows[0]);
+  expect(rows[0].getAttribute("aria-selected")).toBe("true"); expect(invoice.disabled).toBe(false);
+  await user.click(invoice);
+  expect(state.push).toHaveBeenCalledWith(`/sales/invoices/new?order=${id(41)}`);
+});
+
+it("says so when the plan has no order, with no Lập hóa đơn to press", async () => {
+  const user = userEvent.setup();
+  await open(view({ orderOverview: [] }), ownerAccess);
+  await user.click(screen.getByRole("tab", { name: "Cân và giao hàng" }));
+  expect(screen.getByText("Kế hoạch chưa có đơn đặt hàng nào.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Lập hóa đơn" })).toBeNull();
 });

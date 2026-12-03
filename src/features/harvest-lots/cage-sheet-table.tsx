@@ -6,10 +6,11 @@ import { fmt, viDateTime } from "@/features/purchase-documents/document-parts";
 import styles from "@/features/purchase-documents/purchases.module.css";
 import type { CageRow, CageSheet } from "./cage-contracts";
 import type { QueuedCage } from "./cage-write-queue";
-import { parseCageKg, slotNumbers } from "./cage-weighing-math";
+import { parseCageKg, sheetNumbers } from "./cage-weighing-math";
 
 type Props = {
-  sheet: CageSheet; entries: readonly QueuedCage[]; /** The slot the next cage goes to; highlighted. */ target?: number; editable: boolean;
+  sheet: CageSheet; entries: readonly QueuedCage[]; /** The number the next cage goes to; highlighted. */ target?: number; editable: boolean;
+  /** Only the cages the trader weighed differently (or has not weighed yet while he has started). */ onlyDiffering?: boolean;
   onUpdate(cage: CageRow, kg: number, productId: string | undefined): Promise<boolean>;
   onRemove(cage: CageRow): void; onRetry(entry: QueuedCage): void; onDiscard(entry: QueuedCage): void;
 };
@@ -32,24 +33,26 @@ function EditRow({ cage, sheet, onSave, onCancel }: { cage: CageRow; sheet: Cage
 }
 
 /**
- * The slots of the sheet, Lồng 1..N (and any older cage numbered outside them), in the inner table of the other tabs: Lồng · Kg · Giờ cân, and when the lot has a trader his cage of the SAME NUMBER
- * (never the same position) with the difference between the two scales. A weighed slot shows its kg and time and is corrected in place; the next empty slot is highlighted; a cage typed but not saved yet
- * shows "đang lưu…", and a failed one keeps its kg with the error and a way to send it again.
+ * The cages of the sheet by number in the inner table of the other tabs: Lồng · Kg · Giờ cân, and when the sheet has a trader his cage of the SAME NUMBER
+ * (never the same position) with the difference between the two scales. A weighed cage shows its kg and time and is corrected in place; the number the next cage goes to is highlighted; a cage typed but not saved yet
+ * shows "đang lưu…", and a failed one keeps its kg with the error and a way to send it again. `onlyDiffering` keeps the rows where the two scales disagree.
  */
-export function CageSheetTable({ sheet, entries, target, editable, onUpdate, onRemove, onRetry, onDiscard }: Props) {
+export function CageSheetTable({ sheet, entries, target, editable, onlyDiffering = false, onUpdate, onRemove, onRetry, onDiscard }: Props) {
   const [editing, setEditing] = useState<string>();
   const trader = Boolean(sheet.traderName), several = sheet.products.length > 1, traderStarted = sheet.traderCages.length > 0;
   const productName = (id: string | null | undefined) => sheet.products.find((product) => product.productId === id)?.productName ?? "—";
-  const numbers = slotNumbers(sheet, entries.flatMap((entry) => entry.number == null ? [] : [entry.number]));
-  const loose = entries.filter((entry) => entry.number == null);
-  if (!numbers.length && !loose.length) return <p role="status" className={styles.empty}>Chưa cân lồng nào</p>;
+  const cageAt = new Map(sheet.cages.map((cage) => [cage.number, cage])), traderAt = new Map(sheet.traderCages.map((cage) => [cage.number, cage]));
+  const differs = (number: number) => { const cage = cageAt.get(number), other = traderAt.get(number); return other ? !cage || Math.abs(other.kg - cage.kg) > 0.0005 : Boolean(cage) && traderStarted; };
+  const all = sheetNumbers(sheet, entries.flatMap((entry) => entry.number == null ? [] : [entry.number]), target);
+  const numbers = onlyDiffering ? all.filter(differs) : all, loose = onlyDiffering ? [] : entries.filter((entry) => entry.number == null);
+  if (!numbers.length && !loose.length) return <p role="status" className={styles.empty}>{onlyDiffering ? "Không có lồng nào lệch với thương lái." : "Chưa cân lồng nào"}</p>;
 
   const row = (number: number | undefined, entry: QueuedCage | undefined) => {
-    const cage = number == null ? undefined : sheet.cages.find((item) => item.number === number);
-    const other = number == null || !trader ? undefined : sheet.traderCages.find((item) => item.number === number);
+    const cage = number == null ? undefined : cageAt.get(number);
+    const other = number == null || !trader ? undefined : traderAt.get(number);
     const difference = cage && other ? Math.round((other.kg - cage.kg) * 1000) / 1000 : undefined;
     const open = cage && editing === cage.id, next = number != null && number === target && !cage && !entry;
-    return <tr key={entry?.key ?? `slot-${number}`} data-target={next || undefined} aria-current={next ? "true" : undefined} className={next ? "bg-surface-subtle" : undefined}>
+    return <tr key={entry?.key ?? `cage-${number}`} data-target={next || undefined} aria-current={next ? "true" : undefined} className={next ? "bg-surface-subtle" : undefined}>
       <td className="tabular-nums">{number == null ? "?" : fmt(number)}</td>
       {several && <td>{cage ? productName(cage.productId) : entry ? productName(entry.productId ?? sheet.products[0]?.productId) : "—"}</td>}
       {open
@@ -81,7 +84,7 @@ export function CageSheetTable({ sheet, entries, target, editable, onUpdate, onR
   };
   return <div className={styles.innerScroll}>
     <table className={styles.inner}>
-      <caption className="sr-only">Các lồng của lô</caption>
+      <caption className="sr-only">Các lồng của phiếu cân</caption>
       <thead><tr>
         <th scope="col">Lồng</th>
         {several && <th scope="col">Sản phẩm</th>}
@@ -93,8 +96,8 @@ export function CageSheetTable({ sheet, entries, target, editable, onUpdate, onR
       <tbody>
         {numbers.flatMap((number) => {
           const queuedHere = entries.filter((entry) => entry.number === number);
-          const weighed = sheet.cages.some((cage) => cage.number === number);
-          // A slot holds its weighed cage, or the cage typed for it that is not saved yet; both can show when an older cage still holds the number.
+          const weighed = cageAt.has(number);
+          // A number holds its weighed cage, or the cage typed for it that is not saved yet; both can show when another phone took the number meanwhile.
           return weighed || !queuedHere.length ? [row(number, undefined), ...queuedHere.map((entry) => row(number, entry))] : queuedHere.map((entry) => row(number, entry));
         })}
         {loose.map((entry) => row(undefined, entry))}
