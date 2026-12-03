@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { orderSheet } from "@/features/harvest-lots/order-sheet-contracts";
 import { planStatuses as workPlanStatuses } from "@/features/work-day-plans/contracts";
 
 /**
@@ -38,6 +39,14 @@ export const planLine = z.object({
   workPlan: z.object({ id, code: text, status: z.enum(workPlanStatuses), requiredPeople: count, present: count, missing: count, full: z.boolean(), /** Who is in charge of the raft's work: an Owner or a Zone Manager of its zone. */ responsible: account.nullish() }).nullish(),
 });
 export const planOrder = z.object({ id, code: text, statusId: count, status: text, customer: z.object({ id, code: text, name: text }).nullish() });
+/**
+ * One row of "Cân và giao hàng": an order of the plan (or an order outside it that has a sheet on a lot of the plan, `inPlan` false) with the kg it asked, the kg its completed sheets weighed on the plan's lots,
+ * its sheets and invoices; `canInvoice` when any sheet can be invoiced now.
+ */
+export const orderOverview = z.object({
+  orderId: id, orderCode: text, statusId: count, status: text.nullish(), customer: z.object({ id, code: text, name: text }).nullish(), inPlan: z.boolean().default(true),
+  orderedKg: z.number().default(0), weighedKg: z.number().default(0), sheets: z.array(orderSheet).default([]), invoiceCodes: z.array(text).default([]), canInvoice: z.boolean().default(false),
+});
 export const planProgress = z.object({ lines: count, linesDone: count, lanes: count, lanesHarvested: count, lanesSkipped: count });
 export const planView = z.object({
   id, code: text, statusId: count, status: text, zones: z.array(zoneRef), plannedAt: text, note: opt, createdBy: account.nullish(),
@@ -45,6 +54,8 @@ export const planView = z.object({
   lines: z.array(planLine), orders: z.array(planOrder), progress: planProgress, allowedActions: z.array(text), createdAt: text, rowVersion: text,
   /** The people of the plan's rafts against the people needed, summed over their work-day plans. */
   staffing: z.object({ requiredPeople: count.nullish(), confirmed: count, invited: count, missing: count, ready: z.boolean() }).nullish(),
+  /** One row per order of the plan with its ordered and weighed kg, sheets and invoices; an API without it leaves the list empty. */
+  orderOverview: z.array(orderOverview).default([]),
 });
 export const planRow = z.object({
   id, code: text, statusId: count, status: text, zones: z.array(zoneRef), plannedAt: text, note: opt, raftCodes: z.array(text), orders: z.array(planOrder), progress: planProgress,
@@ -79,6 +90,7 @@ export const confirmed = z.object({ warnings: z.array(z.string().max(300)).max(5
 export const planList = z.union([z.object({ plans: z.array(planView) }).transform((value) => value.plans), z.array(planView)]);
 
 export type PlanView = z.infer<typeof planView>;
+export type OrderOverview = z.infer<typeof orderOverview>;
 export type PlanLine = z.infer<typeof planLine>;
 export type PlanLane = z.infer<typeof planLane>;
 export type PlanRow = z.infer<typeof planRow>;

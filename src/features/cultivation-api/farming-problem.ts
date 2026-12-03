@@ -14,6 +14,14 @@ export const farmingProblem = z.object({
   reasonCode: z.string().max(100).optional().catch(undefined),
   /** The lot a refusal names (MSG-GEN-09 of an invoice or a lot correction). */
   lotCode: z.string().regex(/^[A-Za-z0-9\-_/.]{1,40}$/).optional().catch(undefined),
+  /** The weighing sheet (phiếu cân) a refusal names, the other sheets of a lot that cannot be weighed lot-wide, the order of a plan refusal and the purchase request a sheet waits for. */
+  sheetCode: z.string().regex(/^[A-Za-z0-9\-_/.]{1,60}$/).optional().catch(undefined),
+  sheetCodes: z.array(z.string().regex(/^[A-Za-z0-9\-_/.]{1,60}$/)).max(50).optional().catch(undefined),
+  orderCode: z.string().regex(/^[A-Za-z0-9\-_/.]{1,40}$/).optional().catch(undefined),
+  requestCode: z.string().regex(/^[A-Za-z0-9\-_/.]{1,40}$/).optional().catch(undefined),
+  /** The invoice a sheet is already on (SHEET_INVOICED of an invoice) and the kg of LOT_FOR_ANOTHER_ORDER: what is free to sell and what the line asked. */
+  invoiceCode: z.string().regex(/^[A-Za-z0-9\-_/.]{1,60}$/).optional().catch(undefined),
+  freeKg: num.nonnegative().optional().catch(undefined), requestedKg: num.nonnegative().optional().catch(undefined),
   hint: z.string().max(1000).optional().catch(undefined),
   /** The work-day plan a refusal names (409 PLAN_NOT_LOCKED of a record: lock this plan first). */
   planId: guid.nullish().catch(undefined), planCode: z.string().max(30).nullish().catch(undefined),

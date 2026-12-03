@@ -32,6 +32,8 @@ import { DetailRow } from "@/components/ui/management-screen/detail-pane";
 
 type Column = { key: string; label: string; sort?: string; numeric?: boolean; hidden?: boolean; render(row: LotRow): ReactNode; total?(totals: LotTotals): ReactNode };
 const dash = (value: string | null | undefined) => value || "—";
+/** "2/3 phiếu": the sheets completed of the weighing sheets of a lot that has several; nothing for a lot with one (or when the API does not say). */
+export const sheetsText = (row: Pick<LotRow, "sheetCount" | "completedSheetCount">) => (row.sheetCount ?? 0) > 1 ? `${row.completedSheetCount ?? 0}/${row.sheetCount} phiếu` : "";
 const stop = (event: { stopPropagation(): void }) => event.stopPropagation();
 const columns: readonly Column[] = [
   { key: "code", label: "Mã lô", sort: "code", render: (row) => <span className="font-mono tabular-nums">{row.lotCode}</span> },
@@ -39,14 +41,14 @@ const columns: readonly Column[] = [
   { key: "place", label: "Vùng / bè", render: (row) => `${row.zoneCode} / ${row.raftCode}` },
   { key: "products", label: "Sản phẩm", render: (row) => <span title={row.products.map((product) => `${product.name} (${product.code})`).join(", ")}>{row.products.length ? row.products.map((product) => product.name).join(", ") : "—"}</span> },
   { key: "cages", label: "Lồng", numeric: true, render: (row) => <>{fmt(row.cageCount)}<ApproxKg className="ml-1" cages={row.cageCount} kgPerCage={row.estimatedKg / row.cageCount} /></>, total: (totals) => <>{fmt(totals.cageCount)}<ApproxKg className="ml-1" cages={totals.cageCount} kgPerCage={totals.estimatedKg / totals.cageCount} /></> },
-  { key: "weighed", label: "Kg cân", numeric: true, render: (row) => row.weighedKg == null ? <span className="text-text-muted">Chờ cân</span> : fmt(row.weighedKg), total: (totals) => fmt(totals.weighedKg) },
+  { key: "weighed", label: "Kg cân", numeric: true, render: (row) => <>{row.weighedKg == null ? <span className="text-text-muted">Chờ cân</span> : fmt(row.weighedKg)}{sheetsText(row) && <small className="ml-1 text-text-muted">{sheetsText(row)}</small>}</>, total: (totals) => fmt(totals.weighedKg) },
   { key: "sold", label: "Đã bán", numeric: true, render: (row) => fmt(row.figures.soldKg), total: (totals) => fmt(totals.soldKg) },
   { key: "remaining", label: "Còn lại", sort: "remainingKg", numeric: true, render: (row) => fmt(row.figures.remainingKg), total: (totals) => fmt(totals.remainingKg) },
   { key: "lost", label: "Hao hụt", numeric: true, render: (row) => fmt(row.figures.lostKg), total: (totals) => fmt(totals.lostKg) },
   { key: "plan", label: "KHT", render: (row) => row.harvestPlan ? <span onClick={stop}><PlanRefLink className={issueStyles.link} code={row.harvestPlan.code} /></span> : "—" },
   { key: "closeReason", label: "Lý do đóng", hidden: true, render: (row) => row.closeReason ? closeReasonLabel[row.closeReason] ?? row.closeReason : "—" },
   { key: "recordedBy", label: "Người ghi nhận", hidden: true, render: (row) => dash(row.recordedByName) },
-  { key: "status", label: "Trạng thái", render: (row) => <LotStatus statusId={row.statusId} status={row.status} /> },
+  { key: "status", label: "Trạng thái", render: (row) => <LotStatus statusId={row.statusId} status={row.status} autoCloseHeld={row.autoCloseHeld} /> },
 ];
 const defaults = columns.filter((column) => !column.hidden).map((column) => column.key).join(",");
 const emptyFilters = { status: "", product: "", weighed: "", closeReason: "", hasPlan: "" };

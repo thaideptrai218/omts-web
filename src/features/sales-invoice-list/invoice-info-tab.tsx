@@ -43,7 +43,7 @@ export function InvoiceInfoTab({ invoice }: { invoice: InvoiceDetail }) {
       <tbody>
         <tr className={styles.lineSearch}><td><input type="search" aria-label="Tìm tên hàng" placeholder="Tìm tên hàng" value={nameTerm} onChange={(event) => setNameTerm(event.target.value)} /></td><td style={{ width: 180 }}><input type="search" aria-label="Tìm mã lô" placeholder="Tìm mã lô" value={lotTerm} onChange={(event) => setLotTerm(event.target.value)} /></td><td colSpan={7} /></tr>
         {shown.map((line) => <tr key={line.id}>
-          <td>{line.productName}</td><td>{line.lotCode ? <Link className={styles.link} href={farmingReferenceHref("lot", { code: line.lotCode })}>{line.lotCode}</Link> : "—"}</td><td>{line.unit?.name ?? "kg"}</td><td className={styles.num}>{fmt(line.quantity ?? line.kg)}</td><td className={styles.num}>{fmt(line.kg)}</td><td className={styles.num}>{fmt(line.unitPrice)}</td>
+          <td>{line.productName}</td><td>{line.lotCode ? <Link className={styles.link} href={farmingReferenceHref("lot", { code: line.lotCode })}>{line.lotCode}</Link> : "—"}{line.weighingSheetCode && <span className={styles.sub}>Phiếu cân {line.weighingSheetCode}</span>}</td><td>{line.unit?.name ?? "kg"}</td><td className={styles.num}>{fmt(line.quantity ?? line.kg)}</td><td className={styles.num}>{fmt(line.kg)}</td><td className={styles.num}>{fmt(line.unitPrice)}</td>
           <td>{priceSource(line.priceSource)}</td><td className={styles.num}><strong>{fmt(line.amount)}</strong></td>
           <td className={styles.num}>{rateLabel(line.vatRateName)}{line.vatAmount > 0 && <span className={styles.sub}> {fmt(line.vatAmount)}</span>}</td></tr>)}
         {!shown.length && <tr><td colSpan={9} className={styles.empty}>Không có dòng hàng phù hợp.</td></tr>}

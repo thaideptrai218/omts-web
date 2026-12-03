@@ -1,3 +1,4 @@
+import { sheetKgOf, type OrderSheet } from "@/features/harvest-lots/order-sheet-contracts";
 import type { CreateInvoice, LotForSale, UpdateInvoice } from "@/features/sales-invoices/contracts";
 import { toKg } from "@/features/sales-invoices/invoice-draft";
 import { lineAmount, parseQuantity } from "@/features/sales-orders/order-logic";
@@ -16,7 +17,14 @@ export type EditorLine = LineRate & {
   units: EditorUnit[]; unitId: string | null; unitName: string; factor: number;
   quantity: string; kg: string; lotId: string; lotCode: string; unitPrice: number | null; referencePrice: number | null;
   ordered: number | null; delivered: number | null;
+  /** The weighing sheet (phiếu cân) the line takes its kg from: the kg are the sheet's and cannot be typed. Absent or null for a line that sells free stock of the lot. */
+  sheetId?: string | null; sheetCode?: string | null;
 };
+
+/** A line that takes its kg from a weighing sheet. */
+export const isSheetLine = (line: Pick<EditorLine, "sheetId">) => !!line.sheetId;
+/** The quantity in the unit of a line that `kg` make, to 3 decimals: how the API counts a line taken from a sheet counted in cages or boxes. */
+export const unitQuantityOf = (kg: number, factor: number) => Math.round((kg / (factor || 1)) * 1000) / 1000;
 
 /** A line counted in kg: the quantity is the weighed kg. */
 export const countsInKg = (line: Pick<EditorLine, "factor">) => line.factor === 1;
@@ -43,6 +51,8 @@ const kgOf = (quantity: string, factor: number) => {
 
 /** Typing the quantity sets the weighed kg too: the same number on a kg line, the quantity times the unit's kg on a cage line (a kg typed from the scale is kept). */
 export function withQuantity(line: EditorLine, value: string): EditorLine {
+  // The kg of a sheet line are the sheet's: typing changes nothing.
+  if (isSheetLine(line)) return line;
   if (countsInKg(line)) return { ...line, quantity: value, kg: value };
   // A kg typed from the scale is kept; only an empty or still-estimated kg follows the quantity.
   const estimated = !line.kg.trim() || line.kg === kgOf(line.quantity, line.factor);
@@ -74,25 +84,37 @@ export function fillFromLot(line: EditorLine, lot: LotForSale | undefined, need?
 /** The key of a product on a lot: what the ledger holds and what the lines take are counted per product on each lot. */
 const takeKey = (lotId: string, productId: string) => `${lotId}|${productId}`;
 
-/** The kg of the product the API lists as left on the lot (the lot's own remaining for an old lot not split per product); null for a lot the API does not list for sale. */
+/**
+ * The free kg of the product the API lists on the lot: what is left after the kg held back for the sheets of open orders (the lot's own for an old lot not split per product; a backend
+ * that does not send `freeKg` has nothing held back); null for a lot the API does not list for sale.
+ */
 export function lotKgLeft(lot: LotForSale | undefined, productId: string): number | null {
   if (!lot) return null;
-  return lot.products?.length ? lot.products.find((own) => own.productId === productId)?.remainingKg ?? 0 : lot.remainingKg;
+  if (!lot.products?.length) return lot.freeKg ?? lot.remainingKg;
+  const own = lot.products.find((row) => row.productId === productId);
+  return own ? own.freeKg ?? own.remainingKg : 0;
 }
 
-/** The weighed kg the saved invoice already takes from each product on each lot: an edit gives them back before it takes again, and the API's remaining no longer counts them. */
+/**
+ * The weighed kg the saved invoice already takes from each product on each lot's free stock: an edit gives them back before it takes again, and the API's remaining no longer counts them.
+ * A line from a sheet takes nothing from the free stock (its kg leave the sheet's own reserve), so it is not counted.
+ */
 export function savedTakes(lines: readonly EditorLine[]): ReadonlyMap<string, number> {
   const taken = new Map<string, number>();
-  for (const line of lines) if (line.lineId !== null && line.lotId) taken.set(takeKey(line.lotId, line.productId), (taken.get(takeKey(line.lotId, line.productId)) ?? 0) + (toKg(line.kg) || 0));
+  for (const line of lines) if (line.lineId !== null && line.lotId && !isSheetLine(line)) taken.set(takeKey(line.lotId, line.productId), (taken.get(takeKey(line.lotId, line.productId)) ?? 0) + (toKg(line.kg) || 0));
   return taken;
 }
 
-/** What is left for one line in kg: the lot's remaining plus what the saved invoice gives back, less what the other lines of the form take from the same product on the same lot. */
+/**
+ * What is left for one free-stock line in kg: the lot's free kg plus what the saved invoice gives back, less what the other free-stock lines of the form take from the same product on the same lot.
+ * A line from a sheet has its kg fixed and is not counted here: null.
+ */
 export function kgLeftForLine(line: EditorLine, lines: readonly EditorLine[], lots: readonly LotForSale[], saved: ReadonlyMap<string, number>): number | null {
+  if (isSheetLine(line)) return null;
   const left = line.lotId ? lotKgLeft(lots.find((lot) => lot.id === line.lotId), line.productId) : null;
   if (left === null) return null;
   const key = takeKey(line.lotId, line.productId);
-  const others = lines.filter((other) => other.key !== line.key && isActive(other) && takeKey(other.lotId, other.productId) === key).reduce((sum, other) => sum + (toKg(other.kg) || 0), 0);
+  const others = lines.filter((other) => other.key !== line.key && !isSheetLine(other) && isActive(other) && takeKey(other.lotId, other.productId) === key).reduce((sum, other) => sum + (toKg(other.kg) || 0), 0);
   return Math.max(0, Math.round((left + (saved.get(key) ?? 0) - others) * 1000) / 1000);
 }
 
@@ -120,7 +142,7 @@ export function capToLots(lines: readonly EditorLine[], lots: readonly LotForSal
 export function overdrawnLot(lines: readonly EditorLine[], lots: readonly LotForSale[], saved: ReadonlyMap<string, number>): string | undefined {
   const taken = new Map<string, { line: EditorLine; kg: number }>();
   for (const line of lines.filter(isActive)) {
-    if (!line.lotId) continue;
+    if (!line.lotId || isSheetLine(line)) continue;
     const key = takeKey(line.lotId, line.productId), kg = toKg(line.kg) || 0;
     taken.set(key, { line, kg: (taken.get(key)?.kg ?? 0) + kg });
   }
@@ -237,7 +259,7 @@ export function firstProblem(form: Form, totals: Totals, options: { payment: boo
  */
 function bodyLines(form: Form, answers: Answers, keepUnit: (line: EditorLine) => boolean) {
   return form.lines.filter(isActive).map((line, index) => ({
-    productId: line.productId, harvestLotId: line.lotId, kg: toKg(line.kg), ...(line.orderLineId ? { salesOrderLineId: line.orderLineId } : {}),
+    productId: line.productId, harvestLotId: line.lotId, kg: toKg(line.kg), ...(line.orderLineId ? { salesOrderLineId: line.orderLineId } : {}), ...(line.sheetId ? { weighingSheetId: line.sheetId } : {}),
     ...(keepUnit(line) && line.unitId ? { unitId: line.unitId } : {}), ...(!countsInKg(line) ? { quantity: lineQuantity(line)! } : {}),
     unitPrice: line.unitPrice, ...rateWire(line),
     ...(line.referencePrice !== null && line.unitPrice !== line.referencePrice ? { priceDecidedByOwner: answers.priceLines.has(index) } : {}),
@@ -333,7 +355,7 @@ export const shortHarvestDate = (date: string | undefined) => (date && /^\d{4}-\
  */
 export function groupLotOptions(group: LineGroup, lots: readonly LotForSale[]): LotOption[] {
   const seen = new Map<string, LotOption>();
-  for (const line of [{ ...group.lines[0], lotId: "", lotCode: "" }, ...group.lines.filter((line) => line.lotId)]) {
+  for (const line of [{ ...group.lines[0], lotId: "", lotCode: "" }, ...group.lines.filter((line) => line.lotId && !isSheetLine(line))]) {
     for (const option of lotOptions(line, lots)) if (!seen.has(option.id)) seen.set(option.id, option);
   }
   return [...seen.values()].map((row, order) => ({ row, order })).sort((a, b) => Number(b.row.suggested) - Number(a.row.suggested) || a.order - b.order).map(({ row }) => row);
@@ -352,9 +374,9 @@ export function groupTake(group: LineGroup): { taken: number; needed: number | n
  */
 export function takeLot(lines: readonly EditorLine[], groupKey: string, lot: LotForSale | undefined, key: string): EditorLine[] {
   const group = groupLines(lines).find((row) => row.key === groupKey);
-  if (!group || !lot || group.lines.some((line) => line.lotId === lot.id)) return [...lines];
+  if (!group || !lot || group.lines.some((line) => line.lotId === lot.id && !isSheetLine(line))) return [...lines];
   const blank = group.lines.find((line) => !line.lotId);
-  const base = blank ?? { ...group.lines[0], key, lineId: null, quantity: "", kg: "", lotId: "", lotCode: "" };
+  const base = blank ?? { ...group.lines[0], key, lineId: null, quantity: "", kg: "", lotId: "", lotCode: "", sheetId: null, sheetCode: null };
   const filled = fillFromLot({ ...base, lotId: lot.id, lotCode: lot.lotCode }, lot, stillNeeded(group, base));
   return blank ? lines.map((line) => line.key === blank.key ? filled : line) : [...lines, filled];
 }
@@ -374,6 +396,7 @@ export function lotSurplus(line: EditorLine, lines: readonly EditorLine[], lots:
 
 /** The line takes all the weighed kg its lot has left (the quantity is that many kg, or as many of its unit as they make, rounded down). */
 export function sellWholeLot(line: EditorLine, lines: readonly EditorLine[], lots: readonly LotForSale[], saved: ReadonlyMap<string, number>): EditorLine {
+  if (isSheetLine(line)) return line;
   const lotKg = kgLeftForLine(line, lines, lots, saved);
   if (lotKg === null || !(lotKg > 0)) return line;
   if (countsInKg(line)) return withQuantity(line, kgText(lotKg));
@@ -392,7 +415,7 @@ export function dropLot(lines: readonly EditorLine[], key: string): EditorLine[]
   const line = lines.find((row) => row.key === key);
   if (!line) return [...lines];
   const siblings = groupLines(lines).find((group) => group.lines.some((row) => row.key === key))?.lines.length ?? 1;
-  return siblings > 1 ? lines.filter((row) => row.key !== key) : lines.map((row) => row.key === key ? { ...row, lotId: "", lotCode: "", quantity: "", kg: "" } : row);
+  return siblings > 1 ? lines.filter((row) => row.key !== key) : lines.map((row) => row.key === key ? { ...row, lotId: "", lotCode: "", sheetId: null, sheetCode: null, quantity: "", kg: "" } : row);
 }
 
 /** What is left for a line in its unit (the kg of its product on its lot that the line may take, in the unit of the line, rounded down); null without a lot the API lists for sale. */
@@ -400,3 +423,56 @@ export function unitLeftForLine(line: EditorLine, lines: readonly EditorLine[], 
   const kg = kgLeftForLine(line, lines, lots, saved);
   return kg === null ? null : quantityForKg(kg, line.factor);
 }
+
+/** The sheets of the order that hold kg of the product, in the order the API lists them (by lot, then sheet number). A sheet of a lot recorded before products holds any product. */
+export const sheetsOfProduct = (sheets: readonly OrderSheet[], productId: string) => sheets.filter((sheet) => sheetKgOf(sheet, productId) > 0);
+
+/** The sheet is already on a line for the product (a sheet is taken once per product). */
+const sheetTaken = (lines: readonly EditorLine[], sheetId: string, productId: string) => lines.some((line) => line.sheetId === sheetId && line.productId === productId);
+
+/**
+ * Ticks a sheet of the order for a group: the first line of the group without a lot takes it, else a new line of the same goods does. The kg of the line are the sheet's kg of the product and
+ * the quantity in the unit of the line follows from them (the same rule the API applies). A sheet the group already takes, or one with no kg of the product, changes nothing.
+ */
+export function takeSheet(lines: readonly EditorLine[], groupKey: string, sheet: OrderSheet, key: string): EditorLine[] {
+  const group = groupLines(lines).find((row) => row.key === groupKey);
+  if (!group) return [...lines];
+  const productId = group.lines[0].productId, kg = sheetKgOf(sheet, productId);
+  if (!(kg > 0) || sheetTaken(lines, sheet.sheetId, productId)) return [...lines];
+  const blank = group.lines.find((line) => !line.lotId);
+  const base = blank ?? { ...group.lines[0], key, lineId: null };
+  const taken: EditorLine = {
+    ...base, lotId: sheet.lotId, lotCode: sheet.lotCode, sheetId: sheet.sheetId, sheetCode: sheet.sheetCode, kg: kgText(kg),
+    quantity: countsInKg(base) ? kgText(kg) : kgText(unitQuantityOf(kg, base.factor)),
+  };
+  return blank ? lines.map((line) => line.key === blank.key ? taken : line) : [...lines, taken];
+}
+
+/**
+ * The lines of a new invoice started from an order: every sheet of the order that can be invoiced now is taken as a line (one per sheet and product) in the group of the order line of its product.
+ * The goods a group got from sheets replace the lot the draft had proposed for it, so the same kg are never counted twice. A product of a sheet the order does not ask for, and a sheet with no kg per product, are left to the seller.
+ */
+export function prefillFromSheets(lines: readonly EditorLine[], sheets: readonly OrderSheet[], makeKey: () => string): EditorLine[] {
+  let result = [...lines];
+  const cleared = new Set<string>();
+  for (const sheet of sheets.filter((row) => row.canInvoice)) {
+    // A sheet of a lot recorded before products holds one undivided kg: the seller says which product it is for.
+    for (const { productId } of sheet.products) {
+      const group = groupLines(result).find((row) => row.lines[0].productId === productId && row.lines[0].orderLineId !== null);
+      if (!group || !(sheetKgOf(sheet, productId) > 0)) continue;
+      if (!cleared.has(group.key)) {
+        cleared.add(group.key);
+        const own = new Set(group.lines.filter((line) => !isSheetLine(line)).map((line) => line.key));
+        result = result.map((line) => own.has(line.key) ? { ...line, lotId: "", lotCode: "", quantity: "", kg: "" } : line);
+      }
+      result = takeSheet(result, group.key, sheet, makeKey());
+    }
+  }
+  return result;
+}
+
+/** Changing the unit of a line that takes its kg from a sheet keeps the kg and recomputes the quantity in the new unit. */
+export const withSheetUnit = (line: EditorLine): EditorLine => {
+  const kg = toKg(line.kg);
+  return isSheetLine(line) && kg > 0 ? { ...line, quantity: countsInKg(line) ? kgText(kg) : kgText(unitQuantityOf(kg, line.factor)) } : line;
+};

@@ -29,8 +29,9 @@ export function useOrderProgress(order: OrderView, canInvoice: boolean) {
     if (!open || !canInvoice) return none<{ own: boolean; any: boolean }>();
     const result = await invoiceEditorRepository.lots(order.id, signal);
     if (result.status !== "success") return result;
-    const left = result.data.lots.filter((lot) => lot.remainingKg > 0);
-    return { status: "success", data: { own: left.some((lot) => lot.suggested === true), any: left.length > 0 } };
+    // Kg held back for the sheets of other orders are not free to sell; a sheet of this order that is ready counts as a lot of its own to invoice.
+    const left = result.data.lots.filter((lot) => (lot.freeKg ?? lot.remainingKg) > 0), sheetReady = (result.data.orderSheets ?? []).some((sheet) => sheet.canInvoice);
+    return { status: "success", data: { own: sheetReady || left.some((lot) => lot.suggested === true), any: sheetReady || left.length > 0 } };
   }, [open, canInvoice, order.id]));
   const hasWeighedLots = lots.error ? true : lots.data?.own === true;
   const anyWeighedLots = lots.error ? true : lots.data?.any === true;

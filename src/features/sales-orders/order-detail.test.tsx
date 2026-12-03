@@ -135,3 +135,27 @@ it("has no stage button once the order has its invoice, and shows delivered agai
   expect(screen.queryByRole("button", { name: /Tạo hóa đơn|Mở kế hoạch|Lập kế hoạch/ })).toBeNull();
   expect(state.lots).not.toHaveBeenCalled();
 });
+
+it("lists the weighing sheets of the order in their own subtab, every code a link, and says so when there is none", async () => {
+  const user = userEvent.setup();
+  const sheet = (n: number, over: object = {}) => ({ sheetId: `0f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d0b4${n}`, sheetCode: `TH-B1-20261113-P${n}`, lotId: ids.qr, lotCode: "TH-B1-20261113", zoneId: null, zoneCode: null, harvestedAt: "2026-11-13T06:00:00+07:00",
+    weighedAt: "2026-11-13T09:30:00+07:00", cageCount: 12, weighedKg: 612.5, products: [], stage: "Agreed", invoiceCode: null, canInvoice: true, ...over });
+  state.detail.mockResolvedValue({ status: "success", data: { ...order, sheets: [sheet(1), sheet(2, { weighedKg: null, weighedAt: null, stage: "Weighing", canInvoice: false, cageCount: 3 }), sheet(3, { invoiceCode: "HD000001", canInvoice: false })] } });
+  mountRow();
+  await user.click(await screen.findByRole("tab", { name: "Phiếu cân" }));
+  const table = screen.getByRole("table", { name: "Phiếu cân của đơn đặt hàng" });
+  const rows = within(table).getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent));
+  expect(rows).toEqual([
+    ["TH-B1-20261113-P1", "TH-B1-20261113", "13/11/2026 09:30", "12", "612,5", "Thương lái đã đồng ý", "—"],
+    ["TH-B1-20261113-P2", "TH-B1-20261113", "—", "3", "—", "Đang cân", "—"],
+    ["TH-B1-20261113-P3", "TH-B1-20261113", "13/11/2026 09:30", "12", "612,5", "Đã lập hóa đơn", "HD000001"],
+  ]);
+  expect(within(table).getByRole("link", { name: "TH-B1-20261113-P1" }).getAttribute("href")).toBe("/farming/harvest-lots?code=TH-B1-20261113&weigh=1");
+  expect(within(table).getAllByRole("link", { name: "TH-B1-20261113" })[0].getAttribute("href")).toBe("/farming/harvest-lots?code=TH-B1-20261113");
+  expect(within(table).getByRole("link", { name: "HD000001" }).getAttribute("href")).toBe("/operations/sales-invoice-list?code=HD000001");
+  cleanup();
+  state.detail.mockResolvedValue({ status: "success", data: { ...order, sheets: [] } });
+  mountRow();
+  await user.click(await screen.findByRole("tab", { name: "Phiếu cân" }));
+  expect(screen.getByText("Chưa có phiếu cân nào cho đơn này.")).toBeTruthy();
+});

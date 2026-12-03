@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { qrView } from "@/features/customers/contracts";
+import { orderSheet } from "@/features/harvest-lots/order-sheet-contracts";
 
 /**
  * Shapes of the Đặt hàng (DH) module of the backend (api/sales-orders), as the BFF at /api/sales-orders hands them over. Money is whole VND, quantities are in
@@ -41,6 +42,8 @@ export const orderView = z.object({
   customer: z.object({ id, code: text, name: text, phoneNumber: opt }).nullish(), walkInCustomer: z.boolean(), source: z.enum(orderSources), receivedBy: person, createdBy: person.nullish(),
   note: opt, subtotal: num, vatTotal: whole, discount: num, discountDecidedByOwner: z.boolean(), total: num, invoicedTotal: num, customerPaid: num, advanceLeft: num, advanceReserved: z.boolean(),
   lines: z.array(orderLine), progress: z.array(progress), advances: z.array(orderAdvance), invoices: z.array(orderInvoice), harvestPlans: z.array(orderPlan), salesReturns: z.array(orderReturn).default([]),
+  /** The weighing sheets (phiếu cân) of the order, in the zones the caller may view harvests of; an API without them leaves the list empty. */
+  sheets: z.array(orderSheet).default([]),
   purchaseRequest: z.object({ id, sentAt: text, statusId: count, status: text }).nullish(), allowedActions: z.array(text),
   createdAt: text, completedAt: opt, completedManually: z.boolean(), cancelledAt: opt, cancelReason: opt, rowVersion: text,
 });
