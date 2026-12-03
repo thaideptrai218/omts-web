@@ -25,7 +25,7 @@ function imagesOf(data: LandingData | null, section: "Background" | "Press" | "G
 }
 
 /**
- * Trang giới thiệu công khai tại "/". Thứ tự: đầu trang, về hợp tác xã và báo chí, chứng nhận, hình ảnh, hành trình một lô,
+ * Trang giới thiệu công khai tại "/". Thứ tự: đầu trang, về hợp tác xã, hình ảnh, chứng nhận, hành trình một lô,
  * sản phẩm, chân trang. Ảnh do chủ hợp tác xã đăng; chưa đăng thì dùng ảnh mặc định.
  */
 export function LandingPage({ data, example, signedIn = false }: Props) {
@@ -44,8 +44,8 @@ export function LandingPage({ data, example, signedIn = false }: Props) {
       <LandingLoader />
       <LandingHero background={background.url} credit={background.caption} example={example} />
       <LandingAboutSection cooperativeName={data?.cooperative.fullName} />
-      <LandingCertificationsSection certifications={data?.cooperative.certifications ?? []} />
       <LandingGallerySection images={imagesOf(data, "Gallery", defaultImages.gallery)} />
+      <LandingCertificationsSection certifications={data?.cooperative.certifications ?? []} />
       <LandingJourneySection example={example} />
       <LandingProductsSection products={data?.products ?? []} example={example} />
       <div className={sections.sea} aria-hidden="true"><SeaScene className={sections.scene} /></div>

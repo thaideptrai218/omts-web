@@ -6,7 +6,14 @@
 .scope { font-size: .8125rem; color: var(--omts-color-text-muted); }
 .note { margin: 0; font-size: .8125rem; color: var(--omts-color-text-muted); }
 
+/* Quỹ và công nợ: tiêu đề, bốn ô thẳng cột với hàng kết quả bán hàng, ghi chú khoản chờ xác nhận. */
+.money { display: grid; gap: .5rem; min-width: 0; }
+.moneyHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem 1rem; }
+.moneyHead h2 { margin: 0; font-size: .9375rem; font-weight: 700; }
+.moneyHead a, .money .note a { font-size: .8125rem; font-weight: 600; color: var(--omts-color-primary); }
+
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .75rem; margin: 0; }
+.note + .tiles { margin-top: .5rem; }
 .tile { min-width: 0; padding: .625rem .875rem; background: var(--omts-color-surface); border: 1px solid var(--omts-color-border); border-radius: var(--omts-radius-card); box-shadow: var(--omts-shadow-card); }
 .tile dt { font-size: .75rem; font-weight: 500; color: var(--omts-color-text-muted); }
 .tile dd { margin: .25rem 0 0; font-size: 1.375rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }

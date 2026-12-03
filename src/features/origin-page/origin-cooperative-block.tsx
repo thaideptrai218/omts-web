@@ -1,3 +1,4 @@
+import Link from "next/link";
 import site from "@/features/public-site/public-site.module.css";
 import type { ProvenanceCooperative } from "@/server/public/origin-page-schema";
 import type { OriginCopy } from "./origin-copy";
@@ -21,6 +22,7 @@ export function OriginCooperativeBlock({ cooperative: c, copy }: Props) {
         <h2 id="origin-coop" className={s.coopName}>{c.fullName}</h2>
         {subtitle ? <p className={s.coopSub}>{subtitle}</p> : null}
         {c.introduction ? <p className={s.intro}>{c.introduction}</p> : null}
+        <p><Link className={site.button} href="/hop-tac-xa" prefetch={false}>{copy.coopMore}</Link></p>
       </div>
       <ul className={s.contactList}>
         {c.officeAddress ? <li><span>{copy.address}</span>{c.officeAddress}</li> : null}

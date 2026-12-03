@@ -30,7 +30,7 @@ export function LoginForm({ formError, onSubmit }: LoginFormProps) {
   });
 
   return (
-    <form className="mt-7 space-y-5" noValidate onSubmit={handleSubmit(async (values) => {
+    <form className="mt-7 space-y-5" noValidate data-field-hints="off" onSubmit={handleSubmit(async (values) => {
       if (await onSubmit(values)) reset({ identifier: "", password: "" });
     })}>
       <FormField

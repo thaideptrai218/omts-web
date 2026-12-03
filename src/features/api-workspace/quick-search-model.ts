@@ -11,7 +11,6 @@ type Shortcut = Readonly<{ label: string; /** Offered only when the account alre
 /** Tasks that are not a menu entry of their own: they happen inside a record, so the result opens the list to start from and says the next step. */
 const SHORTCUTS: readonly Shortcut[] = [
   { label: "Cân tại cảng", href: "/farming/harvest-lots", hint: "Mở lô thu hoạch đang chờ cân, rồi vào tab cân", keywords: "can lo ban tai cang phieu can" },
-  { label: "Thả giống", href: "/farming/nursery", hint: "Chọn đợt ươm đang chờ thả, bấm Thả giống", keywords: "tha giong chu ky nuoi" },
   { label: "Hoàn tất ươm", href: "/farming/nursery", hint: "Mở đợt đang ươm, bấm Hoàn tất ươm", keywords: "ket thuc uom" },
   { label: "Đo nhanh chất lượng nước", href: "/workspace/zones", hint: "Mở vùng nuôi, tab Quan trắc nước, bấm Đo nhanh", keywords: "do nuoc ph do man nhiet do" },
   { label: "Điểm danh bù, chấm công", href: "/work/attendance-sheet", hint: "Bấm vào ô ngày của nhân viên", keywords: "cham cong diem danh ra ve vao lam quen" },

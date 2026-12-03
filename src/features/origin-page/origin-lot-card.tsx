@@ -5,9 +5,11 @@ import { formatOriginDate, mapHref } from "./origin-format";
 import { ExternalIcon, PinIcon, ShieldCheckIcon, UndoIcon } from "./origin-icons";
 import { OriginLotGallery } from "./origin-lot-gallery";
 import { OriginLotTimeline } from "./origin-lot-timeline";
+import Link from "next/link";
+import farm from "./origin-farm.module.css";
 import s from "./origin-lot.module.css";
 
-type Props = { lot: ProvenanceLot; copy: OriginCopy };
+type Props = { lot: ProvenanceLot; copy: OriginCopy; /** Trang chi tiết của lô; có thì ảnh nằm ở đó, thẻ chỉ tóm tắt. */ detailHref?: string };
 
 function Products({ lot, copy }: Props) {
   if (lot.products.length === 0) return null;
@@ -29,7 +31,7 @@ function WithdrawnLot({ lot, copy }: Props) {
   );
 }
 
-export function OriginLotCard({ lot, copy }: Props) {
+export function OriginLotCard({ lot, copy, detailHref }: Props) {
   if (lot.originState === "Withdrawn" || !lot.origin) return <WithdrawnLot lot={lot} copy={copy} />;
   const { origin } = lot;
   return (
@@ -56,8 +58,12 @@ export function OriginLotCard({ lot, copy }: Props) {
           <span className={s.mapAction}>{copy.openMap}<ExternalIcon /></span>
         </a>
       ) : null}
-      <OriginLotGallery heading={copy.harvestPhotos} kind={copy.harvestPhotos} lotCode={lot.lotCode} photos={origin.harvestPhotoUrls} copy={copy} />
-      <OriginLotGallery heading={copy.raftPhotos} kind={copy.raftPhotos} lotCode={lot.lotCode} photos={origin.raftPhotoUrls} copy={copy} />
+      {detailHref ? <Link className={`${site.button} ${farm.more}`} href={detailHref} prefetch={false}>{copy.viewDetail}</Link> : (
+        <>
+          <OriginLotGallery heading={copy.harvestPhotos} kind={copy.harvestPhotos} lotCode={lot.lotCode} photos={origin.harvestPhotoUrls} copy={copy} />
+          <OriginLotGallery heading={copy.raftPhotos} kind={copy.raftPhotos} lotCode={lot.lotCode} photos={origin.raftPhotoUrls} copy={copy} />
+        </>
+      )}
     </article>
   );
 }

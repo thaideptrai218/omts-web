@@ -8,13 +8,28 @@ const UNCHECKED_TYPES = new Set(["hidden", "button", "submit", "reset", "search"
 export function isCheckable(node: EventTarget | null): node is FormField {
   if (!(node instanceof HTMLInputElement || node instanceof HTMLSelectElement || node instanceof HTMLTextAreaElement)) return false;
   if (node instanceof HTMLInputElement && UNCHECKED_TYPES.has(node.type)) return false;
-  return !node.matches(":disabled") && !("readOnly" in node && node.readOnly) && !!node.closest("form, dialog");
+  // A form with `data-field-hints="off"` says what is missing itself, under its own fields.
+  return !node.matches(":disabled") && !("readOnly" in node && node.readOnly) && !!node.closest("form, dialog") && !node.closest("[data-field-hints='off']");
 }
 
 /** The label marks a required field with "*", also on fields whose form checks them itself instead of with `required`. */
 function starred(field: FormField) {
   const text = field.getAttribute("aria-label") ?? field.labels?.[0]?.textContent ?? "";
   return text.includes("*");
+}
+
+/** Nothing is entered or chosen yet: the person is asked to fill it in, not to correct it. */
+export function isMissing(field: FormField): boolean {
+  if (field instanceof HTMLInputElement && (field.type === "checkbox" || field.type === "radio")) return field.validity.valueMissing;
+  // A number or date typed wrongly reads as "" but is not missing.
+  return !field.value.trim() && !field.validity.badInput;
+}
+
+/** "Cần chọn" for what is picked, "Cần nhập" for what is typed, "Cần sửa" once there is something wrong to correct. */
+export function problemTitle(field: FormField): string {
+  if (!isMissing(field)) return "Cần sửa";
+  const picked = field instanceof HTMLSelectElement || (field instanceof HTMLInputElement && (field.type === "checkbox" || field.type === "radio"));
+  return picked ? "Cần chọn" : "Cần nhập";
 }
 
 /** What is wrong with the value as it stands, in Vietnamese; "" when nothing the screen itself can tell. */

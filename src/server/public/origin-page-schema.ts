@@ -31,6 +31,20 @@ const cooperativeSchema = z.object({
   certifications: z.array(certificationSchema).max(50),
 });
 
+// Cách lô được nuôi (trang chi tiết): kích thước bè, vùng và những gì đã ghi trong vụ tới ngày thu hoạch. Không có số lượng, ghi chú hay tên người.
+const photoList = z.array(url).max(20);
+const farmSchema = z.object({
+  zoneArea: z.number().min(0).max(1_000_000).nullish(),
+  raftLengthM: z.number().min(0).max(10_000).nullish(),
+  raftWidthM: z.number().min(0).max(10_000).nullish(),
+  raftLaneCount: z.number().int().min(0).max(1000),
+  lotLaneCount: z.number().int().min(0).max(1000),
+  seedings: z.array(z.object({ date: isoDate, photoUrls: photoList })).max(100),
+  care: z.array(z.object({ date: isoDate, type: shortText, photoUrls: photoList })).max(30),
+  water: z.array(z.object({ date: isoDate, ph: z.number(), salinity: z.number(), temperature: z.number(), withinThreshold: z.boolean() })).max(30),
+  nurseries: z.array(z.object({ startDate: isoDate, completedOn: isoDate.nullish(), photoUrls: photoList })).max(30),
+});
+
 const originSchema = z.object({
   harvestDate: isoDate,
   raftCode: shortText,
@@ -44,6 +58,7 @@ const originSchema = z.object({
   daysOfFarming: z.number().int().min(0).max(5000).nullish(),
   harvestPhotoUrls: z.array(url).max(50),
   raftPhotoUrls: z.array(url).max(50),
+  farm: farmSchema.nullish(),
 });
 
 export const productDetailSchema = z.object({

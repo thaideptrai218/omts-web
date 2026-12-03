@@ -28,7 +28,12 @@ function withSafePhotos(page: ProvenancePage, origin: string, environment: Reado
       certifications: page.cooperative.certifications.map((c) => ({ ...c, fileUrl: null })),
     },
     lots: page.lots.map((lot) => lot.origin
-      ? { ...lot, origin: { ...lot.origin, harvestPhotoUrls: safe(lot.origin.harvestPhotoUrls), raftPhotoUrls: safe(lot.origin.raftPhotoUrls) } }
+      ? { ...lot, origin: { ...lot.origin, harvestPhotoUrls: safe(lot.origin.harvestPhotoUrls), raftPhotoUrls: safe(lot.origin.raftPhotoUrls), farm: lot.origin.farm && {
+        ...lot.origin.farm,
+        seedings: lot.origin.farm.seedings.map((item) => ({ ...item, photoUrls: safe(item.photoUrls) })),
+        care: lot.origin.farm.care.map((item) => ({ ...item, photoUrls: safe(item.photoUrls) })),
+        nurseries: lot.origin.farm.nurseries.map((item) => ({ ...item, photoUrls: safe(item.photoUrls) })),
+      } } }
       : lot),
     productDetails: page.productDetails?.map((product) => ({ ...product, photoUrls: safe(product.photoUrls) })),
   };

@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { ProductIntro } from "@/features/public-site/product-intro";
 import { SeaScene } from "@/features/public-site/sea-scene";
 import { ZoomableImage } from "@/features/public-site/zoomable-image";
 import site from "@/features/public-site/public-site.module.css";
@@ -10,14 +9,15 @@ import { formatOriginDate, telHref } from "./origin-format";
 import { ShieldCheckIcon } from "./origin-icons";
 import { OriginLotCard } from "./origin-lot-card";
 import { OriginPageShell } from "./origin-page-shell";
+import { OriginProductSection } from "./origin-product-section";
 import { originCoverPhoto } from "./origin-sample";
 import { OriginTabs } from "./origin-tabs";
 import s from "./origin-base.module.css";
 
-type Props = { page: ProvenancePage; sampleNotice?: string };
+type Props = { page: ProvenancePage; sampleNotice?: string; /** Đường dẫn trang này; có thì mỗi lô có trang chi tiết. */ basePath?: string };
 
 /** Trang nguồn gốc công khai (SCR-ORIGIN-01) khi backend trả 200: Ok, NoLots hoặc Cancelled. */
-export function OriginPageView({ page, sampleNotice }: Props) {
+export function OriginPageView({ page, sampleNotice, basePath }: Props) {
   const copy = originCopy();
   const phone = telHref(page.cooperative.phoneNumber);
   // Sản phẩm của các lô đang hiệu lực (không lộ số lượng): tên sản phẩm là tiêu đề; không còn lô nào thì dùng tên HTX.
@@ -54,29 +54,29 @@ export function OriginPageView({ page, sampleNotice }: Props) {
         <OriginTabs
           label={copy.tabsLabel}
           tabs={[
-            {
+            ...(page.status === "Ok" ? [
+              { id: "san-pham", label: copy.tabProduct, content: <OriginProductSection page={page} /> },
+              {
+                id: "nguon-goc", label: copy.tabFarming,
+                content: (
+                  <section aria-labelledby="origin-lots">
+                    <h2 id="origin-lots" className={s.lotsHeading}>{copy.lotsHeading} <span className={s.count}>({page.lots.length})</span></h2>
+                    <div className={s.lotList}>
+                      {page.lots.map((lot) => <OriginLotCard key={lot.lotCode} lot={lot} copy={copy} detailHref={basePath && lot.origin ? `${basePath}/lo/${encodeURIComponent(lot.lotCode)}` : undefined} />)}
+                    </div>
+                  </section>
+                ),
+              },
+            ] : [{
               id: "nguon-goc", label: copy.tabProduct,
-              content: page.status === "Ok" ? (
-                <section aria-labelledby="origin-lots">
-                  <h2 id="origin-lots" className={s.lotsHeading}>{copy.lotsHeading} <span className={s.count}>({page.lots.length})</span></h2>
-                  <div className={s.lotList}>
-                    {page.lots.map((lot) => <OriginLotCard key={lot.lotCode} lot={lot} copy={copy} />)}
-                  </div>
-                  {page.productDetails?.length ? (
-                    <>
-                      <h2 className={s.productsHeading}>{copy.aboutProduct}</h2>
-                      <div className={s.lotList}>{page.productDetails.map((product) => <ProductIntro key={product.name} product={product} />)}</div>
-                    </>
-                  ) : null}
-                </section>
-              ) : (
+              content: (
                 <section className={s.notice} aria-labelledby="origin-notice">
                   <h2 id="origin-notice" className={s.noticeTitle}>{page.status === "Cancelled" ? copy.cancelledTitle : copy.noLotsTitle}</h2>
                   <p>{page.message}</p>
                   {phone ? <a className={site.button} href={phone}>{copy.contact}</a> : null}
                 </section>
               ),
-            },
+            }]),
             { id: "don-vi", label: copy.tabCooperative, content: <OriginCooperativeBlock cooperative={page.cooperative} copy={copy} /> },
           ]}
         />
