@@ -13,10 +13,6 @@ div.panel { width: min(280px, calc(100vw - 24px)); padding: 8px; }
 .option { display: flex; align-items: center; gap: 10px; padding: 9px 8px; border-radius: 5px; font-size: 13px; color: #182f47; cursor: pointer; }
 .option:hover { background: #edf3fc; }
 .option:first-of-type { border-bottom: 1px solid #e8edf4; border-radius: 5px 5px 0 0; margin-bottom: 4px; }
-/* A zone row: tick box (compare several) and a name that fills the rest of the row (show only this zone). */
-.optionRow { padding: 0 0 0 8px; cursor: default; }
-.optionName { flex: 1; min-width: 0; padding: 9px 8px 9px 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
-.optionName[aria-pressed="true"] { font-weight: 650; color: var(--omts-brand, #305eb1); }
 .option input { flex-shrink: 0; width: 16px; height: 16px; accent-color: var(--omts-brand, #305eb1); }
 .option input:disabled { cursor: not-allowed; }
 .option span { min-width: 0; overflow-wrap: anywhere; }

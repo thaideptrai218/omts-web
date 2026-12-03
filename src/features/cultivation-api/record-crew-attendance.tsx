@@ -19,11 +19,11 @@ export function openAttendanceOf(failure: { problem?: { reasonCode?: string; emp
 }
 
 type CrewOfRecord = { id: string; code?: string | null; name: string; attendance?: string }[] | undefined;
-/** Employees of the given records who are assigned but not checked out yet (not checked in, or still working): known before any click, so completing can be locked up front. */
+/** Employees of the given records who are assigned but never checked in: known before any click, so completing can be locked up front. Whoever is still working is checked out by the completion itself. */
 export function openCrewOf(...crews: CrewOfRecord[]): OpenAttendanceEmployee[] | undefined {
   const open = new Map<string, OpenAttendanceEmployee>();
   for (const member of crews.flatMap(crew => crew ?? []))
-    if (member.attendance === "NotCheckedIn" || member.attendance === "Working") open.set(member.id, { id: member.id, code: member.code, name: member.name, checkedIn: member.attendance === "Working" });
+    if (member.attendance === "NotCheckedIn") open.set(member.id, { id: member.id, code: member.code, name: member.name, checkedIn: false });
   return open.size ? [...open.values()] : undefined;
 }
 

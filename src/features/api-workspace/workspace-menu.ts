@@ -92,11 +92,13 @@ export function buildMenuGroups({ identity, grants, resourceKeys, financeWorkspa
       section("Nhân viên", resource("employees"), when(holds("ATTENDANCE", "View"), { href: "/work/attendance-sheet", label: "Chấm công", icon: "attendance" }), operation("workforce"), operation("my-work")),
       section("Tiền lương", operation("payroll"), operation("job-types")),
     ] },
-    // The KiotViet order (Cuối ngày, Bán hàng, Hàng hóa, Khách hàng, Nhà cung cấp, Tài chính), then the specific reports.
-    { label: REPORT_GROUP, sections: [section(undefined,
-      operation("end-of-day-report"), operation("sales-report"), operation("product-report"), operation("customer-report"), operation("supplier-report"), operation("financial-report"),
-      operation("price-trend-report"), operation("after-sales-report"),
-      financeWorkspace ? [] : [...operation("lot-tracing"), ...operation("harvest-yield")], operation("labor-costs"))] },
+    // Reports in columns by what they are about, the KiotViet order kept inside each.
+    { label: REPORT_GROUP, sections: [
+      section("Tổng hợp", operation("end-of-day-report"), operation("financial-report")),
+      section("Bán hàng", operation("sales-report"), operation("product-report"), operation("price-trend-report"), operation("after-sales-report")),
+      section("Đối tác", operation("customer-report"), operation("supplier-report")),
+      section("Nuôi trồng và nhân công", financeWorkspace ? [] : [...operation("lot-tracing"), ...operation("harvest-yield")], operation("labor-costs")),
+    ] },
   ];
   return groups
     .map((group) => ({ ...group, sections: group.sections.filter((entry) => entry.links.length) }))

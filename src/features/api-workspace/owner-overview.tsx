@@ -31,11 +31,11 @@ export function OwnerOverview() {
         <span className={styles.scope}>Phạm vi: {data.zoneLabel}</span>
       </header>
       {data.multiZone && <p className={styles.note} role="note">Mục &ldquo;Kết quả hôm nay&rdquo; và &ldquo;Thông báo&rdquo; tính cho toàn hợp tác xã khi chọn nhiều vùng; các biểu đồ và bảng xếp hạng theo đúng vùng đã chọn.</p>}
-      <OverviewTodayTiles data={dashboard.data} loading={dashboard.loading} error={dashboard.error} onRetry={dashboard.reload} />
+      <OverviewTodayTiles latest={data.latest} today={data.today} data={dashboard.data} loading={dashboard.loading} error={dashboard.error} onRetry={dashboard.reload} />
       <div className={styles.layout}>
         <div className={styles.column}>
-          <OverviewRevenueChart byDay={day} byZone={zone} from={data.from} to={data.today} />
-          <OverviewTopLists byProduct={product} byCustomer={customer}
+          <OverviewRevenueChart byDay={day} byZone={zone} from={data.from} to={data.to} />
+          <OverviewTopLists monthLabel={data.monthLabel} byProduct={product} byCustomer={customer}
             reportHref={operationAllowed("sales-report", identity, grants) ? "/operations/sales-report" : undefined}
             customerHref={operationAllowed("customer-report", identity, grants) ? "/operations/customer-report" : undefined} />
         </div>
@@ -43,6 +43,8 @@ export function OwnerOverview() {
           {isOwner && <OwnerPendingApprovals remote={dashboard} />}
           {roleProfile(identity, grants) !== "finance" && <DashboardWaterOverview />}
           <OverviewNotifications remote={dashboard} identity={identity} permissions={grants} withTasks={!isOwner} />
+        </div>
+        <div className={styles.column}>
           {isOwner && <OverviewRecentActivity remote={data.activity} />}
         </div>
       </div>

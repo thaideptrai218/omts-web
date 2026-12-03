@@ -40,14 +40,14 @@ function Ranking({ items, format, children }: Readonly<{ items: readonly Item[];
   );
 }
 
-type Props = Readonly<{ byProduct: RemoteView<SalesReport>; byCustomer: RemoteView<SalesReport>; reportHref?: string; customerHref?: string }>;
+type Props = Readonly<{ byProduct: RemoteView<SalesReport>; byCustomer: RemoteView<SalesReport>; reportHref?: string; customerHref?: string; /** "tháng này", or the month of the latest sales. */ monthLabel?: string }>;
 
 /** Top 10 sản phẩm bán chạy (đổi giữa doanh thu và khối lượng) và top 10 khách mua nhiều theo doanh thu thuần, trong tháng này. */
-export function OverviewTopLists({ byProduct, byCustomer, reportHref, customerHref }: Props) {
+export function OverviewTopLists({ byProduct, byCustomer, reportHref, customerHref, monthLabel = "tháng này" }: Props) {
   const [byKg, setByKg] = useState(false);
   return (
     <>
-      <OverviewCard title="Top 10 hàng bán chạy tháng này" remote={byProduct}
+      <OverviewCard title={`Top 10 hàng bán chạy ${monthLabel}`} remote={byProduct}
         actions={<div className={styles.tabs} role="group" aria-label="Xếp hạng theo">{([[false, "Doanh thu"], [true, "Khối lượng"]] as const).map(([kgMode, text]) => <button key={text} type="button" className={styles.tab} aria-pressed={byKg === kgMode} onClick={() => setByKg(kgMode)}>{text}</button>)}</div>}>
         {(report) => (
           <Ranking items={top(report, (group) => byKg ? group.soldKg : group.netRevenue)} format={byKg ? kg : vnd}>
@@ -55,7 +55,7 @@ export function OverviewTopLists({ byProduct, byCustomer, reportHref, customerHr
           </Ranking>
         )}
       </OverviewCard>
-      <OverviewCard title="Top 10 khách mua nhiều tháng này" remote={byCustomer}>
+      <OverviewCard title={`Top 10 khách mua nhiều ${monthLabel}`} remote={byCustomer}>
         {(report) => (
           <Ranking items={top(report, (group) => group.netRevenue)} format={vnd}>
             {customerHref && <Link href={customerHref} className={styles.more}>Xem báo cáo khách hàng</Link>}

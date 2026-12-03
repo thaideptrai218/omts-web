@@ -59,7 +59,12 @@ it("lists the Owner every group in the chosen order, with the cash book before t
     { column: "Tiền lương", links: ["Bảng lương", "Loại công việc và đơn giá"] },
   ]);
   expect(group("Sổ quỹ").links).toEqual(["Sổ quỹ"]);
-  expect(group("Báo cáo").links).toEqual(["Cuối ngày", "Bán hàng", "Hàng hóa", "Khách hàng", "Nhà cung cấp", "Tài chính", "Xu hướng giá", "Vấn đề sau bán", "Truy xuất lô hàng", "Sản lượng nuôi", "Chi phí nhân công"]);
+  expect(group("Báo cáo").columns).toEqual([
+    { column: "Tổng hợp", links: ["Cuối ngày", "Tài chính"] },
+    { column: "Bán hàng", links: ["Bán hàng", "Hàng hóa", "Xu hướng giá", "Vấn đề sau bán"] },
+    { column: "Đối tác", links: ["Khách hàng", "Nhà cung cấp"] },
+    { column: "Nuôi trồng và nhân công", links: ["Truy xuất lô hàng", "Sản lượng nuôi", "Chi phí nhân công"] },
+  ]);
   expect(document.querySelector('a[href="/operations/customer-payments"]')).toBeNull();
 });
 
@@ -90,7 +95,7 @@ it("opens the Accountant with the cash book first, hides the farm entries and ke
     { column: "Nhân viên", links: ["Công việc và nghỉ phép"] },
     { column: "Tiền lương", links: ["Bảng lương", "Loại công việc và đơn giá"] },
   ]);
-  expect(group("Báo cáo").links).toEqual(["Cuối ngày", "Bán hàng", "Hàng hóa", "Khách hàng", "Nhà cung cấp", "Tài chính", "Xu hướng giá", "Vấn đề sau bán", "Chi phí nhân công"]);
+  expect(group("Báo cáo").links).toEqual(["Cuối ngày", "Tài chính", "Bán hàng", "Hàng hóa", "Xu hướng giá", "Vấn đề sau bán", "Khách hàng", "Nhà cung cấp", "Chi phí nhân công"]);
   // The Accountant holds the water View grant (a view of the farm records) yet gets no water entry, nor any other farming one.
   expect(accountant.some((item) => item.functionCode === "WATER_MEASUREMENTS" && item.action === "View")).toBe(true);
   expect(names).not.toContain("Nuôi trồng");

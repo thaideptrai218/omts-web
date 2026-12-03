@@ -34,6 +34,21 @@ function useAppHeaderHeight(frame: RefObject<HTMLElement | null>) {
   }, [frame]);
 }
 
+/**
+ * Keeps the item of the page being read in view: when another item becomes current, the sidebar (only the sidebar) scrolls it to the middle
+ * if it is outside. It acts once per item, so scrolling the list by hand afterwards is left alone.
+ */
+function useRevealCurrentItem(sidebar: RefObject<HTMLElement | null>) {
+  const shown = useRef<Element>(null);
+  useEffect(() => {
+    const nav = sidebar.current, current = nav?.querySelector("[aria-current]:not([aria-current='false'])");
+    if (!nav || !current || current === shown.current) return;
+    shown.current = current;
+    const box = nav.getBoundingClientRect(), item = current.getBoundingClientRect();
+    if ((item.top < box.top || item.bottom > box.bottom) && typeof nav.scrollBy === "function") nav.scrollBy({ top: item.top - box.top - (box.height - item.height) / 2 });
+  });
+}
+
 type SettingsFrameProps = Readonly<{
   /** The "Cài đặt" title: a heading on the hub, a link back to it on every other page. */
   title: ReactNode;
@@ -58,13 +73,15 @@ type SettingsFrameProps = Readonly<{
 export function SettingsFrame({ title, search, picker, list, filtering = false, filterSlotRef, guide, children }: SettingsFrameProps) {
   const root = useRef<HTMLDivElement>(null);
   useAppHeaderHeight(root);
+  const sidebar = useRef<HTMLElement>(null);
+  useRevealCurrentItem(sidebar);
   const collapsed = useSyncExternalStore(subscribe, isCollapsed, () => false);
   return <div ref={root} className={styles.page} data-settings-frame>
     <header className={styles.top}>{title}{search}</header>
     {list
       ? <div className={collapsed && !filtering ? `${styles.layout} ${styles.layoutCollapsed}` : styles.layout}>
         {picker}
-        <nav className={styles.sidebar} hidden={filtering} aria-label="Nhóm thiết lập" data-guide="settings-list">
+        <nav ref={sidebar} className={styles.sidebar} hidden={filtering} aria-label="Nhóm thiết lập" data-guide="settings-list">
           <button type="button" data-guide="settings-collapse" className={styles.collapse} aria-pressed={collapsed} aria-label={collapsed ? "Mở rộng danh sách cài đặt" : "Thu gọn danh sách cài đặt"} title={collapsed ? "Mở rộng" : "Thu gọn"} onClick={() => setCollapsed(!collapsed)}>
             <InterfaceIcon name="menu" /><span>{collapsed ? "Mở rộng" : "Thu gọn"}</span>
           </button>
