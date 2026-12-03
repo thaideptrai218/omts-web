@@ -1,21 +1,28 @@
 "use client";
 import { useEffect } from "react";
-import { fieldProblem, isCheckable, shownElement, type FormField } from "./field-problem";
+import { fieldProblem, isCheckable, isMissing, problemTitle, shownElement, type FormField } from "./field-problem";
 
 const MARK = "data-field-problem";
 const GAP = 8;
 // Buttons that finish or move on with a form; pointing at one lists what is still wrong.
 const CONFIRMS = /^(\+\s*)?(Lưu|Xác nhận|Tạo|Tiếp|Thêm|Hoàn thành|Ghi|Gửi|Lập|Chốt|Thanh toán|Đồng ý|Công bố|Đăng nhập)/;
 
+/** What one form or dialog is judged as a whole. */
+const rootOf = (element: Element) => element.closest("dialog") ?? element.closest("form");
+
 /**
- * Says what is missing or wrong while a form is filled in, instead of only after the confirm button. A field left empty or wrong gets an
- * orange border and its reason on pointing or focus; pointing at the confirm button lists everything still to fix. It only reads the
- * `required`, pattern, range and "*" rules visible on the screen; rules checked by the form or the server still answer on submit.
+ * Says what is missing or wrong while a form is filled in, instead of only after the confirm button. Nothing is said about a form the person
+ * has not started: a field is marked when they leave it after changing it, pointing at the confirm button lists what is still wrong once
+ * something was entered, and pressing that button marks every field left out. A marked field has an orange border and its reason on pointing
+ * or focus. It only reads the `required`, pattern, range and "*" rules visible on the screen; rules checked by the form or the server still
+ * answer on submit.
  */
 export function FieldHints() {
   useEffect(() => {
     // Which field each marked element stands for.
     const owners = new WeakMap<Element, FormField>();
+    // Fields the person changed, forms they started filling, and forms whose confirm button they pressed.
+    const edited = new WeakSet<Element>(), started = new WeakSet<Element>(), pressed = new WeakSet<Element>();
     let tip: HTMLDivElement | undefined, anchor: Element | undefined, leaveTimer: ReturnType<typeof setTimeout> | undefined;
 
     function hide() {
@@ -56,17 +63,29 @@ export function FieldHints() {
       if (marked) {
         const field = owners.get(marked);
         const problem = field && judge(field);
-        if (problem && anchor !== marked) show(marked, "Cần sửa", [problem]);
+        if (field && problem && anchor !== marked) show(marked, problemTitle(field), [problem]);
         return;
       }
+      const confirm = confirmAt(target);
+      if (!confirm || !(started.has(confirm.root) || pressed.has(confirm.root))) return;
+      const wrong = judgeAll(confirm.root);
+      if (!wrong.length || anchor === confirm.button) return;
+      const verb = wrong.every(({ field }) => isMissing(field)) ? "nhập" : "sửa";
+      show(confirm.button, `Còn ${wrong.length} chỗ cần ${verb}`, [...new Set(wrong.map(({ problem }) => problem))].slice(0, 6));
+    }
+
+    /** The confirm button under the target and the whole dialog (not only an inner form) it confirms. */
+    function confirmAt(target: Element) {
       const button = target.closest("button, input[type='submit']");
-      const scope = button?.closest("form, dialog");
-      if (!button || !scope || !CONFIRMS.test((button.textContent || (button as HTMLInputElement).value || "").trim())) return;
-      // The whole dialog, not only the inner form the button may sit in.
-      const root = button.closest("dialog") ?? scope;
-      const problems = Array.from(root.querySelectorAll("input, select, textarea")).filter(isCheckable)
-        .filter((field) => shownElement(field).getClientRects().length > 0).map(judge).filter(Boolean);
-      if (problems.length && anchor !== button) show(button, `Còn ${problems.length} chỗ cần sửa`, [...new Set(problems)].slice(0, 6));
+      const root = button && rootOf(button);
+      return button && root && CONFIRMS.test((button.textContent || (button as HTMLInputElement).value || "").trim()) ? { button, root } : undefined;
+    }
+
+    /** Marks every shown field of a form and answers those with a problem. */
+    function judgeAll(root: Element) {
+      return Array.from(root.querySelectorAll("input, select, textarea")).filter(isCheckable)
+        .filter((field) => shownElement(field).getClientRects().length > 0)
+        .map((field) => ({ field, problem: judge(field) })).filter(({ problem }) => problem);
     }
 
     const onOver = (event: Event) => { clearTimeout(leaveTimer); pointedAt(event.target); };
@@ -81,19 +100,31 @@ export function FieldHints() {
       setTimeout(() => {
         const active = document.activeElement;
         if (!field.isConnected || active === field || active?.closest("[role='listbox'], [role='grid'], [role='menu']") || field.parentElement?.contains(active)) return;
-        judge(field);
+        const root = rootOf(field);
+        if (edited.has(field) || (root && pressed.has(root))) judge(field);
       }, 200);
     };
     // Fixing a field clears its mark as the person types or picks.
     const onEdit = (event: Event) => {
       const field = event.target;
-      if (!isCheckable(field) || !shownElement(field).hasAttribute(MARK)) return;
+      if (!isCheckable(field)) return;
+      const root = rootOf(field);
+      edited.add(field);
+      if (root) started.add(root);
+      if (!shownElement(field).hasAttribute(MARK)) return;
       const problem = judge(field), element = shownElement(field);
-      if (anchor === element && problem) show(element, "Cần sửa", [problem]);
+      if (anchor === element && problem) show(element, problemTitle(field), [problem]);
+    };
+    const onClick = (event: Event) => {
+      hide();
+      const confirm = event.target instanceof Element ? confirmAt(event.target) : undefined;
+      if (!confirm) return;
+      pressed.add(confirm.root);
+      judgeAll(confirm.root);
     };
 
     const events: [string, (event: never) => void][] = [
-      ["pointerover", onOver], ["focusin", onOver], ["mouseout", onOut], ["focusout", onFocusOut], ["input", onEdit], ["change", onEdit], ["click", hide], ["scroll", hide],
+      ["pointerover", onOver], ["focusin", onOver], ["mouseout", onOut], ["focusout", onFocusOut], ["input", onEdit], ["change", onEdit], ["click", onClick], ["scroll", hide],
     ];
     for (const [name, handler] of events) document.addEventListener(name, handler as EventListener, true);
     return () => {
