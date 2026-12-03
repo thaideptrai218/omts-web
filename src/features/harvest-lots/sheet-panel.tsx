@@ -79,13 +79,23 @@ export function SheetPanel({ lot, zoneId, summary, sheetId, slotsBase, onSelect,
   const sheetRef = useRef<CageSheet>(undefined), readRef = useRef<typeof read>(undefined);
   useEffect(() => { sheetRef.current = sheet; readRef.current = read; }, [sheet, read]);
 
+  // A read that never takes the sheet off the screen: a failed one (the network at the port) changes nothing, and one a write overtook is dropped.
+  const readQuietly = useCallback(async () => {
+    const seq = writeSequence(), result = await lotRepository.sheetCages(lot.id, zoneId, sheetId).catch(() => undefined);
+    if (result?.status === "success" && seq === writeSequence()) applySheet(queueId, result.data);
+  }, [lot.id, zoneId, sheetId, queueId]);
   // The trader weighs and agrees on their own phone: while a sheet with a trader is open, it is read again every few seconds.
-  const watching = Boolean(!isFree && sheet?.traderName && !sheet.closure && !sheet.invoiced && sheet.statusId !== LOT.closed) && !busy && !completing && entries.length === 0, refresh = remote.refresh;
+  const watching = Boolean(!isFree && sheet?.traderName && !sheet.closure && !sheet.invoiced && sheet.statusId !== LOT.closed) && !busy && !completing && entries.length === 0;
   useEffect(() => {
     if (!watching) return;
-    const timer = window.setInterval(() => { if (!document.hidden) refresh(); }, 5000);
+    let reading = false;
+    const timer = window.setInterval(() => {
+      if (document.hidden || reading) return;
+      reading = true;
+      void readQuietly().finally(() => { reading = false; });
+    }, 5000);
     return () => window.clearInterval(timer);
-  }, [watching, refresh]);
+  }, [watching, readQuietly]);
 
   // Cages typed into the sheet of no order before it exists wait here; the sheet is made once and they are queued into it in the order typed.
   const [held, setHeld] = useState<readonly { kg: number; productId?: string }[]>([]), [freeError, setFreeError] = useState<string>();
@@ -216,7 +226,7 @@ export function SheetPanel({ lot, zoneId, summary, sheetId, slotsBase, onSelect,
     {editable && !full && <p className="text-[12px] text-text-muted">Gõ kg vào ô lồng rồi bấm Enter: lưu và sang ô trống kế tiếp. Bấm ô đã cân để sửa, chuyển phiếu hoặc xóa.</p>}
     {!isFree && <>
       <CageTraderStatus sheet={sheet} />
-      <WeighingClosing sheet={sheet} zoneId={zoneId} queueId={queueId} disabled={completing || busy || unsaved > 0} onChanged={onSheetsChanged} onRefused={remote.refresh} />
+      <WeighingClosing sheet={sheet} zoneId={zoneId} queueId={queueId} disabled={completing || busy || unsaved > 0} onChanged={onSheetsChanged} onRefused={() => void readQuietly()} />
       {sheet.weighedAt && !sheet.needsCompleting && sheet.weighedKg != null && <p role="status" className="text-sm text-text-muted">Đã hoàn tất cân: <strong>{fmt(sheet.weighedKg)} kg</strong>.</p>}
       {sheet.needsCompleting && sheet.weighedKg != null && <p role="status" className="text-sm text-warning">Phiếu cân đã đổi so với lần hoàn tất trước ({fmt(sheet.weighedKg)} kg). Bấm Hoàn tất để cập nhật số kg của phiếu.</p>}
       {editable && unsaved > 0 && <p role="status" className="text-[13px] text-warning">Còn {fmt(unsaved)} lồng chưa lưu xong. Hoàn tất sau khi các lồng này đã lưu.</p>}

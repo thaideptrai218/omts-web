@@ -457,3 +457,26 @@ it("locks a closed sheet and reopens it with a reason", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Đồng ý" }));
   await waitFor(() => expect(repo.reopenSheet).toHaveBeenCalledWith(lotId, "z", { sheetId: sheetA, rowVersion: "v1", reason: "Cân nhầm" }));
 });
+
+it("reads an open sheet of a trader again without losing a kg being typed, and keeps the sheet when a read fails", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const first = sheet({ traderName: "An", cages: [cage(1, 12)] });
+    serve([first]);
+    mount();
+    const panel = await openRow(/Anh Bảy/);
+    await panel.findByLabelText("Kg lồng số 2");
+    typeInto(2, "11", "");
+    repo.sheetCages.mockResolvedValue(ok(sheet({ traderName: "An", cages: [cage(1, 12)], mismatchedCages: [1] })));
+    await vi.advanceTimersByTimeAsync(5100);
+    expect(await panel.findByText(/Lồng chưa khớp giữa hai bên: 1/)).toBeTruthy();
+    expect(field(2).value).toBe("11");
+    const reads = repo.sheetCages.mock.calls.length;
+    repo.sheetCages.mockResolvedValue({ status: "error", httpStatus: 0, uncertain: false });
+    await vi.advanceTimersByTimeAsync(5100);
+    expect(repo.sheetCages.mock.calls.length).toBeGreaterThan(reads);
+    expect(field(2).value).toBe("11");
+    expect(panel.queryByRole("button", { name: "Tải lại phiếu cân" })).toBeNull();
+    expect(repo.addCage).not.toHaveBeenCalled();
+  } finally { vi.useRealTimers(); }
+});
