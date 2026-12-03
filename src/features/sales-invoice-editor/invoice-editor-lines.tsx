@@ -14,8 +14,8 @@ import { countsInKg, groupDelivery, groupLines, groupTake, isActive, lineMoney, 
 import styles from "./invoice-lines.module.css";
 
 type Props = {
-  lines: readonly EditorLine[]; catalogue: VatCatalogue; lots: readonly LotForSale[]; saved: ReadonlyMap<string, number>; notWholeLots: ReadonlySet<string>; kgPerCage?: number;
-  onChange(key: string, next: (line: EditorLine) => EditorLine): void; onRemove(key: string): void; onPickUnit(key: string, unitId: string): void; onWholeLot(lotId: string, checked: boolean): void;
+  lines: readonly EditorLine[]; catalogue: VatCatalogue; lots: readonly LotForSale[]; saved: ReadonlyMap<string, number>; kgPerCage?: number;
+  onChange(key: string, next: (line: EditorLine) => EditorLine): void; onRemove(key: string): void; onPickUnit(key: string, unitId: string): void;
   /** Ticks a lot for the product of a group (the group key): the goods of that product are taken from it too. */
   onTakeLot(groupKey: string, lotId: string): void;
   /** Unticks the lot of a line. */
@@ -38,7 +38,7 @@ export function InvoiceEditorLines(props: Props) {
   return <>{groupLines(props.lines).map((group, order) => <ProductCard key={group.key} {...props} group={group} order={order} vat={vat} />)}</>;
 }
 
-function ProductCard({ group, order, vat, lines, catalogue, lots, saved, notWholeLots, onChange, onRemove, onPickUnit, onWholeLot, onTakeLot, onDropLot }: Props & { group: LineGroup; order: number; vat: boolean }) {
+function ProductCard({ group, order, vat, lines, catalogue, lots, saved, onChange, onRemove, onPickUnit, onTakeLot, onDropLot }: Props & { group: LineGroup; order: number; vat: boolean }) {
   const position = (line: EditorLine) => lines.indexOf(line) + 1;
   const first = group.lines[0], firstPosition = position(first), kg = countsInKg(first), outside = first.orderLineId === null && first.lineId === null;
   const { ordered, delivered, short } = groupDelivery(group), { taken } = groupTake(group);
@@ -69,7 +69,7 @@ function ProductCard({ group, order, vat, lines, catalogue, lots, saved, notWhol
     {vat && <span className={pos.vat}><LineVatCell position={firstPosition} rate={first} catalogue={catalogue} onPick={(rate) => eachLine((current) => ({ ...current, ...rate }))} /></span>}
     <span className={pos.amount}>{amount > 0 ? fmt(amount) : "—"}</span>
     <div className={pos.detail}>
-      <InvoiceLotPicker group={group} lines={lines} lots={lots} saved={saved} notWholeLots={notWholeLots} onTake={(lotId) => onTakeLot(group.key, lotId)} onDrop={onDropLot} onChange={onChange} onWholeLot={onWholeLot} />
+      <InvoiceLotPicker group={group} lines={lines} lots={lots} saved={saved} onTake={(lotId) => onTakeLot(group.key, lotId)} onDrop={onDropLot} onChange={onChange} />
       <div className={pos.facts}>
         {/* The kg that leave the lot with this line (stock, traceability); the money follows the line's own unit. A stepper, not free text, so only a number can go in. */}
         {!kg && group.lines.map((line) => <div key={line.key} className={styles.kgField}><span>Kg bán{!single && line.lotCode ? ` ${shortLotLabel(line.lotCode, lots.find((lot) => lot.id === line.lotId)?.zoneCode)}` : ""}</span>

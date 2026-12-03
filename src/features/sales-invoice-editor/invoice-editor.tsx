@@ -135,7 +135,6 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
   // How the rest after the cash is paid, as the payment radios of the KiotViet sale screen: all in cash, by VietQR transfer, or later (debt).
   const [cashTyped, setCashTyped] = useState<number | null>(null), [method, setMethod] = useState<"cash" | "transfer" | "later">("cash");
   const payLater = method === "later";
-  const [notWholeLots, setNotWholeLots] = useState<ReadonlySet<string>>(() => invoice ? new Set([...new Set(invoice.lines.map((line) => line.harvestLotId))].filter((lot) => invoice.lines.filter((line) => line.harvestLotId === lot).every((line) => !line.soldWholeLot))) : new Set(start.lots.map((lot) => lot.id))); // A new invoice closes no lot until "Bán hết lô" is ticked.
   const [error, setError] = useState<string>(), [pending, setPending] = useState<PendingSale>(), [saved, setSaved] = useState<Saved>();
   const [openedAt] = useState(() => new Date().toISOString());
   const pendingList = useRemote(useCallback((signal: AbortSignal) => draft ? repository.pending(signal) : Promise.resolve<WorkspaceResult<PendingSale[]>>({ status: "success", data: [] }), [draft]));
@@ -148,7 +147,7 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
   const cash = cashTyped ?? (method === "cash" ? balance : 0);
   const setCash = (value: number) => setCashTyped(value);
   const totals = invoiceTotals({ lines, discount, otherCharges, advanceLeft: draft?.advanceLeft ?? 0, cash });
-  const form: Form = { lines, code, note, discount, otherCharges, cash, payLater, notWholeLots, walkIn };
+  const form: Form = { lines, code, note, discount, otherCharges, cash, payLater, walkIn };
   const paid = invoice?.payments.reduce((sum, payment) => payment.statusId === PAYMENT_CANCELLED ? sum : sum + (payment.kind === "PaidBack" ? -payment.amount : payment.amount), 0) ?? 0;
   const locked = submitter.saving || !!pending;
 
@@ -211,7 +210,7 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
     const problem = firstProblem(form, totals, { payment: !invoice, mode: invoice ? undefined : mode, stock: { lots: start.lots, saved: savedLotTakes } });
     if (problem) { setError(problem); return; }
     setError(undefined);
-    const signature = JSON.stringify([lines, code, note, discount, otherCharges, cash, payLater, [...notWholeLots], mode]);
+    const signature = JSON.stringify([lines, code, note, discount, otherCharges, cash, payLater, mode]);
     if (invoice) {
       const difference = totals.total - invoice.total;
       const effect = difference > 0 ? `Khách nợ thêm ${fmt(difference)} đ.` : difference < 0 ? `Tổng hóa đơn giảm ${fmt(-difference)} đ: công nợ của khách giảm tương ứng.` : "Công nợ không đổi.";
@@ -246,9 +245,8 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
     <div className={purchaseStyles.editorBody}>
       <div className={posStyles.panel}><div className={posStyles.list}>
         {!invoice && !pending && <VietQrResumeNotice sales={pendingList.data ?? []} onResume={setPending} />}
-        {lines.length > 0 && <InvoiceEditorLines lines={lines} catalogue={catalogue} lots={start.lots} saved={savedLotTakes} notWholeLots={notWholeLots} kgPerCage={kgPerCage} onChange={change} onPickUnit={pickUnit} onTakeLot={takeLotOf} onDropLot={dropLotOf}
-          onRemove={(key) => setLines((current) => current.filter((line) => line.key !== key))}
-          onWholeLot={(lotId, checked) => setNotWholeLots((current) => { const next = new Set(current); if (checked) next.delete(lotId); else next.add(lotId); return next; })} />}
+        {lines.length > 0 && <InvoiceEditorLines lines={lines} catalogue={catalogue} lots={start.lots} saved={savedLotTakes} kgPerCage={kgPerCage} onChange={change} onPickUnit={pickUnit} onTakeLot={takeLotOf} onDropLot={dropLotOf}
+          onRemove={(key) => setLines((current) => current.filter((line) => line.key !== key))} />}
         {!lines.length && <div className={purchaseStyles.emptyLines}><InterfaceIcon name="product" /><strong>Chưa có hàng trong hóa đơn</strong><span>Tìm hàng theo mã hoặc tên ở ô phía trên để thêm dòng.</span></div>}
       </div>
       <OrderNote value={note} onChange={setNote} placeholder="Ghi chú hóa đơn" /></div>
