@@ -44,4 +44,19 @@ describe("a refused sale of a lot in the invoice door of the BFF", () => {
     const json = await (await create()).json();
     expect(json).not.toHaveProperty("problem");
   });
+
+  it("hands the sheet, order and invoice codes and the free and requested kg, and drops anything malformed", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(problem({ reasonCode: "LOT_FOR_ANOTHER_ORDER", lotCode: "LTH000008", orderCode: "DH000004", sheetCode: "LTH000008-P2", invoiceCode: "<b>", freeKg: 12.5, requestedKg: 40, extra: "x" }));
+    const json = await (await create()).json();
+    expect(json.problem).toEqual({ reasonCode: "LOT_FOR_ANOTHER_ORDER", lotCode: "LTH000008", orderCode: "DH000004", sheetCode: "LTH000008-P2", freeKg: 12.5, requestedKg: 40 });
+  });
+
+  it("hands the field of a 400 on a line taken from a sheet, and no other field", async () => {
+    const bad = (field: string) => Response.json({ title: "MSG-GEN-01", status: 400, field, hint: "internal hint" }, { status: 400, headers: { "Content-Type": "application/problem+json" } });
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(bad("Line 2 kg")).mockResolvedValueOnce(bad("Discount"));
+    const first = await (await create()).json(), second = await (await create()).json();
+    expect(first.problem).toEqual({ field: "Line 2 kg" });
+    expect(JSON.stringify(first)).not.toContain("internal hint");
+    expect(second).not.toHaveProperty("problem");
+  });
 });

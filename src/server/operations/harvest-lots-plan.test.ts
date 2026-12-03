@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { cultivationRecordsPlan } from "./cultivation-records-plan";
 
-const lot = "529ec3ce-af8f-42f7-a08f-4bab36ba7e61", zone = "529ec3ce-af8f-42f7-a08f-4bab36ba7e63", raft = "529ec3ce-af8f-42f7-a08f-4bab36ba7e62", product = "529ec3ce-af8f-42f7-a08f-4bab36ba7e66";
+const sheet = "529ec3ce-af8f-42f7-a08f-4bab36ba7e60", lot = "529ec3ce-af8f-42f7-a08f-4bab36ba7e61", zone = "529ec3ce-af8f-42f7-a08f-4bab36ba7e63", raft = "529ec3ce-af8f-42f7-a08f-4bab36ba7e62", product = "529ec3ce-af8f-42f7-a08f-4bab36ba7e66";
 const get = (query: Record<string, string>) => cultivationRecordsPlan("harvest", "GET", new URLSearchParams(query));
 const post = (action: string, body: unknown, area: "harvest" | "seeding" = "harvest") => cultivationRecordsPlan(area, "POST", new URLSearchParams(), { action, id: lot, zoneId: zone, body });
 const lotRow = {
@@ -59,45 +59,86 @@ describe("lot movements", () => {
   });
 });
 
-describe("weigh", () => {
-  const weigh = (body: unknown) => post("weigh", body);
-  it("posts the version of the sheet and the time to the weigh route", () => {
+describe("weigh a sheet", () => {
+  const weigh = (body: unknown) => post("sheet-weigh", body);
+  it("posts the version of the sheet and the time to the weigh route of the sheet", () => {
     const body = { rowVersion: "v1", weighedAt: "2026-11-17T10:30:00+07:00" };
-    expect(weigh(body)).toMatchObject({ method: "POST", path: `/api/harvest-lots/${lot}/weigh`, permission: "Edit", zoneId: zone, body });
+    expect(weigh({ sheetId: sheet, ...body })).toMatchObject({ method: "POST", path: `/api/harvest-lots/${lot}/sheets/${sheet}/weigh`, permission: "Edit", zoneId: zone, body });
   });
-  it("leaves the time out so the API takes now", () => expect(weigh({ rowVersion: "v1" })?.body).toEqual({ rowVersion: "v1" }));
+  it("leaves the time out so the API takes now", () => expect(weigh({ sheetId: sheet, rowVersion: "v1" })?.body).toEqual({ rowVersion: "v1" }));
   it.each([
-    ["typed kg of lines (gone)", { rowVersion: "v1", lines: [{ lineNumber: 1, weighedKg: 5 }] }],
-    ["a typed lot kg (gone)", { rowVersion: "v1", weighedKg: 5 }],
-    ["a time without offset", { rowVersion: "v1", weighedAt: "2026-11-17T10:30:00" }],
-    ["no version", {}],
-    ["an unknown field", { rowVersion: "v1", extra: true }],
+    ["no sheet", { rowVersion: "v1" }],
+    ["typed kg of lines (gone)", { sheetId: sheet, rowVersion: "v1", lines: [{ lineNumber: 1, weighedKg: 5 }] }],
+    ["a typed lot kg (gone)", { sheetId: sheet, rowVersion: "v1", weighedKg: 5 }],
+    ["a time without offset", { sheetId: sheet, rowVersion: "v1", weighedAt: "2026-11-17T10:30:00" }],
+    ["no version", { sheetId: sheet }],
+    ["a sheet that is not a guid", { sheetId: "../x", rowVersion: "v1" }],
+    ["an unknown field", { sheetId: sheet, rowVersion: "v1", extra: true }],
   ])("refuses %s", (_name, body) => expect(weigh(body)).toBeUndefined());
-  it("is not offered for seeding", () => expect(post("weigh", { rowVersion: "v1" }, "seeding")).toBeUndefined());
+  it("no longer weighs the lot as a whole", () => expect(post("weigh", { rowVersion: "v1" })).toBeUndefined());
+  it("is not offered for seeding", () => expect(post("sheet-weigh", { sheetId: sheet, rowVersion: "v1" }, "seeding")).toBeUndefined());
 });
 
-describe("cage weighing", () => {
-  const cage = "529ec3ce-af8f-42f7-a08f-4bab36ba7e77", op = "529ec3ce-af8f-42f7-a08f-4bab36ba7e78";
-  it("reads the sheet of the lot", () => expect(get({ action: "cages", id: lot, zoneId: zone })).toMatchObject({ method: "GET", path: `/api/harvest-lots/${lot}/cages`, permission: "View", zoneId: zone }));
-  it("needs the lot and its zone to read", () => { expect(get({ action: "cages", id: lot })).toBeUndefined(); expect(get({ action: "cages", id: "../x", zoneId: zone })).toBeUndefined(); });
-  it("weighs one more cage with the retry key", () => expect(post("cage-add", { kg: 12.5, productId: product, clientOperationId: op })).toMatchObject({ method: "POST", path: `/api/harvest-lots/${lot}/cages`, permission: "Edit", body: { kg: 12.5, productId: product, clientOperationId: op } }));
-  it("weighs a cage for a slot of the sheet", () => expect(post("cage-add", { kg: 12.5, number: 3, clientOperationId: op })).toMatchObject({ permission: "Edit", body: { kg: 12.5, number: 3, clientOperationId: op } }));
-  it("corrects a cage by id, the cage id only in the path", () => expect(post("cage-update", { cageId: cage, kg: 10 })).toMatchObject({ method: "PUT", path: `/api/harvest-lots/${lot}/cages/${cage}`, permission: "Edit", body: { kg: 10 } }));
-  it("takes a cage off the sheet", () => expect(post("cage-remove", { cageId: cage })).toMatchObject({ method: "DELETE", path: `/api/harvest-lots/${lot}/cages/${cage}`, permission: "Edit" }));
-  it.each([
-    ["cage-add", { kg: 0 }], ["cage-add", { kg: 1.2345 }], ["cage-add", { kg: 5, extra: 1 }], ["cage-add", { kg: 5, productId: "x" }], ["cage-add", { kg: 5, number: 0 }], ["cage-add", { kg: 5, number: 1.5 }],
-    ["cage-update", { kg: 5 }], ["cage-update", { cageId: "../x", kg: 5 }], ["cage-remove", {}], ["cage-remove", { cageId: "a/b" }],
-  ])("refuses %s with %j", (action, body) => expect(post(action, body)).toBeUndefined());
-  it("is not offered for seeding", () => expect(post("cage-add", { kg: 5 }, "seeding")).toBeUndefined());
-});
-
-describe("closing the weighing", () => {
-  it("closes it, on the trader's behalf with a reason, and reopens it with one", () => {
-    expect(post("weighing-close", { rowVersion: "v1" })).toMatchObject({ method: "POST", path: `/api/harvest-lots/${lot}/weighing/close`, permission: "Edit", body: { rowVersion: "v1" } });
-    expect(post("weighing-close", { rowVersion: "v1", onBehalf: true, reason: " Hết pin " })).toMatchObject({ body: { onBehalf: true, reason: "Hết pin" } });
-    expect(post("weighing-reopen", { rowVersion: "v1", reason: "Cân nhầm" })).toMatchObject({ path: `/api/harvest-lots/${lot}/weighing/reopen` });
+describe("weighing sheets", () => {
+  const cage = "529ec3ce-af8f-42f7-a08f-4bab36ba7e77", op = "529ec3ce-af8f-42f7-a08f-4bab36ba7e78", order = "529ec3ce-af8f-42f7-a08f-4bab36ba7e79", other = "529ec3ce-af8f-42f7-a08f-4bab36ba7e7a";
+  const root = `/api/harvest-lots/${lot}/sheets`;
+  it("reads the sheets of the lot and one sheet", () => {
+    expect(get({ action: "sheets", id: lot, zoneId: zone })).toMatchObject({ method: "GET", path: root, permission: "View", zoneId: zone });
+    expect(get({ action: "sheet-cages", id: lot, zoneId: zone, sheetId: sheet })).toMatchObject({ method: "GET", path: `${root}/${sheet}/cages`, permission: "View", zoneId: zone });
   });
-  it.each([["weighing-close", {}], ["weighing-close", { rowVersion: "v1", extra: 1 }], ["weighing-reopen", { rowVersion: "v1" }], ["weighing-reopen", { rowVersion: "v1", reason: "  " }]])("refuses %s with %j", (action, body) => expect(post(action, body)).toBeUndefined());
+  it("needs the lot, its zone and the sheet to read", () => {
+    expect(get({ action: "sheets", id: lot })).toBeUndefined();
+    expect(get({ action: "sheets", id: "../x", zoneId: zone })).toBeUndefined();
+    expect(get({ action: "sheet-cages", id: lot, zoneId: zone })).toBeUndefined();
+    expect(get({ action: "sheet-cages", id: lot, zoneId: zone, sheetId: "../x" })).toBeUndefined();
+    expect(get({ action: "cages", id: lot, zoneId: zone })).toBeUndefined();
+  });
+  it("makes a sheet for an order or for no order", () => {
+    expect(post("sheet-create", { salesOrderId: order })).toMatchObject({ method: "POST", path: root, permission: "Edit", body: { salesOrderId: order } });
+    expect(post("sheet-create", {})?.body).toEqual({});
+  });
+  it("gives a sheet another order or takes the order off, the sheet only in the path", () => {
+    expect(post("sheet-order", { sheetId: sheet, salesOrderId: order, rowVersion: "v1" })).toMatchObject({ method: "PUT", path: `${root}/${sheet}/order`, permission: "Edit", body: { salesOrderId: order, rowVersion: "v1" } });
+    expect(post("sheet-order", { sheetId: sheet, salesOrderId: null, rowVersion: "v1" })?.body).toEqual({ salesOrderId: null, rowVersion: "v1" });
+  });
+  it("deletes a sheet and answers the sheets of the lot", () => expect(post("sheet-delete", { sheetId: sheet })).toMatchObject({ method: "DELETE", path: `${root}/${sheet}`, permission: "Edit" }));
+  it("weighs one more cage on the sheet with the retry key", () => {
+    expect(post("sheet-cage-add", { sheetId: sheet, kg: 12.5, productId: product, clientOperationId: op })).toMatchObject({ method: "POST", path: `${root}/${sheet}/cages`, permission: "Edit", body: { kg: 12.5, productId: product, clientOperationId: op } });
+    expect(post("sheet-cage-add", { sheetId: sheet, kg: 12.5, number: 3, clientOperationId: op })?.body).toEqual({ kg: 12.5, number: 3, clientOperationId: op });
+  });
+  it("corrects a cage by id, or moves it to another sheet of the lot", () => {
+    expect(post("sheet-cage-update", { sheetId: sheet, cageId: cage, kg: 10 })).toMatchObject({ method: "PUT", path: `${root}/${sheet}/cages/${cage}`, permission: "Edit", body: { kg: 10 } });
+    expect(post("sheet-cage-update", { sheetId: sheet, cageId: cage, moveToSheetId: other })?.body).toEqual({ moveToSheetId: other });
+    expect(post("sheet-cage-update", { sheetId: sheet, cageId: cage, kg: 10, moveToSheetId: other })?.body).toEqual({ kg: 10, moveToSheetId: other });
+  });
+  it("takes a cage off the sheet", () => expect(post("sheet-cage-remove", { sheetId: sheet, cageId: cage })).toMatchObject({ method: "DELETE", path: `${root}/${sheet}/cages/${cage}`, permission: "Edit" }));
+  it.each([
+    ["sheet-create", { salesOrderId: "x" }], ["sheet-create", { extra: 1 }],
+    ["sheet-order", { sheetId: sheet, rowVersion: "v1" }], ["sheet-order", { salesOrderId: order, rowVersion: "v1" }], ["sheet-order", { sheetId: sheet, salesOrderId: order }],
+    ["sheet-delete", {}], ["sheet-delete", { sheetId: "a/b" }],
+    ["sheet-cage-add", { kg: 5 }], ["sheet-cage-add", { sheetId: sheet, kg: 0 }], ["sheet-cage-add", { sheetId: sheet, kg: 1.2345 }], ["sheet-cage-add", { sheetId: sheet, kg: 5, extra: 1 }],
+    ["sheet-cage-add", { sheetId: sheet, kg: 5, productId: "x" }], ["sheet-cage-add", { sheetId: sheet, kg: 5, number: 0 }], ["sheet-cage-add", { sheetId: sheet, kg: 5, number: 1001 }], ["sheet-cage-add", { sheetId: sheet, kg: 5, number: 1.5 }],
+    ["sheet-cage-update", { sheetId: sheet, cageId: cage }], ["sheet-cage-update", { cageId: cage, kg: 5 }], ["sheet-cage-update", { sheetId: sheet, cageId: "../x", kg: 5 }], ["sheet-cage-update", { sheetId: sheet, cageId: cage, moveToSheetId: "x" }],
+    ["sheet-cage-remove", { sheetId: sheet }], ["sheet-cage-remove", { sheetId: sheet, cageId: "a/b" }],
+    ["cage-add", { kg: 5 }], ["cage-update", { cageId: cage, kg: 5 }], ["cage-remove", { cageId: cage }],
+  ])("refuses %s with %j", (action, body) => expect(post(action, body)).toBeUndefined());
+  it("is not offered for seeding", () => expect(post("sheet-cage-add", { sheetId: sheet, kg: 5 }, "seeding")).toBeUndefined());
+  it("reads the sheet the API answers and refuses one without its identity", () => {
+    const view = { sheetId: sheet, sheetNumber: 1, sheetCode: "LTH000001-P1", lotId: lot, lotCode: "LTH000001", rowVersion: "v1" };
+    const schema = get({ action: "sheet-cages", id: lot, zoneId: zone, sheetId: sheet })!.schema;
+    expect(schema.safeParse(view).success).toBe(true);
+    expect(schema.safeParse({ ...view, canChangeOrder: true, canMoveCages: true, customerName: "Anh A", orderCode: "DH000001", stage: "Agreed" }).success).toBe(true);
+    expect(schema.safeParse({ lotId: lot, lotCode: "LTH000001", rowVersion: "v1" }).success).toBe(false);
+  });
+});
+
+describe("closing the weighing of a sheet", () => {
+  it("closes it, on the trader's behalf with a reason, and reopens it with one", () => {
+    expect(post("sheet-close", { sheetId: sheet, rowVersion: "v1" })).toMatchObject({ method: "POST", path: `/api/harvest-lots/${lot}/sheets/${sheet}/weighing/close`, permission: "Edit", body: { rowVersion: "v1" } });
+    expect(post("sheet-close", { sheetId: sheet, rowVersion: "v1", onBehalf: true, reason: " Hết pin " })).toMatchObject({ body: { onBehalf: true, reason: "Hết pin" } });
+    expect(post("sheet-unclose", { sheetId: sheet, rowVersion: "v1", reason: "Cân nhầm" })).toMatchObject({ path: `/api/harvest-lots/${lot}/sheets/${sheet}/weighing/reopen` });
+  });
+  it.each([["sheet-close", {}], ["sheet-close", { rowVersion: "v1" }], ["sheet-close", { sheetId: sheet, rowVersion: "v1", extra: 1 }], ["sheet-unclose", { sheetId: sheet, rowVersion: "v1" }], ["sheet-unclose", { sheetId: sheet, rowVersion: "v1", reason: "  " }]])("refuses %s with %j", (action, body) => expect(post(action, body)).toBeUndefined());
 });
 
 describe("reopen and close", () => {

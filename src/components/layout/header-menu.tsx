@@ -26,7 +26,8 @@ export function HeaderMenu({ label, trigger, triggerClassName = styles.iconButto
     onBlur={(event) => { if (open && !root.current?.contains(event.relatedTarget as Node | null)) setOpen(false); }}
   >
     <button ref={button} type="button" className={triggerClassName} aria-label={label} aria-expanded={open} aria-controls={open ? panelId : undefined} onClick={() => setOpen(!open)}>{trigger}</button>
-    {open && <div id={panelId} className={panelClassName ? `${styles.accountMenu} ${panelClassName}` : styles.accountMenu} onClick={(event) => { if ((event.target as HTMLElement).closest("a")) setOpen(false); }}>{children}</div>}
+    {/* Focusable panel: pressing on plain text inside it moves the focus to the panel, not out of the menu, which used to close it before the click arrived. */}
+    {open && <div id={panelId} tabIndex={-1} className={panelClassName ? `${styles.accountMenu} ${panelClassName}` : styles.accountMenu} onClick={(event) => { if ((event.target as HTMLElement).closest("a")) setOpen(false); }}>{children}</div>}
   </div>;
 }
 

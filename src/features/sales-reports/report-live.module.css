@@ -41,5 +41,6 @@
 /* Lọc thời gian của báo cáo Cuối ngày: radio + ô, và hàng giờ Từ/Đến thụt vào dưới ô ngày (mờ nhẹ khi đang chọn khoảng ngày). */
 .timeRow { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .timeRow > :last-child { flex: 1 1 auto; min-width: 0; }
-.clockRow { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding-left: 24px; }
+/* Từ / Đến mỗi giờ một dòng: hai ô cạnh nhau không đủ chỗ trong cột lọc. */
+.clockRow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding-left: 24px; min-width: 0; }
 .clockRow[data-inactive] { opacity: .6; }

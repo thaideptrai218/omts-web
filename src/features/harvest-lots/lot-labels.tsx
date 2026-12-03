@@ -21,7 +21,13 @@ export const movementKindLabel: Record<string, string> = { Harvest: "Thu hoạch
 /** A lot is for sale only while it is open or reopened. */
 export const forSale = (statusId: number) => statusId === LOT.open || statusId === LOT.reopened;
 
-export function LotStatus({ statusId, status }: { statusId: number | undefined; status?: string }) {
+export const AUTO_CLOSE_HELD_TEXT = "Quá hạn đóng, còn phiếu chưa lập hóa đơn";
+
+/** The status of a lot; `autoCloseHeld` adds the warning that the lot is past its closing day but kg still wait to be invoiced, so it stays open until the Owner closes it. */
+export function LotStatus({ statusId, status, autoCloseHeld }: { statusId: number | undefined; status?: string; autoCloseHeld?: boolean | null }) {
   const id = statusId ?? lotStatusIdOf(status);
-  return <StatusPill tone={id === LOT.open || id === LOT.reopened ? "success" : "neutral"}>{lotStatusText(statusId, status)}</StatusPill>;
+  const pill = <StatusPill tone={id === LOT.open || id === LOT.reopened ? "success" : "neutral"}>{lotStatusText(statusId, status)}</StatusPill>;
+  return autoCloseHeld && id !== LOT.closed
+    ? <span className="inline-flex flex-wrap items-center gap-1">{pill}<StatusPill tone="warning">{AUTO_CLOSE_HELD_TEXT}</StatusPill></span>
+    : pill;
 }

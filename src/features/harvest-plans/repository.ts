@@ -9,10 +9,13 @@ const { read, json } = bffClient("/api/harvest-plans");
 /** The API's own sentence for the plan rules (it names the lane and the raft); otherwise the usual wording of the code. */
 /** A refusal of a rule of the plan or of one of its rafts (a day already past, a raft that cannot be locked) is worded by the API in Vietnamese: show that sentence. */
 const vietnamese = /[ăâđêôơưàáạảãèéẹẻẽìíịỉĩòóọỏõùúụủũỳýỵỷỹ]/i;
-const own = (result: Failure) => result.code?.startsWith("MSG-PLAN-") && result.problem?.message ? result.problem.message
+/** An order cannot leave the plan while its weighing sheet is on an invoice that stands. */
+const orderInvoicedText = (result: Failure) => result.code === "MSG-GEN-09" && result.problem?.reasonCode === "PLAN_ORDER_INVOICED"
+  ? `Đơn${result.problem.orderCode ? ` ${result.problem.orderCode}` : ""} đã có hóa đơn trên phiếu cân${result.problem.sheetCode ? ` ${result.problem.sheetCode}` : ""} nên chưa gỡ khỏi kế hoạch thu hoạch được. Hãy hủy hóa đơn đó trước.` : undefined;
+const own = (result: Failure) => orderInvoicedText(result) ?? (result.code?.startsWith("MSG-PLAN-") && result.problem?.message ? result.problem.message
   : result.code === "MSG-GEN-09" && result.problem?.message && vietnamese.test(result.problem.message) && result.problem.reasonCode !== "PLAN_NOT_LOCKED" && result.problem.reasonCode !== "PLAN_SHORT_OF_PEOPLE" ? result.problem.message
   : result.code === "MSG-GEN-09" && result.problem?.reasonCode === "PLAN_NOT_LOCKED" && result.problem.plans?.length ? `Chưa chốt được: ${notLockedPlansText(result.problem.plans)} chưa chốt lịch. Hãy mở tab Bè và nhân công, chốt lịch từng bè rồi chốt kế hoạch.`
-    : result.code === "MSG-GEN-09" && result.problem?.reasonCode === "PLAN_SHORT_OF_PEOPLE" && result.problem.plans?.length ? `Chưa chốt được: ${shortPlansText(result.problem.plans)} chưa đủ người. Hãy mở tab Bè và nhân công để bổ sung người.` : undefined;
+    : result.code === "MSG-GEN-09" && result.problem?.reasonCode === "PLAN_SHORT_OF_PEOPLE" && result.problem.plans?.length ? `Chưa chốt được: ${shortPlansText(result.problem.plans)} chưa đủ người. Hãy mở tab Bè và nhân công để bổ sung người.` : undefined);
 export const errorText = (result: Result<unknown>) => result.status === "success" ? undefined : own(result) ?? inputErrorText(result);
 export const problemText = (result: Failure) => own(result) ?? inputProblemText(result);
 

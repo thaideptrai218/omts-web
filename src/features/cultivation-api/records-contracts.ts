@@ -40,6 +40,8 @@ export const harvestDetail = z.object({ productLines: z.array(harvestProductLine
   workDayPlanId: z.guid().nullish(), workDayPlanCode: z.string().nullish(),
   /** Status 2901 Đang mở, 2902 Mở lại, 2903 Đã đóng, 2904 Chờ cân; optional so an answer without them still reads. */
   statusId: z.number().optional(), status: z.string().optional(), closeReason: z.string().nullish(), reopenedOn: z.iso.date().nullish(),
+  /** Due to close by itself but a weighing sheet is not invoiced yet: the lot stays open until the Owner closes it. */
+  autoCloseHeld: z.boolean().nullish(),
   /** A lot is not for sale until it is weighed: the kg of the lines add up to `weighedKg`. The `can*` flags say which buttons the caller may press now. */
   weighedKg: z.number().nullish(), weighedAt: z.string().nullish(), weighedByName: z.string().nullish(), canWeigh: z.boolean().default(false), canClose: z.boolean().default(false), canReopen: z.boolean().default(false),
   /** The documents the lot came from and went to, by id and code (for links): the receipt lines of its seed lots, the nursery batch, the orders of its plan and the invoice that closed it. */

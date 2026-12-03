@@ -21,12 +21,13 @@ import { PLANS_PATH, PlanStatus } from "./plan-labels";
 import { planNextStepHint, planTotals } from "./plan-logic";
 import { PlanLineActions } from "./plan-line-actions";
 import { confirmHarvestPlan, confirmWarnings } from "./plan-confirm-flow";
+import { PlanWeighingTab } from "./plan-weighing-tab";
 import { PlanWorkPlansTab, unlockedRaftsText } from "./plan-work-plans-tab";
 import styles from "./plans.module.css";
 import { errorText, planRepository, type Result } from "./repository";
 
-type Tab = "info" | "staffing";
-const tabs = [{ key: "info" as const, label: "Thông tin" }, { key: "staffing" as const, label: "Bè và nhân công" }];
+type Tab = "info" | "staffing" | "weighing";
+const tabs = [{ key: "info" as const, label: "Thông tin" }, { key: "staffing" as const, label: "Bè và nhân công" }, { key: "weighing" as const, label: "Cân và giao hàng" }];
 const dash = (value: string | null | undefined) => value || "—";
 
 /** The row opened under the list: the plan with its lines (rafts), and the buttons the API allows now, and under "Bè và nhân công" the work-day plan of each raft with its people. */
@@ -37,7 +38,8 @@ export function PlanDetailPanel({ id, access, onChanged }: { id: string; access:
   if (remote.error || !remote.data) return <ListStateMessage error={remote.error ?? "Không tải được kế hoạch thu hoạch."} onRetry={remote.reload} retryLabel="Tải lại kế hoạch" />;
   return <section className={listStyles.detail} aria-label={`Chi tiết ${remote.data.code}`}>
     <Subtabs<Tab> label="Nội dung kế hoạch thu hoạch" tabs={tabs} value={tab} onChange={setTab} />
-    {tab === "info" ? <Body key={remote.data.rowVersion} plan={remote.data} access={access} onChanged={() => { remote.reload(); onChanged(); }} /> : <PlanWorkPlansTab plan={remote.data} onChanged={remote.refresh} />}
+    {tab === "info" ? <Body key={remote.data.rowVersion} plan={remote.data} access={access} onChanged={() => { remote.reload(); onChanged(); }} />
+      : tab === "staffing" ? <PlanWorkPlansTab plan={remote.data} onChanged={remote.refresh} /> : <PlanWeighingTab plan={remote.data} />}
   </section>;
 }
 

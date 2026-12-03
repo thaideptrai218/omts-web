@@ -27,6 +27,7 @@ import styles from "@/features/purchase-documents/purchases.module.css";
 import listStyles from "@/features/suppliers-api/suppliers.module.css";
 import { salesReturnHref, returnStatusLabel } from "@/features/sales-returns/return-labels";
 import { ORDER, type OrderAction, type OrderView } from "./contracts";
+import { OrderSheetsTab } from "./order-sheets-tab";
 import type { OrderAccess } from "./order-access";
 import { ORDERS_PATH, OrderStatus, advanceMethodLabel, planHarvestHref, processOrderHref, sourceLabel } from "./order-labels";
 import { progressText } from "./order-logic";
@@ -34,10 +35,10 @@ import { OrderProgressStrip, useOrderProgress } from "./order-progress";
 import { activePlanOf, liveInvoiceOf } from "./order-progress-logic";
 import { errorText, orderRepository } from "./repository";
 
-type Tab = "info" | "history";
+type Tab = "info" | "history" | "sheets";
 type Progress = ReturnType<typeof useOrderProgress>;
 const INVOICE_CANCELLED = 3502;
-const tabs = [{ key: "info" as const, label: "Thông tin" }, { key: "history" as const, label: "Lịch sử" }];
+const tabs = [{ key: "info" as const, label: "Thông tin" }, { key: "history" as const, label: "Lịch sử" }, { key: "sheets" as const, label: "Phiếu cân" }];
 const dash = (value: string | null | undefined) => value || "—";
 
 /** The row opened under the list, laid out like the purchase receipt row: tabs, then the order with its lines and money, then the buttons the API allows now. */
@@ -55,7 +56,7 @@ export function OrderDetailPanel({ id, access, onChanged }: { id: string; access
 function Body({ order, tab, access, onChanged }: { order: OrderView; tab: Tab; access: OrderAccess; onChanged(): void }) {
   const progress = useOrderProgress(order, order.allowedActions.includes("Process") && !!processOrderHref(order.id));
   return <div className={listStyles.tabBody}>
-    {tab === "info" ? <InfoTab order={order} progress={progress} /> : <HistoryTab order={order} />}
+    {tab === "info" ? <InfoTab order={order} progress={progress} /> : tab === "history" ? <HistoryTab order={order} /> : <OrderSheetsTab sheets={order.sheets} />}
     <Actions order={order} access={access} progress={progress} onChanged={onChanged} />
   </div>;
 }

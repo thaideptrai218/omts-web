@@ -45,7 +45,7 @@ export function LotInfoTab({ lot }: { lot: Lot }) {
   const rows = lotRows(lot);
   return <>
     <header className={styles.head}>
-      <div><h3>{lot.lotCode}</h3><LotStatus statusId={lot.statusId} status={lot.status} />{awaiting && <small>Chưa cân: lô chỉ được bán sau khi cân.</small>}
+      <div><h3>{lot.lotCode}</h3><LotStatus statusId={lot.statusId} status={lot.status} autoCloseHeld={lot.autoCloseHeld} />{awaiting && <small>Chưa cân: lô chỉ được bán sau khi cân.</small>}
         {closed && references.closedByInvoice && <small>Đóng bởi hóa đơn <Link className={styles.link} href={invoiceHref(references.closedByInvoice.code)}>{references.closedByInvoice.code}</Link></small>}</div>
     </header>
     <div className={styles.headFacts}>

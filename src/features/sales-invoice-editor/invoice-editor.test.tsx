@@ -61,7 +61,7 @@ afterAll(() => { Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal"
 beforeEach(() => {
   state.context.identity.subjectType = "CooperativeOwner";
   state.draft.mockResolvedValue({ status: "success", data: draft });
-  state.lots.mockResolvedValue({ status: "success", data: { lots: [lot(ids.lotB, "B02-1"), lot(ids.lotA, "B01-1", "KHT000001")], message: null, messageCode: null } });
+  state.lots.mockResolvedValue({ status: "success", data: { lots: [lot(ids.lotB, "B02-1"), lot(ids.lotA, "B01-1", "KHT000001")], message: null, messageCode: null, orderSheets: [] } });
   state.products.mockResolvedValue({ status: "success", data: [
     product(ids.kgProduct, "SP000001", "Hàu sữa", [unit(ids.kgUnit, "kg", 1, true, 52_000)]),
     product(ids.cageProduct, "SP000002", "Hàu lồng", [unit("u-base", "kg", 1, true, 80_000), unit(ids.cageUnit, "Lồng", 15, false, 1_200_000)]),
@@ -115,7 +115,7 @@ it("opens the order with its remaining lines, the lot of the plan chosen, the di
 
 it("marks the delivery red when it is short and offers another lot for the rest, filling only what the order still asks", async () => {
   const user = userEvent.setup();
-  state.lots.mockResolvedValue({ status: "success", data: { lots: [{ ...lot(ids.lotB, "B02-1"), remainingKg: 100 }, { ...lot(ids.lotA, "B01-1", "KHT000001"), remainingKg: 30 }], message: null, messageCode: null } });
+  state.lots.mockResolvedValue({ status: "success", data: { lots: [{ ...lot(ids.lotB, "B02-1"), remainingKg: 100 }, { ...lot(ids.lotA, "B01-1", "KHT000001"), remainingKg: 30 }], message: null, messageCode: null, orderSheets: [] } });
   mount({ orderId: ids.order });
   await screen.findByText("Hóa đơn bán · đơn DH000001");
   // The suggested lot holds 30 kg only: 40 delivered before + 30 = 70 of 100.
@@ -293,4 +293,66 @@ it("keeps the figure of the order when the offer to sell the whole lot is declin
   await user.click(screen.getByRole("button", { name: "Quay lại" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect((screen.getByLabelText("số lượng dòng 1") as HTMLInputElement).value).toBe("60");
+});
+
+const sheetOf = (n: number, lotId: string, lotCode: string, kg: number, over: object = {}) => ({
+  sheetId: `0f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d0b4${n}`, sheetCode: `${lotCode}-P${n}`, lotId, lotCode, zoneId: ids.zone, zoneCode: "VP01", harvestedAt: "2026-11-01T06:00:00+07:00", weighedAt: "2026-11-01T09:30:00+07:00",
+  cageCount: 3, weighedKg: kg, products: [{ productId: ids.kgProduct, productCode: "SP000001", productName: "Hàu sữa", kg }], stage: "Agreed", invoiceCode: null, canInvoice: true, ...over,
+});
+const ready = sheetOf(1, ids.lotA, "B01-1", 55), waiting = sheetOf(2, ids.lotB, "B02-1", 30, { stage: "AwaitingTrader", canInvoice: false });
+
+it("takes the ready sheet of the order as a locked line, shows the waiting one that cannot be ticked, and sends the sheet", async () => {
+  const user = userEvent.setup();
+  state.lots.mockResolvedValue({ status: "success", data: { lots: [lot(ids.lotB, "B02-1"), lot(ids.lotA, "B01-1", "KHT000001")], message: null, messageCode: null, orderSheets: [ready, waiting] } });
+  mount({ orderId: ids.order });
+  await screen.findByText("Hóa đơn bán · đơn DH000001");
+  const chip = screen.getByRole("button", { name: "Phiếu cân B01-1-P1: sửa lô của Hàu sữa" });
+  expect(chip.textContent).toBe("B01-1 · 01/11 · P1 · 55 kg");
+  const quantity = screen.getByLabelText("số lượng dòng 1") as HTMLInputElement;
+  expect(quantity.value).toBe("55"); expect(quantity.readOnly).toBe(true);
+  await user.click(screen.getByRole("button", { name: "Chọn lô cho Hàu sữa" }));
+  const popover = within(screen.getByRole("dialog", { name: "Chọn lô cho Hàu sữa" }));
+  const sheets = within(popover.getByRole("region", { name: "Phiếu cân của đơn DH000001" }));
+  expect((sheets.getByRole("checkbox", { name: "Chọn phiếu cân B01-1-P1" }) as HTMLInputElement).checked).toBe(true);
+  const waitingBox = sheets.getByRole("checkbox", { name: "Chọn phiếu cân B02-1-P2" }) as HTMLInputElement;
+  expect(waitingBox.disabled).toBe(true); expect(waitingBox.classList.contains("omts-check")).toBe(true);
+  expect(sheets.getByText("Chờ thương lái đồng ý")).toBeTruthy();
+  expect(sheets.getAllByText("01/11/2026 09:30")).toHaveLength(2);
+  expect(popover.getByRole("region", { name: "Tồn tự do" })).toBeTruthy();
+  // The sheet leaves the invoice when unticked and comes back when ticked.
+  await user.click(sheets.getByRole("checkbox", { name: "Chọn phiếu cân B01-1-P1" }));
+  expect(screen.getByText("Chưa chọn lô")).toBeTruthy();
+  await user.click(sheets.getByRole("checkbox", { name: "Chọn phiếu cân B01-1-P1" }));
+  expect(screen.getByRole("button", { name: "Phiếu cân B01-1-P1: sửa lô của Hàu sữa" })).toBeTruthy();
+  await user.click(popover.getByRole("button", { name: "Xong" }));
+  await user.click(screen.getByRole("button", { name: "Thanh toán" }));
+  await waitFor(() => expect(state.create).toHaveBeenCalledTimes(1));
+  expect(state.create.mock.calls[0][0].lines[0]).toMatchObject({ productId: ids.kgProduct, harvestLotId: ids.lotA, kg: 55, weighingSheetId: ready.sheetId });
+});
+
+it("shows no sheet section when the order has no sheet", async () => {
+  const user = userEvent.setup();
+  mount({ orderId: ids.order });
+  await screen.findByText("Hóa đơn bán · đơn DH000001");
+  await user.click(screen.getByRole("button", { name: "Chọn lô cho Hàu sữa" }));
+  expect(screen.queryByRole("region", { name: /Phiếu cân của đơn/ })).toBeNull();
+});
+
+it("changing an invoice keeps its own sheet line selected and available to it", async () => {
+  const user = userEvent.setup();
+  state.invoice.mockResolvedValue({ status: "success", data: { ...invoice, lines: [{ ...invoice.lines[0], kg: 55, quantity: 55, weighingSheetId: ready.sheetId, weighingSheetCode: "B01-1-P1" }] } });
+  state.lots.mockResolvedValue({ status: "success", data: { lots: [lot(ids.lotB, "B02-1")], message: null, messageCode: null, orderSheets: [{ ...ready, invoiceCode: "HD000001", canInvoice: false }] } });
+  mount({ invoiceId: ids.invoice });
+  expect(await screen.findByText("Sửa hóa đơn HD000001")).toBeTruthy();
+  expect((screen.getByLabelText("số lượng dòng 1") as HTMLInputElement).readOnly).toBe(true);
+  await user.click(screen.getByRole("button", { name: "Chọn lô cho Hàu sữa" }));
+  const box = within(screen.getByRole("dialog", { name: "Chọn lô cho Hàu sữa" })).getByRole("checkbox", { name: "Chọn phiếu cân B01-1-P1" }) as HTMLInputElement;
+  expect(box.checked).toBe(true); expect(box.disabled).toBe(false);
+  await user.click(box); await user.click(box);
+  expect(box.checked).toBe(true);
+  await user.click(within(screen.getByRole("dialog", { name: "Chọn lô cho Hàu sữa" })).getByRole("button", { name: "Xong" }));
+  await user.click(screen.getByRole("button", { name: "Lưu" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Đồng ý" }));
+  await waitFor(() => expect(state.update).toHaveBeenCalledTimes(1));
+  expect(state.update.mock.calls[0][1].lines).toEqual([expect.objectContaining({ harvestLotId: ids.lotA, kg: 55, weighingSheetId: ready.sheetId })]);
 });

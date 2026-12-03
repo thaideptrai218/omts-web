@@ -1,4 +1,4 @@
-import type { EndOfDayReport } from "../end-of-day-contracts";
+import type { EndOfDayReport, MoneyEntry } from "../end-of-day-contracts";
 import type { EodDocument } from "../end-of-day-model";
 import { buildGoods } from "./goods";
 import { buildMoney } from "./money";
@@ -8,12 +8,12 @@ import { buildSummary } from "./summary";
 const EMPTY: EodDocument = { tiles: [], tables: [] };
 
 /** Mô hình tài liệu của khối thuộc mối quan tâm đang xem; khối vắng mặt (backend chưa trả) cho tài liệu rỗng. */
-export function buildDocument(report: EndOfDayReport): EodDocument {
+export function buildDocument(report: EndOfDayReport, summaryEntries?: readonly MoneyEntry[]): EodDocument {
   switch (report.concern) {
     case "sales": return report.sales ? buildSales(report.sales) : EMPTY;
     case "money": return report.money ? buildMoney(report.money) : EMPTY;
     case "goods": return report.goods ? buildGoods(report.goods) : EMPTY;
-    case "summary": return report.summary ? buildSummary(report.summary) : EMPTY;
+    case "summary": return report.summary ? buildSummary(report.summary, summaryEntries) : EMPTY;
   }
 }
 

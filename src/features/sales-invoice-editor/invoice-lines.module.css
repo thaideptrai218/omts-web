@@ -23,7 +23,6 @@
 .pickerTable { width:100%; border-collapse:collapse; font-size:13px; }
 .pickerTable th { padding:5px 8px; border-bottom:1px solid var(--omts-color-border); font-size:12px; font-weight:650; text-align:left; white-space:nowrap; color:var(--omts-color-text-muted); }
 .pickerTable td { padding:6px 8px; border-bottom:1px solid var(--omts-color-border); vertical-align:middle; }
-.pickerTable input[type="checkbox"] { width:16px; height:16px; accent-color:var(--omts-color-primary); }
 .picked td { background:var(--omts-color-primary-soft); }
 .num { text-align:right!important; font-variant-numeric:tabular-nums; }
 .lotName { display:flex; align-items:center; gap:6px; }
@@ -34,3 +33,12 @@
 .pickerFoot { display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:13px; font-variant-numeric:tabular-nums; }
 .done { height:30px; padding:0 18px; border-radius:6px; background:var(--omts-color-primary); color:#fff; font-size:13px; font-weight:600; }
 .done:hover { filter:brightness(.92); }
+
+/* The weighing sheets of the order above the free stock in the popover. A sheet that cannot be invoiced yet stays visible, in muted text, with its stage. */
+.section { display:grid; gap:4px; }
+.sectionTitle { margin:0; font-size:12px; font-weight:700; color:var(--omts-color-text); }
+.waiting td { color:var(--omts-color-text-muted); }
+.stageReady { color:var(--omts-color-success, #067647); font-weight:600; }
+.stageWait { color:var(--omts-color-warning, #b54708); font-weight:600; }
+.lock { display:inline-flex; margin-right:4px; vertical-align:-2px; }
+.lock svg { width:12px; height:12px; }

@@ -3,38 +3,42 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
+import type { WorkspaceResult } from "@/features/api-workspace/workspace-repository";
 import { ErrorNotice, operationError } from "@/features/operations/ui";
 import { fmt, viDateTime } from "@/features/purchase-documents/document-parts";
 import type { CageSheet } from "./cage-contracts";
-import { runInQueue } from "./cage-write-queue";
+import { applySheet, runInQueue } from "./cage-write-queue";
 import { lotRepository } from "./repository";
 
+type Props = { sheet: CageSheet; zoneId: string; /** The write queue of the sheet. */ queueId: string; disabled: boolean; /** The sheet was closed or reopened. */ onChanged(): void; /** The API refused: the sheet is read again. */ onRefused(): void };
+
 /**
- * The closing of the weighing of a lot with a trader (decision of 03/12/2026): the cages that differ, "Chốt phiếu cân" once the trader agreed and every cage matches, "Chốt hộ" with a reason for a trader who cannot
- * weigh or agree, and "Mở lại phiếu cân" with a reason. A closed weighing is locked on both sides; only then is the lot invoiced. The API decides which button the caller gets.
+ * The closing of a weighing sheet that has a trader (decision of 03/12/2026): the cages that differ, "Chốt phiếu cân" once the trader agreed and every cage matches, "Chốt hộ" with a reason for a trader who cannot
+ * weigh or agree, and "Mở lại phiếu cân" with a reason. A closed sheet is locked on both sides; only then is it invoiced. The API decides which button the caller gets.
  */
-export function WeighingClosing({ sheet, zoneId, disabled, onChanged }: { sheet: CageSheet; zoneId: string; disabled: boolean; onChanged(): void }) {
+export function WeighingClosing({ sheet, zoneId, queueId, disabled, onChanged, onRefused }: Props) {
   const dialog = useActionDialog(), [pending, setPending] = useState(false), [error, setError] = useState<string>();
   if (!sheet.traderName) return null;
-  const version = { rowVersion: sheet.rowVersion };
+  const version = { sheetId: sheet.sheetId, rowVersion: sheet.rowVersion };
 
-  async function send(work: () => ReturnType<typeof lotRepository.closeWeighing>) {
+  async function send(work: () => Promise<WorkspaceResult<CageSheet>>) {
     setPending(true); setError(undefined);
-    const result = await runInQueue(sheet.lotId, work);
+    const result = await runInQueue(queueId, work, (data) => applySheet(queueId, data));
     setPending(false);
-    if (result.status !== "success") setError(operationError(result));
-    onChanged();
+    if (result.status === "success") { onChanged(); return; }
+    setError(operationError(result));
+    onRefused();
   }
   async function close() {
-    if (await dialog.confirm(`Chốt phiếu cân lô ${sheet.lotCode}: ${fmt(sheet.weighedKg ?? 0)} kg? Chốt xong hai bên không sửa được lồng nữa.`)) await send(() => lotRepository.closeWeighing(sheet.lotId, zoneId, version));
+    if (await dialog.confirm(`Chốt phiếu cân ${sheet.sheetCode}: ${fmt(sheet.weighedKg ?? 0)} kg? Chốt xong hai bên không sửa được lồng nữa.`)) await send(() => lotRepository.closeSheet(sheet.lotId, zoneId, version));
   }
   async function closeOnBehalf() {
     const reason = await dialog.prompt(`Chốt hộ ${sheet.traderName} theo số của HTX (${fmt(sheet.weighedKg ?? 0)} kg). Nhập lý do, thương lái sẽ được thông báo.`);
-    if (reason) await send(() => lotRepository.closeWeighing(sheet.lotId, zoneId, { ...version, onBehalf: true, reason }));
+    if (reason) await send(() => lotRepository.closeSheet(sheet.lotId, zoneId, { ...version, onBehalf: true, reason }));
   }
   async function reopen() {
-    const reason = await dialog.prompt(`Mở lại phiếu cân lô ${sheet.lotCode}? Sự đồng ý của thương lái bị hủy. Nhập lý do.`);
-    if (reason) await send(() => lotRepository.reopenWeighing(sheet.lotId, zoneId, { ...version, reason }));
+    const reason = await dialog.prompt(`Mở lại phiếu cân ${sheet.sheetCode}? Sự đồng ý của thương lái bị hủy. Nhập lý do.`);
+    if (reason) await send(() => lotRepository.reopenSheet(sheet.lotId, zoneId, { ...version, reason }));
   }
 
   return <section aria-label="Chốt phiếu cân" className="grid gap-2">

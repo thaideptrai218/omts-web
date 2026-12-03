@@ -14,7 +14,7 @@ export const attendanceSheetHref = (employee: Pick<OpenAttendanceEmployee, "code
 export function CrewOpenNotice({ employees, day, isOwner, onRecorded }: { employees: readonly OpenAttendanceEmployee[]; /** The day of the record: the sheet opens on that week. */ day?: string; isOwner: boolean; onRecorded(): void }) {
   const actions = useCrewAttendanceActions(onRecorded);
   return <div role="status" className="mb-3 space-y-1 text-sm">
-    <p className="m-0 text-warning">Còn {employees.length} nhân viên chưa ra về.{isOwner ? " Bạn vẫn có thể hoàn tất kèm lý do." : " Hãy chấm công ra về trước khi hoàn tất."}</p>
+    <p className="m-0 text-warning">Còn {employees.length} nhân viên chưa chấm công vào.{isOwner ? " Bạn vẫn có thể hoàn tất kèm lý do." : " Hãy chấm công cho họ trước khi hoàn tất."}</p>
     <ul className="m-0 list-none space-y-1 p-0">{employees.map(item => <li key={item.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <span>{item.name} <small className="text-text-muted">({item.checkedIn ? "đang làm" : "chưa vào làm"})</small></span>
       <CrewAttendanceButton employeeId={item.id} name={item.name} checkedIn={item.checkedIn} actions={actions} />
