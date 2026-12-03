@@ -1,4 +1,5 @@
 "use client";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
@@ -13,7 +14,7 @@ import { WorkDayPlanDialog } from "@/features/work-day-plans/plan-dialog";
 import { BulkDialog, type Picked } from "./bulk-dialog";
 import { CardDialog } from "./card-dialog";
 import type { SheetCard, SheetEmployee } from "./contracts";
-import { applySheetFilter, filterCount, legend, noFilter, periods, rangeLabel, rangeOf, stepAnchor, type Period, type SheetFilter } from "./model";
+import { applySheetFilter, filterCount, kindFilters, legend, noFilter, periods, rangeLabel, rangeOf, stepAnchor, type Period, type SheetFilter } from "./model";
 import { attendanceSheetAllowed } from "./permissions";
 import { sheetRepository } from "./repository";
 import { RequestsDialog } from "./requests-dialog";
@@ -33,8 +34,10 @@ export function AttendanceSheetScreen() {
 function Sheet({ canEdit }: { canEdit: boolean }) {
   const header = useSelectedZones(), { notify } = useToast();
   const zoneKey = header.allSelected ? "" : header.selectedIds.join(",");
-  const [period, setPeriod] = useState<Period>("week"), [anchor, setAnchor] = useState(businessToday);
-  const [term, setTerm] = useState(""), [search, setSearch] = useState(""), [filter, setFilter] = useState<SheetFilter>(noFilter);
+  // A link from another screen ("Mở bảng chấm công") arrives with the person already searched and, when it names a day, on that week.
+  const params = useSearchParams(), linked = params?.get("search") ?? "", linkedDay = params?.get("date") ?? "";
+  const [period, setPeriod] = useState<Period>("week"), [anchor, setAnchor] = useState(() => /^\d{4}-\d{2}-\d{2}$/.test(linkedDay) ? linkedDay : businessToday());
+  const [term, setTerm] = useState(linked), [search, setSearch] = useState(linked), [filter, setFilter] = useState<SheetFilter>(noFilter);
   const page = useRef<HTMLElement>(null);
   useFitManagementViewport(page);
   const [selecting, setSelecting] = useState(false), [picked, setPicked] = useState<ReadonlyMap<string, Picked>>(new Map());
@@ -76,6 +79,9 @@ function Sheet({ canEdit }: { canEdit: boolean }) {
       <div className={styles.search}><InterfaceIcon name="search" className="size-4" />
         <input type="search" aria-label="Tìm nhân viên" placeholder="Theo tên, mã hoặc số điện thoại" maxLength={100} value={term} onChange={(event) => setTerm(event.target.value)} />
         <SheetFilterButton value={filter} onChange={(next) => { setFilter(next); clearSelection(); }} /></div>
+      <SelectBox aria-label="Loại nhân viên" className={`omts-control ${styles.periodSelect}`} value={filter.kind} onChange={(event) => { setFilter({ ...filter, kind: event.target.value as SheetFilter["kind"] }); clearSelection(); }}>
+        {kindFilters.map((option) => <option key={option.key} value={option.key}>{option.key === "all" ? "Mọi loại" : option.label}</option>)}
+      </SelectBox>
       <SelectBox aria-label="Xem theo" className={`omts-control ${styles.periodSelect}`} value={period} onChange={(event) => changePeriod(event.target.value as Period)}>
         {periods.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
       </SelectBox>
