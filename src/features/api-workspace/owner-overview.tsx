@@ -2,6 +2,7 @@
 import { operationAllowed } from "@/features/operations/permissions";
 import { formatVietnameseDate } from "@/shared/format/date-only";
 import { DashboardWaterOverview } from "@/features/water-overview/dashboard-water-overview";
+import { OwnerMoneyOverview } from "@/features/workspace-home/owner-money-overview";
 import { OwnerPendingApprovals } from "@/features/workspace-home/owner-pending-approvals";
 import { roleProfile } from "@/features/workspace-home/role-profile";
 import { useApiWorkspace } from "./api-workspace-shell";
@@ -32,6 +33,7 @@ export function OwnerOverview() {
       </header>
       {data.multiZone && <p className={styles.note} role="note">Mục &ldquo;Kết quả hôm nay&rdquo; và &ldquo;Thông báo&rdquo; tính cho toàn hợp tác xã khi chọn nhiều vùng; các biểu đồ và bảng xếp hạng theo đúng vùng đã chọn.</p>}
       <OverviewTodayTiles latest={data.latest} today={data.today} data={dashboard.data} loading={dashboard.loading} error={dashboard.error} onRetry={dashboard.reload} />
+      {isOwner && <OwnerMoneyOverview />}
       <div className={styles.layout}>
         <div className={styles.column}>
           <OverviewRevenueChart byDay={day} byZone={zone} from={data.from} to={data.to} />
