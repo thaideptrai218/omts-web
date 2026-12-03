@@ -56,10 +56,10 @@ export function buildMenuGroups({ identity, grants, resourceKeys, financeWorkspa
       // Kế hoạch thu hoạch belongs to the farming side: an accounting-only account does not get it.
       when(!financeWorkspace && holds("HARVEST_PLANS", "View"), { href: "/farming/harvest-plans", label: "Kế hoạch thu hoạch", icon: "calendar" }),
       when(allowed("workforce"), { href: "/work/today", label: "Chấm công hôm nay", icon: "work" }))] },
-    // Thả giống, Thu hoạch and Sử dụng vật tư are not menu entries: they open from the cycle and raft screens.
+    // Thu hoạch and Sử dụng vật tư are not menu entries: they open from the cycle and raft screens.
     { label: FARMING_GROUP, sections: financeWorkspace ? [] : [
       section("Cơ sở", resource("zones"), resource("rafts")),
-      section("Ươm và thu hoạch", when(allowed("cultivation-cycles"), { href: "/farming/nursery", label: "Ươm giống", icon: "product" }), when(allowed("harvest"), { href: "/farming/harvest-lots", label: "Lô thu hoạch", icon: "product" })),
+      section("Ươm và thu hoạch", when(allowed("cultivation-cycles"), { href: "/farming/nursery", label: "Ươm giống", icon: "product" }), when(allowed("seeding"), { href: "/farming/seeding", label: "Thả giống", icon: "raft" }), when(allowed("harvest"), { href: "/farming/harvest-lots", label: "Lô thu hoạch", icon: "product" })),
       section("Theo dõi", operation("water", "Chất lượng nước"), when(allowed("cultivation-cycles", "LogsView"), { href: "/farming/logs", label: "Nhật ký", icon: "document" })),
     ] },
     { label: GOODS_GROUP, sections: [

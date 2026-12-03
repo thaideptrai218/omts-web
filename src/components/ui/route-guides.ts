@@ -44,6 +44,7 @@ export const routeGuides: Readonly<Record<string, readonly GuideStep[]>> = {
   "/workspace/rafts": list("Bè nuôi", "Các bè theo từng vùng, số làn và chu kỳ đang nuôi.", { open: "Bấm một dòng để xem làn, chu kỳ nuôi và lịch sử thả, thu của bè." }),
   "/farming/nursery": list("Ươm giống", "Theo dõi các đợt ươm: số vào ươm, sống sót, đã thả và còn lại.", {
     add: create("+ Bắt đầu ươm", "Mở đợt ươm mới từ một lô giống còn hàng."), open: "Bấm một dòng để xem diễn biến của đợt ươm." }),
+  "/farming/seeding": list("Thả giống", "Mỗi bè một dòng: mở bè để xem và ghi các lần thả giống của chu kỳ đang nuôi.", { open: "Bấm một dòng để ghi lần thả giống hoặc xem tiến độ từng làn." }),
   "/farming/harvest-lots": list("Lô thu hoạch", "Mỗi lần thu hoạch là một lô: kg cân, đã bán, còn lại và hao hụt.", {
     open: "Bấm một dòng để xem chi tiết lô, cân lô và truy xuất nguồn gốc.", more: [exportFile] }),
   "/farming/seed-lots": list("Lô giống", "Giống đã nhập theo từng lô, đã dùng bao nhiêu và thu được bao nhiêu.", { open: "Bấm một dòng để xem lô giống đã đi vào đâu.", more: [exportFile] }),

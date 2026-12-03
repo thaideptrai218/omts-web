@@ -46,7 +46,7 @@ it("lists the Owner every group in the chosen order, with the cash book before t
   const { names, group } = menu("CooperativeOwner");
   expect(names).toEqual(["Kế hoạch", "Nuôi trồng", "Hàng hóa", "Giao dịch", "Đối tác", "Nhân viên", "Sổ quỹ", "Báo cáo"]);
   expect(group("Kế hoạch").links).toEqual(["Lịch làm việc vùng", "Kế hoạch thu hoạch", "Chấm công hôm nay"]);
-  expect(group("Nuôi trồng").links).toEqual(["Vùng nuôi", "Bè nuôi", "Ươm giống", "Lô thu hoạch", "Chất lượng nước", "Nhật ký"]);
+  expect(group("Nuôi trồng").links).toEqual(["Vùng nuôi", "Bè nuôi", "Ươm giống", "Thả giống", "Lô thu hoạch", "Chất lượng nước", "Nhật ký"]);
   expect(group("Hàng hóa").links).toEqual(["Sản phẩm", "Xuất hủy hàu", "Giống", "Lô giống", "Vật tư", "Xuất dùng", "Xuất hủy"]);
   expect(group("Giao dịch").columns).toEqual([
     { column: "Bán hàng", links: ["Đặt hàng", "Hóa đơn bán"] },
@@ -72,7 +72,7 @@ it("opens the Zone Manager with the field groups and gives no selling, customer,
   const { names, group } = menu("Staff", zoneManager);
   expect(names).toEqual(["Nuôi trồng", "Kế hoạch", "Nhân viên", "Hàng hóa", "Giao dịch", "Đối tác", "Báo cáo"]);
   expect(group("Kế hoạch").links).toEqual(["Lịch làm việc vùng", "Kế hoạch thu hoạch", "Chấm công hôm nay"]);
-  expect(group("Nuôi trồng").links).toEqual(["Vùng nuôi", "Bè nuôi", "Ươm giống", "Lô thu hoạch", "Chất lượng nước", "Nhật ký"]);
+  expect(group("Nuôi trồng").links).toEqual(["Vùng nuôi", "Bè nuôi", "Ươm giống", "Thả giống", "Lô thu hoạch", "Chất lượng nước", "Nhật ký"]);
   expect(group("Hàng hóa").links).toEqual(["Sản phẩm", "Xuất hủy hàu", "Giống", "Lô giống", "Vật tư", "Xuất dùng"]);
   expect(group("Giao dịch").columns).toEqual([{ column: "Mua hàng", links: ["Nhập giống", "Nhập vật tư", "Trả giống nhập", "Trả vật tư nhập"] }]);
   expect(group("Đối tác").links).toEqual(["Nhà cung cấp"]);
@@ -99,6 +99,6 @@ it("opens the Accountant with the cash book first, hides the farm entries and ke
   // The Accountant holds the water View grant (a view of the farm records) yet gets no water entry, nor any other farming one.
   expect(accountant.some((item) => item.functionCode === "WATER_MEASUREMENTS" && item.action === "View")).toBe(true);
   expect(names).not.toContain("Nuôi trồng");
-  for (const href of ["/operations/water", "/farming/harvest-lots", "/farming/nursery", "/farming/logs"]) expect(document.querySelector(`a[href="${href}"]`)).toBeNull();
+  for (const href of ["/operations/water", "/farming/harvest-lots", "/farming/nursery", "/farming/seeding", "/farming/logs"]) expect(document.querySelector(`a[href="${href}"]`)).toBeNull();
   expect(screen.queryByRole("link", { name: "Chất lượng nước" })).toBeNull();
 });
