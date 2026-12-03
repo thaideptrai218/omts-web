@@ -29,7 +29,7 @@ export const salesInvoiceList = z.object({
     id, code: z.string(), date,
     customer: z.object({ id, name: z.string() }).nullable(),
     zone: z.object({ id, code: z.string(), name: z.string() }),
-    total: amount, returnValue: amount, net: amount,
+    total: amount, priceCuts: amount.default(0), returnValue: amount, net: amount,
   })),
   message: z.string().nullable(), messageCode: z.string().nullable(),
 });

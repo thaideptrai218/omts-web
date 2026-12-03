@@ -12,7 +12,9 @@ import { DEBT_PAGE_SIZE, type DebtList, type DebtStatement } from "./use-custome
 type DebtRow = DebtList["page"]["items"][number];
 type Entry = DebtStatement["entries"][number];
 
-const KIND_LABEL: Record<Entry["kind"], string> = { Invoice: "Hóa đơn", Return: "Trả hàng", Payment: "Thanh toán", PaidBack: "Hoàn tiền cho khách" };
+const KIND_LABEL: Record<Entry["kind"], string> = {
+  Invoice: "Hóa đơn", PriceCut: "Giảm giá sau bán", Return: "Trả hàng", Payment: "Thanh toán", Discount: "Chiết khấu thanh toán", PaidBack: "Hoàn tiền cho khách", Adjustment: "Điều chỉnh công nợ",
+};
 
 const entryColumns: ReportColumn<Entry>[] = [
   { key: "date", header: "Ngày", cell: (row) => formatVietnameseDate(row.date) },

@@ -6,9 +6,9 @@ import type { EndOfDayReport, SalesGroup } from "../end-of-day-contracts";
 import { cell, stampText, type EodColumn, type EodDocument, type EodRow } from "../end-of-day-model";
 import { count, plainKg, vnd } from "../report-format";
 
-export const GROUP_LABEL: Record<SalesGroup["kind"], string> = { Order: "Đặt hàng", Invoice: "Hóa đơn", Return: "Trả hàng" };
-const HREF: Record<SalesGroup["kind"], (code: string) => string> = { Order: orderHref, Invoice: invoiceHref, Return: salesReturnHref };
-const KINDS: SalesGroup["kind"][] = ["Order", "Invoice", "Return"];
+export const GROUP_LABEL: Record<SalesGroup["kind"], string> = { Order: "Đặt hàng", Invoice: "Hóa đơn", Return: "Trả hàng", Payment: "Thu nợ, hoàn tiền khách" };
+const HREF: Partial<Record<SalesGroup["kind"], (code: string) => string>> = { Order: orderHref, Invoice: invoiceHref, Return: salesReturnHref };
+const KINDS: SalesGroup["kind"][] = ["Order", "Invoice", "Return", "Payment"];
 const money = (value: number) => formatVnd(value);
 const bold = (text: string) => cell(text, { strong: true });
 
@@ -19,7 +19,7 @@ const COLUMNS: readonly EodColumn[] = [
   { key: "paid", header: "Thực thu", numeric: true, width: 1.15 }, { key: "debt", header: "Công nợ", numeric: true, width: 1.1 },
 ];
 
-/** Bán hàng: ba nhóm Đặt hàng / Hóa đơn / Trả hàng (mỗi nhóm một dòng tổng bấm ⊞/⊟ được) và dòng tổng; đặt hàng không cộng vào doanh thu tổng. */
+/** Bán hàng: bốn nhóm Đặt hàng / Hóa đơn / Trả hàng / Thu nợ, hoàn tiền khách (mỗi nhóm một dòng tổng bấm ⊞/⊟ được) và dòng tổng; đặt hàng không cộng vào doanh thu tổng. */
 export function buildSales(sales: NonNullable<EndOfDayReport["sales"]>): EodDocument {
   const groups = KINDS.map((kind) => sales.groups.find((group) => group.kind === kind)).filter((group): group is SalesGroup => !!group);
   const rows: EodRow[] = groups.flatMap((group) => {
@@ -31,7 +31,7 @@ export function buildSales(sales: NonNullable<EndOfDayReport["sales"]>): EodDocu
     };
     const items = group.rows.map((row): EodRow => ({
       key: `${key}:${row.id}`, role: "item", parent: key,
-      cells: [cell(row.code, { href: HREF[group.kind](row.code) }), cell(stampText(row.at)), cell(row.customer?.name ?? "Khách lẻ"), cell(row.zoneName ?? "—"), cell(plainKg(row.quantityKg)), cell(money(row.revenue)),
+      cells: [cell(row.code, { href: HREF[group.kind]?.(row.code) }), cell(stampText(row.at)), cell(row.customer?.name ?? "Khách lẻ"), cell(row.zoneName ?? "—"), cell(plainKg(row.quantityKg)), cell(money(row.revenue)),
         cell(money(row.discount)), cell(money(row.otherCharges)), cell(money(row.paid)), cell(money(row.debt))],
     }));
     return [head, ...items];
@@ -48,6 +48,6 @@ export function buildSales(sales: NonNullable<EndOfDayReport["sales"]>): EodDocu
       total: [bold("Tổng cộng"), cell(""), cell(""), cell(""), bold(plainKg(totals.quantityKg)), bold(money(totals.revenue)),
         bold(money(totals.discount)), bold(money(totals.otherCharges)), bold(money(totals.paid)), bold(money(totals.debt))],
     }],
-    note: "Đặt hàng là đơn tạo trong kỳ; Thực thu của đặt hàng là tiền cọc nhận trong kỳ và không cộng vào doanh thu tổng.",
+    note: "Đặt hàng là đơn tạo trong kỳ; Thực thu của đặt hàng là tiền cọc nhận trong kỳ và không cộng vào doanh thu tổng. Thực thu tổng gồm cả thu nợ và đã trừ tiền hoàn cho khách.",
   };
 }

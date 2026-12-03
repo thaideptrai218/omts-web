@@ -45,6 +45,12 @@ describe("Bán hàng", () => {
     expect(doc.note).toMatch(/không cộng vào doanh thu/);
     expect(doc.tiles.find((t) => t.label === "Doanh thu")?.value).toBe("1.900.000 ₫");
   });
+  it("thu nợ và tiền hoàn khách là nhóm riêng, mã không có link", () => {
+    const withPayments = parse({ ...sales, sales: { ...sales.sales, groups: [...sales.sales!.groups, { kind: "Payment", count: 1, ...figures, paid: 1_000_000, rows: [row(7, { code: "PT000016", paid: 1_000_000 })] }] } });
+    const rows = buildDocument(withPayments).tables[0].rows;
+    expect(rows.some((r) => r.cells[0].text === "Thu nợ, hoàn tiền khách (1)")).toBe(true);
+    expect(rows.find((r) => r.cells[0].text === "PT000016")?.cells[0].href).toBeUndefined();
+  });
   it("đóng nhóm ẩn các dòng của nhóm đó", () => {
     const doc = buildDocument(sales), [table] = doc.tables;
     expect(visibleRows(table, {})).toHaveLength(table.rows.length);
