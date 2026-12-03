@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { farmingErrorText, saleRefusalText } from "./farming-error-text";
+import { farmingErrorText, saleRefusalText, sheetRefusalText } from "./farming-error-text";
 import { projectFarmingProblem } from "./farming-problem";
 import { operationError } from "@/features/operations/ui";
 
@@ -40,6 +40,11 @@ describe("the sentences of a refused sale of a lot and of a locked cage count", 
     expect(operationError(failed("MSG-GEN-09", { reasonCode: "LOT_HAS_SEVERAL_LINES" }))).toContain("nhiều dòng sản phẩm");
     expect(operationError(failed("MSG-GEN-09", { reasonCode: "PLAN_ORDER_INVOICED", orderCode: "DH000004", sheetCode: "LTH000007-P1" }))).toContain("Đơn DH000004");
     expect(operationError(failed("MSG-GEN-01", { field: "Sales order" }, 400))).toContain("Đơn đặt hàng không hợp lệ");
+  });
+  it("says a lot that has weighed every harvested cage takes no more, and what to do", () => {
+    const text = "Lô đã cân đủ số lồng đã thu nên không cân thêm được. Muốn cân lồng này, hãy xóa hoặc chuyển một lồng đã cân.";
+    expect(operationError(failed("MSG-GEN-09", { reasonCode: "LOT_CAGES_FULL", lotCode: "LTH000007" }))).toBe(text);
+    expect(sheetRefusalText(failed("MSG-GEN-09", { reasonCode: "LOT_CAGES_FULL" }))).toBe(text);
   });
   it("lets the BFF pass the names of a sheet refusal and drops a malformed one", () => {
     expect(projectFarmingProblem({ reasonCode: "SHEET_INVOICED", sheetCode: "LTH000007-P1", sheetCodes: ["A-P1"], orderCode: "DH000001", requestCode: "YC000001" })).toEqual({ reasonCode: "SHEET_INVOICED", sheetCode: "LTH000007-P1", sheetCodes: ["A-P1"], orderCode: "DH000001", requestCode: "YC000001" });
