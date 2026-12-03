@@ -38,7 +38,7 @@ export type CageRow = z.infer<typeof cageRow>;
 
 /** One line of the sheet list of a lot. */
 export const sheetSummary = z.object({
-  sheetId: id, number: z.number().int(), code: text, salesOrderId: id.nullish(), orderCode: text.nullish(), customerCode: text.nullish(), customerName: text.nullish(),
+  sheetId: id, number: z.number().int(), code: text, salesOrderId: id.nullish(), orderCode: text.nullish(), customerCode: text.nullish(), customerName: text.nullish(), orderKg: kg.nullish(),
   cageCount: z.number().int().default(0), cagesKg: kg.default(0), traderCageCount: z.number().int().default(0), weighedKg: kg.nullish(), weighedAt: text.nullish(),
   needsCompleting: z.boolean().default(false), completed: z.boolean().default(false), agreed: z.boolean().default(false), needsAgreement: z.boolean().default(false), invoiced: z.boolean().default(false),
   stage: z.enum(sheetStages).nullish().catch(undefined), rowVersion: text,

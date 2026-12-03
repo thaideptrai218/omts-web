@@ -59,3 +59,21 @@ button.tile:focus-visible { outline:2px solid var(--omts-brand, var(--omts-color
   .grid { max-height:min(48vh, 400px); }
   .pill { min-width:calc(50% - 6px); max-width:none; }
 }
+
+/* A cage listed ahead and not weighed yet: the tile is the field to type its kg into. */
+label.tile[data-state="empty"] { border-style:dashed; cursor:text; }
+label.tile[data-state="empty"]:focus-within { border-style:solid; border-color:var(--omts-brand, var(--omts-color-primary)); background:var(--omts-brand-soft, var(--omts-color-primary-soft)); box-shadow:0 0 0 2px var(--omts-brand-soft, var(--omts-color-primary-soft)); }
+label.tile[data-invalid="true"] { border-color:#b42318; background:#fef3f2; }
+.tileInput { width:100%; min-width:0; border:0; outline:0; background:transparent; padding:0 2px; font-size:15px; font-weight:600; text-align:center; font-variant-numeric:tabular-nums; color:inherit; }
+.tileInput::placeholder { font-weight:400; font-size:12px; color:var(--omts-color-text-muted); }
+.tile[data-locked="true"] { border-style:dashed; background:var(--omts-color-surface-subtle, #f3f6fb); color:var(--omts-color-text-muted); }
+
+/* The list of weighing sheets of a lot: a row opens its sheet. */
+.sheetRow { cursor:pointer; }
+.sheetRow:hover td, .sheetRow:focus-visible td { background:var(--omts-brand-soft, var(--omts-color-primary-soft)); }
+.sheetRow:focus-visible { outline:2px solid var(--omts-brand, var(--omts-color-primary)); outline-offset:-2px; }
+.sheetRow small { display:block; font-size:11px; color:var(--omts-color-text-muted); font-family:ui-monospace, monospace; }
+.lotLeft { font-size:13px; color:var(--omts-color-text-muted); }
+.lotLeft strong { color:var(--omts-color-text); font-variant-numeric:tabular-nums; }
+.lotLeft[data-full="true"] { color:#b54708; }
+.gridBar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }

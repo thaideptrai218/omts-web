@@ -52,7 +52,7 @@ export function statsOf(kgs: readonly number[]): KgStats {
 }
 
 /** The look of one tile of the grid. */
-export type TileState = "weighed" | "next" | "saving" | "failed" | "trader";
+export type TileState = "weighed" | "next" | "empty" | "saving" | "failed" | "trader";
 export type Tile = {
   key: string; number: number | null; kg?: number; state: TileState;
   /** The kg is far from the average of the sheet. */
@@ -67,12 +67,13 @@ type QueuedLike = { key: string; number?: number; kg: number; productId?: string
 /**
  * The tiles of a sheet in number order, built in one pass with the two lookups made once: the weighed cages, the cages waiting in the queue or failed, the trader's cages that have no cage of ours yet,
  * and the "next" tile where the following cage goes. A cage typed whose number the API refused (number dropped) comes last.
+ * With `slots` the sheet lists its cages ahead instead: every number 1..slots not weighed yet is an "empty" tile to type the kg into (with the trader's kg when he weighed that number), and there is no "next" tile.
  */
-export function buildTiles(sheet: { cages: readonly { id: string; number: number; kg: number; productId?: string | null }[]; traderCages: readonly { number: number; kg: number }[] }, queued: readonly QueuedLike[], editable: boolean): Tile[] {
+export function buildTiles(sheet: { cages: readonly { id: string; number: number; kg: number; productId?: string | null }[]; traderCages: readonly { number: number; kg: number }[] }, queued: readonly QueuedLike[], editable: boolean, slots?: number): Tile[] {
   const trader = new Map(sheet.traderCages.map((cage) => [cage.number, cage.kg]));
   const stats = statsOf(sheet.cages.map((cage) => cage.kg));
   const taken = new Set([...sheet.cages.map((cage) => cage.number), ...queued.flatMap((entry) => entry.number === undefined ? [] : [entry.number])]);
-  const next = editable ? nextFreeNumber(taken) : undefined;
+  const listed = slots !== undefined, next = editable && !listed ? nextFreeNumber(taken) : undefined;
   const tiles: Tile[] = [];
   for (const cage of sheet.cages) {
     const theirs = trader.get(cage.number);
@@ -83,7 +84,8 @@ export function buildTiles(sheet: { cages: readonly { id: string; number: number
     tiles.push({ key: `q:${entry.key}`, number: entry.number ?? null, kg: entry.kg, state: entry.status === "failed" ? "failed" : "saving", unusual: isUnusualKg(entry.kg, stats), differs: false, entryKey: entry.key, ...(entry.productId ? { productId: entry.productId } : {}) });
   }
   if (next !== undefined) tiles.push({ key: "next", number: next, state: "next", unusual: false, differs: false });
-  for (const [number, kg] of trader) if (!taken.has(number) && number !== next) tiles.push({ key: `t:${number}`, number, kg, state: "trader", unusual: false, differs: false });
+  for (let number = 1; number <= (slots ?? 0); number += 1) if (!taken.has(number)) tiles.push({ key: `e:${number}`, number, state: "empty", unusual: false, differs: false, ...(trader.has(number) ? { traderKg: trader.get(number) } : {}) });
+  for (const [number, kg] of trader) if (!taken.has(number) && number !== next && !(listed && number <= slots!)) tiles.push({ key: `t:${number}`, number, kg, state: "trader", unusual: false, differs: false });
   // A cage typed with no number goes after every numbered tile; ties keep the order they were typed in.
   return tiles.map((tile, index) => ({ tile, index })).sort((a, b) => (a.tile.number ?? Infinity) - (b.tile.number ?? Infinity) || a.index - b.index).map(({ tile }) => tile);
 }

@@ -2,9 +2,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { z } from "zod";
 import { Button } from "@/components/ui/button";
-import { useStoredValue } from "@/components/ui/management-screen/use-stored-value";
+import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { ListStateMessage } from "@/components/ui/management-screen/management-table";
-import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast-provider";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
 import type { WorkspaceResult } from "@/features/api-workspace/workspace-repository";
@@ -14,26 +13,23 @@ import { ErrorNotice, Skeleton, operationError, useRemote } from "@/features/ope
 import { fmt } from "@/features/purchase-documents/document-parts";
 import { CageGrid } from "./cage-grid";
 import type { CageRow, CageSheet, LotWeighingSummary } from "./cage-contracts";
-import { CageNextInput } from "./cage-next-input";
-import { CageSheetTable } from "./cage-sheet-table";
 import { CageSheetTotals, CageTraderStatus } from "./cage-sheet-summary";
 import type { CagePatch, MoveTarget } from "./cage-tile-editor";
-import { applySheet, dismissCageNotices, latestWritten, queueCage, queueIdOf, queueWrite, queuedCages, releaseSheet, retryCage, discardCage, runInQueue, useCageNotices, useLatestSheet, useQueueBusy, useQueuedCages, watchSheet, writeSequence, type SheetRef } from "./cage-write-queue";
-import { cageErrorText, nextFreeNumber, recentCages, statsOf, sumKg } from "./cage-weighing-math";
+import { applySheet, dismissCageNotices, latestWritten, queueCage, queueIdOf, queueWrite, releaseSheet, retryCage, discardCage, runInQueue, useCageNotices, useLatestSheet, useQueueBusy, useQueuedCages, watchSheet, writeSequence, type SheetRef } from "./cage-write-queue";
+import { cageErrorText, nextFreeNumber, sumKg } from "./cage-weighing-math";
 import { LOT } from "./contracts";
 import { lotRepository } from "./repository";
 import { SheetActions, type SheetOrderActions } from "./sheet-actions";
 import { SheetHeader } from "./sheet-header";
-import { SheetPicker, type PickerItem } from "./sheet-picker";
 import styles from "./cage-grid.module.css";
 
 type Lot = z.infer<typeof harvestDetail>;
 type Failed = Exclude<WorkspaceResult<unknown>, { status: "success" }>;
-/** The id the picker gives the sheet for cages of no order while it does not exist yet. */
+/** The id the list gives the sheet for cages of no order while it does not exist yet. */
 export const FREE = "free";
-const FREE_NAME = "Chưa gắn đơn";
+export const FREE_NAME = "Chưa gắn đơn";
 const failureText = (result: Failed, action: "cage" | "complete") => cageErrorText(result, action) ?? operationError(result);
-/** A refusal of making, giving or taking off the order of a sheet: the reason code first (invoiced, Owner only), then the field the API names (the order), then a stale version. */
+/** A refusal of giving or taking off the order of a sheet: the reason code first (invoiced, Owner only), then the field the API names (the order), then a stale version. */
 const orderFailureText = (result: Failed) => result.code === "MSG06" ? "Phiếu cân vừa được người khác thay đổi. Hãy đóng hộp thoại, tải lại phiếu rồi thử lại." : operationError(result);
 
 /** The sheet shown for cages of no order before it exists: empty, the products of the lot, editable by whoever may weigh. */
@@ -47,16 +43,21 @@ function pendingFreeSheet(lot: Lot, summary: LotWeighingSummary): CageSheet {
 }
 
 type Props = {
-  lot: Lot; zoneId: string; summary: LotWeighingSummary; /** The sheet being weighed: its id, or `FREE`. */ sheetId: string; /** The sheet for cages of no order does not exist and may be made by weighing into it. */ freeAvailable: boolean;
+  lot: Lot; zoneId: string; summary: LotWeighingSummary; /** The sheet being weighed: its id, or `FREE`. */ sheetId: string;
+  /** The cages the sheet lists ahead as empty tiles: the cages its order asks for, or for cages of no order what the lot has left after the orders. */
+  slotsBase: number;
+  /** The sheet for cages of no order was just made: the dialog goes on with it. */
   onSelect(sheetId: string): void; /** A sheet was made, changed or deleted, or a cage moved: the list of sheets is read again. */ onSheetsChanged(): void; /** A sheet was completed: the lot changed. */ onSaved(): void;
+  /** The sheet was deleted: its dialog closes. */ onDeleted(): void;
 };
 
 /**
- * One weighing sheet of the lot in the "Cân" tab: the counts of the lot and the picker of sheets, the head of the sheet, the quick-entry bar, the cages as a grid of tiles (or the table), and the footer.
- * The cages are written through the sheet's own queue: type the kg and press Enter, the cage shows as "đang lưu…" at once, the field is emptied and keeps the focus. Saves run one after the other, a failed one
- * stays with "Gửi lại", nothing typed is dropped, and the queue outlives the tab. Cages for no order go to the lot's sheet without an order, which is made the first time one is weighed into it.
+ * One weighing sheet of the lot, in the dialog a row of the "Cân" tab opens: the head of the sheet, how many cages the lot still has to weigh, the cages as a grid of tiles and the footer.
+ * The sheet lists its cages ahead: every cage not weighed yet is a tile to type the kg into (Enter saves and the next empty tile takes the focus). A cage typed shows as "đang lưu…" at once; saves run one after the
+ * other, a failed one stays with "Gửi lại", nothing typed is dropped, and the queue outlives the dialog. Over all its sheets a lot weighs no more cages than it harvested: once it has them all the empty tiles
+ * take nothing. Cages for no order go to the lot's sheet without an order, which is made the first time one is weighed into it.
  */
-export function SheetPanel({ lot, zoneId, summary, sheetId, freeAvailable, onSelect, onSheetsChanged, onSaved }: Props) {
+export function SheetPanel({ lot, zoneId, summary, sheetId, slotsBase, onSelect, onSheetsChanged, onSaved, onDeleted }: Props) {
   const { notify } = useToast(), confirmation = useActionDialog(), allowed = useAllowed("harvest", zoneId);
   const isFree = sheetId === FREE;
   const ref = useMemo<SheetRef>(() => ({ lotId: lot.id, sheetId, zoneId }), [lot.id, sheetId, zoneId]);
@@ -67,17 +68,15 @@ export function SheetPanel({ lot, zoneId, summary, sheetId, freeAvailable, onSel
     const seq = writeSequence(), result = await lotRepository.sheetCages(lot.id, zoneId, sheetId, signal);
     return result.status === "success" ? { status: "success", data: { sheet: result.data, seq } } : result;
   }, [lot.id, zoneId, sheetId, isFree]));
-  const [error, setError] = useState<string>(), [completing, setCompleting] = useState(false);
-  const [view, setView] = useStoredValue("omts-weigh-view-harvest-lots", "grid"), [onlyDiffering, setOnlyDiffering] = useState(false);
+  const [error, setError] = useState<string>(), [completing, setCompleting] = useState(false), [requested, setRequested] = useState(0);
   const entries = useQueuedCages(queueId), written = useLatestSheet(queueId), notices = useCageNotices(queueId), busy = useQueueBusy(queueId);
-  // The sheet kept from an earlier visit is dropped when the tab opens (unless writes are still going); the queue is released when it closes.
+  // The sheet kept from an earlier visit is dropped when the dialog opens (unless writes are still going); the queue is released when it closes.
   useEffect(() => { watchSheet(queueId); return () => releaseSheet(queueId); }, [queueId]);
   const read = remote.data;
   const fallback = useMemo(() => pendingFreeSheet(lot, summary), [lot, summary]);
   const sheet = isFree ? fallback : written && (!read?.sheet || written.seq > read.seq) ? written.sheet : read?.sheet;
-  const sheetRef = useRef<CageSheet>(undefined), readRef = useRef<typeof read>(undefined), entry = useRef<HTMLInputElement>(null);
+  const sheetRef = useRef<CageSheet>(undefined), readRef = useRef<typeof read>(undefined);
   useEffect(() => { sheetRef.current = sheet; readRef.current = read; }, [sheet, read]);
-  const focusEntry = useCallback(() => entry.current?.focus(), []);
 
   // Cages typed into the sheet of no order before it exists wait here; the sheet is made once and they are queued into it in the order typed.
   const [held, setHeld] = useState<readonly { kg: number; productId?: string }[]>([]), [freeError, setFreeError] = useState<string>();
@@ -102,10 +101,9 @@ export function SheetPanel({ lot, zoneId, summary, sheetId, freeAvailable, onSel
     if (mounted.current) onSelect(made.sheetId);
   }
 
-  /** The number the next cage goes to: the lowest one that is neither weighed nor waiting in the queue. Read from the queue itself so two quick Enters never target the same number. */
-  const targetNumber = (current: CageSheet) => nextFreeNumber(new Set([...current.cages.map((cage) => cage.number), ...queuedCages(queueId).flatMap((item) => item.number == null ? [] : [item.number])]));
-
-  function add(kg: number, productId: string | undefined) {
+  /** The kg typed into the empty tile of that number. A lot holding several products puts the cage under the first one; it is changed on the tile afterwards. */
+  function add(number: number, kg: number) {
+    const productId = (sheetRef.current?.products.length ?? 0) > 1 ? sheetRef.current?.products[0]?.productId : undefined;
     if (isFree) {
       heldRef.current = [...heldRef.current, { kg, ...(productId ? { productId } : {}) }]; setHeld(heldRef.current);
       void makeFreeSheet();
@@ -113,8 +111,7 @@ export function SheetPanel({ lot, zoneId, summary, sheetId, freeAvailable, onSel
     }
     // The sheet as the writes and the last read leave it, read from the store itself so a quick Enter never works from a stale render.
     const kept = latestWritten(queueId), seen = readRef.current, current = kept && (!seen?.sheet || kept.seq > seen.seq) ? kept.sheet : seen?.sheet ?? sheetRef.current;
-    const number = current && targetNumber(current);
-    if (!current || number === undefined) return;
+    if (!current) return;
     setError(undefined);
     queueCage(ref, { number, kg, baseline: current.cages.map((cage) => cage.number), ...(productId ? { productId } : {}) });
   }
@@ -125,7 +122,7 @@ export function SheetPanel({ lot, zoneId, summary, sheetId, freeAvailable, onSel
     if (refusal) { setError(refusal); return false; }
     const target = patch.moveToSheetId ? summary.sheets.find((item) => item.sheetId === patch.moveToSheetId) : undefined;
     if (patch.moveToSheetId) onSheetsChanged();
-    notify({ tone: "success", title: target ? `Đã chuyển lồng ${cage.number} sang phiếu cân ${target.code}.` : `Đã sửa lồng ${cage.number} của phiếu cân ${sheet?.sheetCode ?? ""}.` });
+    notify({ tone: "success", title: target ? `Đã chuyển lồng ${cage.number} sang phiếu cân của ${target.customerName || target.orderCode || FREE_NAME}.` : `Đã sửa lồng ${cage.number} của phiếu cân ${sheet?.sheetCode ?? ""}.` });
     return true;
   }
   async function remove(cage: CageRow) {
@@ -144,24 +141,16 @@ export function SheetPanel({ lot, zoneId, summary, sheetId, freeAvailable, onSel
     setCompleting(false);
     if (result.status !== "success") { setError(failureText(result, "complete")); return; }
     notify({ tone: "success", title: `Đã hoàn tất cân phiếu ${current.sheetCode}: ${fmt(sumKg(current.cages.map((cage) => cage.kg)))} kg.` });
-    onSaved();
+    onSheetsChanged(); onSaved();
   }
 
-  const stats = useMemo(() => statsOf(sheet?.cages.map((cage) => cage.kg) ?? []), [sheet?.cages]);
-  const recent = useMemo(() => recentCages(sheet?.cages ?? [], entries), [sheet?.cages, entries]);
   const moves = useMemo<MoveTarget[]>(() => !sheet?.canMoveCages ? [] : summary.sheets.filter((item) => item.sheetId !== sheetId && !item.invoiced)
-    .map((item) => ({ id: item.sheetId, label: `${item.customerName || item.orderCode || FREE_NAME} · ${item.code}` })), [sheet?.canMoveCages, summary.sheets, sheetId]);
+    .map((item) => ({ id: item.sheetId, label: `${item.customerName || item.orderCode || FREE_NAME}${item.orderCode ? ` · ${item.orderCode}` : ""}` })), [sheet?.canMoveCages, summary.sheets, sheetId]);
   const planOrderIds = useMemo(() => new Set(lot.references.salesOrders.map((order) => order.id)), [lot.references.salesOrders]);
 
-  // The order of a sheet: made, changed or taken off through the sheet's queue, so it goes after the cages typed before it and with the version they left.
+  // The order of a sheet: changed or taken off through the sheet's queue, so it goes after the cages typed before it and with the version they left.
   const orderActions: SheetOrderActions = {
-    async create(orderId) {
-      const result = await lotRepository.createSheet(lot.id, zoneId, { salesOrderId: orderId });
-      if (result.status !== "success") return orderFailureText(result);
-      notify({ tone: "success", title: `Đã tạo phiếu cân ${result.data.sheetCode} cho ${result.data.customerName || result.data.orderCode || "đơn đã chọn"}.` });
-      onSheetsChanged(); onSelect(result.data.sheetId);
-      return undefined;
-    },
+    create: async () => undefined,
     async change(orderId) {
       const version = (sheetRef.current ?? sheet)?.rowVersion;
       if (!version) return "Chưa đọc được phiếu cân. Hãy tải lại phiếu.";
@@ -178,67 +167,51 @@ export function SheetPanel({ lot, zoneId, summary, sheetId, freeAvailable, onSel
     const result = await lotRepository.deleteSheet(lot.id, zoneId, sheetId);
     if (result.status !== "success") return orderFailureText(result);
     notify({ tone: "success", title: `Đã xóa phiếu cân ${sheet?.sheetCode ?? ""}.` });
-    onSheetsChanged();
+    onSheetsChanged(); onDeleted();
     return undefined;
   }
 
-  const items = useMemo<PickerItem[]>(() => {
-    const live = sheet && !isFree ? { cages: sheet.cages.length, kg: sumKg(sheet.cages.map((cage) => cage.kg)) } : undefined;
-    const listed = summary.sheets.map((item) => ({ id: item.sheetId, name: item.customerName || item.orderCode || FREE_NAME, code: item.code, cages: item.sheetId === sheetId && live ? live.cages : item.cageCount, kg: item.sheetId === sheetId && live ? live.kg : item.cagesKg }));
-    return freeAvailable && (summary.sheets.length >= 2 || isFree) ? [...listed, { id: FREE, name: FREE_NAME, cages: held.length, kg: sumKg(held.map((cage) => cage.kg)) }] : listed;
-  }, [summary.sheets, sheet, sheetId, isFree, freeAvailable, held]);
-  const current = summary.sheets.find((item) => item.sheetId === sheetId);
-  // The counts of the lot with this sheet taken live: what the sheet shows now instead of what the list had when it was read.
-  const liveCages = sheet && !isFree ? sheet.cages.length - (current?.cageCount ?? 0) : 0, liveKg = sheet && !isFree ? sumKg(sheet.cages.map((cage) => cage.kg)) - (current?.cagesKg ?? 0) : 0;
-  const weighedCages = summary.weighedCages + liveCages, weighedKg = sumKg([summary.cagesKg, liveKg]);
-
-  const picker = <div className={styles.pickerBar}>
-    <p className={styles.counts} aria-label="Số lồng của lô">Thu <strong>{fmt(summary.harvestedCages)}</strong> lồng · đã cân <strong>{fmt(weighedCages)}</strong> · tổng <strong>{fmt(weighedKg)}</strong> kg</p>
-    {items.length >= 2 && <SheetPicker items={items} value={sheetId} onChange={onSelect} />}
-    {items.length < 2 && freeAvailable && summary.sheets.some((item) => item.salesOrderId) && <button type="button" className={styles.textLink} onClick={() => onSelect(FREE)}>Cân lồng chưa gắn đơn</button>}
-  </div>;
-
-  // The picker keeps its place in the tree while the sheet loads, so a click on it is never lost to a re-created button.
-  if (!sheet) return <div className="grid gap-3">{picker}{remote.loading ? <Skeleton /> : <ListStateMessage error={remote.error ?? "Không tải được phiếu cân."} onRetry={() => remote.reload()} retryLabel="Tải lại phiếu cân" />}</div>;
+  if (!sheet) return remote.loading ? <Skeleton /> : <ListStateMessage error={remote.error ?? "Không tải được phiếu cân."} onRetry={() => remote.reload()} retryLabel="Tải lại phiếu cân" />;
 
   const closed = sheet.statusId === LOT.closed, editable = sheet.canEdit && allowed("Edit") && !closed;
-  const total = sumKg(sheet.cages.map((cage) => cage.kg)), target = isFree ? held.length + 1 : targetNumber(sheet), unsaved = entries.length;
+  const total = sumKg(sheet.cages.map((cage) => cage.kg)), unsaved = entries.length;
+  // The cages of the lot with this sheet taken live (what it shows now, with the cages still saving), against the cages harvested: what the lot has left to weigh.
+  const listed = summary.sheets.find((item) => item.sheetId === sheetId)?.cageCount ?? 0;
+  const harvested = Math.ceil(summary.harvestedCages), here = isFree ? held.length : sheet.cages.length + unsaved;
+  const lotWeighed = summary.weighedCages - (isFree ? 0 : listed) + here, lotLeft = Math.max(0, harvested - lotWeighed), full = lotLeft <= 0;
+  const highest = Math.max(0, ...sheet.cages.map((cage) => cage.number), ...entries.map((item) => item.number ?? 0));
+  const slots = Math.max(slotsBase, highest, requested);
   const readOnlyText = closed ? "Lô đã đóng, phiếu cân chỉ để xem." : sheet.invoiced ? "Phiếu cân đã có hóa đơn nên chỉ để xem." : sheet.awaitingRequestCode ? `Đơn của phiếu cân này có yêu cầu mua ${sheet.awaitingRequestCode} mà Chủ hợp tác xã chưa chấp nhận nên chưa cân được.` : "Bạn chỉ xem được phiếu cân của lô này.";
-  const trader = Boolean(sheet.traderName);
   return <div className="grid gap-3">
-    {picker}
     {confirmation.dialog}
     {isFree
-      ? <p className="text-[13px] text-text-muted">Cân lồng chưa gắn đơn: phiếu cân được tạo khi lưu lồng đầu tiên, gắn đơn sau cũng được.</p>
+      ? <p className="text-[13px] text-text-muted">Hàng chưa gắn đơn: phiếu cân được tạo khi lưu lồng đầu tiên, gắn đơn sau cũng được.</p>
       : <SheetHeader sheet={sheet} liveKg={total} />}
     {!editable && <p role="status" className="rounded-control border border-border bg-surface-subtle p-3 text-sm">{readOnlyText}</p>}
-    {!isFree && <CageSheetTotals sheet={sheet} queued={unsaved} showCount={!editable} />}
+    <CageSheetTotals sheet={sheet} queued={unsaved} />
+    <div className={styles.gridBar}>
+      <p role="status" className={styles.lotLeft} data-full={full || undefined}>
+        {full ? <>Lô đã cân đủ <strong>{fmt(harvested)}</strong> lồng đã thu, không cân thêm được.</> : <>Lô thu <strong>{fmt(harvested)}</strong> lồng · còn <strong>{fmt(lotLeft)}</strong> lồng chưa cân</>}
+      </p>
+      {editable && !full && <Button type="button" variant="ghost" className="w-auto" onClick={() => setRequested(slots + 1)}><InterfaceIcon name="add" className="size-4" />Thêm lồng</Button>}
+    </div>
     {notices.length > 0 && <div role="status" className="flex flex-wrap items-center gap-2 rounded-control border border-border bg-surface-subtle p-2 text-[13px]">
       <span>{notices.join(" ")}</span><Button type="button" variant="ghost" className="w-auto" onClick={() => dismissCageNotices(queueId)}>Đã hiểu</Button></div>}
-    {editable && (target !== undefined
-      ? <CageNextInput products={sheet.products} target={target} stats={stats} recent={recent} inputRef={entry} onAdd={add} />
-      : <p role="status" className="text-[13px] text-success">Phiếu cân đã đủ 1.000 lồng.</p>)}
     {isFree && held.length > 0 && <p role="status" className="text-[13px] text-text-muted">Đang tạo phiếu cân, {fmt(held.length)} lồng chờ lưu: {held.map((cage) => fmt(cage.kg)).join(" · ")} kg.</p>}
     {isFree && freeError && <div className="flex flex-wrap items-center gap-2"><ErrorNotice error={freeError} /><Button type="button" variant="secondary" className="w-auto" onClick={() => void makeFreeSheet()}>Thử lại</Button></div>}
     <ErrorNotice error={error} />
+    {slots > 0 || sheet.cages.length > 0
+      ? <CageGrid sheet={sheet} entries={entries} editable={editable} moves={moves} slots={slots} locked={full} onAdd={add} onUpdate={update} onRemove={remove}
+        onRetry={(item) => retryCage(queueId, item.key)} onDiscard={(item) => discardCage(queueId, item.key)} />
+      : <p role="status" className="text-[13px] text-text-muted">{full ? "Phiếu chưa có lồng nào." : "Phiếu chưa có lồng nào. Bấm \"Thêm lồng\" để cân."}</p>}
+    {editable && !full && <p className="text-[12px] text-text-muted">Gõ kg vào ô lồng rồi bấm Enter: lưu và sang ô trống kế tiếp. Bấm ô đã cân để sửa, chuyển phiếu hoặc xóa.</p>}
     {!isFree && <>
-      <div className={styles.viewBar}>
-        <div className={styles.viewSwitch} role="group" aria-label="Cách xem các lồng">
-          <button type="button" aria-pressed={view !== "table"} onClick={() => setView("grid")}>Lưới</button>
-          <button type="button" aria-pressed={view === "table"} onClick={() => setView("table")}>Bảng</button>
-        </div>
-        {view === "table" && trader && <label className={styles.onlyDiff}><Switch checked={onlyDiffering} onChange={(event) => setOnlyDiffering(event.target.checked)} />Chỉ lồng lệch</label>}
-      </div>
-      {view === "table"
-        ? <CageSheetTable sheet={sheet} entries={entries} target={editable ? target : undefined} editable={editable} onlyDiffering={onlyDiffering}
-          onUpdate={(cage, kg, productId) => update(cage, { kg, ...(productId ? { productId } : {}) })} onRemove={(cage) => void remove(cage)} onRetry={(item) => retryCage(queueId, item.key)} onDiscard={(item) => discardCage(queueId, item.key)} />
-        : <CageGrid sheet={sheet} entries={entries} editable={editable} moves={moves} onUpdate={update} onRemove={remove} onRetry={(item) => retryCage(queueId, item.key)} onDiscard={(item) => discardCage(queueId, item.key)} onFocusEntry={focusEntry} />}
       <CageTraderStatus sheet={sheet} />
       {sheet.weighedAt && !sheet.needsCompleting && sheet.weighedKg != null && <p role="status" className="text-sm text-text-muted">Đã hoàn tất cân: <strong>{fmt(sheet.weighedKg)} kg</strong>.</p>}
       {sheet.needsCompleting && sheet.weighedKg != null && <p role="status" className="text-sm text-warning">Phiếu cân đã đổi so với lần hoàn tất trước ({fmt(sheet.weighedKg)} kg). Bấm Hoàn tất để cập nhật số kg của phiếu.</p>}
       {editable && unsaved > 0 && <p role="status" className="text-[13px] text-warning">Còn {fmt(unsaved)} lồng chưa lưu xong. Hoàn tất sau khi các lồng này đã lưu.</p>}
     </>}
-    <SheetActions sheet={isFree ? undefined : sheet} sheetCount={summary.sheets.length} canCreate={summary.canCreateOrderSheet} completeShown={editable && !isFree} kg={total} planOrderIds={planOrderIds}
+    <SheetActions sheet={isFree ? undefined : sheet} sheetCount={summary.sheets.length} canCreate={false} completeShown={editable && !isFree} kg={total} planOrderIds={planOrderIds}
       completeDisabled={completing || busy || unsaved > 0 || !sheet.needsCompleting || !sheet.cages.length} completing={completing} orderActions={orderActions} onDelete={deleteSheet} onComplete={() => void complete(sheet)} />
   </div>;
 }

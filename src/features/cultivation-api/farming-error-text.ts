@@ -53,6 +53,7 @@ const named = (code: string | undefined) => code ? ` ${code}` : "";
 export function sheetRefusalText(result: FailedResult): string | undefined {
   const problem = result.problem, sheet = named(problem?.sheetCode);
   switch (problem?.reasonCode) {
+    case "LOT_CAGES_FULL": return "Lô đã cân đủ số lồng đã thu nên không cân thêm được. Muốn cân lồng này, hãy xóa hoặc chuyển một lồng đã cân.";
     case "SEVERAL_WEIGHING_SHEETS": return `Lô có nhiều phiếu cân${problem.sheetCodes?.length ? ` (${problem.sheetCodes.join(", ")})` : ""}. Hãy tải lại và chọn phiếu cân cần cân.`;
     case "SHEET_INVOICED": return problem.invoiceCode ? saleRefusalText(result) : `Phiếu cân${sheet} đã có hóa đơn nên không sửa được. Hủy hóa đơn trước nếu cần sửa số cân.`;
     case "REQUEST_NOT_ACCEPTED": return `Phiếu cân${sheet} thuộc đơn có yêu cầu mua${named(problem.requestCode)} mà Chủ hợp tác xã chưa chấp nhận nên chưa cân được.`;
