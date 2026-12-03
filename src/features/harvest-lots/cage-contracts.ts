@@ -19,6 +19,9 @@ export const cageSheet = z.object({
   needsCompleting: z.boolean().default(false), canEdit: z.boolean().default(false),
   orderCodes: z.array(text).default([]), traderName: text.nullish(), traderCages: z.array(traderCage).default([]), traderCagesKg: kg.nullish(),
   agreement: z.object({ agreedAt: text.nullish(), agreedKg: kg.nullish() }).nullish(), needsAgreement: z.boolean().default(false), canAgree: z.boolean().default(false),
+  /** The two weighings (decision of 03/12/2026): the numbers that differ, the Owner's closing that locks both sides, and the Owner's buttons. An older API leaves them out. */
+  mismatchedCages: z.array(z.number().int()).default([]), closure: z.object({ closedAt: text, onBehalfReason: text.nullish() }).nullish(),
+  canClose: z.boolean().default(false), canCloseOnBehalf: z.boolean().default(false), canReopen: z.boolean().default(false),
 });
 export type CageSheet = z.infer<typeof cageSheet>;
 export type CageRow = z.infer<typeof cageRow>;

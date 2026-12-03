@@ -96,7 +96,7 @@ export function cultivationRecordsPlan(area: OperationArea, method: string, quer
     return { area, action, zoneId, permission: action === "preview" ? "Create" : "View", method: "GET", path: seeding ? action === "seed-lots" ? `/api/rafts/${id}/seed-lots` : `/api/cultivation-cycles/${id}/${action === "preview" ? "seeding-complete/preview" : "seeding-records"}` : `/api/rafts/${id}/${material ? "material-usages" : "harvest-lots"}`, schema: seeding ? action === "seed-lots" ? c.seedLots : action === "preview" ? c.seedingPreview : c.seedingList : material ? c.materialList : c.harvestList };
   }
   if (method !== "POST" || query.size) return;
-  const m = z.strictObject({ action: z.enum(["record", "correct", "remove", "complete", "finish-harvest", "weigh", "reopen", "close", "cage-add", "cage-update", "cage-remove"]), id: z.guid(), zoneId: z.guid(), body: z.unknown() }).safeParse(input);
+  const m = z.strictObject({ action: z.enum(["record", "correct", "remove", "complete", "finish-harvest", "weigh", "reopen", "close", "cage-add", "cage-update", "cage-remove", "weighing-close", "weighing-reopen"]), id: z.guid(), zoneId: z.guid(), body: z.unknown() }).safeParse(input);
   if (!m.success) return;
   const { action, id, zoneId, body } = m.data;
   if ((lotActions.has(action) || cageActions.has(action)) && area !== "harvest") return;
@@ -121,6 +121,13 @@ export function cultivationRecordsPlan(area: OperationArea, method: string, quer
     }
     const values = lots.cageRemoveValues.safeParse(body);
     return values.success ? { ...base, method: "DELETE", path: `${root}/${values.data.cageId}`, schema: cageSheet } : undefined;
+  }
+  if (area === "harvest" && (action === "weighing-close" || action === "weighing-reopen")) {
+    // The weighing of a lot with a trader, closed and reopened by the Cooperative Owner (the API refuses anyone else).
+    const note = z.string().trim().min(1).max(500);
+    const values = (action === "weighing-close" ? z.strictObject({ ...version, onBehalf: z.boolean().optional(), reason: note.optional() }) : z.strictObject({ ...version, reason: note })).safeParse(body);
+    if (!values.success) return;
+    return { ...base, permission: "Edit", path: `/api/harvest-lots/${id}/weighing/${action === "weighing-close" ? "close" : "reopen"}`, body: values.data, schema: cageSheet };
   }
   if (area === "harvest" && lotActions.has(action)) {
     const values = (action === "weigh" ? lots.weighValues : action === "reopen" ? lots.reopenValues : lots.closeValues).safeParse(body);

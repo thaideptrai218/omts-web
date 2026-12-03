@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
-const repo = vi.hoisted(() => ({ cages: vi.fn(), addCage: vi.fn(), updateCage: vi.fn(), removeCage: vi.fn(), weigh: vi.fn() }));
+const repo = vi.hoisted(() => ({ cages: vi.fn(), addCage: vi.fn(), updateCage: vi.fn(), removeCage: vi.fn(), weigh: vi.fn(), closeWeighing: vi.fn(), reopenWeighing: vi.fn() }));
 vi.mock("./repository", () => ({ lotRepository: repo }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => ({ identity: { subjectType: "CooperativeOwner" }, permissions: { functionPermissions: [] } }) }));
 import { ToastProvider } from "@/components/ui/toast-provider";
@@ -382,4 +382,32 @@ it("counts a removal as done and reads the sheet again when the API no longer kn
   await waitFor(() => expect(repo.cages).toHaveBeenCalledTimes(2));
   await waitFor(() => expect(screen.queryByRole("button", { name: "Sửa lồng số 1" })).toBeNull());
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("names the cages that differ, and closes the weighing once the API offers it", async () => {
+  repo.cages.mockResolvedValue(ok(sheet({ traderName: "An", mismatchedCages: [2], canCloseOnBehalf: true, weighedKg: 23, cages: [cage(1, 12), cage(2, 11)] })));
+  mount();
+  expect(await screen.findByText(/Lồng chưa khớp giữa hai bên: 2/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Chốt hộ thương lái" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Chốt phiếu cân" })).toBeNull();
+  cleanup(); clearCageQueues();
+  repo.cages.mockResolvedValue(ok(sheet({ traderName: "An", canClose: true, canCloseOnBehalf: true, weighedKg: 23, cages: [cage(1, 12), cage(2, 11)] })));
+  repo.closeWeighing.mockResolvedValue(ok(sheet({ traderName: "An", closure: { closedAt: "2026-12-03T10:00:00+07:00" }, canEdit: false, canReopen: true })));
+  mount();
+  fireEvent.click(await screen.findByRole("button", { name: "Chốt phiếu cân" }));
+  expect(screen.queryByRole("button", { name: "Chốt hộ thương lái" })).toBeNull();
+  fireEvent.click(await screen.findByRole("button", { name: "Đồng ý" }));
+  await waitFor(() => expect(repo.closeWeighing).toHaveBeenCalledWith(lotId, "z", { rowVersion: "v1" }));
+});
+
+it("locks a closed weighing and reopens it with a reason", async () => {
+  repo.cages.mockResolvedValue(ok(sheet({ traderName: "An", closure: { closedAt: "2026-12-03T10:00:00+07:00", onBehalfReason: "Hết pin" }, canEdit: false, canReopen: true, cages: [cage(1, 12)] })));
+  repo.reopenWeighing.mockResolvedValue(ok(sheet()));
+  mount();
+  expect(await screen.findByText(/chốt hộ thương lái: Hết pin/)).toBeTruthy();
+  expect(screen.queryByLabelText(/Kg của lồng tiếp theo/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Mở lại phiếu cân" }));
+  fireEvent.change(await screen.findByRole("textbox", { name: "Lý do" }), { target: { value: "Cân nhầm" } });
+  fireEvent.click(screen.getByRole("button", { name: "Đồng ý" }));
+  await waitFor(() => expect(repo.reopenWeighing).toHaveBeenCalledWith(lotId, "z", { rowVersion: "v1", reason: "Cân nhầm" }));
 });

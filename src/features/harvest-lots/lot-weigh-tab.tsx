@@ -19,6 +19,7 @@ import { CageSheetTotals, CageTraderStatus } from "./cage-sheet-summary";
 import { discardCage, dismissCageNotices, latestWritten, queueCage, queueWrite, queuedCages, releaseLot, retryCage, runInQueue, useCageNotices, useLatestSheet, useQueueBusy, useQueuedCages, watchLot, writeSequence } from "./cage-write-queue";
 import { cageErrorText, nextFreeSlot, slotCount, sumKg } from "./cage-weighing-math";
 import { LOT } from "./contracts";
+import { WeighingClosing } from "./weighing-closing";
 import { lotRepository } from "./repository";
 
 type Lot = z.infer<typeof harvestDetail>;
@@ -79,6 +80,14 @@ export function LotWeighTab({ lot, zoneId, onSaved }: { lot: Lot; zoneId: string
     onSaved();
   }
 
+  // The trader weighs and agrees on their own phone: while the weighing of a lot with a trader is open, the sheet is read again every few seconds.
+  const watching = Boolean(sheet?.traderName && !sheet.closure && sheet.statusId !== LOT.closed) && !busy && !completing && entries.length === 0, refresh = remote.refresh;
+  useEffect(() => {
+    if (!watching) return;
+    const timer = window.setInterval(() => { if (!document.hidden) refresh(); }, 5000);
+    return () => window.clearInterval(timer);
+  }, [watching, refresh]);
+
   if (remote.loading && !sheet) return <Skeleton />;
   if (!sheet) return <ListStateMessage error={remote.error ?? "Không tải được phiếu cân."} onRetry={() => remote.reload()} retryLabel="Tải lại phiếu cân" />;
 
@@ -87,7 +96,7 @@ export function LotWeighTab({ lot, zoneId, onSaved }: { lot: Lot; zoneId: string
   const noSlots = slots === 0, full = !noSlots && slots !== undefined && target === undefined;
   return <div className="grid gap-3">
     {confirmation.dialog}
-    {!editable && <p role="status" className="rounded-control border border-border bg-surface-subtle p-3 text-sm">{closed ? "Lô đã đóng, phiếu cân chỉ để xem." : "Bạn chỉ xem được phiếu cân của lô này."}</p>}
+    {!editable && <p role="status" className="rounded-control border border-border bg-surface-subtle p-3 text-sm">{closed ? "Lô đã đóng, phiếu cân chỉ để xem." : sheet.closure ? "Phiếu cân đã chốt, hai bên không sửa được nữa." : "Bạn chỉ xem được phiếu cân của lô này."}</p>}
     <CageSheetTotals sheet={sheet} queued={unsaved} />
     {notices.length > 0 && <div role="status" className="flex flex-wrap items-center gap-2 rounded-control border border-border bg-surface-subtle p-2 text-[13px]">
       <span>{notices.join(" ")}</span><Button type="button" variant="ghost" className="w-auto" onClick={() => dismissCageNotices(lot.id)}>Đã hiểu</Button></div>}
@@ -99,6 +108,7 @@ export function LotWeighTab({ lot, zoneId, onSaved }: { lot: Lot; zoneId: string
     <CageSheetTable sheet={sheet} entries={entries} target={editable ? target : undefined} editable={editable} onUpdate={update} onRemove={(cage) => void remove(cage)}
       onRetry={(entry) => retryCage(lot.id, entry.key)} onDiscard={(entry) => discardCage(lot.id, entry.key)} />
     <CageTraderStatus sheet={sheet} />
+    <WeighingClosing sheet={sheet} zoneId={zoneId} disabled={busy || unsaved > 0} onChanged={() => { watchLot(lot.id); remote.reload(); onSaved(); }} />
     {sheet.weighedAt && !sheet.needsCompleting && sheet.weighedKg != null && <p role="status" className="text-sm text-text-muted">Đã hoàn tất cân: <strong>{fmt(sheet.weighedKg)} kg</strong>.</p>}
     {sheet.needsCompleting && sheet.weighedKg != null && <p role="status" className="text-sm text-warning">Phiếu cân đã đổi so với lần hoàn tất trước ({fmt(sheet.weighedKg)} kg). Bấm Hoàn tất để cập nhật số kg của lô.</p>}
     {editable && slots !== undefined && sheet.cages.length > 0 && sheet.cages.length < slots && unsaved === 0 && <p role="status" className="text-[13px] text-text-muted">Mới cân {fmt(sheet.cages.length)}/{fmt(slots)} lồng. Vẫn hoàn tất được: số kg của lô tính theo các lồng đã cân.</p>}
