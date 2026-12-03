@@ -16,7 +16,7 @@ type Done = "working" | "finished";
  * (the backend records attendance for today only), finds the assignment of each employee and calls the same endpoints as the Chấm công
  * screen: only where the caller holds the Attendance grant for the zone of that assignment; the backend decides the rest.
  */
-export function useCrewAttendanceActions() {
+export function useCrewAttendanceActions(onRecorded?: () => void) {
   const context = useApiWorkspace();
   const board = useRemote(useMemo(() => (signal: AbortSignal) => workforceRepository.read("list", { day: businessToday() }, z.array(assignmentSchema), signal), []));
   const [done, setDone] = useState<Record<string, Done>>({});
@@ -29,7 +29,7 @@ export function useCrewAttendanceActions() {
     setBusy(employeeId); setError(undefined); setLock(undefined);
     const result = await workforceRepository.write(action, { qrCode: null }, assignmentSchema, row.id, row.zoneId).catch(() => undefined);
     setBusy(undefined);
-    if (result?.status === "success") setDone((current) => ({ ...current, [employeeId]: action === "check-in" ? "working" : "finished" }));
+    if (result?.status === "success") { setDone((current) => ({ ...current, [employeeId]: action === "check-in" ? "working" : "finished" })); onRecorded?.(); }
     else { setError(result ? operationError(result) : "Chưa ghi nhận được. Hãy tải lại và kiểm tra trước khi thử lại."); setLock(result?.status === "error" ? notLockedPlanOf(result) : undefined); }
   }
 

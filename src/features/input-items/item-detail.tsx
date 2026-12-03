@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
+import { SignedImage } from "@/components/ui/signed-image";
 import { StatusPill } from "@/components/ui/management-page";
 import { ListStateMessage, Subtabs } from "@/components/ui/management-screen/management-table";
 import { useToast } from "@/components/ui/toast-provider";
@@ -36,14 +37,14 @@ export function ItemDetailPanel({ id, unit, access, onEdit, onChanged, onRemoved
   const changed = () => { remote.reload(); onChanged(); };
   return <section className={listStyles.detail} aria-label={`Chi tiết ${record.code}`}>
     <Subtabs<Tab> label="Nội dung vật tư" tabs={tabs} value={tab} onChange={setTab} />
-    {tab === "info" && <InfoTab record={record} unit={unit} access={access} onEdit={onEdit} onChanged={changed} onRemoved={onRemoved} />}
+    {tab === "info" && <InfoTab record={record} unit={unit} access={access} onEdit={onEdit} onChanged={changed} onRemoved={onRemoved} onPhotoExpired={remote.refresh} />}
     {tab === "description" && <DescriptionTab record={record} access={access} onEdit={onEdit} onChanged={changed} onRemoved={onRemoved} />}
     {tab === "movements" && <ItemMovementsTab itemId={id} group={record.group} canExport={access.exportFile} note={unit && !unit.isBase ? <>Lưu ý: Nhập – xuất được tính theo đơn vị cơ bản ({baseUnitOf(record.units)?.name ?? record.unit}); còn lại tương ứng với đơn vị ({unit.name}) là: <strong>{fmt(inUnitQuantity(record.onHand, unit.factor))}</strong></> : undefined} />}
     {tab === "lots" && <ItemLotsTab itemId={id} canDelete={access.owner} onChanged={onChanged} />}
   </section>;
 }
 
-type TabProps = { record: ItemView; unit?: UnitView; access: ItemAccess; onEdit(record: ItemView, copy: boolean): void; onChanged(): void; onRemoved(): void };
+type TabProps = { record: ItemView; unit?: UnitView; access: ItemAccess; onEdit(record: ItemView, copy: boolean): void; onChanged(): void; onRemoved(): void; onPhotoExpired?(): void };
 
 function InfoTab(props: TabProps) {
   const { record } = props, [shown, setShown] = useState(0);
@@ -73,13 +74,10 @@ function InfoTab(props: TabProps) {
     <header className={styles.infoHead}><h3>{record.name}{inUnit ? ` - ${inUnit.name}` : ""}</h3><StatusPill tone={discontinued ? "neutral" : "success"}>{discontinued ? "Ngừng sử dụng" : "Đang sử dụng"}</StatusPill></header>
     <div className={styles.infoBody}>
       <div className={styles.gallery}>
-        <span className={styles.photoMain}>{photos[shown] ? (
-          // eslint-disable-next-line @next/next/no-img-element -- address signed by the storage and valid for a short time, not for the image optimiser of Next
-          <img src={photos[shown].url} alt={`Ảnh ${record.name}`} referrerPolicy="no-referrer" />
-        ) : initials}</span>
+        {/* The signed addresses live only minutes: a broken photo reloads the record once for fresh ones. */}
+        <span className={styles.photoMain}>{photos[shown] ? <SignedImage src={photos[shown].url} alt={`Ảnh ${record.name}`} onExpired={props.onPhotoExpired} /> : initials}</span>
         {photos.length > 1 && <span className={styles.thumbs}>{photos.map((photo, index) => <button key={photo.id} type="button" aria-label={`Xem ảnh ${index + 1}`} aria-current={index === shown} onClick={() => setShown(index)}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- address signed by the storage */}
-          <img src={photo.url} alt="" referrerPolicy="no-referrer" /></button>)}</span>}
+          <SignedImage src={photo.url} alt="" onExpired={props.onPhotoExpired} /></button>)}</span>}
       </div>
       <dl className={listStyles.facts}>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || "—"}</dd></div>)}</dl>
     </div>

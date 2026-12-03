@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useRevealOpenRow } from "./use-reveal-open-row";
 
 /** The element inside the screen's right-hand detail pane that opened rows render into; null outside a ManagementLayout or inside the pane itself. */
 export const DetailPaneTarget = createContext<HTMLElement | null>(null);
@@ -19,7 +20,12 @@ export function DetailRow({ colSpan, className, children, ...props }: { colSpan:
   }, [target]);
   // Detail rows nested inside the pane (a tab with its own table) stay inline.
   if (target) return createPortal(<DetailPaneTarget.Provider value={null}>{children}</DetailPaneTarget.Provider>, target);
-  return <tr {...props}><td colSpan={colSpan} className={className}>{children}</td></tr>;
+  return <InlineDetailRow {...props} colSpan={colSpan} className={className}>{children}</InlineDetailRow>;
+}
+
+function InlineDetailRow({ colSpan, className, children, ...props }: { colSpan: number; className?: string; children: ReactNode; id?: string }) {
+  const row = useRevealOpenRow();
+  return <tr {...props} ref={row}><td colSpan={colSpan} className={className}>{children}</td></tr>;
 }
 
 /** Closes the open row the way the screen's own toggle does (so unsaved-change guards still run). */

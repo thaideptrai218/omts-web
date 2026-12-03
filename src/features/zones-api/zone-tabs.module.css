@@ -1,6 +1,6 @@
-/* Layout helpers of the zone record: scrolling tab body and the map tab. */
-.tabScroll { max-height:calc(100vh - 290px); min-height:200px; overflow:auto; }
-@media (max-width:760px) { .tabScroll { max-height:none; } }
+/* Layout helpers of the zone record: the tab body and the map tab. The tab body does not scroll on its own: a second scrollbar inside the list's one
+   pushed the footer (Đo nhanh, Chỉnh sửa…) below the visible area. The list scrolls, and the footer sticks to the bottom of it. */
+.tabScroll { min-height:200px; }
 
 .mapBar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; font-size:12px; color:var(--omts-color-text-muted); }
 .mapStage { position:relative; min-width:0; }

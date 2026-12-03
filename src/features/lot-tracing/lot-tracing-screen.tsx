@@ -6,6 +6,7 @@ import { Fragment, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { StatusPill } from "@/components/ui/management-page";
+import { DatePickerField } from "@/components/ui/management-screen/date-picker-field";
 import { FilterGroup, HelpLink, ManagementLayout } from "@/components/ui/management-screen/management-layout";
 import { ListStateMessage, ManagementScroller, managementStyles } from "@/components/ui/management-screen/management-table";
 import { OpenableTableRow } from "@/components/ui/openable-table-row";
@@ -55,11 +56,11 @@ function LotTracingWorkspace({ helpHref, initialCode, initialRecordId }: { helpH
       <input type="radio" className="sr-only" name="trace-mode" checked={search.mode === mode} onChange={() => search.setMode(mode)} />{label}</label>)}</div></FilterGroup>
     {search.mode !== "seedLot" && <>
       <FilterGroup legend="Ngày thu hoạch">
-        <label style={railField}>Từ ngày<input type="date" value={search.filters.harvestFrom} max={search.filters.harvestTo || undefined} onChange={(event) => setFilter("harvestFrom", event.target.value)} /></label>
-        <label style={railField}>Đến ngày<input type="date" value={search.filters.harvestTo} min={search.filters.harvestFrom || undefined} onChange={(event) => setFilter("harvestTo", event.target.value)} /></label>
+        <div style={railField}><span>Từ ngày</span><DatePickerField label="Từ ngày" allowClear value={search.filters.harvestFrom} max={search.filters.harvestTo || undefined} onChange={(value) => setFilter("harvestFrom", value)} /></div>
+        <div style={railField}><span>Đến ngày</span><DatePickerField label="Đến ngày" allowClear value={search.filters.harvestTo} min={search.filters.harvestFrom || undefined} onChange={(value) => setFilter("harvestTo", value)} /></div>
       </FilterGroup>
-      <FilterGroup legend="Bè"><input type="search" aria-label="Mã bè" placeholder="Mã bè" maxLength={100} autoComplete="off" value={search.filters.raftCode} onChange={(event) => setFilter("raftCode", event.target.value)} /></FilterGroup>
-      <FilterGroup legend="Sản phẩm"><input type="search" aria-label="Tên sản phẩm" placeholder="Tên sản phẩm" maxLength={100} autoComplete="off" value={search.filters.productName} onChange={(event) => setFilter("productName", event.target.value)} /></FilterGroup>
+      <FilterGroup legend="Bè"><input type="search" className="omts-control" aria-label="Mã bè" placeholder="Mã bè" maxLength={100} autoComplete="off" value={search.filters.raftCode} onChange={(event) => setFilter("raftCode", event.target.value)} /></FilterGroup>
+      <FilterGroup legend="Sản phẩm"><input type="search" className="omts-control" aria-label="Tên sản phẩm" placeholder="Tên sản phẩm" maxLength={100} autoComplete="off" value={search.filters.productName} onChange={(event) => setFilter("productName", event.target.value)} /></FilterGroup>
     </>}
   </>;
   return <ManagementLayout storageKey="lot-tracing" icon="search" title="Truy xuất lô hàng" filters={filters} filterLabel="Bộ lọc truy xuất"

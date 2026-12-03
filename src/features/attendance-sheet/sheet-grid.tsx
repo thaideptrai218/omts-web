@@ -1,7 +1,7 @@
 "use client";
 import { EmployeeTypeBadge } from "@/features/employee-api/employee-type-badge";
 import type { SheetCard, SheetEmployee } from "./contracts";
-import { cardMethods, cardsOn, congText, dayNumber, dayOf, hoursText, initials, isLeave, statusLabel, timeOf, timesText, weekdayOf } from "./model";
+import { cardMethods, cardsOn, congText, dayAndMonth, dayNumber,dayOf, hoursText, initials, isLeave, statusLabel, timeOf, timesText, weekdayOf } from "./model";
 import styles from "./attendance-sheet.module.css";
 
 export type CardHandlers = Readonly<{
@@ -57,7 +57,7 @@ export function DayGrid({ mode, days, employees, handlers }: { mode: "day" | "we
     <caption className="sr-only">Bảng chấm công theo nhân viên</caption>
     <thead><tr>
       <th scope="col" className={styles.who}>Nhân viên</th>
-      {days.map((day) => <th key={day} scope="col" data-today={day === handlers.today || undefined} data-weekend={["Thứ Bảy", "Chủ nhật"].includes(weekdayOf(day)) || undefined}>{weekdayOf(day)} <strong>{dayNumber(day)}</strong></th>)}
+      {days.map((day) => <th key={day} scope="col" data-today={day === handlers.today || undefined} data-weekend={["Thứ Bảy", "Chủ nhật"].includes(weekdayOf(day)) || undefined}>{weekdayOf(day)} <strong>({dayAndMonth(day)})</strong></th>)}
       <th scope="col" className={styles.total}>Tổng</th>
     </tr></thead>
     <tbody>{employees.map((employee) => <tr key={employee.id}>

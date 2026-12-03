@@ -25,6 +25,7 @@ import { NurseryBatchView } from "./nursery-batch-view";
 import { NurseryHistoryTab } from "./nursery-history-tab";
 import { nurseryDisplayText } from "./nursery-display-text";
 import { crewReleaseNotice } from "@/features/cultivation-api/record-crew-contracts";
+import { CrewOpenNotice } from "@/features/cultivation-api/crew-open-notice";
 import { RecordCrewDetail } from "@/features/cultivation-api/record-crew-detail";
 import { openCrewOf, useIsCooperativeOwner } from "@/features/cultivation-api/record-crew-attendance";
 import { NurseryPhotoGallery } from "./nursery-photo-gallery";
@@ -95,7 +96,7 @@ export function NurseryDetailPanel({ id, zoneId, onChanged, onComplete, onCorrec
     {mutation.blocked && reviewRequested && !detail.loading && !detail.error && <Button key="reviewed-nursery-detail" type="button" variant="secondary" className="w-auto" onClick={() => { mutation.reviewed(); setReviewRequested(false); }}>Đã đối chiếu, tiếp tục</Button>}
     {batch && (editing && edit ? <NurseryEditForm key={batch.rowVersion} batch={batch} leaveRef={editGuard} guard={guard} onClose={() => setEditing(false)} onSaved={saved} onReload={() => { setEditing(false); detail.reload(); }} />
       : <NurseryBatchView batch={batch} onClose={popup.onClose} footerLeft={popupDelete} footerRight={popupActions} onEdit={canChange && !busy ? () => edit ? setEditing(true) : onCorrect(batch) : undefined}
-        notices={complete && crewOpen ? <p role="status" className="m-0 text-xs text-warning">Còn {crewOpen.length} nhân viên chưa ra về.{isOwner ? " Bạn vẫn có thể hoàn tất kèm lý do." : " Hãy chấm công ra về trước khi hoàn tất."}</p> : undefined} />)}
+        notices={complete && crewOpen ? <CrewOpenNotice employees={crewOpen} day={batch.startDate} isOwner={isOwner} onRecorded={detail.reload} /> : undefined} />)}
     {batch && closing && <NurseryCloseDialog key={`${batch.id}-${batch.rowVersion}`} batch={batch} guard={guard} onClose={() => setClosing(false)} onSaved={saved} />}
   </section>;
   return <section className={styles.detail} aria-label="Chi tiết đợt ươm giống">{confirmation.dialog}
@@ -109,7 +110,7 @@ export function NurseryDetailPanel({ id, zoneId, onChanged, onComplete, onCorrec
       <Subtabs<Tab> label="Hồ sơ đợt ươm" tabs={tabs} value={tab} idPrefix={prefix} onChange={key => { if (key !== tab) void leaveEditor(() => setTab(key)); }} />
       <div role="tabpanel" id={`${prefix}-panel-${tab}`} aria-labelledby={`${prefix}-tab-${tab}`} tabIndex={0} className={styles.body}>
         {tab === "info" && (editing && edit ? <NurseryEditForm key={batch.rowVersion} batch={batch} leaveRef={editGuard} guard={guard} onClose={() => setEditing(false)} onSaved={saved} onReload={() => { setEditing(false); detail.reload(); }} /> : <>
-          {complete && crewOpen && <p role="status" className="mb-3 text-sm text-warning">Còn {crewOpen.length} nhân viên chưa ra về.{isOwner ? " Bạn vẫn có thể hoàn tất kèm lý do." : " Hãy chấm công ra về trước khi hoàn tất."}</p>}
+          {complete && crewOpen && <CrewOpenNotice employees={crewOpen} day={batch.startDate} isOwner={isOwner} onRecorded={detail.reload} />}
           {/* The quantities are what the owner opens a batch for, so they come first; the code, zone and days are already in the header. Optional rows without a value are left out. */}
           <NurseryInventoryFacts batch={batch} />
           {/* Flat rows: label left, value right; they wrap into columns by the width the pane has. */}

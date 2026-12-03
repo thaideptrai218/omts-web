@@ -41,6 +41,8 @@ export function rangeLabel(period: Period, anchor: string): string {
 /** "Thứ Hai" for a date. */
 export const weekdayOf = (day: string) => weekdayLabels[(new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7];
 export const dayNumber = (day: string) => String(Number(day.slice(8)));
+/** "30/11" for a date. */
+export const dayAndMonth = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 
 export const statusLabel: Record<SheetStatus, string> = {
   Complete: "Đủ vào-ra", Missing: "Chấm công thiếu", NotChecked: "Chưa chấm công", ExcusedLeave: "Nghỉ có phép", UnexcusedLeave: "Nghỉ không phép", Upcoming: "Sắp tới",

@@ -78,9 +78,11 @@
 .bulkBar button:not(.linkButton) { min-height:28px; height:28px; padding-block:0; }
 .linkButton { color:var(--omts-color-primary); font-size:13px; font-weight:600; min-height:32px; }
 .linkButton:hover { text-decoration:underline; }
-/* Scrollbars are hidden for a clean look; wheel, touch and keyboard scrolling still work. */
-.scroller { position:relative; flex:1 1 auto; min-height:0; overflow:auto; scrollbar-width:none; }
-.scroller::-webkit-scrollbar, .railScroll::-webkit-scrollbar, .pickerPanel::-webkit-scrollbar, .subtabs::-webkit-scrollbar { display:none; }
+/* The list's scrollbar stays visible (thin) so a long open record shows where you are; the rail, pickers and subtabs keep theirs hidden. */
+.scroller { position:relative; flex:1 1 auto; min-height:0; overflow:auto; scrollbar-width:thin; scrollbar-color:var(--omts-color-border-strong) transparent; }
+.scroller::-webkit-scrollbar { width:10px; height:10px; }
+.scroller::-webkit-scrollbar-thumb { border:2px solid transparent; border-radius:999px; background:var(--omts-color-border-strong); background-clip:content-box; }
+.railScroll::-webkit-scrollbar, .pickerPanel::-webkit-scrollbar, .subtabs::-webkit-scrollbar { display:none; }
 .viewWidth { position:sticky; left:0; width:var(--view-width, 100%); }
 .pagination { flex:none; display:flex; align-items:center; gap:4px; flex-wrap:wrap; padding:2px 12px; border:1px solid var(--omts-color-border); border-radius:8px; background:var(--omts-color-surface); font-size:12px; }
 .pagination label { display:inline-flex; align-items:center; gap:8px; margin-right:6px; }
