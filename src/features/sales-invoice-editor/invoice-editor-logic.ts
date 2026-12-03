@@ -199,7 +199,7 @@ export const noAnswers: Answers = { priceLines: new Set(), discount: false, payL
 export type PaymentMode = "standard" | "vietQr" | "transfer";
 export type Form = {
   lines: readonly EditorLine[]; code: string; note: string; discount: number; otherCharges: number; cash: number; payLater: boolean;
-  notWholeLots: ReadonlySet<string>; walkIn: boolean;
+  walkIn: boolean;
 };
 const codePattern = /^[A-Za-z0-9._-]{1,30}$/;
 export const vietQrCodeLength = 25;
@@ -244,9 +244,10 @@ function bodyLines(form: Form, answers: Answers, keepUnit: (line: EditorLine) =>
   }));
 }
 const common = (form: Form, answers: Answers, totals: Totals, keepUnit: (line: EditorLine) => boolean) => {
-  const lines = bodyLines(form, answers, keepUnit), lots = new Set(lines.map((line) => line.harvestLotId));
+  // No "sold the whole lot" marks: the API closes a lot when the invoice leaves it with no kg and reopens it when an edit gives kg back.
+  const lines = bodyLines(form, answers, keepUnit);
   return {
-    code: form.code.trim() || null, note: form.note.trim() || null, lines, notSoldWholeLotIds: [...lots].filter((lot) => form.notWholeLots.has(lot)),
+    code: form.code.trim() || null, note: form.note.trim() || null, lines,
     discount: totals.discount || null, discountDecidedByOwner: answers.discount, otherCharges: totals.otherCharges || null,
   };
 };
@@ -378,6 +379,12 @@ export function sellWholeLot(line: EditorLine, lines: readonly EditorLine[], lot
   if (countsInKg(line)) return withQuantity(line, kgText(lotKg));
   const quantity = quantityForKg(lotKg, line.factor);
   return quantity > 0 ? { ...withQuantity(line, kgText(quantity)), kg: kgText(lotKg) } : line;
+}
+
+/** The line takes all the kg its lot has left, so saving the invoice closes the lot. */
+export function takesWholeLot(line: EditorLine, lines: readonly EditorLine[], lots: readonly LotForSale[], saved: ReadonlyMap<string, number>): boolean {
+  const lotKg = kgLeftForLine(line, lines, lots, saved), kg = toKg(line.kg);
+  return lotKg !== null && lotKg > 0 && kg > 0 && kg >= lotKg - 0.0005;
 }
 
 /** Unticks the lot of a line: a product with other lots loses the line, a product with one lot keeps it with no lot and nothing taken. */

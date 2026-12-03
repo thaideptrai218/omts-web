@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { LotForSale } from "@/features/sales-invoices/contracts";
 import { invoiceDraft, type DraftLine } from "./contracts";
 import {
-  buildCreateBody, buildUpdateBody, dropLot, groupLotOptions, groupTake, shortHarvestDate, shortLotLabel, takeLot, capToLots, lotSurplus, sellWholeLot, discountShare, firstProblem, groupDelivery, groupLines, kgLeftForLine, overdrawnLot, savedTakes, invoiceTotals, lineFromDraft, lineMoney, lineVatMoney, fillFromLot, lotOptions, noAnswers, stillNeeded, withAnswer, withQuantity,
+  buildCreateBody, buildUpdateBody, dropLot, groupLotOptions, groupTake, shortHarvestDate, shortLotLabel, takeLot, capToLots, lotSurplus, sellWholeLot, takesWholeLot, discountShare, firstProblem, groupDelivery, groupLines, kgLeftForLine, overdrawnLot, savedTakes, invoiceTotals, lineFromDraft, lineMoney, lineVatMoney, fillFromLot, lotOptions, noAnswers, stillNeeded, withAnswer, withQuantity,
   type EditorLine, type Form,
 } from "./invoice-editor-logic";
 
@@ -14,7 +14,7 @@ const kgLine: DraftLine = { salesOrderLineId: id(11), productId: id(1), productC
 const cageLine: DraftLine = { salesOrderLineId: id(12), productId: id(2), productCode: "SP2", productName: "Hàu lồng", unitId: id(22), unitCode: "L", unitName: "Lồng", factor: 15, orderedQuantity: 2, deliveredQuantity: 0, quantity: 2, unitPrice: 1_200_000, listPrice: null, vatRateId: null, vatRateName: null, vatPercent: null, vatAmount: 0 };
 const kg = (over: Partial<EditorLine> = {}) => ({ ...lineFromDraft(kgLine, "a", []), ...over });
 const cage = (over: Partial<EditorLine> = {}) => ({ ...lineFromDraft(cageLine, "b", []), lotId: id(32), lotCode: "B02-1", kg: "28,5", ...over });
-const form = (over: Partial<Form> = {}): Form => ({ lines: [kg(), cage()], code: "", note: "", discount: 0, otherCharges: 0, cash: 0, payLater: false, notWholeLots: new Set(), walkIn: false, ...over });
+const form = (over: Partial<Form> = {}): Form => ({ lines: [kg(), cage()], code: "", note: "", discount: 0, otherCharges: 0, cash: 0, payLater: false, walkIn: false, ...over });
 
 describe("tiền theo đơn vị của dòng", () => {
   it("dòng kg: kg × giá/kg; dòng Lồng: số lượng × giá/lồng, kg cân không đổi tiền", () => {
@@ -170,6 +170,11 @@ describe("lô cân nhiều hơn đơn", () => {
     expect(sellWholeLot(cageLine, [cageLine], lotCage, new Map())).toMatchObject({ quantity: "3.333", kg: "50" });
     expect(sellWholeLot(line, [line], [], new Map())).toBe(line);
   });
+  it("dòng lấy hết lô khi số kg bằng số kg lô còn; giảm kg thì không còn là bán hết", () => {
+    expect(takesWholeLot({ ...line, kg: "105" }, [{ ...line, kg: "105" }], lots, new Map())).toBe(true);
+    expect(takesWholeLot({ ...line, kg: "60" }, [{ ...line, kg: "60" }], lots, new Map())).toBe(false);
+    expect(takesWholeLot(line, [line], [], new Map())).toBe(false);
+  });
 });
 
 describe("kiểm tra nhập liệu", () => {
@@ -207,7 +212,7 @@ describe("thân yêu cầu", () => {
   it("lập hóa đơn: dòng kg không gửi số lượng, dòng Lồng gửi đơn vị và số lượng, luôn gửi kg cân và dòng đơn", () => {
     const f = form({ cash: 5_400_000, discount: 40_541 });
     expect(buildCreateBody(id(50), f, noAnswers, totals(f), id(60))).toEqual({
-      salesOrderId: id(50), code: null, note: null, discount: 40_541, discountDecidedByOwner: false, otherCharges: null, notSoldWholeLotIds: [], deduplicationKey: id(60),
+      salesOrderId: id(50), code: null, note: null, discount: 40_541, discountDecidedByOwner: false, otherCharges: null, deduplicationKey: id(60),
       lines: [
         { productId: id(1), harvestLotId: id(31), kg: 60, salesOrderLineId: id(11), unitId: id(21), unitPrice: 50_000 },
         { productId: id(2), harvestLotId: id(32), kg: 28.5, salesOrderLineId: id(12), unitId: id(22), quantity: 2, unitPrice: 1_200_000 },
@@ -215,11 +220,11 @@ describe("thân yêu cầu", () => {
       payment: { cashAmount: 5_400_000, rest: "None", subtractExtraFromDebt: null, payLaterOwnerAgreed: false },
     });
   });
-  it("bỏ qua dòng không có số lượng; lô không đánh dấu bán hết được liệt kê", () => {
-    const f = form({ lines: [kg(), cage({ quantity: "", kg: "" })], notWholeLots: new Set([id(31), id(99)]) });
+  it("bỏ qua dòng không có số lượng; không gửi đánh dấu bán hết lô vì lô đóng theo số kg", () => {
+    const f = form({ lines: [kg(), cage({ quantity: "", kg: "" })] });
     const body = buildCreateBody(id(50), f, noAnswers, totals(f), id(60));
     expect(body.lines).toHaveLength(1);
-    expect(body.notSoldWholeLotIds).toEqual([id(31)]);
+    expect("notSoldWholeLotIds" in body).toBe(false);
   });
   it("giá khác giá đã định mang cờ Chủ HTX theo vị trí dòng đã gửi, chỉ khi đã trả lời", () => {
     const f = form({ lines: [kg({ quantity: "", kg: "" }), cage({ unitPrice: 1_100_000 })] });
@@ -236,7 +241,7 @@ describe("thân yêu cầu", () => {
   it("sửa hóa đơn: gửi lại toàn bộ nội dung với rowVersion, không có đơn hàng và thanh toán; dòng cũ không có đơn vị giữ tính theo kg", () => {
     const old = kg({ unitId: null, orderLineId: null, lineId: "x" }), f = form({ lines: [old], code: " HD000009 ", note: " ghi chú " });
     const body = buildUpdateBody("AAAA", f, withAnswer(noAnswers, { kind: "owedBack" }, true), totals(f));
-    expect(body).toEqual({ code: "HD000009", note: "ghi chú", rowVersion: "AAAA", confirmOwedBack: true, discount: 0, discountDecidedByOwner: false, otherCharges: 0, notSoldWholeLotIds: [],
+    expect(body).toEqual({ code: "HD000009", note: "ghi chú", rowVersion: "AAAA", confirmOwedBack: true, discount: 0, discountDecidedByOwner: false, otherCharges: 0,
       lines: [{ productId: id(1), harvestLotId: id(31), kg: 60, unitPrice: 50_000 }] });
     expect(buildUpdateBody("AAAA", form(), noAnswers, totals(form())).lines[0]).toMatchObject({ unitId: id(21), salesOrderLineId: id(11) });
     expect("confirmOwedBack" in buildUpdateBody("AAAA", f, noAnswers, totals(f))).toBe(false);

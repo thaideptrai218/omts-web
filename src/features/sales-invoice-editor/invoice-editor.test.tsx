@@ -245,7 +245,7 @@ it("changes an invoice like a receipt: prefilled, customer and zone locked, a ch
   await waitFor(() => expect(state.update).toHaveBeenCalledTimes(1));
   expect(state.update.mock.calls[0][0]).toBe(ids.invoice);
   expect(state.update.mock.calls[0][1]).toEqual({
-    code: "HD000001", note: "cũ", rowVersion: "AAAA", discount: 40_541, discountDecidedByOwner: false, otherCharges: 0, notSoldWholeLotIds: [],
+    code: "HD000001", note: "cũ", rowVersion: "AAAA", discount: 40_541, discountDecidedByOwner: false, otherCharges: 0,
     lines: [{ productId: ids.kgProduct, harvestLotId: ids.lotA, kg: 70, salesOrderLineId: ids.kgOrderLine, unitId: ids.kgUnit, unitPrice: 50_000 }],
   });
   await waitFor(() => expect(state.push).toHaveBeenCalledWith("/operations/sales-invoice-list?code=HD000001"));
