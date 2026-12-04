@@ -48,6 +48,15 @@ export function schedulePeople(roster: readonly SchedulePerson[], plans: readonl
   return [...people.values()].sort((a, b) => a.name.localeCompare(b.name, "vi"));
 }
 
+export type NameOrder = "asc" | "desc";
+const kindRank = (kind?: string) => kind === "Staff" ? 0 : kind === "SeasonalWorker" ? 2 : 1;
+
+/** The row order of "Theo nhân viên": nội bộ first and thời vụ last in both directions (a person of unknown kind sits between), then by name in Vietnamese order. */
+export function orderPeople(people: readonly SchedulePerson[], order: NameOrder) {
+  const sign = order === "asc" ? 1 : -1;
+  return [...people].sort((a, b) => kindRank(a.kind) - kindRank(b.kind) || sign * a.name.localeCompare(b.name, "vi"));
+}
+
 /** The roster narrowed to the zones of the header: staff work in zones, seasonal workers (no working zone) are placed by plan and always stay. Empty `zoneIds` = everyone. */
 export function rosterInZones(roster: readonly SchedulePerson[], zoneIds: readonly string[]) {
   return zoneIds.length ? roster.filter((person) => person.kind === "SeasonalWorker" || !person.zoneIds || person.zoneIds.some((id) => zoneIds.includes(id))) : [...roster];

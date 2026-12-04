@@ -45,6 +45,9 @@
 .grid thead th { position: sticky; top: 0; z-index: 2; background: var(--omts-color-surface-subtle, #f4f6f8); }
 .grid tr > :first-child { position: sticky; left: 0; width: 170px; z-index: 1; background: var(--omts-color-surface, white); }
 .grid thead tr > :first-child { z-index: 3; }
+.sort { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; margin: -4px; padding: 4px; border-radius: 4px; font-weight: inherit; text-align: left; }
+.sort:hover { background: var(--omts-brand-soft, #edf3fc); }
+.sort:focus-visible { outline: 2px solid var(--omts-brand, #315a96); outline-offset: 1px; }
 .grid th[aria-current="date"] { color: var(--omts-brand, #315a96); background: var(--omts-brand-soft, #edf3fc); }
 .grid td[data-past] { background: var(--omts-color-surface-subtle, #f4f6f8); }
 .grid td[data-selected] { background: var(--omts-brand-soft, #edf3fc); outline: 2px solid var(--omts-brand, #315a96); outline-offset: -2px; }
