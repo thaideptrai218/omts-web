@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
-const repo = vi.hoisted(() => ({ sheets: vi.fn(), sheetCages: vi.fn(), addCage: vi.fn(), updateCage: vi.fn(), removeCage: vi.fn(), weigh: vi.fn(), createSheet: vi.fn(), setSheetOrder: vi.fn(), deleteSheet: vi.fn() }));
+const repo = vi.hoisted(() => ({ closeSheet: vi.fn(), reopenSheet: vi.fn(), sheets: vi.fn(), sheetCages: vi.fn(), addCage: vi.fn(), updateCage: vi.fn(), removeCage: vi.fn(), weigh: vi.fn(), createSheet: vi.fn(), setSheetOrder: vi.fn(), deleteSheet: vi.fn() }));
 vi.mock("./repository", () => ({ lotRepository: repo }));
 vi.mock("@/features/sales-orders/repository", () => ({ orderRepository: { list: vi.fn().mockResolvedValue({ status: "success", data: { items: [] } }) } }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => ({ identity: { subjectType: "CooperativeOwner" }, permissions: { functionPermissions: [] } }) }));
@@ -17,7 +17,7 @@ const cage = (n: number, kg: number) => ({ id: cageId(n), number: n, productId: 
 const sheet = (patch: object = {}): Record<string, unknown> & { sheetId: string; cages: Cage[]; salesOrderId: unknown; orderCode: unknown; customerCode: unknown; customerName: unknown; sheetNumber: number; sheetCode: string; rowVersion: string } => ({
   sheetId: sheetA, sheetNumber: 1, sheetCode: "LTH000007-P1", salesOrderId: orderA, orderCode: "DH000001", customerCode: "KH000001", customerName: "Anh Bảy", orderKg: 500, weighedByName: "Chủ HTX", invoiced: false, completed: false, canChangeOrder: true, canMoveCages: false,
   lotId, lotCode: "LTH000007", statusId: 2904, status: "AwaitingWeighing", rowVersion: "v1", harvestedCages: 12, estimatedKg: 600, cages: [], products: [{ productId: p1, productCode: "HS", productName: "Hàu sữa", harvestedCages: 12, weighedCages: 0, cagesKg: 0, weighedKg: null }],
-  cagesKg: 0, weighedKg: null, weighedAt: null, needsCompleting: false, canEdit: true, orderCodes: ["DH000001"], traderName: null, traderCages: [], traderCagesKg: null, agreement: null, needsAgreement: false, canAgree: false, stage: null, ...patch,
+  cagesKg: 0, weighedKg: null, weighedAt: null, needsCompleting: false, canEdit: true, orderCodes: ["DH000001"], traderName: null, traderCages: [], traderCagesKg: null, agreement: null, needsAgreement: false, canAgree: false, stage: null, mismatchedCages: [], closure: null, canClose: false, canCloseOnBehalf: false, canReopen: false, ...patch,
 });
 type Cage = { id: string; number: number; productId: string; kg: number; weighedAt: string };
 const line = (view: ReturnType<typeof sheet> & { cages: Cage[] }, patch: object = {}) => ({ sheetId: view.sheetId, number: view.sheetNumber, code: view.sheetCode, salesOrderId: view.salesOrderId, orderCode: view.orderCode, customerCode: view.customerCode, customerName: view.customerName, orderKg: view.orderKg,
@@ -420,4 +420,63 @@ it("offers a way to retry when the sheets cannot be loaded", async () => {
   mount();
   fireEvent.click(await screen.findByRole("button", { name: "Tải lại phiếu cân" }));
   expect(await screen.findByRole("table", { name: "Các phiếu cân của lô" })).toBeTruthy();
+});
+
+it("names the cages that differ, and closes the sheet once the API offers it", async () => {
+  const waiting = sheet({ traderName: "An", mismatchedCages: [2], canCloseOnBehalf: true, weighedKg: 23, cages: [cage(1, 12), cage(2, 11)] });
+  serve([waiting]);
+  mount();
+  let panel = await openRow(/Anh Bảy/);
+  expect(await panel.findByText(/Lồng chưa khớp giữa hai bên: 2/)).toBeTruthy();
+  expect(panel.getByRole("button", { name: "Chốt hộ thương lái" })).toBeTruthy();
+  expect(panel.queryByRole("button", { name: "Chốt phiếu cân" })).toBeNull();
+  cleanup(); clearCageQueues();
+  const agreed = sheet({ traderName: "An", canClose: true, canCloseOnBehalf: true, weighedKg: 23, cages: [cage(1, 12), cage(2, 11)] });
+  serve([agreed]);
+  repo.closeSheet.mockResolvedValue(ok(sheet({ traderName: "An", closure: { closedAt: "2026-12-03T10:00:00+07:00" }, canEdit: false, canReopen: true })));
+  mount();
+  panel = await openRow(/Anh Bảy/);
+  fireEvent.click(await panel.findByRole("button", { name: "Chốt phiếu cân" }));
+  expect(panel.queryByRole("button", { name: "Chốt hộ thương lái" })).toBeNull();
+  fireEvent.click(await screen.findByRole("button", { name: "Đồng ý" }));
+  await waitFor(() => expect(repo.closeSheet).toHaveBeenCalledWith(lotId, "z", { sheetId: sheetA, rowVersion: "v1" }));
+  expect(await panel.findByText("Phiếu cân đã chốt, hai bên không sửa được nữa.")).toBeTruthy();
+});
+
+it("locks a closed sheet and reopens it with a reason", async () => {
+  const closed = sheet({ traderName: "An", closure: { closedAt: "2026-12-03T10:00:00+07:00", onBehalfReason: "Hết pin" }, canEdit: false, canReopen: true, canChangeOrder: false, cages: [cage(1, 12)] });
+  repo.sheets.mockResolvedValue(ok(summary([line(closed, { completed: true, agreed: true, closed: true })]))); repo.sheetCages.mockResolvedValue(ok(closed));
+  repo.reopenSheet.mockResolvedValue(ok(sheet({ traderName: "An", rowVersion: "v2" })));
+  mount();
+  expect(within(await row(/Mở phiếu cân của Anh Bảy/)).getByText("Đã chốt")).toBeTruthy();
+  const panel = await openRow(/Anh Bảy/);
+  expect(await panel.findByText(/chốt hộ thương lái: Hết pin/)).toBeTruthy();
+  expect(document.querySelector("input[data-empty]")).toBeNull();
+  fireEvent.click(panel.getByRole("button", { name: "Mở lại phiếu cân" }));
+  fireEvent.change(await screen.findByRole("textbox", { name: "Lý do" }), { target: { value: "Cân nhầm" } });
+  fireEvent.click(screen.getByRole("button", { name: "Đồng ý" }));
+  await waitFor(() => expect(repo.reopenSheet).toHaveBeenCalledWith(lotId, "z", { sheetId: sheetA, rowVersion: "v1", reason: "Cân nhầm" }));
+});
+
+it("reads an open sheet of a trader again without losing a kg being typed, and keeps the sheet when a read fails", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const first = sheet({ traderName: "An", cages: [cage(1, 12)] });
+    serve([first]);
+    mount();
+    const panel = await openRow(/Anh Bảy/);
+    await panel.findByLabelText("Kg lồng số 2");
+    typeInto(2, "11", "");
+    repo.sheetCages.mockResolvedValue(ok(sheet({ traderName: "An", cages: [cage(1, 12)], mismatchedCages: [1] })));
+    await vi.advanceTimersByTimeAsync(5100);
+    expect(await panel.findByText(/Lồng chưa khớp giữa hai bên: 1/)).toBeTruthy();
+    expect(field(2).value).toBe("11");
+    const reads = repo.sheetCages.mock.calls.length;
+    repo.sheetCages.mockResolvedValue({ status: "error", httpStatus: 0, uncertain: false });
+    await vi.advanceTimersByTimeAsync(5100);
+    expect(repo.sheetCages.mock.calls.length).toBeGreaterThan(reads);
+    expect(field(2).value).toBe("11");
+    expect(panel.queryByRole("button", { name: "Tải lại phiếu cân" })).toBeNull();
+    expect(repo.addCage).not.toHaveBeenCalled();
+  } finally { vi.useRealTimers(); }
 });

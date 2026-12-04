@@ -32,6 +32,9 @@ export const cageSheet = z.object({
   stage: z.enum(sheetStages).nullish().catch(undefined),
   /** The order of the sheet has a purchase request the Owner has not accepted: nobody weighs into the sheet until then. */
   awaitingRequestCode: text.nullish(),
+  /** The two weighings (decision of 03/12/2026): the numbers that differ, the Owner's closing that locks both sides, and the Owner's buttons. An older API leaves them out. */
+  mismatchedCages: z.array(z.number().int()).default([]), closure: z.object({ closedAt: text, onBehalfReason: text.nullish() }).nullish(),
+  canClose: z.boolean().default(false), canCloseOnBehalf: z.boolean().default(false), canReopen: z.boolean().default(false),
 });
 export type CageSheet = z.infer<typeof cageSheet>;
 export type CageRow = z.infer<typeof cageRow>;
@@ -40,7 +43,7 @@ export type CageRow = z.infer<typeof cageRow>;
 export const sheetSummary = z.object({
   sheetId: id, number: z.number().int(), code: text, salesOrderId: id.nullish(), orderCode: text.nullish(), customerCode: text.nullish(), customerName: text.nullish(), orderKg: kg.nullish(),
   cageCount: z.number().int().default(0), cagesKg: kg.default(0), traderCageCount: z.number().int().default(0), weighedKg: kg.nullish(), weighedAt: text.nullish(),
-  needsCompleting: z.boolean().default(false), completed: z.boolean().default(false), agreed: z.boolean().default(false), needsAgreement: z.boolean().default(false), invoiced: z.boolean().default(false),
+  needsCompleting: z.boolean().default(false), completed: z.boolean().default(false), agreed: z.boolean().default(false), needsAgreement: z.boolean().default(false), invoiced: z.boolean().default(false), closed: z.boolean().default(false),
   stage: z.enum(sheetStages).nullish().catch(undefined), rowVersion: text,
 });
 /** The sheets of a lot with the counts of the whole lot (GET .../sheets, and the answer of deleting a sheet). */

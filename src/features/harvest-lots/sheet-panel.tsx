@@ -19,6 +19,7 @@ import { applySheet, dismissCageNotices, latestWritten, queueCage, queueIdOf, qu
 import { cageErrorText, nextFreeNumber, sumKg } from "./cage-weighing-math";
 import { LOT } from "./contracts";
 import { lotRepository } from "./repository";
+import { WeighingClosing } from "./weighing-closing";
 import { SheetActions, type SheetOrderActions } from "./sheet-actions";
 import { SheetHeader } from "./sheet-header";
 import styles from "./cage-grid.module.css";
@@ -38,7 +39,7 @@ function pendingFreeSheet(lot: Lot, summary: LotWeighingSummary): CageSheet {
     sheetId: FREE, sheetNumber: 0, sheetCode: "", salesOrderId: null, orderCode: null, customerCode: null, customerName: null, orderKg: null, weighedByName: null, invoiced: false, completed: false, canChangeOrder: false, canMoveCages: false,
     lotId: lot.id, lotCode: lot.lotCode, statusId: summary.statusId, status: summary.status, rowVersion: "", harvestedCages: summary.harvestedCages, estimatedKg: lot.estimatedKg, cages: [],
     products: lot.productLines.map((line) => ({ lineNumber: line.lineNumber ?? null, productId: line.productId, productCode: line.productCode, productName: line.productName, harvestedCages: line.cageCount, weighedCages: 0, cagesKg: 0, weighedKg: null })),
-    cagesKg: 0, weighedKg: null, weighedAt: null, needsCompleting: false, canEdit: summary.canWeigh, orderCodes: [], traderName: null, traderCages: [], traderCagesKg: null, agreement: null, needsAgreement: false, canAgree: false, stage: null, awaitingRequestCode: null,
+    cagesKg: 0, weighedKg: null, weighedAt: null, needsCompleting: false, canEdit: summary.canWeigh, orderCodes: [], traderName: null, traderCages: [], traderCagesKg: null, agreement: null, needsAgreement: false, canAgree: false, stage: null, awaitingRequestCode: null, mismatchedCages: [], closure: null, canClose: false, canCloseOnBehalf: false, canReopen: false,
   };
 }
 
@@ -77,6 +78,24 @@ export function SheetPanel({ lot, zoneId, summary, sheetId, slotsBase, onSelect,
   const sheet = isFree ? fallback : written && (!read?.sheet || written.seq > read.seq) ? written.sheet : read?.sheet;
   const sheetRef = useRef<CageSheet>(undefined), readRef = useRef<typeof read>(undefined);
   useEffect(() => { sheetRef.current = sheet; readRef.current = read; }, [sheet, read]);
+
+  // A read that never takes the sheet off the screen: a failed one (the network at the port) changes nothing, and one a write overtook is dropped.
+  const readQuietly = useCallback(async () => {
+    const seq = writeSequence(), result = await lotRepository.sheetCages(lot.id, zoneId, sheetId).catch(() => undefined);
+    if (result?.status === "success" && seq === writeSequence()) applySheet(queueId, result.data);
+  }, [lot.id, zoneId, sheetId, queueId]);
+  // The trader weighs and agrees on their own phone: while a sheet with a trader is open, it is read again every few seconds.
+  const watching = Boolean(!isFree && sheet?.traderName && !sheet.closure && !sheet.invoiced && sheet.statusId !== LOT.closed) && !busy && !completing && entries.length === 0;
+  useEffect(() => {
+    if (!watching) return;
+    let reading = false;
+    const timer = window.setInterval(() => {
+      if (document.hidden || reading) return;
+      reading = true;
+      void readQuietly().finally(() => { reading = false; });
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [watching, readQuietly]);
 
   // Cages typed into the sheet of no order before it exists wait here; the sheet is made once and they are queued into it in the order typed.
   const [held, setHeld] = useState<readonly { kg: number; productId?: string }[]>([]), [freeError, setFreeError] = useState<string>();
@@ -181,7 +200,7 @@ export function SheetPanel({ lot, zoneId, summary, sheetId, slotsBase, onSelect,
   const lotWeighed = summary.weighedCages - (isFree ? 0 : listed) + here, lotLeft = Math.max(0, harvested - lotWeighed), full = lotLeft <= 0;
   const highest = Math.max(0, ...sheet.cages.map((cage) => cage.number), ...entries.map((item) => item.number ?? 0));
   const slots = Math.max(slotsBase, highest, requested);
-  const readOnlyText = closed ? "Lô đã đóng, phiếu cân chỉ để xem." : sheet.invoiced ? "Phiếu cân đã có hóa đơn nên chỉ để xem." : sheet.awaitingRequestCode ? `Đơn của phiếu cân này có yêu cầu mua ${sheet.awaitingRequestCode} mà Chủ hợp tác xã chưa chấp nhận nên chưa cân được.` : "Bạn chỉ xem được phiếu cân của lô này.";
+  const readOnlyText = closed ? "Lô đã đóng, phiếu cân chỉ để xem." : sheet.invoiced ? "Phiếu cân đã có hóa đơn nên chỉ để xem." : sheet.closure ? "Phiếu cân đã chốt, hai bên không sửa được nữa." : sheet.awaitingRequestCode ? `Đơn của phiếu cân này có yêu cầu mua ${sheet.awaitingRequestCode} mà Chủ hợp tác xã chưa chấp nhận nên chưa cân được.` : "Bạn chỉ xem được phiếu cân của lô này.";
   return <div className="grid gap-3">
     {confirmation.dialog}
     {isFree
@@ -207,6 +226,7 @@ export function SheetPanel({ lot, zoneId, summary, sheetId, slotsBase, onSelect,
     {editable && !full && <p className="text-[12px] text-text-muted">Gõ kg vào ô lồng rồi bấm Enter: lưu và sang ô trống kế tiếp. Bấm ô đã cân để sửa, chuyển phiếu hoặc xóa.</p>}
     {!isFree && <>
       <CageTraderStatus sheet={sheet} />
+      <WeighingClosing sheet={sheet} zoneId={zoneId} queueId={queueId} disabled={completing || busy || unsaved > 0} onChanged={onSheetsChanged} onRefused={() => void readQuietly()} />
       {sheet.weighedAt && !sheet.needsCompleting && sheet.weighedKg != null && <p role="status" className="text-sm text-text-muted">Đã hoàn tất cân: <strong>{fmt(sheet.weighedKg)} kg</strong>.</p>}
       {sheet.needsCompleting && sheet.weighedKg != null && <p role="status" className="text-sm text-warning">Phiếu cân đã đổi so với lần hoàn tất trước ({fmt(sheet.weighedKg)} kg). Bấm Hoàn tất để cập nhật số kg của phiếu.</p>}
       {editable && unsaved > 0 && <p role="status" className="text-[13px] text-warning">Còn {fmt(unsaved)} lồng chưa lưu xong. Hoàn tất sau khi các lồng này đã lưu.</p>}

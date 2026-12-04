@@ -132,6 +132,15 @@ describe("weighing sheets", () => {
   });
 });
 
+describe("closing the weighing of a sheet", () => {
+  it("closes it, on the trader's behalf with a reason, and reopens it with one", () => {
+    expect(post("sheet-close", { sheetId: sheet, rowVersion: "v1" })).toMatchObject({ method: "POST", path: `/api/harvest-lots/${lot}/sheets/${sheet}/weighing/close`, permission: "Edit", body: { rowVersion: "v1" } });
+    expect(post("sheet-close", { sheetId: sheet, rowVersion: "v1", onBehalf: true, reason: " Hết pin " })).toMatchObject({ body: { onBehalf: true, reason: "Hết pin" } });
+    expect(post("sheet-unclose", { sheetId: sheet, rowVersion: "v1", reason: "Cân nhầm" })).toMatchObject({ path: `/api/harvest-lots/${lot}/sheets/${sheet}/weighing/reopen` });
+  });
+  it.each([["sheet-close", {}], ["sheet-close", { rowVersion: "v1" }], ["sheet-close", { sheetId: sheet, rowVersion: "v1", extra: 1 }], ["sheet-unclose", { sheetId: sheet, rowVersion: "v1" }], ["sheet-unclose", { sheetId: sheet, rowVersion: "v1", reason: "  " }]])("refuses %s with %j", (action, body) => expect(post(action, body)).toBeUndefined());
+});
+
 describe("reopen and close", () => {
   it("reopens with a reason", () => expect(post("reopen", { rowVersion: "v1", reason: "  Khách nhận thêm  " })).toMatchObject({ method: "POST", path: `/api/harvest-lots/${lot}/reopen`, permission: "Edit", body: { rowVersion: "v1", reason: "Khách nhận thêm" } }));
   it.each([{ rowVersion: "v1" }, { rowVersion: "v1", reason: "   " }, { reason: "x" }, { rowVersion: "v1", reason: "x", extra: 1 }])("refuses a reopen with %j", (body) => expect(post("reopen", body)).toBeUndefined());

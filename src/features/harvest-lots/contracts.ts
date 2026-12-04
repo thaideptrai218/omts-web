@@ -69,6 +69,10 @@ export const sheetCreateValues = z.strictObject({ salesOrderId: z.guid().optiona
 /** Body of PUT order of a sheet: another order, or null to take the order off (the cages become free stock). */
 export const sheetOrderValues = z.strictObject({ ...sheetRef, salesOrderId: z.guid().nullable(), ...version });
 export const sheetDeleteValues = z.strictObject(sheetRef);
+/** "Chốt phiếu cân" (with `onBehalf` and a reason for a trader who cannot weigh or agree) and "Mở lại phiếu cân". */
+const closingReason = z.string().trim().min(1).max(500);
+export const sheetCloseValues = z.strictObject({ ...sheetRef, ...version, onBehalf: z.boolean().optional(), reason: closingReason.optional() });
+export const sheetUncloseValues = z.strictObject({ ...sheetRef, ...version, reason: closingReason });
 export const reopenValues = z.strictObject({ ...version, reason: z.string().trim().min(1).max(1000) });
 /** Close by hand: the kg left over (0 or more, 2 decimals) and, above 0, why it was not sold. The Owner may close although the crew is not checked out, with a reason. */
 export const closeValues = z.strictObject({

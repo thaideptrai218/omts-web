@@ -22,7 +22,7 @@ const lotExport = z.strictObject({ action: z.literal("export"), ...lotFilters })
 /** Reopen with a reason and close by hand: each answers the lot as it is now. */
 const lotActions = new Set(["reopen", "close"]);
 /** Weighing sheets: a sheet made, given another order or deleted, one cage added, corrected (or moved) or taken off a sheet, and the sheet completed. Cage writes answer the whole sheet. */
-const sheetActions = new Set(["sheet-create", "sheet-order", "sheet-delete", "sheet-cage-add", "sheet-cage-update", "sheet-cage-remove", "sheet-weigh"]);
+const sheetActions = new Set(["sheet-create", "sheet-order", "sheet-delete", "sheet-cage-add", "sheet-cage-update", "sheet-cage-remove", "sheet-weigh", "sheet-close", "sheet-unclose"]);
 
 export function cultivationRecordsPlan(area: OperationArea, method: string, query: URLSearchParams, input?: unknown): OperationPlan | undefined {
   if (new Set(query.keys()).size !== query.size) return;
@@ -131,6 +131,13 @@ export function cultivationRecordsPlan(area: OperationArea, method: string, quer
       if (!values.success) return;
       const { sheetId, ...rest } = values.data;
       return { ...base, path: `${root}/${sheetId}/weigh`, body: rest, schema: sheetWeighed };
+    }
+    if (action === "sheet-close" || action === "sheet-unclose") {
+      // The sheet of a trader closed and reopened by the Cooperative Owner (the API refuses anyone else).
+      const values = (action === "sheet-close" ? lots.sheetCloseValues : lots.sheetUncloseValues).safeParse(body);
+      if (!values.success) return;
+      const { sheetId, ...rest } = values.data;
+      return { ...base, path: `${root}/${sheetId}/weighing/${action === "sheet-close" ? "close" : "reopen"}`, body: rest, schema: cageSheet };
     }
     if (action === "sheet-cage-add") {
       const values = lots.cageValues.safeParse(body);

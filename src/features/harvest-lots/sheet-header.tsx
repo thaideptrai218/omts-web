@@ -22,7 +22,7 @@ export function SheetHeader({ sheet, liveKg }: { sheet: CageSheet; liveKg: numbe
     <header className={styles.head}><div>
       <h3>{sheet.sheetCode}</h3>
       {sheet.invoiced ? <StatusPill tone="info">Đã có hóa đơn</StatusPill> : sheet.completed ? sheet.needsCompleting ? <StatusPill tone="warning">Cần hoàn tất lại</StatusPill> : <StatusPill tone="success">Đã hoàn tất</StatusPill> : <StatusPill tone="neutral">Đang cân</StatusPill>}
-      {sheet.stage === "Agreed" && <StatusPill tone="success">Thương lái đã đồng ý</StatusPill>}
+      {sheet.closure ? <StatusPill tone="success">Đã chốt</StatusPill> : sheet.stage === "Agreed" && <StatusPill tone="success">Thương lái đã đồng ý</StatusPill>}
     </div></header>
     <div className={styles.headFacts}>
       <div><span>Đơn đặt hàng:</span>{sheet.orderCode ? viewOrders ? <Link className={styles.link} href={orderHref(sheet.orderCode)}>{sheet.orderCode}</Link> : <strong>{sheet.orderCode}</strong> : <strong>Chưa gắn đơn</strong>}</div>

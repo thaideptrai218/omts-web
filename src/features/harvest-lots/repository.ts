@@ -30,6 +30,8 @@ export const lotRepository = {
   removeCage: (id: string, zoneId: string, sheetId: string, cageId: string) => repository.write("sheet-cage-remove", { sheetId, cageId }, cageSheet, id, zoneId),
   /** "Hoàn tất": the kg of the sheet become the sum of its cages, and the kg of the lot the sum of its completed sheets. */
   weigh: (id: string, zoneId: string, body: { sheetId: string; rowVersion: string; weighedAt?: string }) => repository.write("sheet-weigh", body, sheetWeighed, id, zoneId),
+  closeSheet: (id: string, zoneId: string, body: { sheetId: string; rowVersion: string; onBehalf?: boolean; reason?: string }) => repository.write("sheet-close", body, cageSheet, id, zoneId),
+  reopenSheet: (id: string, zoneId: string, body: { sheetId: string; rowVersion: string; reason: string }) => repository.write("sheet-unclose", body, cageSheet, id, zoneId),
   reopen: (id: string, zoneId: string, body: unknown) => repository.write("reopen", body, harvestLotAnswer, id, zoneId),
   close: (id: string, zoneId: string, body: unknown) => repository.write("close", body, harvestLotAnswer, id, zoneId),
   remove: (id: string, zoneId: string, reason: string, rowVersion: string) => repository.write("remove", { reason, rowVersion }, removed, id, zoneId),

@@ -20,6 +20,7 @@ type Lot = z.infer<typeof harvestDetail>;
 /** Where a sheet stands, as the list says it. */
 function SheetStage({ sheet }: { sheet: SheetSummary }) {
   if (sheet.invoiced) return <StatusPill tone="info">Đã có hóa đơn</StatusPill>;
+  if (sheet.closed) return <StatusPill tone="success">Đã chốt</StatusPill>;
   if (sheet.completed && sheet.needsCompleting) return <StatusPill tone="warning">Cần hoàn tất lại</StatusPill>;
   if (sheet.completed) return sheet.agreed ? <StatusPill tone="success">Thương lái đã đồng ý</StatusPill> : sheet.needsAgreement ? <StatusPill tone="warning">Chờ thương lái đồng ý</StatusPill> : <StatusPill tone="success">Đã hoàn tất</StatusPill>;
   return sheet.cageCount > 0 ? <StatusPill tone="neutral">Đang cân</StatusPill> : <StatusPill tone="neutral">Chưa cân</StatusPill>;
