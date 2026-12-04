@@ -78,6 +78,16 @@ describe("products BFF", () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
+  it("hands the browser photo addresses it can load, not the paths of the API", async () => {
+    setup([], "CooperativeOwner");
+    const sig = "a".repeat(64), local = `/api/files/local/product-photos/2026/11/a.jpg?expires=1800000000&sig=${sig}`;
+    const proxied = `/origin/photo?k=product-photos%2F2026%2F11%2Fa.jpg&e=1800000000&s=${sig}`;
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ ...product, photoUrl: local, photos: [{ id, url: local }, { id: other, url: "https://files.example.test/b.jpg" }] }));
+    const data = (await (await handleProducts(get(`action=product&id=${id}`))).json()).data;
+    expect(data.photoUrl).toBe(proxied);
+    expect(data.photos).toEqual([{ id, url: proxied }, { id: other, url: "https://files.example.test/b.jpg" }]);
+  });
+
   it("turns a 204 into done and rechecks the session", async () => {
     setup([], "CooperativeOwner");
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 204 }));

@@ -8,6 +8,7 @@ import { readBackendResponse } from "../backend/backend-response";
 import { sameEmployeeSession } from "../employees/employee-session";
 import { readBoundedBytes } from "../operations/bounded-body";
 import { idList } from "../operations/sales-report-plan";
+import { withBrowserPhotos } from "../public/browser-photo-urls";
 import { legacyVatCode } from "@/features/input-items/vat-rate";
 
 /**
@@ -239,6 +240,6 @@ export async function handleInputItems(request: Request) {
     if (result.status !== "success" || ![200, 201].includes(result.httpStatus)) return json({ status: "unavailable" }, 503);
     const value = plan.schema.safeParse(result.data);
     if (!value.success || plan.expectedId && (value.data as { id?: string }).id !== plan.expectedId) return json({ status: "invalid-response" }, 502);
-    return json({ status: "success", data: value.data });
+    return json({ status: "success", data: withBrowserPhotos(value.data, backend.config.origin) });
   } catch { return json({ status: "unavailable" }, 503); }
 }
