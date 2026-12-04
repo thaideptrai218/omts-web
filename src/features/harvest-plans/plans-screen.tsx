@@ -12,6 +12,7 @@ import { useStoredValue } from "@/components/ui/management-screen/use-stored-val
 import { OpenableTableRow } from "@/components/ui/openable-table-row";
 import issueStyles from "@/features/input-issues/input-issues.module.css";
 import { useZoneFilter, ZoneFilterField } from "@/features/api-workspace/zone-filter";
+import { useLinkedRecordZones } from "@/features/api-workspace/use-linked-record-zones";
 import type { ListQuery } from "@/features/input-items/repository";
 import { viDateTime } from "@/features/purchase-documents/document-parts";
 import { orderHref } from "@/features/sales-orders/order-labels";
@@ -64,10 +65,11 @@ function PlansList({ helpHref, linkedCode }: { helpHref?: string; linkedCode: st
   const zoneFilter = useZoneFilter(), [shownZones, setShownZones] = useState(zoneFilter.apiZoneIds);
   if (shownZones !== zoneFilter.apiZoneIds) { setShownZones(zoneFilter.apiZoneIds); setPage(1); setExpanded(undefined); }
 
+  const zoneIds = useLinkedRecordZones(linkedCode, search, zoneFilter);
   const query = useMemo<ListQuery>(() => {
-    const values: Record<string, string> = { search: search.trim(), statusIds: statuses.join(","), from: time.from, to: time.to, zoneIds: zoneFilter.apiZoneIds ?? "" };
+    const values: Record<string, string> = { search: search.trim(), statusIds: statuses.join(","), from: time.from, to: time.to, zoneIds: zoneIds ?? "" };
     return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== ""));
-  }, [search, statuses, time, zoneFilter.apiZoneIds]);
+  }, [search, statuses, time, zoneIds]);
 
   useEffect(() => {
     if (!access.view) return;

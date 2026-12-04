@@ -18,7 +18,7 @@ export const searchItem = z.object({
 export const searchResult = z.object({ lots: z.array(searchItem), message: z.string().nullable(), messageCode: z.string().nullable() });
 
 export const correctionMark = z.object({ correctedAt: at, actorAccountId: id.nullable(), actorName: z.string().nullable(), reason: z.string().nullable() });
-const seedLot = z.object({ id, code: z.string(), receiptCode: z.string(), receivedDate: day, itemName: z.string().nullable(), supplierName: z.string() });
+const seedLot = z.object({ id, code: z.string(), receiptCode: z.string(), receivedDate: day, itemName: z.string().nullable(), supplierName: z.string(), itemCode: z.string().nullish(), supplierId: id.nullish() });
 const traceSeeding = z.object({
   seedingRecordId: id, seedingDate: day, quantity: kg, seedLot, receiptStatus: z.string(), onCompletedReceipt: z.boolean(), corrections: z.array(correctionMark),
 });
@@ -26,7 +26,7 @@ const traceLane = z.object({ laneNumber: z.number().int(), isFinished: z.boolean
 const invoiceLine = z.object({ lineNumber: z.number().int(), productName: z.string(), kg, unitPrice: z.number().nullable(), amount: z.number().nullable() });
 const salesReturn = z.object({ id, code: z.string(), returnDate: day, kg, outcome: z.string() });
 const traceInvoice = z.object({
-  invoiceId: id, invoiceCode: z.string(), invoiceDate: day, zoneCode: z.string(), customerName: z.string().nullable(), customerPhone: z.string().nullable(), walkIn: z.boolean(), kg,
+  invoiceId: id, invoiceCode: z.string(), invoiceDate: day, zoneId: id.nullish(), zoneCode: z.string(), customerId: id.nullish(), customerName: z.string().nullable(), customerPhone: z.string().nullable(), walkIn: z.boolean(), kg,
   lines: z.array(invoiceLine), returns: z.array(salesReturn),
 });
 

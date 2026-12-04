@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ProductView } from "./contracts";
-import { buildSaveBody, defaultUnitPrice, cageUnitOf, chosenUnit, initialValues, movementHref, validateForm } from "./product-helpers";
+import { customerHref } from "@/features/customers/customer-links";
+import { buildSaveBody, defaultUnitPrice, cageUnitOf, chosenUnit, initialValues, movementDocumentKind, movementHref, movementKindLabel, movementParty, validateForm } from "./product-helpers";
 
 const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const units = [{ id: id(2), unitId: id(3), name: "kg", factor: 1, code: "SP000001-K", isBase: true, salePrice: 60000 }, { id: id(4), unitId: id(5), name: "Lồng", factor: 25, code: "SP000001-L", isBase: false, salePrice: 1500000 }];
@@ -45,5 +46,18 @@ describe("product helpers", () => {
     expect(movementHref("ProductDisposal", "XHS000001")).toBe("/sales/disposals?code=XHS000001");
     expect(movementHref("SalesInvoice", "HD000001")).toBe("/operations/sales-invoice-list?code=HD000001");
     expect(movementHref("HarvestLot", null)).toBeUndefined();
+  });
+  it("reads a sales return filed under HarvestLot by its own code, and the Đối tác cell by the kind of document", () => {
+    const row = { kind: "Return", documentKind: "HarvestLot", documentCode: "TL000001", lotCode: "LTH000001", partyName: "Vựa Lan", partyCode: "KH000001" };
+    expect(movementDocumentKind(row)).toBe("SalesReturn");
+    expect(movementDocumentKind({ ...row, kind: "Reversal" })).toBe("SalesReturn");
+    expect(movementDocumentKind({ ...row, kind: "LotClose", documentCode: "LTH000001" })).toBe("HarvestLot");
+    expect(movementHref("SalesReturn", "TL000001")).toBe("/operations/sales-returns?code=TL000001");
+    expect(movementParty(row)).toEqual({ text: "Vựa Lan", href: customerHref("KH000001") });
+    expect(movementParty({ ...row, kind: "Sale", documentKind: "SalesInvoice", partyName: null, partyCode: null })).toEqual({ text: "Khách lẻ" });
+    expect(movementParty({ ...row, kind: "Disposal", documentKind: "ProductDisposal", partyName: "Hỏng", partyCode: null })).toEqual({ text: "Lý do: Hỏng" });
+    expect(movementParty({ ...row, kind: "Harvest", documentCode: "LTH000001", partyName: "B1-01", partyCode: null })).toEqual({ text: "Bè B1-01" });
+    expect(movementParty({ ...row, kind: "LotClose", documentCode: "LTH000001", partyName: null, partyCode: null })).toEqual({ text: "—" });
+    expect(movementKindLabel.LotClose).toBe("Đóng lô");
   });
 });

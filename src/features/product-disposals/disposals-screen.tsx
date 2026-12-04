@@ -10,6 +10,7 @@ import { allTime, presetValue, type TimeRangeValue } from "@/components/ui/manag
 import { useStoredValue } from "@/components/ui/management-screen/use-stored-value";
 import { OpenableTableRow } from "@/components/ui/openable-table-row";
 import { SelectBox } from "@/components/ui/select-box";
+import { useLinkedRecordZones } from "@/features/api-workspace/use-linked-record-zones";
 import { useZoneFilter, ZoneFilterField } from "@/features/api-workspace/zone-filter";
 import issueStyles from "@/features/input-issues/input-issues.module.css";
 import type { ListQuery } from "@/features/input-items/repository";
@@ -60,14 +61,14 @@ function DisposalsList({ helpHref, linkedCode }: { helpHref?: string; linkedCode
   const [stored, store] = useStoredValue("omts-columns-product-disposals", defaults);
   const visible = useMemo(() => { const keys = stored.split(","), shown = columns.filter((column) => keys.includes(column.key)); return shown.length ? shown : columns; }, [stored]);
   // The zone filter is the header zone chip (two-way); a header change starts the list again from its first page.
-  const zoneFilter = useZoneFilter(), [shownZones, setShownZones] = useState(zoneFilter.apiZoneIds);
-  if (shownZones !== zoneFilter.apiZoneIds) { setShownZones(zoneFilter.apiZoneIds); setPage(1); setExpanded(undefined); }
+  const zoneFilter = useZoneFilter(), zoneIds = useLinkedRecordZones(linkedCode, search, zoneFilter), [shownZones, setShownZones] = useState(zoneIds);
+  if (shownZones !== zoneIds) { setShownZones(zoneIds); setPage(1); setExpanded(undefined); }
   const products = useRemote<ProductRow[]>(useCallback((signal: AbortSignal) => access.view ? productRepository.all({}, signal) : Promise.resolve({ status: "success" as const, data: [] }), [access.view]));
 
   const query = useMemo<ListQuery>(() => {
-    const values: Record<string, string> = { search: search.trim(), status: filters.status, from: time.from, to: time.to, zoneIds: zoneFilter.apiZoneIds ?? "", productId: filters.product, sortBy: sort.key, sortDir: sort.direction };
+    const values: Record<string, string> = { search: search.trim(), status: filters.status, from: time.from, to: time.to, zoneIds: zoneIds ?? "", productId: filters.product, sortBy: sort.key, sortDir: sort.direction };
     return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== ""));
-  }, [search, filters, time, sort, zoneFilter.apiZoneIds]);
+  }, [search, filters, time, sort, zoneIds]);
 
   useEffect(() => {
     if (!access.view) return;

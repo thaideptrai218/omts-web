@@ -19,10 +19,25 @@
 .num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .right { text-align: right; }
 .pills { display: flex; flex-wrap: wrap; gap: .375rem 1.25rem; margin-top: .5rem; font-size: .8125rem; color: var(--omts-color-text-muted); }
-.actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem 1.5rem; margin: .5rem 0 0; }
+.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); gap: .75rem 1.5rem; margin: .5rem 0 0; }
+.facts > div { min-width: 0; }
 .facts dt { font-size: .75rem; color: var(--omts-color-text-muted); }
-.facts dd { margin: .125rem 0 0; font-weight: 600; text-align: left; }
+.facts dd { margin: .125rem 0 0; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+.factNote { display: block; font-size: .8125rem; font-weight: 400; color: var(--omts-color-text-muted); }
+.codes { display: flex; flex-wrap: wrap; gap: .25rem .75rem; }
+.headerActions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.facts a, .sub a, .records a, .alertClaim a { color: var(--omts-color-primary); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+
+/* Danh sách thẻ của truy xuất ngược / xuôi: mỗi bản ghi một khối đủ bề ngang */
+.records { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+.record { min-width: 0; padding: .875rem 1rem; border: 1px solid var(--omts-color-border); border-radius: var(--omts-radius-control); }
+.recordHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .75rem; margin-bottom: .25rem; }
+.recordHead h3 { margin: 0; font-size: .9375rem; font-weight: 700; overflow-wrap: anywhere; }
+.textBtn { min-height: 2.5rem; font-size: .8125rem; font-weight: 600; color: var(--omts-color-primary); text-decoration: underline; text-underline-offset: 3px; }
+.returns { list-style: none; margin: .625rem 0 0; padding: .5rem 0 0; border-top: 1px solid var(--omts-color-border); display: grid; gap: .25rem; font-size: .8125rem; }
+.saleList { list-style: none; margin: 0; padding: 0; display: grid; gap: .625rem; }
+.saleList > li { padding-top: .125rem; border-top: 1px solid var(--omts-color-border); }
+.total { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; margin: .75rem 0 0; font-size: .875rem; font-weight: 600; }
 .mark { display: block; margin-top: .25rem; padding: .125rem .5rem; width: fit-content; border: 1px solid var(--omts-color-warning); border-radius: 999px; color: var(--omts-color-warning); font-size: .75rem; }
 
 /* Tìm kiếm */
@@ -45,10 +60,6 @@
 .table th.right, .table td.right { text-align: right; }
 .table tfoot th, .table tfoot td { border-bottom: 0; }
 .selectedRow { background: var(--omts-color-primary-soft); }
-
-/* Bố cục hai cột trên màn rộng */
-.columns { display: grid; gap: 1.25rem; align-items: start; }
-@media (min-width: 1200px) { .columns { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
 
 /* Hộp thoại sửa */
 .dialogBody { padding: 1.25rem; }
@@ -76,7 +87,7 @@
 .chainWarn { border-left-color: var(--omts-color-warning); background: var(--omts-color-warning-soft); }
 .chainBad { border-left-color: var(--omts-color-danger); background: var(--omts-color-danger-soft); }
 .alertClaim { margin: .75rem 0; padding: .75rem 1rem; border-radius: var(--omts-radius-control); background: var(--omts-color-danger-soft); color: var(--omts-color-text); border: 1px solid var(--omts-color-danger); font-size: .875rem; }
-.facts a, .table a { overflow-wrap: anywhere; }
+.table a { overflow-wrap: anywhere; }
 
 /* Khu thao tác không hoàn tác (thu hồi nguồn gốc), tách khỏi các nút thường */
 .dangerZone { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; padding: 1rem 1.25rem; border: 1px solid var(--omts-color-danger); border-radius: var(--omts-radius-card); background: var(--omts-color-surface); }

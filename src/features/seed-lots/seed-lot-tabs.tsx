@@ -40,7 +40,7 @@ export function SeedLotSeedingTab({ lot }: { lot: SeedLotDetail }) {
     {empty && <p className={styles.empty}>Lô chưa được thả giống. Giống phải ươm trước: thả giống từ đợt ươm đang Chờ thả ở tab Ươm.</p>}
     {lot.seedings.length > 0 && <div className={styles.innerScroll}><table className={styles.inner} aria-label="Lần thả giống của lô"><thead><tr><th>Ngày thả</th><th>Bè</th><th>Vùng</th><th className={styles.num}>Số lượng ({lot.unitName})</th></tr></thead>
       <tbody>{lot.seedings.map((seeding) => <tr key={seeding.id}><td>{when(seeding.seededAt)}</td>
-        <td>{seeding.raftCode ? <Link className={styles.link} href={farmingReferenceHref("seeding", { search: seeding.raftCode })}>{seeding.raftCode}</Link> : "—"}</td>
+        <td>{seeding.raftCode ? <Link className={styles.link} href={farmingReferenceHref("raft", { search: seeding.raftCode, tab: "seeding" })}>{seeding.raftCode}</Link> : "—"}</td>
         <td>{seeding.zoneCode ? <Link className={styles.link} href={farmingReferenceHref("zone", { search: seeding.zoneCode })}>{seeding.zoneCode}</Link> : "—"}</td>
         <td className={styles.num}>{fmt(seeding.quantity)}</td></tr>)}</tbody></table></div>}
     {lot.cycles.length > 0 && <div className={styles.innerScroll}><table className={styles.inner} aria-label="Chu kỳ nuôi từ lô giống"><thead><tr><th>Bè</th><th>Vùng</th><th>Sản phẩm</th></tr></thead>
