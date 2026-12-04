@@ -6,14 +6,13 @@ import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { ListStateMessage, ManagementPagination } from "@/components/ui/management-screen/management-table";
 import { SelectBox } from "@/components/ui/select-box";
 import { Switch } from "@/components/ui/switch";
-import { customerHref } from "@/features/customers/customer-links";
 import { ErrorNotice, Skeleton, useMutation, useRemote } from "@/features/operations/ui";
 import { fmt, viDate, viDateTime } from "@/features/purchase-documents/document-parts";
 import listStyles from "@/features/suppliers-api/suppliers.module.css";
 import inputStyles from "@/features/input-items/input-items.module.css";
 import { movementKinds, type ProductUnit } from "./contracts";
 import { LotLink } from "./lot-link";
-import { movementHref, movementKindLabel, signed } from "./product-helpers";
+import { movementDocumentKind, movementHref, movementKindLabel, movementParty, signed } from "./product-helpers";
 import { productRepository } from "./repository";
 
 /** Nhập – xuất: every movement of the product in kg, newest first, with the balance after it; corrections are hidden together with the rows they undo. */
@@ -42,15 +41,14 @@ export function ProductMovementsTab({ productId, note }: { productId: string; no
       : <div className={inputStyles.innerScroll}><table className={inputStyles.inner}><thead><tr>
         <th>Chứng từ</th><th>Thời gian</th><th>Loại giao dịch</th><th className={inputStyles.num}>Giá giao dịch</th><th className={inputStyles.num}>Số lượng (kg)</th><th className={inputStyles.num}>Còn lại (kg)</th><th>Đối tác</th>
       </tr></thead><tbody>{data.items.map((row) => {
-        const href = movementHref(row.documentKind, row.documentCode);
-        const partyHref = row.kind === "Sale" && row.partyCode ? customerHref(row.partyCode) : undefined;
+        const documentKind = movementDocumentKind(row), href = movementHref(documentKind, row.documentCode), party = movementParty(row);
         return <tr key={row.id} className={row.reversesMovementId ? inputStyles.reversed : undone.has(row.id) ? inputStyles.undone : undefined}>
-          <td>{row.documentKind === "HarvestLot" && row.documentCode ? <LotLink className={inputStyles.link} code={row.documentCode} /> : href ? <Link className={inputStyles.link} href={href}>{row.documentCode}</Link> : row.documentCode ?? "—"}</td>
+          <td>{documentKind === "HarvestLot" && row.documentCode ?<LotLink className={inputStyles.link} code={row.documentCode} /> : href ? <Link className={inputStyles.link} href={href}>{row.documentCode}</Link> : row.documentCode ?? "—"}</td>
           <td>{viDateTime(row.occurredAt)}</td><td>{movementKindLabel[row.kind] ?? row.kind}</td>
           <td className={inputStyles.num}>{row.transactionPrice == null ? "—" : fmt(row.transactionPrice)}</td>
           <td className={`${inputStyles.num} ${row.quantityKg < 0 ? inputStyles.neg : ""}`}>{signed(row.quantityKg, fmt)}</td>
           <td className={inputStyles.num}>{row.balanceAfterKg == null ? "—" : fmt(row.balanceAfterKg)}</td>
-          <td>{partyHref ? <Link className={inputStyles.link} href={partyHref}>{row.partyName}</Link> : row.partyName || "—"}</td>
+          <td>{party.href ? <Link className={inputStyles.link} href={party.href}>{party.text}</Link> : party.text}</td>
         </tr>;
       })}</tbody></table></div>}
     {data && <ManagementPagination page={data.page} pageSize={data.pageSize} total={data.total} unit="dòng" onPage={setPage} onPageSize={(size) => { setPageSize(size); setPage(1); }} />}

@@ -8,6 +8,7 @@ import { createCsrfGuard } from "../auth/csrf-guard";
 import { parseServerBackendConfig } from "../config/backend-config";
 import { readBackendResponse } from "../backend/backend-response";
 import { sameEmployeeSession } from "../employees/employee-session";
+import { withBrowserPhotos } from "../public/browser-photo-urls";
 
 /**
  * The browser's door to the attendance sheet (api/attendance): the sheet of a period, the people of a plan, the history of a day, the requests of employees, and the writes (mark one card or
@@ -161,6 +162,6 @@ export async function handleAttendanceSheet(request: Request) {
     if (result.status !== "success" || ![200, 201].includes(result.httpStatus)) return json({ status: "unavailable" }, 503);
     const value = call.schema.safeParse(result.data);
     if (!value.success) return json({ status: "invalid-response" }, 502);
-    return json({ status: "success", data: value.data });
+    return json({ status: "success", data: withBrowserPhotos(value.data, backend.config.origin) });
   } catch { return json({ status: "unavailable" }, 503); }
 }

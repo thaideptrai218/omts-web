@@ -13,7 +13,7 @@ import { WithdrawalNoticesPanel } from "./withdrawal-notices-panel";
 import { WithdrawZone } from "./withdraw-zone";
 import s from "./lot-tracing.module.css";
 
-/** Kết quả truy xuất của một lô: đầu lô với thao tác, truy xuất ngược và xuôi cạnh nhau trên màn rộng. */
+/** Kết quả truy xuất của một lô: đầu lô với thao tác, rồi truy xuất ngược và xuôi xếp chồng, mỗi khối đủ bề ngang (khung chi tiết có thể hẹp). */
 export function TraceDetail({ lotId, onCorrect }: { lotId: string; onCorrect(raftId: string, cycleId: string): void }) {
   const d = useTraceDetail(lotId), trace = d.trace.data, w = useWithdrawal(lotId, d.trace.reload);
   if (d.trace.loading) return <Skeleton />;
@@ -23,10 +23,8 @@ export function TraceDetail({ lotId, onCorrect }: { lotId: string; onCorrect(raf
       {!d.check && <ErrorNotice error={d.publishing.error ?? d.exporting.error} />}
       <TraceChainDiagram trace={trace} />
       <TraceLotHeader trace={trace} exporting={d.exporting.pending} publishing={d.publishing.pending && !d.check} onExport={() => void d.exportFile()} onPublish={() => void d.openPublish()} onCorrect={() => onCorrect(trace.raftId, trace.cycleId)} />
-      <div className={s.columns}>
-        <TraceBackwardPanel trace={trace} />
-        <TraceForwardPanel trace={trace} />
-      </div>
+      <TraceBackwardPanel trace={trace} onChanged={d.trace.reload} />
+      <TraceForwardPanel trace={trace} />
       {trace.originState === "Published" && trace.canCorrect && <WithdrawZone lotCode={trace.lotCode} pending={w.opening} error={w.openError} onOpen={() => void w.open()} />}
       {trace.withdrawnAt && (trace.canPublish || trace.canCorrect) && <WithdrawalNoticesPanel lotId={lotId} refreshKey={trace.withdrawnAt} />}
       {w.preview && <WithdrawDialog preview={w.preview} result={w.result} pending={w.submitting.pending} uncertain={w.submitting.uncertain} error={w.submitting.error} onConfirm={(reason) => void w.confirm(reason)} onClose={w.close} />}

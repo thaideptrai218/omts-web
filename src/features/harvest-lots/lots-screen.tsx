@@ -15,6 +15,7 @@ import { useApiWorkspace } from "@/features/api-workspace/api-workspace-shell";
 import { PlanRefLink } from "@/features/harvest-plans/plan-ref-link";
 import issueStyles from "@/features/input-issues/input-issues.module.css";
 import { useZoneFilter, ZoneFilterField } from "@/features/api-workspace/zone-filter";
+import { useLinkedRecordZones } from "@/features/api-workspace/use-linked-record-zones";
 import { loadOptions } from "@/features/operations/lookups";
 import { operationAllowed } from "@/features/operations/permissions";
 import { ErrorNotice, operationError, useMutation, useRemote } from "@/features/operations/ui";
@@ -85,13 +86,14 @@ function LotsList({ helpHref, linkedCode, linkedZone, linkedRaft, weighLinked }:
   const products = useRemote(useCallback(async (signal: AbortSignal): Promise<WorkspaceResult<ProductRow[]>> => view ? productRepository.all({}, signal) : { status: "success", data: [] }, [view]));
 
   // The filters as the list and the file take them; the file has no paging.
+  const zoneIds = useLinkedRecordZones(linkedCode, search, zoneFilter);
   const query = useMemo<LotListQuery>(() => {
     const values: LotListQuery = {
-      search: search.trim(), statusId: filters.status, from: time.from, to: time.to, zoneIds: zoneFilter.apiZoneIds ?? "", raftId, productId: filters.product, weighed: filters.weighed,
+      search: search.trim(), statusId: filters.status, from: time.from, to: time.to, zoneIds: zoneIds ?? "", raftId, productId: filters.product, weighed: filters.weighed,
       closeReason: filters.closeReason, hasPlan: filters.hasPlan, sort: sort.key, desc: String(sort.direction === "desc"),
     };
     return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== "")) as LotListQuery;
-  }, [search, filters, time, sort, zoneFilter.apiZoneIds, raftId]);
+  }, [search, filters, time, sort, zoneIds, raftId]);
 
   useEffect(() => {
     if (!view) return;

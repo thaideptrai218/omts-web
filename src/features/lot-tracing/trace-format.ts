@@ -8,6 +8,12 @@ export const cycleStatusLabel = (status: string) => status.toLowerCase() === "cl
 /** Trạng thái lô theo mã ổn định của backend (2901 Mở, 2902 Mở lại, 2903 Đóng), không dựa vào chuỗi tiếng Anh. */
 export const lotStatusLabel = (statusId: number) => ({ 2901: "Đang mở", 2902: "Mở lại", 2903: "Đã đóng", 2904: "Chờ cân" }[statusId] ?? "Không xác định");
 
+/** Backend trả tên trạng thái kế hoạch thu hoạch lẫn tiếng Anh và tiếng Việt: đổi tên tiếng Anh, giữ tên đã là tiếng Việt. */
+export const planStatusText = (status: string) => ({
+  Draft: "Phiếu tạm", Assigned: "Đã chốt", Harvesting: "Đang thu", Completed: "Hoàn thành", Cancelled: "Đã hủy",
+  "Đã chốt": "Đã chốt", "Đã nhận": "Đã nhận", "Đã bàn giao": "Đã bàn giao",
+}[status] ?? "Không xác định");
+
 /** "2026-10-26" thành "26/10/2026" bằng cắt chuỗi, không qua múi giờ. */
 export function formatDay(value: string | null | undefined) {
   const match = value && /^(\d{4})-(\d{2})-(\d{2})/.exec(value);

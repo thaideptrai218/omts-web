@@ -19,8 +19,10 @@ export function EmployeeAvatar({ name, photoUrl, className }: { name: string; ph
 }
 
 type Row = [label: string, value: string | null | undefined];
+/** Rows whose values are long: they take two cells of the grid. */
+const wideRows: ReadonlySet<string> = new Set(["Địa chỉ", "Thông tin ngân hàng"]);
 
-/** The rows of the grid, three to a line like KiotViet. Personal and bank rows only for a caller the backend lets see them (`canMaintain`). */
+/** The rows of the grid, as many to a line as the width holds.Personal and bank rows only for a caller the backend lets see them (`canMaintain`). */
 export function infoRows(employee: Employee): Row[] {
   const zones = employee.workingZones.map(zone => `${zone.code} · ${zone.name}`).join(", ");
   const bank = employee.bankAccount ? `${employee.bankAccount.bankName} · ${employee.bankAccount.accountNumber} · ${employee.bankAccount.accountHolderName}` : null;
@@ -40,7 +42,7 @@ export function infoRows(employee: Employee): Row[] {
  */
 export function EmployeeInfoTab({ employee, manage, busy, onEdit, onStatusAction }: { employee: Employee; manage: boolean; busy: boolean; onEdit(): void; onStatusAction(): void }) {
   const account = employee.account;
-  return <div>
+  return <div className={styles.info}>
     <div className={styles.infoHead}>
       <EmployeeAvatar name={employee.fullName} photoUrl={employee.photoUrl} className={styles.infoPhoto} />
       <div>
@@ -48,15 +50,17 @@ export function EmployeeInfoTab({ employee, manage, busy, onEdit, onStatusAction
         <p>Mã nhân viên: <span className="font-mono tabular-nums">{employee.code}</span> <StatusPill tone={employee.status === "Employed" ? "success" : "neutral"}>{employmentLabel(employee.status)}</StatusPill></p>
       </div>
     </div>
-    <dl className={styles.grid3}>
-      {infoRows(employee).map(([label, value]) => <div key={label}><dt>{label}</dt><dd className={value ? undefined : styles.empty}>{value || "—"}</dd></div>)}
+    <dl className={styles.infoGrid}>
+      {infoRows(employee).map(([label, value]) => <div key={label} className={wideRows.has(label) ? styles.wide : undefined}><dt>{label}</dt><dd className={value ? undefined : styles.empty}>{value || "—"}</dd></div>)}
       {manage && employee.canMaintain && <div><dt>Tài khoản đăng nhập</dt><dd className={account ? undefined : styles.empty}>{account
         ? <><Link className={styles.accountLink} href={`/workspace/accounts?accountId=${encodeURIComponent(account.id)}`}>@{account.username}</Link> · {accountLabel(account.status)}</>
         : "—"}</dd></div>}
     </dl>
-    {employee.notes && <p className={styles.notes}><InterfaceIcon name="pencil" className="size-3.5" /> Ghi chú: {employee.notes}</p>}
-    {employee.typeHistory.length > 0 && <div className={styles.history}><h4>Lịch sử loại nhân viên</h4><ul>{employee.typeHistory.map(period => <li key={`${period.type}-${period.effectiveFrom}`}>{employeeTypeLabel(period.type)} · Từ {dateLabel(period.effectiveFrom)}</li>)}</ul></div>}
-    {manage && employee.canMaintain && <footer className={styles.footer}>
+    {(employee.notes || employee.typeHistory.length > 0) && <div className={styles.extras}>
+      {employee.notes && <p className={styles.notes}><InterfaceIcon name="pencil" className="size-3.5" /> Ghi chú: {employee.notes}</p>}
+      {employee.typeHistory.length > 0 && <div className={styles.typeHistory}><h4>Lịch sử loại nhân viên</h4><ul>{employee.typeHistory.map(period => <li key={`${period.type}-${period.effectiveFrom}`}>{employeeTypeLabel(period.type)} · Từ {dateLabel(period.effectiveFrom)}</li>)}</ul></div>}
+    </div>}
+    {manage && employee.canMaintain && <footer className={`${styles.footer} ${styles.infoFooter}`}>
       <div><Button variant="ghost" disabled={busy} onClick={onStatusAction}>{employee.status === "Employed" ? "Ngừng làm việc" : "Làm việc lại"}</Button></div>
       <div><Button disabled={busy} onClick={onEdit}><InterfaceIcon name="pencil" className="size-4" />Cập nhật</Button></div>
     </footer>}

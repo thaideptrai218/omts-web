@@ -15,6 +15,9 @@
 .person { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(140px, 1fr) minmax(100px, .8fr) 80px; gap: 12px; align-items: center; padding: 12px; border-top: 1px solid var(--omts-color-border, #dde3eb); }
 .identity, .times, .state { display: grid; gap: 4px; min-width: 0; }
 .identity strong { font-size: 13px; overflow-wrap: anywhere; }
+.profileLink { color: var(--omts-brand, #315a96); text-underline-offset: 3px; }
+.profileLink:hover { text-decoration: underline; }
+.profileLink:focus-visible { outline: 2px solid var(--omts-brand, #315a96); outline-offset: 2px; border-radius: 2px; }
 .identity small, .state small { color: #475569; font-size: 12px; overflow-wrap: anywhere; }
 .times { font-size: 12px; font-variant-numeric: tabular-nums; }
 .badge { width: fit-content; border: 1px solid; border-radius: 5px; padding: 3px 7px; font-size: 12px; }

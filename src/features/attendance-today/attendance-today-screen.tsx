@@ -9,6 +9,7 @@ import { useApiWorkspace } from "@/features/api-workspace/api-workspace-shell";
 import { loadOptions } from "@/features/operations/lookups";
 import { businessToday, ErrorNotice, Select, Skeleton, useRemote } from "@/features/operations/ui";
 import { formatVietnameseDate } from "@/shared/format/date-only";
+import { canReadEmployees } from "@/features/employee-api/employee-read-access";
 import { EmployeeTypeFilter, filterByEmployeeType } from "@/features/employee-api/employee-type-filter";
 import { useEmployeeKinds } from "@/features/employee-api/use-employee-types";
 import { AttendanceCrewDialog } from "./attendance-crew-dialog";
@@ -36,6 +37,8 @@ function AttendanceTodayBoard({ day, allowed }: { day: string; allowed: Attendan
   const [pickedZone, setPickedZone] = useState("");
   const [search, setSearch] = useState(""), [typeFilter, setTypeFilter] = useState("");
   const kindOf = useEmployeeKinds();
+  const context = useApiWorkspace();
+  const openProfiles = canReadEmployees(context.identity, context.permissions.functionPermissions);
   // Staff attendance rows are official employees by definition; an assignment row asks the employee list.
   const personKind = (row: TodayPerson) => row.source === "staff" ? "Staff" as const : kindOf(row.employeeId);
   const [refreshing, setRefreshing] = useState(false);
@@ -95,8 +98,8 @@ function AttendanceTodayBoard({ day, allowed }: { day: string; allowed: Attendan
           : loading ? <Skeleton />
           : !options.length ? <ListStateMessage>Chưa có vùng được cấp để xem chấm công.</ListStateMessage>
           : ready && <>
-            {carry.length > 0 && <AttendanceTodayGroup group={{ key: "carry", label: "Chưa ra về từ hôm qua", people: carry }} previous day={day} zoneId={zoneId} allowed={allowed} actions={actions} kindOf={personKind} onCrew={onCrew} />}
-            {groups.map(group => <AttendanceTodayGroup key={group.key} group={group} day={day} zoneId={zoneId} allowed={allowed} actions={actions} kindOf={personKind} onCrew={onCrew} />)}
+            {carry.length > 0 && <AttendanceTodayGroup group={{ key: "carry", label: "Chưa ra về từ hôm qua", people: carry }} previous day={day} zoneId={zoneId} allowed={allowed} actions={actions} openProfiles={openProfiles} kindOf={personKind} onCrew={onCrew} />}
+            {groups.map(group => <AttendanceTodayGroup key={group.key} group={group} day={day} zoneId={zoneId} allowed={allowed} actions={actions} openProfiles={openProfiles} kindOf={personKind} onCrew={onCrew} />)}
             {!groups.length && !carry.length && <ListStateMessage>{search ? "Không tìm thấy người hoặc tổ phù hợp." : <>
               Chưa có phân công hoặc nhân viên nội bộ trong phạm vi hôm nay.{" "}
               <Link href="/work/schedule" className="font-medium text-primary underline underline-offset-4">Thêm phân công</Link>

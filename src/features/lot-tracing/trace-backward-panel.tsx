@@ -1,8 +1,12 @@
-import Link from "next/link";
-import { farmingReferenceHref } from "@/features/farming-management/farming-reference-href";
+"use client";
+import { useState } from "react";
 import { StatusPill } from "@/components/ui/management-page";
+import { SeedingRecordDialog } from "@/features/cultivation-api/seeding-record-dialog";
+import { farmingReferenceHref } from "@/features/farming-management/farming-reference-href";
+import { itemHref, receiptHref, seedLotsHref } from "@/features/input-items/stock-kind";
 import type { CorrectionMark, LotTrace } from "./contracts";
 import { describeGap, formatDateTime, formatDay, formatNumber } from "./trace-format";
+import { RecordLink, useTraceAccess } from "./trace-links";
 import s from "./lot-tracing.module.css";
 
 export function Marks({ marks }: { marks: CorrectionMark[] }) {
@@ -22,12 +26,22 @@ function sessionsOf(trace: LotTrace) {
   return [...bySession.values()].sort((a, b) => a.row.seedingDate.localeCompare(b.row.seedingDate) || a.lanes[0].laneNumber - b.lanes[0].laneNumber);
 }
 
-/** Truy xuất ngược (TRACE-02 bước 2-3): bè, chu kỳ, từng làn của lô với mọi phiên thả giống, lô giống, phiếu nhập và nhà cung cấp. Chỗ thiếu được nêu rõ, không tự điền. */
-export function TraceBackwardPanel({ trace }: { trace: LotTrace }) {
+/**
+ * Truy xuất ngược (TRACE-02 bước 2-3): bè, chu kỳ, từng phiên thả giống của các làn trong lô với lô giống, phiếu nhập và nhà cung cấp. Chỗ thiếu được nêu rõ, không tự điền.
+ * Phiên thả giống mở ngay tại đây (đúng bản ghi, đóng lại vẫn ở lô đang truy xuất).
+ */
+export function TraceBackwardPanel({ trace, onChanged }: { trace: LotTrace; onChanged?(): void }) {
+  const access = useTraceAccess(), [viewing, setViewing] = useState<string>();
+  const maySeeding = access.seeding(trace.zoneId), unseeded = trace.lanes.filter((lane) => !lane.seedings.length);
+  const cycle = `Chu kỳ ${formatDay(trace.cycleStartDate)} – ${trace.cycleCloseDate ? formatDay(trace.cycleCloseDate) : "đang nuôi"}`;
   return (
     <section id="trace-backward" className={s.card} aria-labelledby="backward-title">
-      <div className={s.cardHead}><h2 id="backward-title">Truy xuất ngược</h2></div>
-      <p className={s.sub}>Bè <Link href={farmingReferenceHref("raft", { zoneId: trace.zoneId, recordId: trace.raftId, search: trace.raftCode })}>{trace.raftCode}</Link> · Vùng nuôi <Link href={farmingReferenceHref("zone", { recordId: trace.zoneId, search: trace.zoneCode })}>{trace.zoneCode}</Link> · <Link href={farmingReferenceHref("cycle", { zoneId: trace.zoneId, raftId: trace.raftId, search: trace.raftCode })}>Chu kỳ {formatDay(trace.cycleStartDate)} – {formatDay(trace.cycleCloseDate)}</Link></p>
+      <div className={s.cardHead}><h2 id="backward-title">Truy xuất ngược</h2><span className={s.muted}>{sessionsOf(trace).length} phiên thả giống</span></div>
+      <p className={s.sub}>
+        Bè <RecordLink href={farmingReferenceHref("raft", { zoneId: trace.zoneId, recordId: trace.raftId, search: trace.raftCode })} allowed={access.raft}>{trace.raftCode}</RecordLink>
+        {" · "}Vùng nuôi <RecordLink href={farmingReferenceHref("zone", { recordId: trace.zoneId, search: trace.zoneCode })} allowed={access.zone}>{trace.zoneCode}</RecordLink>
+        {" · "}<RecordLink href={farmingReferenceHref("cycle", { zoneId: trace.zoneId, raftId: trace.raftId, search: trace.raftCode })} allowed={access.raft && access.cycle(trace.zoneId)}>{cycle}</RecordLink>
+      </p>
       {trace.missing.length > 0 && (
         <div role="alert" className={s.warn}>
           <strong>Truy xuất ngược còn thiếu dữ liệu:</strong>
@@ -35,27 +49,32 @@ export function TraceBackwardPanel({ trace }: { trace: LotTrace }) {
           <span>Hệ thống không tự điền chỗ thiếu. Hãy bổ sung ở Thả giống hoặc Phiếu nhập, hoặc dùng Sửa dữ liệu truy xuất.</span>
         </div>
       )}
-      <div className={s.tableWrap}>
-        <table className={s.table}>
-          <thead><tr><th scope="col">Làn của lô</th><th scope="col">Ngày thả giống</th><th scope="col">Lô giống</th><th scope="col">Phiếu nhập</th><th scope="col">Nhà cung cấp</th><th scope="col">Ghi chú</th></tr></thead>
-          <tbody>
-            {sessionsOf(trace).map(({ row, lanes }) => (
-              <tr key={row.seedingRecordId}>
-                <th scope="row">Làn {lanes.map((l) => l.laneNumber).join(", ")}{lanes.some((l) => l.isFinished) ? <div className={s.muted}>Đã thu xong: làn {lanes.filter((l) => l.isFinished).map((l) => l.laneNumber).join(", ")}</div> : null}</th>
-                <td><Link href={farmingReferenceHref("seeding", { zoneId: trace.zoneId, raftId: trace.raftId, cycleId: trace.cycleId, recordId: row.seedingRecordId })}>{formatDay(row.seedingDate)}</Link></td>
+      <ul className={s.records}>
+        {sessionsOf(trace).map(({ row, lanes }) => {
+          const lot = row.seedLot, finished = lanes.filter((l) => l.isFinished).map((l) => l.laneNumber), day = formatDay(row.seedingDate);
+          return (
+            <li key={row.seedingRecordId} className={s.record}>
+              <div className={s.recordHead}>
+                <h3>Làn {lanes.map((l) => l.laneNumber).join(", ")} · thả ngày {day}</h3>
+                {maySeeding && <button type="button" className={s.textBtn} aria-label={`Xem phiên thả giống ngày ${day}`} onClick={() => setViewing(row.seedingRecordId)}>Xem phiên thả giống</button>}
+              </div>
+              <dl className={s.facts}>
+                <div><dt>Lô giống</dt><dd><RecordLink href={seedLotsHref(lot.code)} allowed={access.seedLot}>{lot.code}</RecordLink></dd></div>
+                <div><dt>Giống</dt><dd>{lot.itemCode ? <RecordLink href={itemHref(lot.itemCode, "Seed")} allowed={access.item}>{lot.itemName ?? lot.itemCode}</RecordLink> : lot.itemName ?? "—"}</dd></div>
                 {/* Số lượng của phiên là của cả phiên (mọi làn của nó), chỉ ghi một lần. */}
-                <td><Link href={farmingReferenceHref("seeding", { zoneId: trace.zoneId, raftId: trace.raftId, cycleId: trace.cycleId, recordId: row.seedingRecordId })}>{row.seedLot.itemName ?? "Lô giống"} · {row.seedLot.code}</Link><div className={s.muted}>{formatNumber(row.quantity)}{lanes.length > 1 ? ` (cả phiên, ${lanes.length} làn)` : ""}</div></td>
-                <td><Link href={farmingReferenceHref("purchaseReceipt", { code: row.seedLot.receiptCode })}>{row.seedLot.receiptCode}</Link><div className={s.muted}>{formatDay(row.seedLot.receivedDate)}</div></td>
-                <td>{row.seedLot.supplierName}</td>
-                <td>{!row.onCompletedReceipt && <StatusPill tone="danger">Phiếu nhập chưa hoàn thành</StatusPill>}<Marks marks={row.corrections} /></td>
-              </tr>
-            ))}
-            {trace.lanes.filter((lane) => !lane.seedings.length).map((lane) => (
-              <tr key={`missing-${lane.laneNumber}`}><th scope="row">Làn {lane.laneNumber}</th><td colSpan={5} className={s.error}>Chưa có phiên thả giống trong chu kỳ này.</td></tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                <div><dt>Số lượng thả</dt><dd className={s.code}>{formatNumber(row.quantity)}{lanes.length > 1 ? <span className={s.factNote}>Cả phiên, {lanes.length} làn</span> : null}</dd></div>
+                <div><dt>Phiếu nhập</dt><dd><RecordLink href={receiptHref(lot.receiptCode, "Seed")} allowed={access.receipt}>{lot.receiptCode}</RecordLink><span className={s.factNote}>Nhập ngày {formatDay(lot.receivedDate)}</span></dd></div>
+                <div><dt>Nhà cung cấp</dt><dd><RecordLink href={farmingReferenceHref("supplier", { recordId: lot.supplierId, search: lot.supplierName })} allowed={access.supplier}>{lot.supplierName}</RecordLink></dd></div>
+                {finished.length > 0 && <div><dt>Làn đã thu xong</dt><dd className={s.code}>{finished.join(", ")}</dd></div>}
+              </dl>
+              {!row.onCompletedReceipt && <StatusPill tone="danger">Phiếu nhập chưa hoàn thành</StatusPill>}
+              <Marks marks={row.corrections} />
+            </li>
+          );
+        })}
+        {unseeded.map((lane) => <li key={`missing-${lane.laneNumber}`} className={s.record}><div className={s.recordHead}><h3>Làn {lane.laneNumber}</h3></div><p className={s.error}>Chưa có phiên thả giống trong chu kỳ này.</p></li>)}
+      </ul>
+      {viewing && <SeedingRecordDialog recordId={viewing} zoneId={trace.zoneId} raftId={trace.raftId} cycleId={trace.cycleId} onClose={() => setViewing(undefined)} onChanged={onChanged} />}
     </section>
   );
 }

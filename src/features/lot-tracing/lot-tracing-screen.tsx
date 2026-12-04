@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { farmingReferenceHref } from "@/features/farming-management/farming-reference-href";
 import { Fragment, useState } from "react";
@@ -19,6 +18,7 @@ import { formatDay, lotStatusLabel, originLabel, originTone } from "./trace-form
 import { SeedForwardTable } from "./seed-forward-table";
 import { useLotSearch, type SearchMode, type TraceFilters } from "./use-lot-search";
 import { DetailRow } from "@/components/ui/management-screen/detail-pane";
+import { RecordLink, useTraceAccess } from "./trace-links";
 
 
 type Correcting = { raftId: string; cycleId: string };
@@ -37,7 +37,7 @@ export function LotTracingScreen({ helpHref }: { helpHref?: string }) {
   return <LotTracingWorkspace key={query.toString()} helpHref={helpHref} initialCode={query.get("search") ?? query.get("code") ?? ""} initialRecordId={query.get("recordId") ?? undefined} />;
 }
 function LotTracingWorkspace({ helpHref, initialCode, initialRecordId }: { helpHref?: string; initialCode: string; initialRecordId?: string }) {
-  const search = useLotSearch(initialCode, initialRecordId);
+  const search = useLotSearch(initialCode, initialRecordId), access = useTraceAccess();
   const [correcting, setCorrecting] = useState<Correcting>();
   if (correcting) {
     return (
@@ -81,7 +81,7 @@ function LotTracingWorkspace({ helpHref, initialCode, initialRecordId }: { helpH
           <tbody>{lots.map((lot) => <Fragment key={lot.id}>
             <OpenableTableRow data-selected={search.lotId === lot.id || undefined} onOpen={() => search.openLot(search.lotId === lot.id ? undefined : lot.id)}>
               <td className={farming.expandCell}><button type="button" aria-expanded={search.lotId === lot.id} aria-label={`${search.lotId === lot.id ? "Thu gọn" : "Mở"} lô ${lot.lotCode}`} onClick={() => search.openLot(search.lotId === lot.id ? undefined : lot.id)}><InterfaceIcon name={search.lotId === lot.id ? "chevron-down" : "chevron-right"} /></button></td>
-              <td className={farming.name}>{lot.lotCode}</td><td><Link href={farmingReferenceHref("raft", { zoneId: lot.zoneId, recordId: lot.raftId, search: lot.raftCode })}>{lot.raftCode}</Link></td><td><Link href={farmingReferenceHref("zone", { recordId: lot.zoneId, search: lot.zoneCode })}>{lot.zoneCode}</Link></td><td>{formatDay(lot.harvestDate)}</td><td>{lotStatusLabel(lot.statusId)}</td>
+              <td className={farming.name}>{lot.lotCode}</td><td><RecordLink href={farmingReferenceHref("raft", { zoneId: lot.zoneId, recordId: lot.raftId, search: lot.raftCode })} allowed={access.raft}>{lot.raftCode}</RecordLink></td><td><RecordLink href={farmingReferenceHref("zone", { recordId: lot.zoneId, search: lot.zoneCode })} allowed={access.zone}>{lot.zoneCode}</RecordLink></td><td>{formatDay(lot.harvestDate)}</td><td>{lotStatusLabel(lot.statusId)}</td>
               <td><StatusPill tone={originTone(lot.originState)}>{originLabel(lot.originState)}</StatusPill></td>
             </OpenableTableRow>
             {search.lotId === lot.id && <DetailRow colSpan={7} className={farming.detailCell}><div className={`${managementStyles.viewWidth} ${farming.detailWidth}`}><section className={farming.detail} aria-label="Kết quả truy xuất lô">

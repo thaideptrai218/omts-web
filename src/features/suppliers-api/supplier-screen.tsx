@@ -22,6 +22,7 @@ import { SupplierDetailPanel, type SupplierAccess } from "./supplier-detail";
 import { SupplierFormDialog } from "./supplier-form-dialog";
 import { SupplierImportDialog } from "./supplier-import-dialog";
 import styles from "./suppliers.module.css";
+import { findLinkedRecord } from "@/components/ui/management-screen/find-linked-record";
 import { DetailRow } from "@/components/ui/management-screen/detail-pane";
 
 type Column = { key: string; label: string; sort?: string; render(row: SupplierRow): ReactNode; gate?: "total" | "debt"; defaultHidden?: boolean };
@@ -51,12 +52,12 @@ const reversed = (from: string, to: string) => from !== "" && to !== "" && Numbe
  */
 export function SupplierScreen(props: { helpHref?: string }) {
   const params = useSearchParams();
-  // ?code=NCC000002 opens that supplier; ?search=<name> (a link that only knows the name) just fills the search box.
-  const linkedCode = params.get("code") ?? params.get("search") ?? "";
-  return <SupplierList key={linkedCode} linkedCode={linkedCode} {...props} />;
+  // ?code=NCC000002 opens that supplier; a link without the code searches by ?search=<name> and opens ?recordId=<id>, else the only supplier of exactly that name.
+  const linkedCode = params.get("code") ?? params.get("search") ?? "", linkedId = params.get("recordId") ?? "";
+  return <SupplierList key={`${linkedCode}:${linkedId}`} linkedCode={linkedCode} linkedId={linkedId} {...props} />;
 }
 
-function SupplierList({ helpHref, linkedCode }: { helpHref?: string; linkedCode: string }) {
+function SupplierList({ helpHref, linkedCode, linkedId }: { helpHref?: string; linkedCode: string; linkedId: string }) {
   const context = useApiWorkspace();
   const can = (fn: string, action: string) => context.identity.subjectType === "CooperativeOwner" || context.permissions.functionPermissions.some((p) => p.functionCode === fn && p.action === action);
   const canView = can("SUPPLIERS", "View"), canCreate = can("SUPPLIERS", "Create"), canEdit = can("SUPPLIERS", "Edit"), canExport = can("SUPPLIERS", "Export"), canTotal = can("PURCHASE_RECEIPTS", "View"), canDebt = can("SUPPLIER_PAYMENTS", "View");
@@ -95,7 +96,7 @@ function SupplierList({ helpHref, linkedCode }: { helpHref?: string; linkedCode:
           setData(result.data);
           if (linkPending.current) {
             const code = linkPending.current.toLowerCase(); linkPending.current = "";
-            const linked = result.data.items.find((row) => row.code.toLowerCase() === code);
+            const linked = findLinkedRecord(result.data.items, code, linkedId);
             if (linked) setExpanded(linked.id);
           }
           if (result.data.total > 0 && page > Math.ceil(result.data.total / pageSize)) setPage(Math.ceil(result.data.total / pageSize));
@@ -103,7 +104,7 @@ function SupplierList({ helpHref, linkedCode }: { helpHref?: string; linkedCode:
       });
     }, 250);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [canView, query, page, pageSize, refresh, rangeError]);
+  }, [canView, query, page, pageSize, refresh, rangeError, linkedId]);
 
   function changed<T>(apply: (value: T) => void) { return (value: T) => { apply(value); setPage(1); setExpanded(undefined); setSelected(new Set()); }; }
   const setFilter = (key: keyof typeof emptyFilters) => changed<string>((value) => setFilters((current) => ({ ...current, [key]: value })));

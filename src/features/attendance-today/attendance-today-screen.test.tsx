@@ -60,6 +60,17 @@ describe("office attendance today", () => {
     expect(screen.queryByText(/đơn giá|tiền lương|bảng lương/i)).toBeNull();
   });
 
+  it("links names to the employee screen only for a viewer who may read employees", async () => {
+    mount();
+    await screen.findByText("Nguyễn An");
+    expect(screen.queryByRole("link", { name: "Nguyễn An" })).toBeNull();
+    cleanup();
+    mocks.permissions = [grant("View"), { ...grant("View"), functionCode: "LABOR_WORKERS" }];
+    mount();
+    expect((await screen.findByRole("link", { name: "Trần Bình" })).getAttribute("href")).toBe(`/workspace/employees?recordId=${ids.staff}&search=${encodeURIComponent("Trần Bình")}`);
+    expect(screen.getByRole("link", { name: "Nguyễn An" }).getAttribute("href")).toContain(`recordId=${ids.worker}`);
+  });
+
   it("says the plan is not locked and offers Chốt lịch ngay when a check-in is refused for it", async () => {
     mocks.record.mockResolvedValue({ status: "error", httpStatus: 409, code: "MSG-GEN-09", uncertain: false,
       hrProblem: { reasonCode: "PLAN_NOT_LOCKED", planId: "50000000-0000-4000-8000-000000000001", planCode: "KNL000007" } });

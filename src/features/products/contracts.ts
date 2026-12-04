@@ -30,7 +30,7 @@ export const importResult = z.object({ imported: count, errors: z.array(z.object
 export const productGroupRaw = z.object({ id, name: text, sortOrder: count, productCount: count, rowVersion: text, parentId: id.nullish() });
 export const productGroup = productGroupRaw.transform(({ productCount, ...group }) => ({ ...group, itemCount: productCount }));
 
-export const movementKinds = ["Harvest", "Sale", "Disposal", "Return", "Reversal"] as const;
+export const movementKinds = ["Harvest", "Sale", "Disposal", "Return", "Reversal", "LotClose"] as const;
 export const productMovement = z.object({
   id, sequence: count.nullish(), kind: text, documentKind: text, documentId: id.nullish(), documentCode: opt, occurredAt: text, quantityKg: num, balanceAfterKg: numOpt,
   transactionPrice: numOpt, partyName: opt, partyCode: opt, harvestLotId: id.nullish(), lotCode: opt, reversesMovementId: id.nullish(),

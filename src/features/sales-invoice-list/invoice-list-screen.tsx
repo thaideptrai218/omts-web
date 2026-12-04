@@ -11,6 +11,7 @@ import { allTime, presetValue, type TimeRangeValue } from "@/components/ui/manag
 import { useStoredValue } from "@/components/ui/management-screen/use-stored-value";
 import { OpenableTableRow } from "@/components/ui/openable-table-row";
 import { useApiWorkspace } from "@/features/api-workspace/api-workspace-shell";
+import { useLinkedRecordZones } from "@/features/api-workspace/use-linked-record-zones";
 import { ZoneFilterField, useZoneFilter } from "@/features/api-workspace/zone-filter";
 import { customerHref } from "@/features/customers/customer-links";
 import { operationAllowed } from "@/features/operations/permissions";
@@ -69,7 +70,7 @@ export function SalesInvoiceListScreen(props: { helpHref?: string }) {
  * starts it again: the search box shows the code, the longest period is searched and the invoice with exactly that code opens.
  */
 function InvoiceList({ helpHref, linkedCode, linkedTab, claimsLink }: { helpHref?: string; linkedCode: string; linkedTab?: InvoiceTab; claimsLink?: { reference?: string } }) {
-  const access = useInvoiceAccess(), router = useRouter(), { identity, permissions } = useApiWorkspace(), zone = useZoneFilter(), zoneIds = zone.apiZoneIds, exportFile = useMutation(), [today] = useState(businessToday), linkPending = useRef(linkedCode);
+  const access = useInvoiceAccess(), router = useRouter(), { identity, permissions } = useApiWorkspace(), zone = useZoneFilter(), exportFile = useMutation(), [today] = useState(businessToday), linkPending = useRef(linkedCode);
   const [search, setSearch] = useState(linkedCode), [filters, setFilters] = useState<Filters>(emptyFilters), [time, setTime] = useState<TimeRangeValue>(() => linkedCode ? allTime : presetValue("thisMonth"));
   const [page, setPage] = useState(1), [pageSize, setPageSize] = useState(pageSizes[0]), [refresh, setRefresh] = useState(0);
   const [data, setData] = useState<SearchResult>(), [loading, setLoading] = useState(true), [error, setError] = useState<string>(), [expanded, setExpanded] = useState<string>();
@@ -80,6 +81,7 @@ function InvoiceList({ helpHref, linkedCode, linkedTab, claimsLink }: { helpHref
   // A link followed while the list is already open opens the dialog too (state adjusted while rendering, once per link).
   const claimsKey = claimsLink ? `open:${claimsLink.reference ?? ""}` : "", [handledClaims, setHandledClaims] = useState(claimsKey);
   if (claimsKey !== handledClaims) { setHandledClaims(claimsKey); if (claimsLink) { setClaimsOpen(true); setClaimRef(claimsLink.reference); } }
+  const zoneIds = useLinkedRecordZones(linkedCode, search, zone);
   const problem = timeProblem(time), query = useMemo(() => toQuery({ search, time, filters, zoneIds }, today), [search, time, filters, zoneIds, today]);
 
   useEffect(() => {

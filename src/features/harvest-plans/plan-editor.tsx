@@ -176,18 +176,19 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
     responsible: line.responsibleId ? responsibles.ofZone(line.zoneId).find((person) => person.accountId === line.responsibleId)?.name ?? existing?.responsible?.name ?? "Người đã chọn" : existing?.responsible?.name ?? "Mặc định",
   }));
 
-  return <><EditorFrame title={title} backHref={PLANS_PATH} source={sourceNote}>
+  return <><div className={styles.wizard}><EditorFrame title={title} backHref={PLANS_PATH} source={sourceNote}>
     <div className={styles.stepPage}>
-      <div className={workStyles.stepHead}>
+      <div className={`${workStyles.stepHead} ${styles.stepBar}`}>
         <ol className={workStyles.steps} aria-label="Các bước lập kế hoạch thu hoạch">
           {steps.map((name, index) => <li key={name}><button type="button" className={workStyles.step} aria-current={index === step ? "step" : undefined} data-done={index < step || undefined}
             disabled={locked ? index !== LAST : index > reachable} onClick={() => go(index)}><b>{index < step ? <InterfaceIcon name="check" className="size-3.5" /> : index + 1}</b>{name}</button></li>)}
         </ol>
       </div>
       <ErrorNotice error={problem} />
+      <div className={styles.stepScroll}>
       <fieldset disabled={pending || locked} className={styles.stepBody}>
         {step === 0 && <div className={styles.stepGrid}>
-          <section className={styles.stepCard} aria-label="Thông tin kế hoạch">
+          <section className={`${styles.stepCard} ${styles.infoCard}`} aria-label="Thông tin kế hoạch">
             <h3>Thời gian</h3>
             <SideRow label="Mã kế hoạch"><input aria-label="Mã kế hoạch" maxLength={30} placeholder="Mã tự động" title="Để trống để hệ thống tự cấp mã" value={form.code} disabled={givenOut} onChange={(event) => patch({ code: event.target.value.replace(/\s/g, "") })} /></SideRow>
             <SideRow label="Thời gian dự kiến *"><DatePickerField label="Thời gian dự kiến" withTime value={form.plannedAt} onChange={(plannedAt) => patch({ plannedAt })} /></SideRow>
@@ -224,7 +225,8 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
             </>)}
         </div>
       </footer>
+      </div>
     </div>
-  </EditorFrame>{confirmation.dialog}</>;
+  </EditorFrame></div>{confirmation.dialog}</>;
 }
 
