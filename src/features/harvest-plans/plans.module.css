@@ -47,21 +47,36 @@ div.planFacts > div { grid-template-columns:118px minmax(0,1fr); }
 .cellNote[data-tone="mismatch"] { color:var(--omts-color-danger, #b42318); }
 /* "Người thực hiện" at the Phân công step: two cards, one radio each. */
 
-/* The stepper of the harvest plan editor: the steps on top, the body scrolling alone, the footer fixed below. */
-.stepPage { flex:1 1 auto; display:flex; flex-direction:column; gap:10px; min-height:0; }
-.stepBody { flex:1 1 auto; min-width:0; min-height:0; margin:0; padding:0; border:0; overflow:auto; scrollbar-width:thin; }
-.stepStack { display:grid; gap:12px; align-content:start; min-width:0; }
-.stepGrid { display:grid; grid-template-columns:minmax(280px,1fr) minmax(0,1.4fr); gap:12px; align-items:start; }
-.stepCard { display:grid; gap:10px; align-content:start; min-width:0; padding:12px; border:1px solid var(--omts-color-border); border-radius:8px; background:var(--omts-color-surface); font-size:13px; }
+/* The harvest plan editor: one centred column of a comfortable width, the steps on top, then the body with the action bar right below it. */
+.wizard { width:100%; max-width:1120px; margin-inline:auto; }
+.stepPage { flex:1 1 auto; display:flex; flex-direction:column; gap:12px; min-height:0; }
+.stepBar ol { flex:1 1 auto; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.stepBar li > button { justify-content:center; width:100%; min-height:40px; }
+/* The scroller is the whole body, not the fieldset: a short step is followed by its action bar, a tall one scrolls under the bar stuck at the bottom, and the
+   order search list has the free height below to open into. */
+.stepScroll { flex:1 1 auto; display:flex; flex-direction:column; gap:12px; min-width:0; min-height:0; overflow:auto; scroll-padding-bottom:76px; scrollbar-width:thin; }
+.stepScroll > * { flex:none; }
+.stepBody { min-width:0; margin:0; padding:0; border:0; }
+.stepStack { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; align-content:start; min-width:0; }
+.stepGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:stretch; }
+.stepCard { display:grid; gap:10px; align-content:start; min-width:0; padding:14px 16px; border:1px solid var(--omts-color-border); border-radius:8px; background:var(--omts-color-surface); font-size:13px; }
 .stepCard h3 { font-size:13px; font-weight:650; }
-.stepFoot { flex:none; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; padding-top:4px; }
-.stepActions { display:flex; flex-wrap:wrap; gap:8px; }
+/* The label and value rows of the "Thời gian" card: a narrow label column with the control right beside it, filling the card like the note below. */
+.infoCard > div { grid-template-columns:130px minmax(0,1fr); min-height:34px; }
+.infoCard > div > div { text-align:left; }
+.infoCard > div > div > input { height:34px; }
+.stepFoot { position:sticky; bottom:0; z-index:5; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; padding:10px 12px; border:1px solid var(--omts-color-border); border-radius:8px; background:var(--omts-color-surface); }
+.stepActions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-left:auto; }
+/* Phones: the page itself scrolls (the editor frame has no fixed height there), so the bar sticks to the screen and the steps take two columns. */
+@media (max-width:900px) { .stepScroll { overflow:visible; } }
+@media (max-width:600px) { .stepBar ol { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:480px) { .infoCard > div { grid-template-columns:minmax(0,1fr); gap:4px; } }
 .muted { color:var(--omts-color-text-muted); font-size:12px; }
 .warnText { color:#9a6700; font-size:13px; }
 /* A row of the rafts table keeps one height: nothing wraps, a warning is only the icon with its tooltip. */
 .raftPanel { overflow:auto; }
-.raftCol { width:400px; }
-.numCol { width:140px; }
+.raftCol { width:300px; }
+.numCol { width:128px; }
 .respCol { width:190px; }
 .oneLine { max-width:220px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .warnMark { display:inline-grid; place-items:center; width:26px; height:26px; border-radius:5px; color:#b25e00; font-size:16px; cursor:help; }
@@ -75,7 +90,8 @@ div.planFacts > div { grid-template-columns:118px minmax(0,1fr); }
 @keyframes warnInBelow { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:none; } }
 @media (prefers-reduced-motion: reduce) { .warnTip { animation:none; } }
 .crewHeadline { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; font-size:13px; }
-.review { display:grid; gap:0; margin:0; border:1px solid var(--omts-color-border); border-radius:8px; }
+.review { display:grid; gap:0; margin:0; border:1px solid var(--omts-color-border); border-radius:8px; background:var(--omts-color-surface); }
+.reviewTable { border:1px solid var(--omts-color-border); border-radius:8px; background:var(--omts-color-surface); }
 .review > div { display:grid; grid-template-columns:minmax(120px,160px) minmax(0,1fr); gap:12px; padding:8px 12px; border-bottom:1px solid var(--omts-color-border); }
 .review > div:last-child { border-bottom:0; }
 .review dt { font-size:12px; font-weight:650; color:var(--omts-color-text-muted); }
