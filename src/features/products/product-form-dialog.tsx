@@ -5,6 +5,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { CollapsibleSection, managementStyles } from "@/components/ui/management-screen/management-table";
 import { SelectBox } from "@/components/ui/select-box";
+import { SignedImage } from "@/components/ui/signed-image";
 import { useToast } from "@/components/ui/toast-provider";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
 import type { InputUnit } from "@/features/input-items/contracts";
@@ -125,8 +126,7 @@ export function ProductFormDialog({ record, copy, onClose, onSaved }: { record: 
           </div>
           <div className={inputStyles.photos}>
             {existingPhotos.map((photo) => <span key={photo.id} className={inputStyles.photoTile}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- address signed by the storage and valid for a short time, not for the image optimiser of Next */}
-              <img src={photo.url} alt="Ảnh sản phẩm" referrerPolicy="no-referrer" />
+              <SignedImage src={photo.url} alt="Ảnh sản phẩm" />
               <button type="button" aria-label="Xóa ảnh" title="Xóa ảnh" onClick={() => setRemovedPhotos((current) => [...current, photo.id])}><InterfaceIcon name="close" /></button>
             </span>)}
             {previews.map((url, index) => <span key={url} className={inputStyles.photoTile}>

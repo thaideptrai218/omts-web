@@ -1,14 +1,18 @@
 "use client";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { employeeProfileHref } from "@/features/account-access/user-info-section";
 import { EmployeeTypeBadge } from "@/features/employee-api/employee-type-badge";
 import { displayTime } from "@/features/operations/ui";
 import { isPreviousOpen, offeredStep, todayLabel, todayState, type AttendanceAllowed, type AttendanceStep, type TodayCrew, type TodayPerson } from "./attendance-today-model";
 import type { AttendanceTodayActions } from "./use-attendance-today-actions";
 import styles from "./attendance-today.module.css";
 
-export function AttendanceTodayGroup({ group, day, zoneId, allowed, actions, previous = false, kindOf, onCrew }: {
+export function AttendanceTodayGroup({ group, day, zoneId, allowed, actions, previous = false, openProfiles, kindOf, onCrew }: {
   /** The kind of a person (nội bộ or thời vụ) for the marker after the name. */
   kindOf(row: TodayPerson): string | undefined;
+  /** The viewer may open the Nhân viên screen: names link to the person there. */
+  openProfiles: boolean;
   group: TodayCrew; day: string; zoneId: string; allowed: AttendanceAllowed; actions: AttendanceTodayActions; previous?: boolean;
   onCrew(group: TodayCrew, step: AttendanceStep): void;
 }) {
@@ -29,7 +33,7 @@ export function AttendanceTodayGroup({ group, day, zoneId, allowed, actions, pre
     <ul className={styles.people}>{group.people.map(row => {
       const step = offeredStep(row, day, zoneId, allowed);
       return <li key={row.key} className={styles.person} aria-busy={actions.pendingKey === row.key || undefined}>
-        <div className={styles.identity}><strong>{row.name}<EmployeeTypeBadge type={kindOf(row)} className="ml-1.5" /></strong><small>{row.assignment?.job || row.code || "Nhân viên nội bộ"}</small></div>
+        <div className={styles.identity}><strong>{openProfiles ? <Link className={styles.profileLink} href={employeeProfileHref(row.employeeId, row.name)}>{row.name}</Link> : row.name}<EmployeeTypeBadge type={kindOf(row)} className="ml-1.5" /></strong><small>{row.assignment?.job || row.code || "Nhân viên nội bộ"}</small></div>
         <div className={styles.times}>
           <span>Vào: {row.checkedInAt ? displayTime(row.checkedInAt) : "—"}</span>
           <span>Ra: {row.checkedOutAt ? displayTime(row.checkedOutAt) : "—"}</span>

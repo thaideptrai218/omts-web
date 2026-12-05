@@ -116,6 +116,19 @@ describe("Lịch làm việc vùng", () => {
     await waitFor(() => expect(mocks.dayOptions).toHaveBeenCalledTimes(1));
   });
 
+  it("keeps nội bộ first and flips the name order from the Nhân viên header", async () => {
+    mocks.roster.mockResolvedValue({ status: "success", data: [{ id: "s", name: "An", kind: "SeasonalWorker", zoneIds: [] }, { id: ids.lan, name: "Lan", kind: "Staff", zoneIds: [ids.zone] }, { id: ids.minh, name: "Minh", kind: "Staff", zoneIds: [ids.zone] }] });
+    renderScreen();
+    fireEvent.click(await screen.findByRole("button", { name: "Theo nhân viên" }));
+    const sort = await screen.findByRole("button", { name: /Nhân viên, tên đang xếp A đến Z/ });
+    const names = () => screen.getAllByRole("rowheader").map((cell) => cell.textContent?.replace(/Thời vụ|Nội bộ/, ""));
+    expect(names()).toEqual(["Lan", "Minh", "An"]);
+    expect(sort.closest("th")!.getAttribute("aria-sort")).toBe("ascending");
+    fireEvent.click(sort);
+    expect(names()).toEqual(["Minh", "Lan", "An"]);
+    expect(sort.closest("th")!.getAttribute("aria-sort")).toBe("descending");
+  });
+
   it("selects a cell with Ctrl+click without the toggle", async () => {
     renderScreen();
     fireEvent.click(await screen.findByRole("button", { name: "Theo nhân viên" }));

@@ -8,6 +8,7 @@ import { parseServerBackendConfig } from "../config/backend-config";
 import { readBackendResponse } from "../backend/backend-response";
 import { sameEmployeeSession } from "../employees/employee-session";
 import { readBoundedBytes } from "../operations/bounded-body";
+import { withBrowserPhotos } from "../public/browser-photo-urls";
 
 /**
  * The browser's door to the customer module: the profile (api/customers), its debt tab and adjustments (api/customer-debts), its
@@ -205,6 +206,6 @@ export async function handleCustomers(request: Request) {
     if (result.status !== "success" || ![200, 201].includes(result.httpStatus)) return json({ status: "unavailable" }, 503);
     const value = plan.schema.safeParse(result.data);
     if (!value.success || plan.expectedId && (value.data as { id?: string }).id !== plan.expectedId) return json({ status: "invalid-response" }, 502);
-    return json({ status: "success", data: value.data });
+    return json({ status: "success", data: withBrowserPhotos(value.data, backend.config.origin) });
   } catch { return json({ status: "unavailable" }, 503); }
 }

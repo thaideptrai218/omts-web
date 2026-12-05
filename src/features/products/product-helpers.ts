@@ -1,5 +1,6 @@
+import { customerHref } from "@/features/customers/customer-links";
 import { foldVietnamese } from "@/shared/presentation/fold-text";
-import type { ProductRow, ProductUnit, ProductView } from "./contracts";
+import type { ProductMovement, ProductRow, ProductUnit, ProductView } from "./contracts";
 
 /** Pure parts of the product screens: unit conversion, the form's values and the body of a save. The base unit of a product is always kg. */
 
@@ -16,12 +17,27 @@ export const cageUnitOf = (units: readonly ProductUnit[]) => units.find((unit) =
 
 export const signed = (value: number, format: (value: number) => string) => value > 0 ? `+${format(value)}` : value < 0 ? `−${format(-value)}` : format(0);
 
-export const movementKindLabel: Record<string, string> = { Harvest: "Thu hoạch", Sale: "Bán hàng", Disposal: "Xuất hủy", Return: "Trả hàng", Reversal: "Điều chỉnh" };
-/** The list or screen that opens on the document of a movement, searched by its code. */
+export const movementKindLabel: Record<string, string> = { Harvest: "Thu hoạch", Sale: "Bán hàng", Disposal: "Xuất hủy", Return: "Trả hàng", Reversal: "Điều chỉnh", LotClose: "Đóng lô" };
+/**
+ * The kind of document a movement names. The API files a sales return (and the adjustment that undoes one) under "HarvestLot" although the code is the
+ * return's own: a document code that is not the code of the lot of the row is a return.
+ */
+export function movementDocumentKind(row: Pick<ProductMovement, "kind" | "documentKind" | "documentCode" | "lotCode">) {
+  if (row.documentKind !== "HarvestLot") return row.documentKind;
+  return row.kind === "Return" || !!row.documentCode && !!row.lotCode && row.documentCode !== row.lotCode ? "SalesReturn" : row.documentKind;
+}
+const documentScreens: Record<string, string> = { HarvestLot: "/operations/lot-tracing", SalesInvoice: "/operations/sales-invoice-list", SalesReturn: "/operations/sales-returns", ProductDisposal: "/sales/disposals" };
+/** The list or screen that opens on the document of a movement, searched by its code. A return's address leads on to its invoice, on the returns tab. */
 export function movementHref(documentKind: string, code: string | null | undefined) {
-  if (!code) return undefined;
-  const target = documentKind === "HarvestLot" ? "/operations/lot-tracing" : documentKind === "SalesInvoice" ? "/operations/sales-invoice-list" : documentKind === "ProductDisposal" ? "/sales/disposals" : undefined;
-  return target ? `${target}?code=${encodeURIComponent(code)}` : undefined;
+  const target = documentScreens[documentKind];
+  return code && target ? `${target}?code=${encodeURIComponent(code)}` : undefined;
+}
+/** The "Đối tác" cell. The ledger keeps one text for it: the buyer of a sale or return, the reason of a disposal, the raft of a harvest, nothing for a lot close. */
+export function movementParty(row: Pick<ProductMovement, "kind" | "documentKind" | "documentCode" | "lotCode" | "partyName" | "partyCode">): { text: string; href?: string } {
+  const document = movementDocumentKind(row);
+  if (document === "SalesInvoice" || document === "SalesReturn") return row.partyName ? { text: row.partyName, href: row.partyCode ? customerHref(row.partyCode) : undefined } : { text: "Khách lẻ" };
+  if (!row.partyName) return { text: "—" };
+  return { text: document === "ProductDisposal" ? `Lý do: ${row.partyName}` : `Bè ${row.partyName}` };
 }
 export const productHref = (code: string) => `/sales/products?code=${encodeURIComponent(code)}`;
 export const lotHref = (code: string) => `/operations/lot-tracing?code=${encodeURIComponent(code)}`;

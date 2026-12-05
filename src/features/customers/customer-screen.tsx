@@ -17,6 +17,7 @@ import { OpenableTableRow } from "@/components/ui/openable-table-row";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
 import { useApiWorkspace } from "@/features/api-workspace/api-workspace-shell";
 import { listCollectors } from "@/features/cash-book/repository";
+import { findLinkedRecord } from "@/components/ui/management-screen/find-linked-record";
 import { ErrorNotice, Money, useMutation, useRemote } from "@/features/operations/ui";
 import { viDate, viDateTime } from "@/features/purchase-documents/document-parts";
 import { IN_USE, genderLabel, typeLabel, customerTypes, genders, noRequiredFields, overLimitReason, type BulkResult, type CustomerPage, type CustomerRow } from "./contracts";
@@ -70,11 +71,12 @@ const statuses = [["InUse", "Đang hoạt động"], ["Discontinued", "Ngừng h
  * is already open starts it again: the search box shows the code and that customer's row opens.
  */
 export function CustomerScreen(props: { helpHref?: string }) {
-  const linkedCode = useSearchParams().get("code") ?? "";
-  return <CustomerList key={linkedCode} linkedCode={linkedCode} {...props} />;
+  // A link without the code searches by ?search=<name or phone> and opens ?recordId=<id>, else the only customer of exactly that name or phone.
+  const params = useSearchParams(), linkedCode = params.get("code") ?? params.get("search") ?? "", linkedId = params.get("recordId") ?? "";
+  return <CustomerList key={`${linkedCode}:${linkedId}`} linkedCode={linkedCode} linkedId={linkedId} {...props} />;
 }
 
-function CustomerList({ helpHref, linkedCode }: { helpHref?: string; linkedCode: string }) {
+function CustomerList({ helpHref, linkedCode, linkedId }: { helpHref?: string; linkedCode: string; linkedId: string }) {
   const context = useApiWorkspace();
   const can = (fn: string, action: string) => context.identity.subjectType === "CooperativeOwner" || context.permissions.functionPermissions.some((p) => p.functionCode === fn && p.action === action);
   const canView = can("CUSTOMERS", "View"), canCreate = can("CUSTOMERS", "Create"), canEdit = can("CUSTOMERS", "Edit"), canExport = can("CUSTOMERS", "Export"), canDebt = can("CUSTOMER_DEBTS", "View");
@@ -126,7 +128,7 @@ function CustomerList({ helpHref, linkedCode }: { helpHref?: string; linkedCode:
           setData(result.data);
           if (linkPending.current) {
             const code = linkPending.current.toLowerCase(); linkPending.current = "";
-            const linked = result.data.items.find((row) => row.code.toLowerCase() === code);
+            const linked = findLinkedRecord(result.data.items, code, linkedId);
             if (linked) setExpanded(linked.id);
           }
           if (result.data.total > 0 && page > Math.ceil(result.data.total / pageSize)) setPage(Math.ceil(result.data.total / pageSize));
@@ -134,7 +136,7 @@ function CustomerList({ helpHref, linkedCode }: { helpHref?: string; linkedCode:
       });
     }, 250);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [canView, query, page, pageSize, refresh, rangeError]);
+  }, [canView, query, page, pageSize, refresh, rangeError, linkedId]);
 
   function changed<T>(apply: (value: T) => void) { return (value: T) => { apply(value); setPage(1); setExpanded(undefined); setSelected(new Set()); }; }
   const setFilter = (key: keyof typeof emptyFilters) => changed<string>((value) => setFilters((current) => ({ ...current, [key]: value })));

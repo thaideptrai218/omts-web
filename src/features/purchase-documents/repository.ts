@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { boundedRange } from "@/components/ui/management-screen/time-range-limits";
+import { allTime, toQueryDate } from "@/components/ui/management-screen/time-range-model";
 import type { z } from "zod";
 import type { WorkspaceResult } from "@/features/api-workspace/workspace-repository";
 import { bffFetch } from "@/features/auth/api/bff-fetch";
@@ -76,12 +78,14 @@ function toReturn(view: c.ReturnView, items: readonly ItemOption[]): PurchaseRet
 }
 const sortKey = (key: string) => key === "payable" || key === "value" ? "total" : key;
 
+/** "Toàn thời gian" has no dates, and the API reads missing dates as the current month: send the widest window it allows instead. */
+const periodOf = (query: { from: string; to: string }) => query.from || query.to ? { from: query.from, to: query.to } : boundedRange(allTime, toQueryDate(new Date()), 5);
 export function listReceipts(query: ReceiptQuery, signal?: AbortSignal): Promise<WorkspaceResult<Page<ReceiptRow> & { totals: ReceiptTotals }>> {
   return read({ action: "receipts", ...receiptFilters(query), page: String(query.page), pageSize: String(query.pageSize) }, c.receiptSearch, signal).then((result) => map(result, (data) => ({
     items: data.page.items, page: data.page.page, total: data.page.total, totals: { received: data.totals.receiptsTotal, returned: data.totals.returnsTotal, net: data.totals.netTotal } })));
 }
-const receiptFilters = (query: ReceiptQuery): Params => ({ kind: query.kind, search: query.search.trim(), statusIds: query.statusId, itemGroups: query.group, supplierId: query.supplierId, from: query.from, to: query.to, sortBy: sortKey(query.sortBy), sortDir: query.sortDir });
-const returnFilters = (query: ReturnQuery): Params => ({ kind: query.kind, search: query.search.trim(), statusIds: query.statusId, source: query.source, supplierId: query.supplierId, from: query.from, to: query.to, sortBy: sortKey(query.sortBy), sortDir: query.sortDir });
+const receiptFilters = (query: ReceiptQuery): Params => ({ kind: query.kind, search: query.search.trim(), statusIds: query.statusId, itemGroups: query.group, supplierId: query.supplierId, ...periodOf(query), sortBy: sortKey(query.sortBy), sortDir: query.sortDir });
+const returnFilters = (query: ReturnQuery): Params => ({ kind: query.kind, search: query.search.trim(), statusIds: query.statusId, source: query.source, supplierId: query.supplierId, ...periodOf(query), sortBy: sortKey(query.sortBy), sortDir: query.sortDir });
 
 export const getReceipt = (id: string, signal?: AbortSignal) => read({ action: "receipt", id }, c.receiptView, signal).then((result) => map(result, toReceipt));
 export const getReceiptPayments = (id: string, signal?: AbortSignal): Promise<WorkspaceResult<ReceiptPayment[]>> => read({ action: "receipt-payments", id }, c.receiptPayments, signal).then((result) => map(result, (rows) =>

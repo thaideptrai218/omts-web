@@ -21,7 +21,7 @@ import { OutsiderHiresDialog } from "./outsider-hires-dialog";
 import { InviteCellsDialog } from "./invite-cells-dialog";
 import { PersonBoard, cellKey } from "./person-board";
 import { PlanBoard } from "./plan-board";
-import { rosterInZones, scheduleAllowed, schedulePeople, shiftDay, weekDays, weekStart, type ScheduleCell } from "./schedule-model";
+import { rosterInZones, scheduleAllowed, schedulePeople, shiftDay, weekDays, weekStart, type NameOrder, type ScheduleCell } from "./schedule-model";
 import { loadRoster } from "./schedule-service";
 import { scheduleViews, viewOf, type ScheduleView } from "./schedule-views";
 import { WorkPlanList } from "./work-plan-list";
@@ -63,6 +63,8 @@ function ScheduleScreenContent({ onView }: { onView(view: ScheduleView): void })
   const [view, setView] = useState<View>("plans"), [pickedDay, setPickedDay] = useState(businessToday), [monday, setMonday] = useState(() => weekStart(businessToday()));
   const [dialog, setDialog] = useState<DialogState>(), [cell, setCell] = useState<ScheduleCell>(), [selecting, setSelecting] = useState(false), [selected, setSelected] = useState<ReadonlyMap<string, ScheduleCell>>(new Map());
   const [inviting, setInviting] = useState(false), [showHires, setShowHires] = useState(false);
+  // Held here, not in the board, so it survives the reload of another week.
+  const [nameOrder, setNameOrder] = useState<NameOrder>("asc");
   const anchor = useRef<HTMLElement | null>(null);
   const today = businessToday(), days = weekDays(monday), canCreate = rights.can("Create");
 
@@ -129,7 +131,7 @@ function ScheduleScreenContent({ onView }: { onView(view: ScheduleView): void })
     {week.loading ? <Skeleton /> : week.data && (view === "plans"
       ? <PlanBoard days={days} plans={week.data} today={today} canCreate={canCreate} onOpen={(plan: WorkDayPlan) => setDialog({ planId: plan.id })} onAdd={(day) => setDialog({ defaults: { date: day } })} />
       : roster.loading ? <Skeleton /> : <PersonBoard days={days} people={people} plans={members.plans} today={today} canInvite={canCreate} selecting={selecting} selected={new Set(selected.keys())}
-        onCell={onCell} onOpenPlan={(plan) => setDialog({ planId: plan.id })} />)}
+        nameOrder={nameOrder} onNameOrder={setNameOrder} onCell={onCell} onOpenPlan={(plan) => setDialog({ planId: plan.id })} />)}
     {view === "people" && members.loading && <p role="status" className={styles.muted}>Đang tải người tham gia các kế hoạch…</p>}
 
     {cell && <DayOptionsPopover anchor={anchor} person={cell.person} day={cell.day} zoneIds={zoneIds} canCreate={canCreate} onClose={() => setCell(undefined)}

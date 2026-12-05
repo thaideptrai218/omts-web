@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { WorkDayPlan } from "@/features/work-day-plans/contracts";
 import { groupCellsByDay } from "./invite-cells-dialog";
 import type { FunctionPermission } from "@/features/access/domain/function-permission";
-import { personDayPlans, scheduleAllowed, rosterInZones, schedulePeople, shiftDay, weekDays, weekStart, type SchedulePerson } from "./schedule-model";
+import { orderPeople, personDayPlans, scheduleAllowed, rosterInZones, schedulePeople, shiftDay, weekDays, weekStart, type SchedulePerson } from "./schedule-model";
 
 const member = (employeeId: string, state: string, name = employeeId) => ({ id: `m-${employeeId}`, employeeId, name, state, code: null });
 const plan = (id: string, workDate: string, status: string, members: ReturnType<typeof member>[]) => ({ id, workDate, status, members }) as unknown as WorkDayPlan;
@@ -30,6 +30,13 @@ describe("schedule model", () => {
     expect(rosterInZones([lan, minh, nam], []).map((person) => person.id)).toEqual(["lan", "minh", "nam"]);
     const rows = schedulePeople([lan], [plan("a", "2026-11-30", "Ready", [member("lan", "Accepted"), member("old", "Accepted", "Bình"), member("gone", "Declined", "Cường")])]);
     expect(rows.map((person) => person.name)).toEqual(["Bình", "Lan"]);
+  });
+
+  it("lists nội bộ before thời vụ in both name directions, in Vietnamese order", () => {
+    const person = (name: string, kind?: string): SchedulePerson => ({ id: name, name, kind });
+    const people = [person("Đinh", "SeasonalWorker"), person("Phạm", "Staff"), person("Cao"), person("Dương", "Staff"), person("Bùi", "SeasonalWorker"), person("Đỗ", "Staff")];
+    expect(orderPeople(people, "asc").map((entry) => entry.name)).toEqual(["Dương", "Đỗ", "Phạm", "Cao", "Bùi", "Đinh"]);
+    expect(orderPeople(people, "desc").map((entry) => entry.name)).toEqual(["Phạm", "Đỗ", "Dương", "Cao", "Đinh", "Bùi"]);
   });
 
   it("groups the selected cells by day in date order", () => {

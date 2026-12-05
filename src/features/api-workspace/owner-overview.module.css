@@ -23,11 +23,10 @@
 .down { color: var(--omts-color-danger); }
 .flat { color: var(--omts-color-text-muted); }
 
-/* Ba cột cao bằng nhau: thẻ cuối của mỗi cột giãn ra để đáy các cột thẳng hàng. */
-.layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: 1rem; min-width: 0; }
+/* Mỗi cột và mỗi thẻ chỉ cao theo nội dung của nó; không kéo giãn cho bằng cột dài nhất vì để lại mảng trắng lớn. */
+.layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); align-items: start; gap: 1rem; min-width: 0; }
 .column { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
 .column:empty { display: none; }
-.column > :last-child { flex: 1 0 auto; }
 @media (max-width: 26rem) { .layout { grid-template-columns: minmax(0, 1fr); } }
 .layout > .column > * { margin: 0; }
 .layout > .column > * > h2 { margin-bottom: .5rem; }

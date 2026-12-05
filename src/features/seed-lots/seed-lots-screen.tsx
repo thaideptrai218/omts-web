@@ -12,6 +12,7 @@ import { useStoredValue } from "@/components/ui/management-screen/use-stored-val
 import { OpenableTableRow } from "@/components/ui/openable-table-row";
 import { SelectBox } from "@/components/ui/select-box";
 import { useApiWorkspace } from "@/features/api-workspace/api-workspace-shell";
+import { useLinkedRecordZones } from "@/features/api-workspace/use-linked-record-zones";
 import issueStyles from "@/features/input-issues/input-issues.module.css";
 import { useZoneFilter, ZoneFilterField } from "@/features/api-workspace/zone-filter";
 import { itemHref, kindOfGroup, receiptHref } from "@/features/input-items/stock-kind";
@@ -82,10 +83,11 @@ function SeedLotsList({ helpHref, linkedCode }: { helpHref?: string; linkedCode:
   const seedItems = useMemo(() => lookups.items.filter((item) => kindOfGroup(item.group) === "Seed"), [lookups.items]);
 
   // The filters as the list and the file take them; the file has no paging.
+  const zoneIds = useLinkedRecordZones(linkedCode, search, zoneFilter);
   const query = useMemo<SeedLotListQuery>(() => {
-    const values: SeedLotListQuery = { search: search.trim(), from: time.from, to: time.to, supplierId: filters.supplier, itemId: filters.item, zoneIds: zoneFilter.apiZoneIds ?? "", sort: sort.key, sortDir: sort.direction };
+    const values: SeedLotListQuery = { search: search.trim(), from: time.from, to: time.to, supplierId: filters.supplier, itemId: filters.item, zoneIds: zoneIds ?? "", sort: sort.key, sortDir: sort.direction };
     return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== "")) as SeedLotListQuery;
-  }, [search, filters, time, sort, zoneFilter.apiZoneIds]);
+  }, [search, filters, time, sort, zoneIds]);
 
   useEffect(() => {
     if (!view) return;

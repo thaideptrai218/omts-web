@@ -27,7 +27,7 @@ export function PlanReviewStep({ form, orderCodes, entries, crews, coverage, not
       <div><dt>Mã kế hoạch</dt><dd>{form.code.trim() || "Mã tự động"}</dd></div>
       <div><dt>Ghi chú</dt><dd>{form.note.trim() || "—"}</dd></div>
     </dl>
-    <div className={purchaseStyles.innerScroll}><table className={purchaseStyles.inner} aria-label="Các bè của kế hoạch thu hoạch">
+    <div className={`${purchaseStyles.innerScroll} ${styles.reviewTable}`}><table className={purchaseStyles.inner} aria-label="Các bè của kế hoạch thu hoạch">
       <thead><tr><th>Vùng · Bè</th><th>Sản phẩm</th><th className={purchaseStyles.num}>Lồng dự kiến</th><th className={purchaseStyles.num}>Người cần</th><th>Phụ trách</th><th>Nhân công</th></tr></thead>
       <tbody>{entries.map(({ line, label, raft, staffing, responsible }) => {
         const draft = crewOf(crews, line.key);
