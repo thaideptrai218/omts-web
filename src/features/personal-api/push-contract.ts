@@ -4,7 +4,8 @@ export const pushCatalogSchema = z.object({
   types: z.array(z.object({ type, name: z.string().min(1).max(200), mandatory: z.boolean(), push: z.boolean() })
     .refine((row) => !row.mandatory || row.push)).max(100)
     .refine((rows) => new Set(rows.map((row) => row.type)).size === rows.length),
-  pushAllowedOnDevice: z.boolean(),
+  // Kept by the API for older clients; notifications go through Zalo ZNS/OA (06/12/2026) and the app registers no device.
+  pushAllowedOnDevice: z.boolean().optional(),
 });
 export const pushSaveSchema = z.strictObject({ items: z.array(z.strictObject({ type, push: z.boolean() })).min(1).max(100)
   .refine((rows) => new Set(rows.map((row) => row.type)).size === rows.length) });
