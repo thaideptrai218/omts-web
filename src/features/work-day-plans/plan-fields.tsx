@@ -10,6 +10,7 @@ import { nurseryBatchChoices, type PlanKind, type WorkDayPlan } from "./contract
 import { batchText, batchesForRaft, choiceOf, choicePatch, kindChoices, nurseryActionHint, raftBlock, seedLotText, shiftFits, type KindChoiceValue, type PlanValues } from "./plan-form-model";
 import { atTime, moveToDay, shiftTimes } from "./plan-model";
 import { planRepository } from "./repository";
+import { SeedHeldNotice } from "./seed-holder-notice";
 import type { PlanRights } from "./use-plan-rights";
 
 type Patch = (patch: Partial<PlanValues>) => void;
@@ -108,6 +109,13 @@ export function PlanPlaceFields({ values, set, plan, fixed, choices }: { values:
   const noBatch = seeding && !!options.data && options.data.hasSeedLots && !allBatches.length;
   const noKindBatch = seeding && !!chosenRaft?.cycleProductId && allBatches.length > 0 && !seedBatches.some((batch) => batch.available > 0);
   const lotList = lots.data ?? [], chosenLot = lotList.find((lot) => lot.id === values.sourceSeedLotId);
+  // Seed that is there but wholly expected by other open plans: listed (not choosable) with the plans holding it named.
+  const heldBatches = seedBatches.filter((batch) => batch.available <= 0 && batch.reservedByPlans > 0 && batch.id !== values.sourceBatchId);
+  const heldLots = lotList.filter((lot) => lot.available <= 0 && lot.reservedByPlans > 0 && lot.id !== values.sourceSeedLotId);
+  const allHeld = heldBatches.length > 0 && !chosenBatch && !seedBatches.some((batch) => batch.available > 0);
+  const allLotsHeld = heldLots.length > 0 && !chosenLot && !lotList.some((lot) => lot.available > 0);
+  const batchSource = (batch: (typeof allBatches)[number]) => ({ id: batch.id, code: batch.code, left: batch.piecesLeft, reserved: batch.reservedByPlans });
+  const lotSource = (lot: (typeof lotList)[number]) => ({ id: lot.id, code: lot.code, left: lot.onHand, reserved: lot.reservedByPlans, unit: lot.unit });
   // Picking a raft drops a batch of another oyster kind than its open cycle; picking a batch fills the pieces with what is available and drops a raft that farms another kind.
   function pickRaft(raftId: string) {
     const raft = raftList.find((item) => item.id === raftId);
@@ -140,18 +148,20 @@ export function PlanPlaceFields({ values, set, plan, fixed, choices }: { values:
           })}
         </Select>
         <Select label="Đợt ươm nguồn *" value={values.sourceBatchId} disabled={!zoneId || fixed || options.loading} onChange={(event) => pickBatch(event.target.value)}>
-          <option value="">{options.loading ? "Đang tải đợt ươm…" : noBatch || noKindBatch ? "Không có đợt ươm phù hợp" : "Chọn đợt ươm"}</option>
+          <option value="">{options.loading ? "Đang tải đợt ươm…" : allHeld ? "Đợt ươm đã được kế hoạch khác giữ hết" : noBatch || noKindBatch ? "Không có đợt ươm phù hợp" : "Chọn đợt ươm"}</option>
           {plan?.sourceNurseryBatch && !seedBatches.some((batch) => batch.id === plan.sourceNurseryBatch?.id) && <option value={plan.sourceNurseryBatch.id}>{plan.sourceNurseryBatch.code}</option>}
           {seedBatches.filter((batch) => batch.available > 0 || batch.id === values.sourceBatchId).map((batch) => <option key={batch.id} value={batch.id}>{batchText(batch)}</option>)}
+          {heldBatches.map((batch) => <option key={batch.id} value={batch.id} disabled>{`${batchText(batch)} · đã dành cho kế hoạch khác`}</option>)}
         </Select>
         <Field label="Số lượng dự kiến (mảnh) *" type="number" inputMode="decimal" min={0} step="any" max={chosenBatch?.available} required disabled={!values.sourceBatchId || fixed} value={values.expectedQuantity}
           title={chosenBatch ? `Tối đa ${pieces(chosenBatch.available)} mảnh` : "Chọn đợt ươm trước"} onChange={(event) => set({ expectedQuantity: event.target.value })} />
       </>}
       {start && <>
         <Select label="Lô giống nguồn *" value={values.sourceSeedLotId} disabled={!zoneId || lots.loading} onChange={(event) => pickLot(event.target.value)}>
-          <option value="">{lots.loading ? "Đang tải lô giống…" : zoneId && !lotList.length ? "Không có lô giống còn tồn kho" : "Chọn lô giống"}</option>
+          <option value="">{lots.loading ? "Đang tải lô giống…" : allLotsHeld ? "Lô giống đã được kế hoạch khác giữ hết" : zoneId && !lotList.length ? "Không có lô giống còn tồn kho" : "Chọn lô giống"}</option>
           {plan?.sourceSeedLot && !lotList.some((lot) => lot.id === plan.sourceSeedLot?.id) && <option value={plan.sourceSeedLot.id}>{plan.sourceSeedLot.code}</option>}
           {lotList.filter((lot) => lot.available > 0 || lot.id === values.sourceSeedLotId).map((lot) => <option key={lot.id} value={lot.id}>{seedLotText(lot)}</option>)}
+          {heldLots.map((lot) => <option key={lot.id} value={lot.id} disabled>{`${seedLotText(lot)} · đã dành cho kế hoạch khác`}</option>)}
         </Select>
         <Field label={`Số lượng dự kiến (${chosenLot?.unit || "mảnh"}) *`} type="number" inputMode="decimal" min={0} step="any" max={chosenLot?.available} required disabled={!values.sourceSeedLotId} value={values.expectedQuantity}
           title={chosenLot ? `Tối đa ${pieces(chosenLot.available)}` : "Chọn lô giống trước"} onChange={(event) => set({ expectedQuantity: event.target.value })} />
@@ -175,7 +185,14 @@ export function PlanPlaceFields({ values, set, plan, fixed, choices }: { values:
       <Field label="Số người cần *" type="number" inputMode="numeric" min={1} max={500} required placeholder="Nhập số người" value={values.requiredPeople} onChange={(event) => set({ requiredPeople: event.target.value })} />
       {noSeed && <p role="alert" className="text-sm text-danger sm:col-span-2">Vùng chưa có lô giống. Cần một đợt ươm đã xong còn giống trong vùng trước khi lập kế hoạch thả giống.</p>}
       {noBatch && <p role="alert" className="text-sm text-danger sm:col-span-2">Vùng chưa có đợt ươm sẵn sàng còn giống. Cần một đợt ươm đã xong còn mảnh chưa thả trước khi lập kế hoạch thả giống.</p>}
-      {noKindBatch && <p role="alert" className="text-sm text-danger sm:col-span-2">Chưa có đợt ươm sẵn sàng cùng loại hàu với bè {chosenRaft?.code}{chosenRaft?.cycleProductName ? ` (${chosenRaft.cycleProductName})` : ""}. Chọn bè khác hoặc ươm thêm giống đúng loại.</p>}
+      {seeding && (allHeld
+        ? <SeedHeldNotice kind="batch" exceptPlanId={plan?.id} sources={heldBatches.map(batchSource)} onRecheck={options.reload}
+          title={chosenRaft?.cycleProductName ? `Đợt ươm ${chosenRaft.cycleProductName} cho bè ${chosenRaft.code} đã được kế hoạch khác giữ hết.` : "Các đợt ươm của vùng đã được kế hoạch khác giữ hết."} />
+        : chosenBatch && chosenBatch.reservedByPlans > 0 && <SeedHeldNotice kind="batch" exceptPlanId={plan?.id} sources={[batchSource(chosenBatch)]} />)}
+      {start && (allLotsHeld
+        ? <SeedHeldNotice kind="lot" exceptPlanId={plan?.id} sources={heldLots.map(lotSource)} onRecheck={lots.reload} title="Các lô giống còn tồn đã được kế hoạch ươm khác giữ hết." />
+        : chosenLot && chosenLot.reservedByPlans > 0 && <SeedHeldNotice kind="lot" exceptPlanId={plan?.id} sources={[lotSource(chosenLot)]} />)}
+      {noKindBatch && !allHeld && <p role="alert" className="text-sm text-danger sm:col-span-2">Chưa có đợt ươm sẵn sàng cùng loại hàu với bè {chosenRaft?.code}{chosenRaft?.cycleProductName ? ` (${chosenRaft.cycleProductName})` : ""}. Chọn bè khác hoặc ươm thêm giống đúng loại.</p>}
     </CollapsibleSection>
     <CollapsibleSection title="Ghi chú" columns={1}>
       <Note label="Ghi chú" maxLength={1000} value={values.note} onChange={(event) => set({ note: event.target.value })} />

@@ -5,6 +5,7 @@ import { ListStateMessage, managementStyles } from "@/components/ui/management-s
 import { Select, Skeleton, useRemote } from "@/features/operations/ui";
 import type { PlanAvailability } from "./contracts";
 import { loadDayState, loadInviteRoster } from "./invite-roster";
+import { clashText, type PlanClashes } from "./plan-clashes";
 import { dayState, employeeKindLabel, inviteScopeLabel, inviteScopes, listedPeople, type InviteScope, type PickedPerson } from "./invite-scope";
 import s from "./work-day-plans.module.css";
 
@@ -15,15 +16,17 @@ const SHOWN = 100;
 /**
  * "Mời nhân viên", laid out like the scope picker of a payroll sheet: a scope (Tất cả, Nội bộ, Thời vụ, Theo vùng, Tùy chọn), a search by name, phone or code and a table of people with a checkbox
  * each (code, name, kind, zone, phone and what the day already holds for them). Ticking adds the person to "Đã chọn", where one click removes them again. A busy person stays selectable with a
- * coloured warning: the API decides. `zoneId` is the zone of the plan, the starting point of "Theo vùng".
+ * coloured warning: the API decides. Someone confirmed on a plan at the same time (`clashes`) is dimmed and named with that plan, and can still be invited. `zoneId` is the zone of the plan, the starting point of "Theo vùng".
  */
-export function InvitePicker<T extends PickedPerson = PickedPerson>({ date, planId, zoneId, skip, picked, onChange, make, extra, label = "Mời nhân viên" }: {
+export function InvitePicker<T extends PickedPerson = PickedPerson>({ date, planId, zoneId, skip, picked, onChange, make, extra, clashes, label = "Mời nhân viên" }: {
   date: string; planId?: string; zoneId?: string; skip: ReadonlySet<string>; picked: ReadonlyMap<string, T>; onChange(next: ReadonlyMap<string, T>): void;
   /** Makes the entry kept for a person who is ticked (a caller that keeps more than the person, such as "Đã đồng ý"); the person itself by default. */
   make?(person: PickedPerson): T;
   /** One more column of the picked table, for what the caller keeps for each person. */
   extra?: { head: string; cell(person: T): ReactNode };
   label?: string;
+  /** Who already works on another plan at the time of this one. */
+  clashes?: PlanClashes;
 }) {
   const roster = useRemote(useCallback((signal: AbortSignal) => loadInviteRoster(signal), []));
   const [scope, setScope] = useState<InviteScope>(zoneId ? "Zone" : "All"), [zone, setZone] = useState(zoneId ?? ""), [search, setSearch] = useState("");
@@ -53,7 +56,7 @@ export function InvitePicker<T extends PickedPerson = PickedPerson>({ date, plan
   const toggle = (person: PickedPerson) => { const next = new Map(picked); if (!next.delete(person.id)) next.set(person.id, keep(person)); onChange(next); };
   const toggleAll = () => { const next = new Map(picked); for (const person of shown) { if (allTicked) next.delete(person.id); else if (!next.has(person.id)) next.set(person.id, keep(person)); } onChange(next); };
   const remove = (id: string) => { const next = new Map(picked); next.delete(id); onChange(next); };
-  const stateOf = (id: string) => dayState(state.availability.get(id), planId, state.codes);
+  const stateOf = (id: string) => { const clash = clashes?.get(id); return clash ? { label: clashText(clash), tone: "warn" as const } : dayState(state.availability.get(id), planId, state.codes); };
   const chosen = [...picked.values()];
   // A person who came in without a phone (a cell of the schedule) shows the phone the roster knows.
   const rosterById = useMemo(() => new Map((people ?? []).map((person) => [person.id, person])), [people]);
@@ -82,7 +85,7 @@ export function InvitePicker<T extends PickedPerson = PickedPerson>({ date, plan
         <tbody>
           {shown.map((person) => {
             const day = stateOf(person.id);
-            return <tr key={person.id} data-picked={picked.has(person.id) || undefined}>
+            return <tr key={person.id} data-picked={picked.has(person.id) || undefined} data-busy={clashes?.has(person.id) || undefined}>
               <td className={s.checkCell}><input type="checkbox" className="omts-check" aria-label={`Chọn ${person.name}`} checked={picked.has(person.id)} onChange={() => toggle(person)} /></td>
               <td>{person.code}</td><td><strong>{person.name}</strong></td><td>{employeeKindLabel(person.kind)}</td>
               <td>{person.zones?.map((item) => item.code).join(", ") || "—"}</td><td>{person.phone || "—"}</td>
@@ -102,7 +105,7 @@ export function InvitePicker<T extends PickedPerson = PickedPerson>({ date, plan
         <tbody>
           {chosen.map((person) => {
             const day = stateOf(person.id);
-            return <tr key={person.id}>
+            return <tr key={person.id} data-busy={clashes?.has(person.id) || undefined}>
               <td>{person.code || rosterById.get(person.id)?.code}</td><td><strong>{person.name}</strong></td><td>{person.phone || rosterById.get(person.id)?.phone || "—"}</td><td className={day.tone === "warn" ? s.warn : s.free}>{day.label}</td>
               {extra && <td>{extra.cell(person)}</td>}
               <td className={s.actions}><button type="button" className={s.iconButton} aria-label={`Bỏ chọn ${person.name}`} onClick={() => remove(person.id)}><InterfaceIcon name="trash" className="size-4" /></button></td>

@@ -7,12 +7,13 @@ import { supplierHref } from "@/features/purchase-documents/receipt-detail";
 import styles from "@/features/purchase-documents/purchases.module.css";
 import type { SeedLotDetail } from "./contracts";
 import { SeedLotFooter } from "./seed-lot-actions";
-import { SeedLotSummary } from "./seed-lot-progress";
+import { nurseryPool, SeedLotSummary } from "./seed-lot-progress";
+import { NurseryBatchReservation } from "@/features/work-day-plans/seed-holder-notice";
 
 /** The figures of the lot in the order the lot lives: received, returned, in the nursery, lost in the nursery, seeded, issued otherwise, what is left. */
 export const quantityRows = (lot: SeedLotDetail) => [
   { key: "received", label: "Nhập", value: lot.receivedQty }, { key: "returned", label: "Đã trả nhà cung cấp", value: lot.returnedQty },
-  { key: "nursing", label: "Đang ươm", value: lot.nursingQty }, { key: "loss", label: "Hao hụt khi ươm", value: lot.nurseryLossQty },
+  { key: "nursing", label: nurseryPool(lot).label, value: lot.nursingQty }, { key: "loss", label: "Hao hụt khi ươm", value: lot.nurseryLossQty },
   { key: "seeded", label: "Đã thả", value: lot.seededQty }, { key: "issued", label: "Xuất khác", value: lot.issuedOtherQty },
   { key: "remaining", label: "Còn lại", value: lot.remainingQty },
 ] as const;
@@ -26,6 +27,7 @@ export function SeedLotInfoTab({ lot }: { lot: SeedLotDetail }) {
   return <>
     <header className={styles.head}><div><h3>{lot.seedLotCode}</h3></div></header>
     <SeedLotSummary lot={lot} />
+    <NurseryBatchReservation batches={nurseryPool(lot).waitingBatches} />
     <div className={styles.headFacts}>
       <div><span>Phiếu nhập:</span><Link className={styles.link} href={receiptHref(lot.receiptCode, "Seed")}>{lot.receiptCode}</Link></div>
       <div><span>Ngày nhập:</span><strong>{viDateTime(lot.receivedAt)}</strong></div>

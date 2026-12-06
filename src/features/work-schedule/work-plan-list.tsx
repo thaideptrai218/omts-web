@@ -1,4 +1,5 @@
 "use client";
+import { useSearchParams } from "next/navigation";
 import { Fragment, useCallback, useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
@@ -7,7 +8,7 @@ import { DetailRow } from "@/components/ui/management-screen/detail-pane";
 import { FilterGroup, FilterPills, HelpLink, ManagementLayout, ViewSwitch } from "@/components/ui/management-screen/management-layout";
 import { BulkBar, ColumnPicker, ListStateMessage, ManagementPagination, ManagementScroller, SortableHeader, managementStyles, type SortState } from "@/components/ui/management-screen/management-table";
 import { TimeRangeFilter } from "@/components/ui/management-screen/time-range-filter";
-import { isAllTime, presetValue, type TimeRangeValue } from "@/components/ui/management-screen/time-range-model";
+import { allTime, isAllTime, presetValue, type TimeRangeValue } from "@/components/ui/management-screen/time-range-model";
 import { useStoredValue } from "@/components/ui/management-screen/use-stored-value";
 import { OpenableTableRow } from "@/components/ui/openable-table-row";
 import { ScreenGuide } from "@/components/ui/screen-guide";
@@ -55,8 +56,10 @@ const cancellable = (plan: WorkDayPlan) => plan.kind !== "Harvest" && !isClosed(
  */
 export function WorkPlanList({ view, onView }: { view: ScheduleView; onView(view: ScheduleView): void }) {
   const rights = usePlanRights(), today = businessToday(), { notify } = useToast(), confirmation = useActionDialog();
-  const [search, setSearch] = useState(""), [kind, setKind] = useState(""), [statuses, setStatuses] = useState<readonly PlanStatus[]>(defaultStatuses), [raftId, setRaftId] = useState(""), [unpaidOnly, setUnpaidOnly] = useState(false);
-  const [time, setTime] = useState<TimeRangeValue>(thisMonth), [sort, setSort] = useState<ListSort>(defaultListSort);
+  // A link to one plan (`?code=KNL000004`) searches it over every status and time and opens its row.
+  const linked = useSearchParams()?.get("code") ?? "", [toOpen, setToOpen] = useState(linked);
+  const [search, setSearch] = useState(linked), [kind, setKind] = useState(""), [statuses, setStatuses] = useState<readonly PlanStatus[]>(linked ? listStatuses : defaultStatuses), [raftId, setRaftId] = useState(""), [unpaidOnly, setUnpaidOnly] = useState(false);
+  const [time, setTime] = useState<TimeRangeValue>(() => linked ? allTime : thisMonth()), [sort, setSort] = useState<ListSort>(defaultListSort);
   const [page, setPage] = useState(1), [pageSize, setPageSize] = useState(10), [expanded, setExpanded] = useState<string>(), [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set()), [bulkPending, setBulkPending] = useState(false);
   const defaults = useMemo(() => columns.map((column) => column.key).join(","), []);
@@ -71,6 +74,7 @@ export function WorkPlanList({ view, onView }: { view: ScheduleView; onView(view
   const readHires = rights.canReadHires;
   const hires = useRemote(useCallback((signal: AbortSignal) => readHires ? planRepository.outsiderHires({ paid: false, zoneIds: zoneKey ? zoneKey.split(",") : undefined }, signal) : Promise.resolve({ status: "success" as const, data: [] }), [readHires, zoneKey]));
   const plans = period.data, rafts = useMemo(() => raftChoices(plans ?? []), [plans]);
+  if (toOpen && plans) { setToOpen(""); setExpanded(plans.find((plan) => plan.code === toOpen)?.id); }
   // The plans that still have a line of people hired outside to pay.
   const unpaidPlans = useMemo(() => new Set((hires.data ?? []).map((line) => line.planId)), [hires.data]);
   const unpaidCount = useMemo(() => (plans ?? []).filter((plan) => unpaidPlans.has(plan.id)).length, [plans, unpaidPlans]);

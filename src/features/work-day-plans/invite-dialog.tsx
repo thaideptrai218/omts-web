@@ -50,7 +50,7 @@ export function InviteDialog({ plan, onPlan, onClose }: { plan: WorkDayPlan; onP
 
   return <Dialog open size="xl" title={`Mời thêm vào ${plan.code}`} dismissible={!sending} onOpenChange={(open) => { if (!open && !sending) onClose(); }}>
     <div className={`${managementStyles.theme} grid gap-3`}>{confirmation.dialog}
-      <InviteSection date={plan.workDate} planId={plan.id} zoneId={plan.zone.id} startsAt={plan.startsAt} skip={taken} draft={draft} disabled={sending} onChange={setDraft}
+      <InviteSection date={plan.workDate} planId={plan.id} zoneId={plan.zone.id} startsAt={plan.startsAt} endsAt={plan.expectedEndAt} skip={taken} draft={draft} disabled={sending} onChange={setDraft}
         hint="Bật công tắc Đã đồng ý cho người đã trả lời qua điện thoại hoặc trực tiếp; người còn lại nhận lời mời." />
       <ErrorNotice error={error} />
       <footer className="flex flex-wrap justify-end gap-3">

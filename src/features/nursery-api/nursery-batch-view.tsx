@@ -9,6 +9,7 @@ import { quantityText, type NurseryDetail } from "./contracts";
 import { nurseryDisplayText } from "./nursery-display-text";
 import { NurseryHistoryTab } from "./nursery-history-tab";
 import { NurseryUsage } from "./nursery-usage";
+import { NurseryBatchReservation } from "@/features/work-day-plans/seed-holder-notice";
 
 /**
  * The content of the popup of one nursery batch in the shared record layout: tiles (pieces, start day, survivors, crew), the zone line instead of a lane map, the purchase it came from, the facts of
@@ -32,7 +33,7 @@ export function NurseryBatchView({ batch, notices, footerLeft, footerRight, onEd
     ["Lý do đóng", batch.closeReason ? nurseryDisplayText(batch.closeReason) : null], ["Ghi chú", batch.note ? nurseryDisplayText(batch.note) : null], ["Lý do hủy", batch.cancelReason ? nurseryDisplayText(batch.cancelReason) : null],
   ];
   const photo = (label: string) => (item: { id: string; url: string }, index: number) => ({ id: item.id, url: item.url, label: `${label} ${index + 1}` });
-  return <RecordDetailBody label="Mẻ ươm" onClose={onClose} onEdit={onEdit} notices={notices} footerLeft={footerLeft} footerRight={footerRight}
+  return <RecordDetailBody label="Mẻ ươm" onClose={onClose} onEdit={onEdit} notices={<>{notices}{batch.statusId === 4002 && batch.remaining > 0 && <NurseryBatchReservation batches={[batch]} />}</>} footerLeft={footerLeft} footerRight={footerRight}
     tiles={[{ label: "Số mảnh", value: quantityText(batch.quantityIn), hint: "Vào ươm" }, { label: "Ngày bắt đầu", value: formatVietnameseDate(batch.startDate), hint: `Đã ươm ${batch.daysNursing} ngày` },
       { label: "Còn sống", value: finished ? quantityText(batch.survivors) : "Chưa có", hint: finished ? "Số ước tính" : "Có khi hoàn tất ươm" }, { label: "Người làm", value: batch.crew ? `${batch.crew.length} người` : "—" }]}
     map={<RecordAreaLine>Vùng ươm: <strong>{batch.zoneCode} · {batch.zoneName}</strong></RecordAreaLine>}
