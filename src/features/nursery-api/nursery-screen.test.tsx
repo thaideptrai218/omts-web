@@ -64,8 +64,9 @@ describe("nursery screen and the header zones", () => {
     await waitFor(() => expect(last()).toMatchObject({ zoneIds: headerZoneIds[1], page: "1" }));
     expect(stored()).toEqual({ kind: "ids", ids: [headerZoneIds[1]] });
     await waitFor(() => expect(screen.queryByRole("columnheader", { name: "Vùng ươm" })).toBeNull());
-    // One zone chosen: the header says it, so the rail field is gone.
-    expect(screen.queryByLabelText("Vùng ươm")).toBeNull();
+    fireEvent.change(zoneRail(), { target: { value: "" } });
+    await waitFor(() => expect(last().zoneIds).toBeUndefined());
+    expect(stored()).toEqual({ kind: "all" });
   });
   it("starts a nursery from a plan of the one chosen zone, or of any zone the user may start in while several are chosen", async () => {
     show();
@@ -98,7 +99,7 @@ describe("nursery screen and the header zones", () => {
     fireEvent.change(zoneRail(), { target: { value: headerZoneIds[0] } });
     await waitFor(() => expect(last()).toMatchObject({ zoneIds: headerZoneIds[0] }));
     expect(last().zoneId).toBeUndefined();
-    expect(screen.queryByLabelText("Vùng ươm")).toBeNull();
+    expect(zoneRail().selectedOptions[0].textContent).toBe("Z1 · Ngọc Vừng");
     expect(screen.getByRole("button", { name: "+ Bắt đầu ươm" })).toBeTruthy();
   });
 });

@@ -29,5 +29,8 @@ it("offers only the header zones, shows the current one and narrows the header w
   fireEvent.change(select, { target: { value: headerZoneIds[2] } });
   await waitFor(() => expect(loadRows).toHaveBeenCalledWith(headerZoneIds[2], expect.anything()));
   expect(JSON.parse(localStorage.getItem("omts.selected-zones.v1.header-zones-test")!)).toEqual({ kind: "ids", ids: [headerZoneIds[2]] });
-  expect((screen.getByLabelText("Vùng nuôi") as HTMLSelectElement).value).toBe(headerZoneIds[2]);
+  const after = screen.getByLabelText("Vùng nuôi") as HTMLSelectElement;
+  expect(after.value).toBe(headerZoneIds[2]);
+  // One zone in the header: every zone is offered again, so the user can switch without the header.
+  expect(after.options).toHaveLength(3);
 });

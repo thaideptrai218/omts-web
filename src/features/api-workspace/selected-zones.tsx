@@ -60,6 +60,15 @@ export function useSelectedZones(): SelectedZones {
 }
 
 /**
+ * The choices of a zone selector on a screen that works on one zone at a time. A header subset of several zones narrows them, but while the header
+ * holds exactly one zone (usually because this selector put it there) every zone is offered, so the user can still switch from the screen.
+ */
+export function useSwitchableZones<T>(all: readonly T[], scoped: readonly T[]): T[] {
+  const { status, allSelected, selectedIds } = useSelectedZones();
+  return [...(status === "ready" && !allSelected && selectedIds.length === 1 ? all : scoped)];
+}
+
+/**
  * Narrows a screen's own zone choices to the header selection and resolves which zone the screen should show.
  * `options` are the zones the screen already offers; `choice` is the screen's own pick (may be empty); `keepId` stays
  * offered even if it is not selected (for example a deep link). Without a narrowing selection nothing changes, so screens

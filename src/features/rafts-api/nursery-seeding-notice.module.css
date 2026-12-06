@@ -1,0 +1,7 @@
+.notice { display:flex; flex-wrap:wrap; align-items:flex-start; gap:10px 12px; margin:12px; padding:12px 14px; border:1px solid var(--omts-color-border); border-radius:8px; background:var(--omts-color-primary-soft); font-size:13px; line-height:1.5; }
+.icon { width:20px; height:20px; flex:none; margin-top:2px; color:var(--omts-color-primary); }
+.text { display:grid; gap:2px; flex:1 1 220px; min-width:0; color:var(--omts-color-text); }
+.text strong { color:var(--omts-color-primary); font-size:14px; font-weight:650; }
+.facts { font-weight:600; font-variant-numeric:tabular-nums; }
+.dismiss { display:inline-flex; align-items:center; gap:4px; flex:none; min-height:32px; padding:0 8px; border-radius:6px; color:var(--omts-color-primary); font-weight:600; cursor:pointer; }
+.dismiss:hover { background:var(--omts-color-surface); }

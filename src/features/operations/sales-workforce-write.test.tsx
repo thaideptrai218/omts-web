@@ -38,7 +38,8 @@ describe("approved sales/workforce writes and draft safety", () => {
     fireEvent.click(screen.getByRole("button", { name: "Đặt lại" }));
     expect(screen.getByText("Nhân viên An")).toBeTruthy();
     expect(screen.queryByText("Nhân viên Bình")).toBeNull();
-    expect(screen.queryByLabelText("Vùng làm việc")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Vùng làm việc"), { target: { value: "" } });
+    expect(screen.getByText("Nhân viên Bình")).toBeTruthy();
     expect(screen.getByRole("button", { name: `Ngày làm việc: ${businessToday().split("-").reverse().join("/")}` })).toBeTruthy();
     expect(mocks.write).not.toHaveBeenCalled();
   });

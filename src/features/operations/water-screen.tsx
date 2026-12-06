@@ -10,7 +10,7 @@ import { ColumnPicker, ListStateMessage, ManagementPagination, ManagementScrolle
 import { allTime, type TimeRangeValue } from "@/components/ui/management-screen/time-range-model";
 import { useStoredValue } from "@/components/ui/management-screen/use-stored-value";
 import { useApiWorkspace } from "@/features/api-workspace/api-workspace-shell";
-import { useScopedZones, useSelectedZones } from "@/features/api-workspace/selected-zones";
+import { useScopedZones, useSelectedZones, useSwitchableZones } from "@/features/api-workspace/selected-zones";
 import { ListSkeleton } from "@/features/farming-management/detail-parts";
 import { useStickyRemote } from "@/features/farming-management/use-sticky-remote";
 import { useUnsavedGuard } from "@/features/farming-management/use-unsaved-guard";
@@ -62,8 +62,10 @@ function WaterWorkspace({ initialZoneId, helpHref }: { initialZoneId: string; he
   const wantedZone = choice ?? linked.data?.zoneId ?? "";
   const linkedZoneRead = useLinkedZone(wantedZone, id => !zones.data || zones.data.some(row => row.id === id));
   const frozenId = linkedZoneRead.zone && operationAllowed("water", identity, functions, "View", linkedZoneRead.zone.id) ? linkedZoneRead.zone.id : undefined;
-  const { zones: scopedOffered, zoneId: scopedZone } = useScopedZones(zones.data?.filter(row => operationAllowed("water", identity, functions, "View", row.id)) ?? [], wantedZone, initialZoneId || undefined);
-  const offered = linkedZoneRead.zone && frozenId ? [...scopedOffered, linkedZoneRead.zone] : scopedOffered;
+  const permitted = zones.data?.filter(row => operationAllowed("water", identity, functions, "View", row.id)) ?? [];
+  const { zones: scopedOffered, zoneId: scopedZone } = useScopedZones(permitted, wantedZone, initialZoneId || undefined);
+  const switchable = useSwitchableZones(permitted, scopedOffered);
+  const offered = linkedZoneRead.zone && frozenId ? [...switchable, linkedZoneRead.zone] : switchable;
   // The zone is only decided once the zones, a linked measurement and a linked discontinued zone have all been read.
   const settled = !!zones.data && !linked.loading && linkedZoneRead.settled;
   const explicitZone = choice ?? linked.data?.zoneId ?? "";

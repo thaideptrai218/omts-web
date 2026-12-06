@@ -14,10 +14,10 @@ import { FooterLink } from "./zone-tab-parts";
 import local from "./zone-tabs.module.css";
 
 const repository = createOperationsRepository("employees");
-/** "Nhân viên": employees assigned to the zone (the employee list already filters by `zoneId`), paged by the server; each name opens that employee. */
+/** "Nhân viên": employees assigned to the zone (the employee list filters by `zoneIds`), paged by the server; each name opens that employee. */
 export function ZoneStaffTab({ zoneId }: { zoneId: string }) {
   const [statusId, setStatusId] = useState("401"), [page, setPage] = useState(1), [pageSize, setPageSize] = useState(10);
-  const remote = useRemote(useCallback((signal: AbortSignal) => repository.read("list", { zoneId, statusId, page: String(page), pageSize: String(pageSize) }, employeePageSchema, signal), [zoneId, statusId, page, pageSize]));
+  const remote = useRemote(useCallback((signal: AbortSignal) => repository.read("list", { zoneIds: zoneId, statusId, page: String(page), pageSize: String(pageSize) }, employeePageSchema, signal), [zoneId, statusId, page, pageSize]));
   return <div className={local.tabBody}>
     <div className={styles.subToolbar}>
       <Select label="Tình trạng làm việc" value={statusId} onChange={event => { setStatusId(event.target.value); setPage(1); }}><option value="401">Đang làm việc</option><option value="402">Đã nghỉ việc</option></Select>
