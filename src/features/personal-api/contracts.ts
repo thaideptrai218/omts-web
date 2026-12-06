@@ -33,7 +33,7 @@ export function notificationPatch(catalog: NotificationCatalog, values: Record<s
   }));
 }
 export function notificationReason(row: NotificationCatalog[number], cell: NotificationCatalog[number]["channels"][number]) {
-  if (cell.channel === "Push") return `Thông báo đẩy được quản lý trên ứng dụng di động.${row.mandatory ? " Nhóm này bắt buộc nhận thông báo đẩy." : ""}${!cell.eligible ? " Chưa có thiết bị cho phép nhận thông báo đẩy." : ""}`;
+  if (cell.channel === "Push") return `Tin Zalo do hệ thống gửi.${row.mandatory ? " Nhóm này bắt buộc gửi qua Zalo." : ""}`;
   if (row.mandatory && cell.channel === "InApp") return "Thông báo này bắt buộc nhận trong ứng dụng và không thể tắt.";
   if (!cell.eligible) return cell.ineligibleReason === "EMAIL_NOT_VERIFIED" ? "Email cần được xác minh trước khi bật kênh này." : "Kênh Zalo OA chưa được cấu hình hoặc chưa đủ điều kiện.";
 }
