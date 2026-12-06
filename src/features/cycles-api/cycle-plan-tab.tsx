@@ -13,6 +13,7 @@ import { RecordHistory } from "@/features/history/record-history";
 import { isNurseryBatchLocked, planBody, seedLockedFailure, planDraftOf, validatePlan, type CycleRow, type PlanDraft, type PlanField } from "./cycle-model";
 import { farmedSeedText } from "./cycle-farmed-seed";
 import { CyclePlanFields } from "./cycle-plan-fields";
+import { validateTargetYield } from "./cycle-plan-limits";
 import { cycleProgress } from "./contracts";
 import { cycleNurseryText } from "./nursery-batch-options";
 import { readCycles, writeCycle } from "./repository";
@@ -72,7 +73,7 @@ export function CyclePlanTab({ row, access, dirtyRef, onChanged }: { row: CycleR
       left={!editing && access.remove && cycle.canCancel ? <Button key="cancel-cycle" type="button" variant="ghost" className="w-auto" disabled={locked || mutation.blocked} onClick={() => void cancelCycle()}><InterfaceIcon name="trash" className="size-4" />Hủy chu kỳ mở nhầm</Button> : undefined}
       right={editing
         ? <><Button key="discard" type="button" className="w-auto" variant="secondary" disabled={mutation.pending} onClick={() => { setEditing(false); setErrors({}); mutation.reviewed(); }}>Bỏ qua</Button>
-          <Button key="save" type="submit" className="w-auto" isPending={mutation.pending} disabled={current.loading || mutation.blocked}>Lưu</Button></>
+          <Button key="save" type="submit" className="w-auto" isPending={mutation.pending} disabled={current.loading || mutation.blocked || !!validateTargetYield(draft?.targetYieldKg ?? "", false)}>Lưu</Button></>
         : access.edit && cycle.canEdit ? <Button key="edit" type="button" className="w-auto" disabled={locked} onClick={() => { setDraft(planDraftOf(cycle)); setErrors({}); setReloaded(false); mutation.reviewed(); setEditing(true); }}><InterfaceIcon name="pencil" className="size-4" />Chỉnh sửa</Button> : undefined} />
   </form>;
 }

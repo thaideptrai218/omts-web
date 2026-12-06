@@ -3,6 +3,7 @@ import { UnitField } from "@/components/form/number-fields";
 import { Field, Note, businessToday } from "@/features/operations/ui";
 import styles from "@/features/farming-management/farming-management.module.css";
 import { useCycleProducts } from "./cycle-product-choices";
+import { MAX_TARGET_YIELD_KG, validateTargetYield } from "./cycle-plan-limits";
 import { CycleProductSelect } from "./cycle-start-fields";
 import type { CycleView, PlanDraft, PlanField } from "./cycle-model";
 
@@ -16,8 +17,8 @@ export function CyclePlanFields({ cycle, draft, errors, kindLocked, onChange }: 
   const products = useCycleProducts({ id: cycle.productId, name: cycle.productName });
   return <div className={styles.fields}>
     <div><Field label="Ngày bắt đầu *" type="date" name="startDate" max={businessToday()} value={draft.startDate} aria-invalid={!!errors.startDate} onChange={event => onChange("startDate", event.target.value)} />{fieldError(errors.startDate)}</div>
-    <div><UnitField label={`Sản lượng dự kiến (kg)${draft.productId ? " *" : ""}`} unit="kg" decimals={2} min={0.01} value={draft.targetYieldKg} onChange={value => onChange("targetYieldKg", value)}
-      hint="Tổng sản lượng dự kiến thu về" error={errors.targetYieldKg} /></div>
+    <div><UnitField label={`Sản lượng dự kiến (kg)${draft.productId ? " *" : ""}`} unit="kg" decimals={2} min={0.01} max={MAX_TARGET_YIELD_KG} value={draft.targetYieldKg} onChange={value => onChange("targetYieldKg", value)}
+      hint="Tổng sản lượng dự kiến thu về" error={errors.targetYieldKg ?? validateTargetYield(draft.targetYieldKg, false)} /></div>
     {kindLocked
       ? <div className="sm:col-span-2"><Field label="Loại hàu nuôi" readOnly value={cycle.productName ?? "Chưa xác định"} /><p className="mt-1 text-xs text-text-muted">Đã thả giống, không đổi được loại hàu của chu kỳ</p></div>
       : <div className="sm:col-span-2"><CycleProductSelect products={products.products} loading={products.loading} error={products.error} onReload={products.reload} value={draft.productId} onChange={id => onChange("productId", id)} message={errors.productId} />

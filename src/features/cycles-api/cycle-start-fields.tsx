@@ -5,6 +5,7 @@ import { UnitField } from "@/components/form/number-fields";
 import { Button } from "@/components/ui/button";
 import { ErrorNotice, Field, Note, Select, Skeleton, businessToday } from "@/features/operations/ui";
 import type { ProductRow } from "@/features/products/contracts";
+import { MAX_EXPECTED_SEED_PIECES, MAX_TARGET_YIELD_KG } from "./cycle-plan-limits";
 import type { CycleStartErrors, CycleStartValues } from "./cycle-start-model";
 
 const fieldError = (text?: string) => text ? <p role="alert" className="mt-1 text-xs text-danger">{text}</p> : null;
@@ -30,9 +31,9 @@ export function CycleStartFields({ raftCode, zoneLabel, values, errors, onValue,
     <div className="grid gap-3 sm:grid-cols-2"><Field label="Bè nuôi" value={raftCode} readOnly /><Field label="Vùng nuôi" value={zoneLabel} readOnly /></div>
     <div>{productSelect}<p className="mt-1 text-xs text-text-muted">Bè nuôi một loại hàu; mọi đợt ươm đã xong cùng loại đều thả được vào bè.</p></div>
     <div className="grid gap-3 sm:grid-cols-2">
-      <div><UnitField label="Số mảnh giống dự kiến" unit="mảnh" decimals={3} min={0.001} value={values.expectedSeedQuantity} onChange={value => onValue("expectedSeedQuantity", value)}
+      <div><UnitField label="Số mảnh giống dự kiến" unit="mảnh" decimals={3} min={1} max={MAX_EXPECTED_SEED_PIECES} value={values.expectedSeedQuantity} onChange={value => onValue("expectedSeedQuantity", value)}
         hint="Không bắt buộc; dùng để so với số giống đã thả" error={errors.expectedSeedQuantity} /></div>
-      <div><UnitField label="Sản lượng dự kiến (kg) *" unit="kg" decimals={2} min={0.01} required value={values.targetYieldKg} onChange={value => onValue("targetYieldKg", value)}
+      <div><UnitField label="Sản lượng dự kiến (kg) *" unit="kg" decimals={2} min={0.01} max={MAX_TARGET_YIELD_KG} required value={values.targetYieldKg} onChange={value => onValue("targetYieldKg", value)}
         hint="Tổng sản lượng dự kiến thu về" error={errors.targetYieldKg} /></div>
     </div>
     <div className="grid gap-3 sm:grid-cols-2">

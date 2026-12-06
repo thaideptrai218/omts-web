@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import {
   createPausableTimer,
   type PausableTimer,
@@ -18,6 +19,7 @@ import {
 import Link from "next/link";
 import { VietnameseValidationMessages } from "@/components/form/vietnamese-validation-messages";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
+import { useToastLayer } from "@/components/ui/use-toast-layer";
 import styles from "./toast-provider.module.css";
 
 type ToastTone = "danger" | "info" | "success" | "warning";
@@ -50,9 +52,11 @@ function ToneIcon({ tone }: { tone: ToastTone }) {
 function ToastItem({
   message,
   onDismiss,
+  placement,
 }: {
   message: ToastMessage;
   onDismiss(id: number): void;
+  placement: number;
 }) {
   const timerRef = useRef<PausableTimer | null>(null);
   const toastRef = useRef<HTMLDivElement>(null), barRef = useRef<HTMLSpanElement>(null);
@@ -84,8 +88,21 @@ function ToastItem({
     };
   }, [duration, leave]);
 
-  const hold = () => { timerRef.current?.pause(); countdown.current?.pause(); };
-  const release = () => { timerRef.current?.resume(); if (countdown.current?.playState === "paused") countdown.current.play(); };
+  // The countdown waits while the toast is pointed at or holds the focus, and goes on once neither is true.
+  const hovered = useRef(false), focused = useRef(false);
+  const sync = useCallback(() => {
+    if (hovered.current || focused.current) { timerRef.current?.pause(); countdown.current?.pause(); return; }
+    timerRef.current?.resume();
+    if (countdown.current?.playState === "paused") countdown.current.play();
+  }, []);
+  const hover = (value: boolean) => { hovered.current = value; sync(); };
+
+  // Moved into or out of a dialog: the browser may not report that the pointer or focus left. Moving the pointer again holds it.
+  useEffect(() => {
+    hovered.current = false;
+    focused.current = !!toastRef.current?.contains(document.activeElement);
+    sync();
+  }, [placement, sync]);
 
   const tone = message.tone ?? "info";
 
@@ -94,11 +111,14 @@ function ToastItem({
       ref={toastRef}
       className={`${styles.toast} ${styles[tone]}`}
       onBlurCapture={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) release();
+        if (event.currentTarget.contains(event.relatedTarget)) return;
+        focused.current = false;
+        sync();
       }}
-      onFocusCapture={hold}
-      onMouseEnter={hold}
-      onMouseLeave={release}
+      onFocusCapture={() => { focused.current = true; sync(); }}
+      onMouseEnter={() => hover(true)}
+      onMouseMove={() => { if (!hovered.current) hover(true); }}
+      onMouseLeave={() => hover(false)}
       role={tone === "danger" ? "alert" : "status"}
     >
       <span className={styles.icon} aria-hidden="true"><ToneIcon tone={tone} /></span>
@@ -120,15 +140,22 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const nextId = useRef(0);
   const regionRef = useRef<HTMLDivElement>(null);
 
-  // A modal <dialog> sits in the top layer, above any z-index. As a popover the region joins that layer, and showing
-  // it again for each new message keeps it above a dialog opened since.
+  const { host, placement } = useToastLayer();
+  const newestId = messages.at(-1)?.id ?? 0, empty = !messages.length;
+
+  // A modal <dialog> sits in the top layer, above any z-index. As a popover the region joins that layer; it is shown
+  // again for each new message and after each move, so it stays above popovers opened since. Not while it holds the
+  // focus: hiding it would drop the focus.
   useEffect(() => {
     const region = regionRef.current;
     if (!region || typeof region.showPopover !== "function") return;
     region.popover = "manual";
-    if (region.matches(":popover-open")) region.hidePopover();
-    if (messages.length) region.showPopover();
-  }, [messages]);
+    if (region.matches(":popover-open")) {
+      if (!empty && region.contains(document.activeElement)) return;
+      region.hidePopover();
+    }
+    if (!empty) region.showPopover();
+  }, [empty, host, newestId, placement]);
 
   const dismiss = useCallback((id: number) => {
     setMessages((current) => current.filter((message) => message.id !== id));
@@ -146,11 +173,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={value}>
       <VietnameseValidationMessages />
       {children}
-      <div ref={regionRef} aria-label="Thông báo hệ thống" className={styles.region} data-toast-region="">
-        {messages.map((message) => (
-          <ToastItem key={message.id} message={message} onDismiss={dismiss} />
-        ))}
-      </div>
+      {host && createPortal(
+        <div ref={regionRef} aria-label="Thông báo hệ thống" className={styles.region} data-toast-region="">
+          {messages.map((message) => (
+            <ToastItem key={message.id} message={message} onDismiss={dismiss} placement={placement} />
+          ))}
+        </div>,
+        host,
+      )}
     </ToastContext.Provider>
   );
 }

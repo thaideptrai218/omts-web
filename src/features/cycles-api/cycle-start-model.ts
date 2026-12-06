@@ -1,4 +1,4 @@
-import { validateTargetYield } from "./cycle-model";
+import { validateExpectedSeed, validateTargetYield } from "./cycle-plan-limits";
 
 /** The form of "Bắt đầu chu kỳ nuôi": text values as typed (numbers keep the machine format of UnitField). The cycle farms one oyster kind (a product); any ready nursery batch of that kind may seed it. */
 export type CycleStartValues = { productId: string; expectedSeedQuantity: string; targetYieldKg: string; startDate: string; note: string };
@@ -8,14 +8,14 @@ export type CycleStartErrors = Partial<Record<CycleStartField, string>>;
 export const emptyCycleStart = (today: string): CycleStartValues => ({ productId: "", expectedSeedQuantity: "", targetYieldKg: "", startDate: today, note: "" });
 
 const decimal = (text: string) => Number(text.trim().replace(",", "."));
-/** The pieces of seed expected (optional): above 0 with at most 3 decimals. */
-export function validateExpectedSeed(text: string): string | undefined {
-  if (!text.trim()) return undefined;
-  const value = decimal(text);
-  return Number.isFinite(value) && value > 0 && Math.abs(value * 1000 - Math.round(value * 1000)) < 1e-6 ? undefined : "Số mảnh giống dự kiến phải lớn hơn 0, tối đa 3 chữ số thập phân; để trống nếu chưa biết.";
+
+/** What is already wrong with the numbers typed, said while typing; an input left blank is only asked for on "Tiếp tục". */
+export function cycleStartRangeErrors(values: CycleStartValues): CycleStartErrors {
+  const seed = validateExpectedSeed(values.expectedSeedQuantity), yieldKg = validateTargetYield(values.targetYieldKg, false);
+  return { ...(seed ? { expectedSeedQuantity: seed } : {}), ...(yieldKg ? { targetYieldKg: yieldKg } : {}) };
 }
 
-/** Required: an oyster kind, a yield above 0, a start date not after today (a cycle has no photos of its own); the pieces of seed are optional. */
+/** Required: an oyster kind, a yield above 0, a start date not after today (a cycle has no photos of its own); the pieces of seed are optional. Both numbers stay within the sanity limits. */
 export function validateCycleStart(values: CycleStartValues, today: string): CycleStartErrors {
   const errors: CycleStartErrors = {};
   if (!values.productId) errors.productId = "Chọn loại hàu nuôi.";
