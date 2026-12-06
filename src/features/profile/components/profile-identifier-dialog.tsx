@@ -140,7 +140,7 @@ function ProfileIdentifierSession({
           hint={
             isEmail
               ? "Mã xác minh sẽ được gửi tới email mới."
-              : "Mã xác minh sẽ được gửi qua SMS tới số mới."
+              : "Mã xác minh sẽ được gửi qua Zalo (hoặc SMS nếu số chưa dùng Zalo) tới số mới."
           }
           id={`profile-${kind}-candidate`}
           inputMode={isEmail ? "email" : "tel"}

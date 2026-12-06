@@ -41,7 +41,7 @@ export function RecoveryIdentifierForm({
         autoCapitalize="none"
         autoComplete="tel"
         error={errors.identifier?.message}
-        hint="Nhập số điện thoại đã được xác minh trên tài khoản. Mã được gửi qua tin nhắn SMS."
+        hint="Nhập số điện thoại đã được xác minh trên tài khoản. Mã được gửi qua Zalo, hoặc tin nhắn SMS nếu số chưa dùng Zalo."
         id="recovery-identifier"
         inputMode="tel"
         label="Số điện thoại"

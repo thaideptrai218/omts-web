@@ -28,7 +28,7 @@ export function ApiSecurityGate({ phase, forced = true }: { phase: "password-cha
     <h1 className="text-2xl font-semibold">{phase === "password-change-required" ? forced ? "Đổi mật khẩu tạm thời" : "Đổi mật khẩu" : "Xác minh thông tin liên hệ"}</h1>
     {error && <p role="alert" className="mt-4 text-danger">{error}</p>}
     {phase === "contact-verification-required" ? <div className="mt-4 space-y-4">
-      <p className="leading-7">Tài khoản cần xác minh số điện thoại trước khi sử dụng hệ thống. Mã xác minh sẽ được gửi qua SMS.</p>
+      <p className="leading-7">Tài khoản cần xác minh số điện thoại trước khi sử dụng hệ thống. Mã xác minh sẽ được gửi qua Zalo hoặc SMS.</p>
       <VerificationPanel purpose="phone" onCompleted={() => void continueAfterVerification()} />
     </div>
       : <form className="mt-5 space-y-4" onSubmit={form.handleSubmit(async (values) => {
