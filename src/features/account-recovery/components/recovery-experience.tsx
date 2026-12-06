@@ -23,7 +23,7 @@ const stepContent: Record<
 > = {
   identifier: {
     description:
-      "Nhập số điện thoại đã được xác minh trên tài khoản để nhận mã qua SMS.",
+      "Nhập số điện thoại đã được xác minh trên tài khoản để nhận mã qua Zalo (hoặc SMS nếu số chưa dùng Zalo).",
     title: "Khôi phục tài khoản",
   },
   "new-password": {

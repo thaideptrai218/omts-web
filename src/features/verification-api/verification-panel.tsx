@@ -86,7 +86,7 @@ export function VerificationPanel({ purpose, onReady, onCompleted, onClose, onBu
           </>}
         <Button type="submit" className="w-auto" isPending={busy}>Gửi mã xác minh</Button>
       </form> : <div className="space-y-4"><p>Liên hệ: <strong>{flow.maskedTarget}</strong></p><p className="text-sm">{flow.phase === "verified" ? "Đã xác minh" : "Mã xác minh"} · Hết hạn lúc {new Date(flow.expiresAt).toLocaleTimeString("vi-VN")}{flow.sendsLeft !== null && flow.phase === "code" ? ` · Còn ${flow.sendsLeft} lần gửi lại` : ""}</p>
-        {purpose === "recovery" && <p role="status">Nếu số điện thoại thuộc tài khoản hợp lệ, mã xác minh đã được gửi qua SMS.</p>}
+        {purpose === "recovery" && <p role="status">Nếu số điện thoại thuộc tài khoản hợp lệ, mã xác minh đã được gửi qua Zalo (hoặc SMS nếu số chưa dùng Zalo).</p>}
         {expired && <p role="alert">Lượt xác minh đã hết hạn. Hãy kết thúc lượt này và yêu cầu mã mới.</p>}{halted && <p>Hãy đối chiếu thông tin đã lưu trước khi kết thúc lượt này. Lệnh không được gửi lại tự động.</p>}
         {flow.phase === "code" && !halted && <form className="space-y-3" onSubmit={async (event) => {
           event.preventDefault(); const command = validate({ op: "verify", purpose, id: flow.id, code }); if (!command) return;
