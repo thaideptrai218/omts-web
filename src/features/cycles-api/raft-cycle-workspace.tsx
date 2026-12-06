@@ -41,7 +41,7 @@ const zoneLabelOf = (zone: Pick<ZoneRow, "code" | "name">) => zone.code ? `${zon
 export function RaftCycleWorkspace(props: Props) {
   const params = useSearchParams(), { epoch, select } = useRaftUrlSelection(props.openTab);
   const { identity, permissions } = useApiWorkspace();
-  const { remote: zones, zones: offered, zoneId, setChoice } = useZoneChoice(zone => operationAllowed(props.area, identity, permissions.functionPermissions, "View", zone.id));
+  const { remote: zones, choices: offered, zoneId, setChoice } = useZoneChoice(zone => operationAllowed(props.area, identity, permissions.functionPermissions, "View", zone.id));
   const readOnlyZones = useMemo(() => new Set(offered.filter(zone => zone.statusId === DISCONTINUED).map(zone => zone.id)), [offered]);
   if (zones.error && !zones.data) return <ListStateMessage error={zones.error} onRetry={zones.reload} retryLabel="Tải lại danh mục vùng" />;
   if (!zones.data) return <ListSkeleton />;

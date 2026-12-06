@@ -31,6 +31,7 @@ it("narrows the header when a zone is picked and widens it again with all zones,
   fireEvent.change(screen.getByLabelText("Vùng"), { target: { value: headerZoneIds[2] } });
   await waitFor(() => expect(last()).toMatchObject({ zoneIds: headerZoneIds[2], page: "1" }));
   expect(JSON.parse(localStorage.getItem("omts.selected-zones.v1.header-zones-test")!)).toEqual({ kind: "ids", ids: [headerZoneIds[2]] });
-  // One zone chosen: the header says it, so the rail field is gone.
-  expect(screen.queryByLabelText("Vùng")).toBeNull();
+  fireEvent.change(screen.getByLabelText("Vùng"), { target: { value: "" } });
+  await waitFor(() => expect(last().zoneIds).toBeUndefined());
+  expect(JSON.parse(localStorage.getItem("omts.selected-zones.v1.header-zones-test")!)).toEqual({ kind: "all" });
 });

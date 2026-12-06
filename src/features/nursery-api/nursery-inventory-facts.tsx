@@ -1,3 +1,4 @@
+import { NurseryBatchReservation } from "@/features/work-day-plans/seed-holder-notice";
 import { quantityText, type NurseryDetail } from "./contracts";
 
 const NURSING = 4001, CANCELLED = 4003;
@@ -41,6 +42,7 @@ export function NurseryInventoryFacts({ batch }: { batch: NurseryDetail }) {
       </div>
       <span className="shrink-0 tabular-nums">Đã thả {quantityText(batch.seeded)} / {quantityText(survivors)} ({percentText(seededShare)})</span>
     </div>
+    {batch.remaining > 0 && <NurseryBatchReservation batches={[batch]} />}
     <p className="mt-2 text-xs text-text-muted" title={ESTIMATE}>
       Hao hụt*: {quantityText(loss)}{batch.quantityIn > 0 ? ` · ${percentText(loss / batch.quantityIn * 100)}` : ""}
       {batch.closeLossPieces ? ` (gồm ${quantityText(batch.closeLossPieces)} ghi hao hụt khi đóng đợt)` : ""}

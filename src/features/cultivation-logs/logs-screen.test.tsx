@@ -117,8 +117,9 @@ describe("Nhật ký chăm sóc screen", () => {
     fireEvent.change(zone(), { target: { value: zoneB } });
     await waitFor(() => expect(lastQuery().zoneIds).toBe(zoneB));
     expect(JSON.parse(localStorage.getItem("omts.selected-zones.v1.header-zones-test")!)).toEqual({ kind: "ids", ids: [zoneB] });
-    // One zone chosen: the header says it, so the rail field is gone.
-    expect(screen.queryByLabelText("Vùng nuôi")).toBeNull();
+    expect(zone().value).toBe(zoneB);
+    fireEvent.change(zone(), { target: { value: "" } });
+    await waitFor(() => expect(lastQuery().zoneIds).toBe(""));
   });
   it("lets the Bè filter work only while exactly one zone is chosen, and says why otherwise", async () => {
     show();
@@ -131,6 +132,9 @@ describe("Nhật ký chăm sóc screen", () => {
     await waitFor(() => expect(within(raft()).getByRole("option", { name: "B1-01" })).toBeTruthy());
     fireEvent.change(raft(), { target: { value: raftA } });
     await waitFor(() => expect(lastQuery()).toMatchObject({ zoneIds: zoneA, raftId: raftA }));
+    // Another zone: the raft belonged to the first one, so it no longer applies.
+    fireEvent.change(screen.getByLabelText("Vùng nuôi"), { target: { value: zoneB } });
+    await waitFor(() => expect(lastQuery()).toMatchObject({ zoneIds: zoneB, raftId: "" }));
   });
   it("sends a header subset as one comma list and starts again from the first page", async () => {
     chooseHeaderZones([zoneA, zoneB]);

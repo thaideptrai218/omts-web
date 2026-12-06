@@ -119,6 +119,14 @@ it("shows the history newest first", async () => {
   expect(items.at(-1)?.textContent).toContain("Nhập lô");
 });
 
+it("calls the pieces of a finished nursery batch waiting to be hung, not still nursing", async () => {
+  await mount({ nursingQty: 250, availableQty: 250 });
+  const chips = screen.getByRole("list", { name: "Tình hình sử dụng lô giống" });
+  expect(within(chips).getByText("Ươm xong, chờ thả")).toBeTruthy();
+  expect(within(chips).queryByText("Đang ươm")).toBeNull();
+  expect(within(screen.getByRole("table", { name: "Số lượng của lô giống" })).getByText("Ươm xong, chờ thả")).toBeTruthy();
+});
+
 it("shows an error with a retry, and a loading state before", async () => {
   state.detail.mockResolvedValueOnce({ status: "error", httpStatus: 500, uncertain: false });
   render(<SeedLotDetailPanel id={ids.line} />);

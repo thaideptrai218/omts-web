@@ -5,9 +5,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 const ids = vi.hoisted(() => ({ zone: "11111111-1111-4111-8111-111111111111", raftOk: "22222222-2222-4222-8222-222222222222", raftFull: "33333333-3333-4333-8333-333333333333", planId: "44444444-4444-4444-8444-444444444444",
   batchA: "66666666-6666-4666-8666-666666666666", batchB: "77777777-7777-4777-8777-777777777777", raftOther: "88888888-8888-4888-8888-888888888888" }));
 const { zone, raftOk, raftFull, planId, batchA, batchB, raftOther } = ids;
-const mocks = vi.hoisted(() => ({ zones: vi.fn(), responsibles: vi.fn(), create: vi.fn(), invite: vi.fn(), seedingOptions: vi.fn(), push: vi.fn(), harvestCreate: true, roster: vi.fn(), dayState: vi.fn(), seedLots: vi.fn(), nurseryBatches: vi.fn(), jobs: vi.fn(), shifts: vi.fn(), fieldJobs: vi.fn() }));
+const mocks = vi.hoisted(() => ({ zones: vi.fn(), responsibles: vi.fn(), create: vi.fn(), invite: vi.fn(), seedingOptions: vi.fn(), push: vi.fn(), harvestCreate: true, roster: vi.fn(), dayState: vi.fn(), seedLots: vi.fn(), nurseryBatches: vi.fn(), jobs: vi.fn(), shifts: vi.fn(), fieldJobs: vi.fn(), plans: vi.fn(), planDetail: vi.fn() }));
 vi.mock("./invite-roster", () => ({ loadInviteRoster: mocks.roster, loadDayState: mocks.dayState }));
-vi.mock("./repository", async (original) => ({ ...(await original<typeof import("./repository")>()), planRepository: { create: mocks.create, invite: mocks.invite, seedingOptions: mocks.seedingOptions, seedLotOptions: mocks.seedLots, otherJobOptions: mocks.jobs, workShifts: mocks.shifts, fieldJobOptions: mocks.fieldJobs, responsibles: mocks.responsibles, confirm: vi.fn(), addOutsider: vi.fn() } }));
+vi.mock("./repository", async (original) => ({ ...(await original<typeof import("./repository")>()), planRepository: { list: mocks.plans, detail: mocks.planDetail, create: mocks.create, invite: mocks.invite, seedingOptions: mocks.seedingOptions, seedLotOptions: mocks.seedLots, otherJobOptions: mocks.jobs, workShifts: mocks.shifts, fieldJobOptions: mocks.fieldJobs, responsibles: mocks.responsibles, confirm: vi.fn(), addOutsider: vi.fn() } }));
 vi.mock("@/features/nursery-api/repository", () => ({ nurseryRepository: { read: mocks.nurseryBatches } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("@/features/api-workspace/selected-zones", () => ({ useSelectedZones: () => ({ allSelected: true, selectedIds: [] }) }));
@@ -50,6 +50,7 @@ beforeEach(() => {
   mocks.jobs.mockResolvedValue({ status: "success", data: [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", name: "Vệ sinh bè" }] });
   mocks.shifts.mockResolvedValue({ status: "success", data: [] });
   mocks.fieldJobs.mockResolvedValue({ status: "success", data: [] });
+  mocks.plans.mockResolvedValue({ status: "success", data: [] });
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value(this: HTMLDialogElement) { this.setAttribute("open", ""); } });
   Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value(this: HTMLDialogElement) { this.removeAttribute("open"); } });
 });
@@ -101,7 +102,7 @@ describe("making a plan in steps", () => {
     next();
     await waitFor(() => expect(screen.getByLabelText("Bè *").querySelectorAll("option").length).toBe(4));
     const batches = [...screen.getByLabelText("Đợt ươm nguồn *").querySelectorAll("option")].map((option) => option.textContent);
-    expect(batches).toEqual(["Chọn đợt ươm", "NU000004 · Hàu sữa · sẵn sàng 20/11/2026 · còn 450 mảnh"]);
+    expect(batches).toEqual(["Chọn đợt ươm", "NU000004 · Hàu sữa · sẵn sàng 20/11/2026 · còn 450 mảnh", "NU000005 · Hàu dầu · sẵn sàng 25/11/2026 · còn 0 mảnh · đã dành cho kế hoạch khác"]);
     pickBatch();
     expect((screen.getByLabelText("Số lượng dự kiến (mảnh) *") as HTMLInputElement).value).toBe("450");
     const raft = (code: string) => [...screen.getByLabelText("Bè *").querySelectorAll("option")].find((option) => option.textContent?.startsWith(code)) as HTMLOptionElement;
@@ -277,6 +278,71 @@ describe("making a plan in steps", () => {
     expect(mocks.create).toHaveBeenCalledTimes(1);
     expect(mocks.invite).toHaveBeenCalledTimes(2);
     expect(props.onCreated).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("people who already work at that time", () => {
+  const person = "55555555-5555-4555-8555-555555555555";
+  const busyPlan = { id: "abababab-abab-4bab-8bab-abababababab", code: "KNL000003", status: "Completed", workDate: "2099-01-01", startsAt: "2099-01-01T07:00:00+07:00", expectedEndAt: null, staffing: { confirmed: 1 }, members: [{ employeeId: person, state: "ConfirmedOnBehalf" }] };
+  const busy = () => {
+    mocks.plans.mockResolvedValue({ status: "success", data: [busyPlan] });
+    mocks.planDetail.mockResolvedValue({ status: "success", data: busyPlan });
+  };
+  const toPeople = async () => {
+    next();
+    await waitFor(() => expect(screen.getByLabelText("Bè *").querySelectorAll("option").length).toBe(3));
+    pickBatch();
+    fireEvent.change(screen.getByLabelText("Bè *"), { target: { value: raftOk } });
+    next();
+  };
+
+  it("names the other plan while picking, keeps the invitation and does not let them be confirmed on their behalf", async () => {
+    busy();
+    setup();
+    await toPeople();
+    expect((await screen.findAllByText("Đã có kế hoạch KNL000003 (07:00)")).length).toBeGreaterThan(0);
+    const box = screen.getByLabelText("Chọn Lan") as HTMLInputElement;
+    expect(box.disabled).toBe(false);
+    fireEvent.click(box);
+    expect((screen.getByLabelText("Đã đồng ý: Lan") as HTMLInputElement).disabled).toBe(true);
+    next();
+    expect(await screen.findByText(/Chỉ gửi được lời mời/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Tạo kế hoạch" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("warns on the last step about someone already switched Đã đồng ý and saves nothing until they are only invited", async () => {
+    setup({ thenInvite: [{ id: person, name: "Lan" }] });
+    await toPeople();
+    await screen.findByLabelText("Chọn Lan");
+    fireEvent.click(screen.getByLabelText("Đã đồng ý: Lan"));
+    fireEvent.change(screen.getByRole("combobox", { name: /Lý do/ }), { target: { value: "Đã gọi điện" } });
+    busy();
+    next();
+    expect(await screen.findByText(/Không xác nhận thay được/)).toBeTruthy();
+    const create = () => screen.getByRole("button", { name: "Tạo kế hoạch" }) as HTMLButtonElement;
+    expect(create().disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Chuyển 1 người sang chỉ gửi lời mời" }));
+    expect(create().disabled).toBe(false);
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it("asks before a filled-in form is thrown away", async () => {
+    const props = setup();
+    fireEvent.change(screen.getByLabelText("Mã kế hoạch"), { target: { value: "KNLX" } });
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ qua" }));
+    expect(await screen.findByText(/Bỏ kế hoạch đang nhập\?/)).toBeTruthy();
+    expect(props.onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Đồng ý" }));
+    await waitFor(() => expect(props.onClose).toHaveBeenCalled());
+  });
+
+  it("names the plan that holds the whole batch, with a link to it", async () => {
+    mocks.seedingOptions.mockResolvedValue({ status: "success", data: { ...options().data, batches: [{ id: batchA, code: "NU000008", piecesLeft: 89100, reservedByPlans: 89100, available: 0 }] } });
+    mocks.plans.mockResolvedValue({ status: "success", data: [{ id: planId, code: "KNL000004", kind: "Seeding", status: "Staffing", workDate: "2026-12-06", sourceNurseryBatch: { id: batchA, code: "NU000008" }, expectedQuantity: 89100 }] });
+    setup();
+    next();
+    expect((await screen.findAllByRole("link", { name: "KNL000004" }))[0].getAttribute("href")).toBe("/work/schedule?code=KNL000004");
+    expect(screen.getByText("Các đợt ươm của vùng đã được kế hoạch khác giữ hết.")).toBeTruthy();
   });
 });
 

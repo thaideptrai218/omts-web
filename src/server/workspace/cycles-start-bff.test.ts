@@ -69,8 +69,11 @@ describe("manual start of a cycle (POST /api/cultivation-cycles)", () => {
   });
   it("sends the optional expected seed pieces as a number along with the start", async () => {
     configure(); const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ cycle: view, previousCloseDate: null, lanes: [] }, { status: 201 }));
-    expect((await handleCycleWrite(startRequest({ ...startFields, expectedSeedQuantity: "9500.5" }, []))).status).toBe(200);
-    expect((fetcher.mock.calls[0][1]?.body as FormData).get("expectedSeedQuantity")).toBe("9500.5");
+    expect((await handleCycleWrite(startRequest({ ...startFields, expectedSeedQuantity: "9500" }, []))).status).toBe(200);
+    expect((fetcher.mock.calls[0][1]?.body as FormData).get("expectedSeedQuantity")).toBe("9500");
+    expect((await handleCycleWrite(startRequest({ ...startFields, expectedSeedQuantity: "9500.5" }))).status).toBe(400);
+    expect((await handleCycleWrite(startRequest({ ...startFields, expectedSeedQuantity: "10000001" }))).status).toBe(400);
+    expect((await handleCycleWrite(startRequest({ ...startFields, targetYieldKg: "1231231313" }))).status).toBe(400);
   });
   it("refuses a start without the oyster kind, without the yield, with a nursery batch, with a bad seed quantity or with four photos, before any backend call", async () => {
     configure(); const fetcher = vi.spyOn(globalThis, "fetch");

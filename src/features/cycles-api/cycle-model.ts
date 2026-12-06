@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import { foldVietnamese } from "@/shared/presentation/fold-text";
 import type { cycleView, zoneCycles } from "./contracts";
+import { validateTargetYield } from "./cycle-plan-limits";
 
 export type CycleRow = z.infer<typeof zoneCycles>[number];
 export type CycleView = z.infer<typeof cycleView>;
@@ -37,12 +38,6 @@ export const seedLockedFailure = (failure: { code?: string; problem?: { code?: s
 export type PlanDraft = Record<"startDate" | "targetYieldKg" | "note" | "productId", string>;
 export type PlanField = keyof PlanDraft;
 export const planDraftOf = (cycle: CycleView): PlanDraft => ({ startDate: cycle.startDate, targetYieldKg: cycle.targetYieldKg === null ? "" : String(cycle.targetYieldKg), note: cycle.note ?? "", productId: cycle.productId ?? "" });
-/** Planned total yield (kg): above 0; blank only where the cycle has none yet (an old cycle with no oyster kind). */
-export function validateTargetYield(text: string, required: boolean): string | undefined {
-  if (text.trim() === "") return required ? "Nhập sản lượng dự kiến lớn hơn 0." : undefined;
-  const value = Number(text.replace(",", "."));
-  return Number.isFinite(value) && value > 0 ? undefined : "Nhập sản lượng dự kiến lớn hơn 0.";
-}
 /** Start date is required and not after today; the yield is required for a cycle that has an oyster kind. */
 export function validatePlan(draft: PlanDraft, today: string): Partial<Record<PlanField, string>> {
   const errors: Partial<Record<PlanField, string>> = {};

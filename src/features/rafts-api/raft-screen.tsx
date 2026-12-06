@@ -22,6 +22,7 @@ import { DISCONTINUED, type ZoneRow } from "@/features/zones-api/zone-model";
 import styles from "@/features/farming-management/farming-management.module.css";
 import { createOperationsRepository } from "@/features/operations/repository";
 import { raftSchema } from "@/features/farming-api/contracts";
+import { NurserySeedingNotice } from "./nursery-seeding-notice";
 import { RaftCreateDialog } from "./raft-create-dialog";
 import type { RaftAccess } from "./raft-detail-panel";
 import type { WorkspaceResult } from "@/features/api-workspace/workspace-repository";
@@ -120,6 +121,9 @@ function RaftWorkspace({ zones: offered, filter, pinnedId, onRelease, helpHref }
   const setFilter = <K extends keyof RaftFilters>(key: K, value: RaftFilters[K]) => change(() => setFilters(previous => ({ ...previous, [key]: value })));
   const hasFilter = !!(filters.search || filters.statusId);
   const zoneLabel = zoneLabelOf(zones[0]);
+  const nurseryBatch = params.get("nurseryBatch");
+  // Only the pre-selection leaves the address; Next keeps `useSearchParams` in step with `replaceState`, so the list is not reloaded.
+  const dropNurseryBatch = () => { const url = new URL(window.location.href); url.searchParams.delete("nurseryBatch"); window.history.replaceState(null, "", url); };
   const rail = <>
     <RailHead canReset={hasFilter} onReset={() => change(() => setFilters(emptyRaftFilters))} />
     {pinned ? <PinnedZoneField zone={pinned} filter={filter} className={styles.railSelect} beforeChange={apply => void guard.leave(apply)} onRelease={onRelease} />
@@ -135,7 +139,7 @@ function RaftWorkspace({ zones: offered, filter, pinnedId, onRelease, helpHref }
     footer={<ManagementPagination page={current} pageSize={pageSize} total={rows.length} unit="bè" disabled={list.loading && !list.data} onPage={next => void guard.leave(() => { setPage(next); setExpanded(undefined); })} onPageSize={size => change(() => setPageSize(size))} />}>
     {guard.dialog}
     <ManagementScroller busy={list.loading}>
-      {params.get("nurseryBatch") && <p role="status" className={styles.hint}>Mở bè cần thả giống, vào tab Chu kỳ nuôi và bấm Bắt đầu chu kỳ nuôi: đợt ươm đã chọn được điền sẵn.</p>}
+      {nurseryBatch && <NurserySeedingNotice batchId={nurseryBatch} zones={filter.zones.filter(zone => operationAllowed("cultivation-cycles", identity, functions, "View", zone.id))} onDismiss={dropNurseryBatch} />}
       {!zones.length ? <ListStateMessage>Chưa có vùng nuôi nào để xem bè.</ListStateMessage>
         : list.error && !list.data ? <ListStateMessage error={list.error} onRetry={list.reload} retryLabel="Tải lại" />
         : !list.data ? <ListSkeleton />

@@ -32,13 +32,26 @@ export function SeedLotProgressCell({ lot }: { lot: SeedLotRow }) {
   </div>;
 }
 
+const NURSING_BATCH = 4001, COMPLETED_BATCH = 4002;
+/**
+ * `nursingQty` of the API holds both the batches still nursing and the pieces left of finished ones, waiting to be hung. This splits them, names the figure after what is really there
+ * and lists the finished batches the waiting pieces belong to.
+ */
+export function nurseryPool(lot: SeedLotDetail) {
+  const nursing = Math.min(lot.nursingQty, lot.nurseryBatches.filter((batch) => batch.statusId === NURSING_BATCH).reduce((sum, batch) => sum + batch.quantityIn, 0));
+  const waiting = lot.nursingQty - nursing;
+  const label = waiting <= 0 ? "Đang ươm" : nursing > 0 ? "Trong khu ươm" : "Ươm xong, chờ thả";
+  return { nursing, waiting, label, waitingBatches: waiting > 0 ? lot.nurseryBatches.filter((batch) => batch.statusId === COMPLETED_BATCH) : [] };
+}
+
 /** The chips at the top of the opened lot: what came in, what went where, what the lots gave in kg, what is left. */
 export function SeedLotSummary({ lot }: { lot: SeedLotDetail }) {
   const finished = lot.nurseryBatches.filter((batch) => batch.survivors != null), survivors = finished.reduce((sum, batch) => sum + (batch.survivors ?? 0), 0);
-  const nurseryNote = [finished.length ? `Ươm xong: sống ${fmt(survivors)}` : "", lot.nurseryLossQty > 0 ? `hao ${fmt(lot.nurseryLossQty)}` : ""].filter(Boolean).join(", ") || "Chưa ươm";
+  const pool = nurseryPool(lot), split = pool.nursing > 0 && pool.waiting > 0 ? `Đang ươm ${fmt(pool.nursing)}, chờ thả ${fmt(pool.waiting)}` : "";
+  const nurseryNote = [split, finished.length ? `Ươm xong: sống ${fmt(survivors)}` : "", lot.nurseryLossQty > 0 ? `hao ${fmt(lot.nurseryLossQty)}` : ""].filter(Boolean).join(", ") || "Chưa ươm";
   const chips: { key: string; label: string; value: string; unit: string; note?: string; tone: string }[] = [
     { key: "received", label: "Đã nhập", value: fmt(lot.receivedQty), unit: lot.unitName, note: lot.returnedQty > 0 ? `Đã trả NCC ${fmt(lot.returnedQty)}` : undefined, tone: "border-l-border-strong" },
-    { key: "nursing", label: "Đang ươm", value: fmt(lot.nursingQty), unit: lot.unitName, note: nurseryNote, tone: "border-l-info" },
+    { key: "nursing", label: pool.label, value: fmt(lot.nursingQty), unit: lot.unitName, note: nurseryNote, tone: "border-l-info" },
     { key: "seeded", label: "Đã thả nuôi", value: fmt(lot.seededQty), unit: lot.unitName, tone: "border-l-success" },
     { key: "harvested", label: "Thu hoạch", value: kgText(lot, lot.harvestedKg), unit: "kg", tone: "border-l-primary" },
     { key: "sold", label: "Đã bán", value: kgText(lot, lot.soldKg), unit: "kg", note: lot.returnedFromSaleKg > 0 ? `Khách trả ${fmt(lot.returnedFromSaleKg)} kg` : undefined, tone: "border-l-primary" },

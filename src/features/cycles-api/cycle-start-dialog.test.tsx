@@ -63,10 +63,32 @@ describe("Bắt đầu chu kỳ nuôi", () => {
     expect(mocks.write).not.toHaveBeenCalled();
   });
 
+  it("blocks Tiếp tục while a number is beyond its limit and names the limit", async () => {
+    mount(); await fill();
+    const next = () => screen.getByRole("button", { name: "Tiếp tục" }) as HTMLButtonElement;
+    fireEvent.change(screen.getByLabelText("Sản lượng dự kiến (kg) *"), { target: { value: "1231231313" } });
+    expect(screen.getByRole("alert").textContent).toContain("tối đa 1.000.000 kg");
+    expect(next().disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Sản lượng dự kiến (kg) *"), { target: { value: "2000" } });
+    fireEvent.change(screen.getByLabelText(/Số mảnh giống dự kiến/), { target: { value: "10000001" } });
+    expect(screen.getByRole("alert").textContent).toContain("từ 1 đến 10.000.000");
+    expect(next().disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/Số mảnh giống dự kiến/), { target: { value: "10000000" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(next().disabled).toBe(false);
+  });
+
+  it("stays on step 1 when the optional pieces are not a number", async () => {
+    mount(); await fill();
+    fireEvent.change(screen.getByLabelText(/Số mảnh giống dự kiến/), { target: { value: "abc" } });
+    click("Tiếp tục");
+    expect(screen.getByText("Bước 1/2 · Thông tin chu kỳ")).toBeTruthy();
+  });
+
   it("reviews, then sends the multipart start for the raft with the oyster kind and reports the new cycle", async () => {
     const onStarted = mount(); await fill(); click("Tiếp tục");
     expect(screen.getByText("Bước 2/2 · Xem lại và xác nhận")).toBeTruthy();
-    expect(screen.getByText("Hàu múp")).toBeTruthy(); expect(screen.getByText("2000 kg")).toBeTruthy();
+    expect(screen.getByText("Hàu múp")).toBeTruthy(); expect(screen.getByText("2.000 kg")).toBeTruthy();
     expect(mocks.write).not.toHaveBeenCalled();
     click("Xác nhận bắt đầu chu kỳ");
     await waitFor(() => expect(onStarted).toHaveBeenCalledWith(cycleId));

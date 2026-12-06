@@ -55,8 +55,9 @@ describe("raft screen and the header zones", () => {
     expect(readZones()).toEqual([headerZoneIds[1]]);
     expect(screen.queryByRole("columnheader", { name: "Vùng nuôi" })).toBeNull();
     expect(screen.getByRole("button", { name: /Thêm bè nuôi/ })).toBeTruthy();
-    // One zone chosen: the header says it, so the rail field is gone.
-    expect(screen.queryByLabelText("Vùng nuôi")).toBeNull();
+    fireEvent.change(zoneRail(), { target: { value: "" } });
+    await screen.findByText("B-Z3");
+    expect(headerStored()).toEqual({ kind: "all" });
   });
   it("lists exactly the zones of a header subset and names the subset in the rail", async () => {
     chooseHeaderZones([headerZoneIds[0], headerZoneIds[2]]);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cycleStartFailure, cycleStartForm, emptyCycleStart, validateCycleStart } from "./cycle-start-model";
-import { cycleStartInput } from "./contracts";
+import { cycleEditInput, cycleStartInput } from "./contracts";
 
 const product = "00000000-0000-4000-8000-0000000000b1";
 const filled = { productId: product, expectedSeedQuantity: "", targetYieldKg: "2000", startDate: "2026-11-12", note: "" };
@@ -16,8 +16,17 @@ describe("start form validation", () => {
     expect(validateCycleStart({ ...filled, targetYieldKg: "1,5" }, "2026-11-13")).toEqual({});
     expect(validateCycleStart({ ...filled, startDate: "2026-11-14" }, "2026-11-13").startDate).toBeTruthy();
     expect(validateCycleStart({ ...filled, expectedSeedQuantity: "0" }, "2026-11-13").expectedSeedQuantity).toBeTruthy();
-    expect(validateCycleStart({ ...filled, expectedSeedQuantity: "1,2345" }, "2026-11-13").expectedSeedQuantity).toBeTruthy();
-    expect(validateCycleStart({ ...filled, expectedSeedQuantity: "12000,5" }, "2026-11-13")).toEqual({});
+    expect(validateCycleStart({ ...filled, expectedSeedQuantity: "12000,5" }, "2026-11-13").expectedSeedQuantity).toBeTruthy();
+  });
+  it("keeps both numbers within the sanity limits and names the limit", () => {
+    expect(validateCycleStart({ ...filled, expectedSeedQuantity: "10000000", targetYieldKg: "1000000" }, "2026-11-13")).toEqual({});
+    expect(validateCycleStart({ ...filled, expectedSeedQuantity: "1" }, "2026-11-13")).toEqual({});
+    expect(validateCycleStart({ ...filled, expectedSeedQuantity: "10000001" }, "2026-11-13").expectedSeedQuantity).toContain("10.000.000");
+    expect(validateCycleStart({ ...filled, targetYieldKg: "1000000.01" }, "2026-11-13").targetYieldKg).toContain("1.000.000 kg");
+    expect(cycleStartInput.safeParse({ productId: product, startDate: "2026-11-12", targetYieldKg: 1231231313 }).success).toBe(false);
+    expect(cycleStartInput.safeParse({ productId: product, startDate: "2026-11-12", targetYieldKg: 2000, expectedSeedQuantity: 10_000_001 }).success).toBe(false);
+    expect(cycleStartInput.safeParse({ productId: product, startDate: "2026-11-12", targetYieldKg: 2000, expectedSeedQuantity: 1.5 }).success).toBe(false);
+    expect(cycleEditInput.safeParse({ targetYieldKg: 1_000_001 }).success).toBe(false);
   });
 });
 

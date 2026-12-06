@@ -1,7 +1,7 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { useScopedZones, useSelectedZones } from "@/features/api-workspace/selected-zones";
+import { useScopedZones, useSelectedZones, useSwitchableZones } from "@/features/api-workspace/selected-zones";
 import { DISCONTINUED, readInUseZones, type ZoneRow } from "@/features/zones-api/zone-model";
 import { useLinkedZone } from "./use-linked-zone";
 import { useStickyRemote } from "./use-sticky-remote";
@@ -33,6 +33,8 @@ export function useZoneChoice(allowed?: (zone: ZoneRow) => boolean) {
   const zones: ZoneRow[] = linked ? [...scoped.zones, linked] : scoped.zones;
   const offered = !remote.data || zones.some(zone => zone.id === scoped.zoneId) || linked?.id === choice;
   const zoneId = linked?.id === choice ? linked.id : (offered && scoped.zoneId) || zones[0]?.id || "";
+  // What a one-zone selector lists (`zones` stays what the screen reads).
+  const switchable = useSwitchableZones(inUse, scoped.zones), choices: ZoneRow[] = linked ? [...switchable, linked] : switchable;
   // Nothing is shown until the linked zone is read, so the screen never flashes another zone first.
-  return { remote: { ...remote, data: settled ? remote.data : undefined }, zones, zoneId, setChoice, readOnly: linked?.id === zoneId };
+  return { remote: { ...remote, data: settled ? remote.data : undefined }, zones, choices, zoneId, setChoice, readOnly: linked?.id === zoneId };
 }

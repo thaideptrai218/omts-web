@@ -51,6 +51,11 @@
 .dayGroup:last-child { border-bottom:0; }
 .dayGroup > header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
 .link { color:var(--omts-color-primary); text-decoration:underline; }
+/* Someone who already works at that time: dimmed, the controls stay as they are. */
+.table tbody tr[data-busy] td, .table tbody tr[data-busy] strong { color:var(--omts-color-text-muted); }
+.table tbody tr[data-busy] td.warn { color:#a15c07; }
+.clashNotice { display:grid; gap:6px; padding:10px 12px; border:1px solid color-mix(in srgb, #a15c07 35%, transparent); border-radius:6px; background:color-mix(in srgb, #a15c07 7%, transparent); font-size:12px; }
+.clashNotice ul { display:grid; gap:2px; margin:0; padding-left:18px; list-style:disc; }
 .stepHead { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; }
 .steps { display:flex; flex-wrap:wrap; gap:6px; margin:0; padding:0; list-style:none; }
 .step { display:flex; align-items:center; gap:8px; min-height:34px; padding:0 12px 0 6px; border:1px solid var(--omts-color-border); border-radius:999px; background:var(--omts-color-surface); font-size:13px; font-weight:600; color:var(--omts-color-text-muted); }
