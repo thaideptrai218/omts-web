@@ -12,9 +12,9 @@ export function RecordLanePercentFields({ lanes, values, onChange, kind, default
 }) {
   if (!lanes.length) return null;
   return <fieldset className="min-w-0 space-y-2">
-    <legend className="text-sm font-medium">{kind === "seeding" ? "% làn đạt (ước lượng)" : "Phần trăm thu thêm trong lần này"}</legend>
+    <legend className="text-sm font-medium">{kind === "seeding" ? "% làn đạt (ước lượng)" : "Phần trăm thu thêm trong lần này *"}</legend>
     {kind === "seeding" && <p className="text-xs text-text-muted">Ước lượng phần làn thả thêm trong lần này bằng mắt, độc lập với số mảnh. {remaining ? "Mặc định là phần còn lại của làn (100% trừ phần đã thả); có thể giảm nhưng không vượt phần còn lại." : "Mặc định 100%."}</p>}
-    {kind === "harvest" && <p className="text-xs text-text-muted">{remaining ? "Mặc định thu hết phần còn lại của làn (100% trừ phần đã thu); chỉnh tay cho những làn chưa thu hết. " : "Mặc định 100%; chỉnh tay cho những làn chưa thu hết. "}Phần trăm độc lập với số lồng.</p>}
+    {kind === "harvest" && <p className="text-xs text-text-muted">Chỉ hỏi những làn chưa thu hết. Ước lượng bằng mắt phần của làn đã thu trong chuyến này, độc lập với số lồng; làn thu hết được tự tính đủ.</p>}
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{lanes.map(lane => {
       const left = remaining?.[String(lane)], typed = Number((values[lane] ?? "").replace(",", "."));
       return <UnitField key={`${kind}-percent-${lane}`} label={`Làn ${lane}`} unit="%" decimals={2} min={0.01} max={left !== undefined && left > 0 ? left : 100}

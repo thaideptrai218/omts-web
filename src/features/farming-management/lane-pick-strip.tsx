@@ -4,7 +4,7 @@ import { LaneColumn } from "./lane-column";
 import styles from "./lane-overview.module.css";
 
 /**
- * The tall lane columns of the raft "Làn" tab as a picker: the same `LaneColumn` (percent on top, number badge and state under it, fill height = % farmed or harvested) in the same horizontally scrolling strip,
+ * The tall lane columns of the raft "Làn" tab as a picker: the same `LaneColumn` (percent on top, number badge and state under it, fill height = % of oysters left) in the same horizontally scrolling strip,
  * in its select mode. A picked column has the brand border, a ✓ and a tint; a lane with `disabled` is hatched and its reason (`description`) is the tooltip. `onToggle` gets the lane and whether Shift was held.
  */
 export function LanePickStrip({ lanes, picked, onToggle, label, pickedLabel, disabled = false }: {
@@ -18,7 +18,7 @@ export function LanePickStrip({ lanes, picked, onToggle, label, pickedLabel, dis
         active={picked.includes(lane.laneNumber)} disabled={disabled || !!lane.disabled} onClick={() => undefined} onToggle={shift => onToggle(lane.laneNumber, shift)} />)}</div>
     </div>
     <p className={styles.legend}>
-      <span>Kéo ngang hoặc dùng phím ← → để xem làn</span><span>Chiều cao cột = % tiến độ</span><span><i className={styles.pickedKey} aria-hidden="true" />{pickedLabel}</span>
+      <span>Kéo ngang hoặc dùng phím ← → để xem làn</span><span>Chiều cao cột = % hàu còn lại</span><span><i className={styles.pickedKey} aria-hidden="true" />{pickedLabel}</span>
       {hasBlocked && <span><i className={styles.blockedKey} aria-hidden="true" />Không chọn được (rê chuột để xem lý do)</span>}
     </p>
   </section>;

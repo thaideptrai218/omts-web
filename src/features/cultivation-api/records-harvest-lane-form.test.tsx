@@ -51,16 +51,16 @@ it("shows the KHT, the work-day plan, the product and the orders read-only, then
   expect(screen.getByLabelText("Người tham gia").textContent).toContain("Nguyễn An");
   expect(screen.queryByLabelText("Tiến độ thu hoạch của bè")).toBeNull();
   expect(screen.queryByLabelText("Số lồng thu được")).toBeNull();
-  // The cages are counted on the boat: the field starts empty and the plan's figure is only a hint; there is no kg and no percent to type.
+  // The cages are counted on the boat: the field starts empty and the plan's figure is only a hint; there is no kg to type, and no percent until a lane is left unfinished.
   expect((screen.getByLabelText("Số lồng dòng 1") as HTMLInputElement).value).toBe("");
   expect(screen.getByText("Kế hoạch dự kiến ~6 lồng.")).toBeTruthy();
   expect(screen.queryByLabelText("Số kg dòng 1")).toBeNull();
   expect(screen.queryByText(/ước tính/i, { selector: "p" })).toBeNull();
-  expect(screen.queryByText("Phần trăm thu thêm trong lần này")).toBeNull();
+  expect(screen.queryByText(/Phần trăm thu thêm trong lần này/)).toBeNull();
   expect(screen.queryByLabelText("Làn 1")).toBeNull();
 });
 
-it("sends the lanes picked, the lanes finished, the whole cages, the product line and the plan, with no crew, no kg and no percent", async () => {
+it("sends the lanes picked, the lanes finished, the whole cages, the product line and the plan, with no crew and no kg, and the percent of the unfinished lane", async () => {
   const user = userEvent.setup();
   open();
   await selectLane(1);
@@ -69,13 +69,16 @@ it("sends the lanes picked, the lanes finished, the whole cages, the product lin
   expect((screen.getByRole("checkbox", { name: "Làn 1 thu hết" }) as HTMLInputElement).checked).toBe(true);
   expect((screen.getByRole("checkbox", { name: "Làn 2 thu hết" }) as HTMLInputElement).checked).toBe(true);
   await user.click(screen.getByRole("checkbox", { name: "Làn 1 thu hết" }));
+  // Only the lane left unfinished asks how much of it was taken.
+  await user.type(screen.getByLabelText("Làn 1"), "30");
+  expect(screen.queryByLabelText("Làn 2")).toBeNull();
   await attachPhoto();
   await fillCages(user);
   await save(user);
   await waitFor(() => expect(state.upload).toHaveBeenCalledTimes(1));
   const [action, files, body, , raftId, zoneId] = state.upload.mock.calls[0];
   expect([action, files.length, raftId, zoneId]).toEqual(["harvest-record", 1, ids.raft, ids.zone]);
-  expect(body).toEqual({ laneNumbers: [1, 2], finishedLaneNumbers: [2], cageCount: 6, productLines: [{ productId: ids.product, cageCount: 6, kg: null }], harvestPlanLineId: ids.line, workDayPlanId: ids.work });
+  expect(body).toEqual({ laneNumbers: [1, 2], finishedLaneNumbers: [2], lanePercents: { "1": 30 }, cageCount: 6, productLines: [{ productId: ids.product, cageCount: 6, kg: null }], harvestPlanLineId: ids.line, workDayPlanId: ids.work });
   expect(harvestValues.safeParse(body).success).toBe(true);
 });
 
@@ -93,6 +96,21 @@ it("a lane picked is ticked thu hết by default, the tick can be taken off, and
   expect(screen.getByText("Đã chọn 0 làn")).toBeTruthy();
   await selectLane(1);
   expect((screen.getByRole("checkbox", { name: "Làn 1 thu hết" }) as HTMLInputElement).checked).toBe(true);
+});
+
+it("does not save an unfinished lane without its percent, or with more than is left on it", async () => {
+  const user = userEvent.setup();
+  open();
+  await selectLane(2);
+  await user.click(screen.getByRole("checkbox", { name: "Làn 2 thu hết" }));
+  await fillCages(user);
+  await user.click(screen.getByRole("button", { name: "Lưu" }));
+  expect(await screen.findByText("Nhập % đã thu cho làn chưa thu hết: làn 2.")).toBeTruthy();
+  // 40% of lane 2 was taken by earlier lots, so 60% is the most this trip can take.
+  await user.type(screen.getByLabelText("Làn 2"), "70");
+  await user.click(screen.getByRole("button", { name: "Lưu" }));
+  expect((await screen.findAllByText(/Làn 2 chỉ còn 60% có thể thu\./)).length).toBeGreaterThan(0);
+  expect(state.upload).not.toHaveBeenCalled();
 });
 
 it("greys the lanes that cannot be harvested with the reason, and a click on one picks nothing", async () => {
