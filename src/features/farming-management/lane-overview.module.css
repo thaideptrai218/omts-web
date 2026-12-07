@@ -37,6 +37,9 @@
 .track { order: 2; position: relative; display: block; height: 148px; width: 100%; overflow: hidden; border: 1px solid color-mix(in srgb, var(--lane-color) 45%, var(--omts-color-surface)); border-radius: 10px; background: var(--omts-color-surface); transition: box-shadow 120ms ease, border-color 120ms ease; }
 .fill, .seededFill { position: absolute; inset: auto 0 0; background: color-mix(in srgb, var(--lane-color) 82%, var(--omts-color-surface)); }
 .seededFill { background: color-mix(in srgb, var(--omts-lane-growing) 42%, var(--omts-color-surface)); }
+/* A lane being harvested: green is the oysters left, as on a growing lane; the part taken above it is the harvesting colour. With the share unknown there is no green fill, so the backdrop stays as it is. */
+.column[data-state="BeingHarvested"] .fill { background: color-mix(in srgb, var(--omts-lane-growing) 82%, var(--omts-color-surface)); }
+.column[data-state="BeingHarvested"] .seededFill:has(+ .fill) { background: color-mix(in srgb, var(--omts-lane-harvesting) 42%, var(--omts-color-surface)); }
 .laneNumber { order: 3; display: block; width: 40px; height: 24px; border-radius: 999px; background: var(--lane-color); color: var(--omts-lane-ink); font-size: 12px; line-height: 24px; text-align: center; white-space: nowrap; }
 .stateLabel { order: 4; min-height: 26px; color: var(--omts-color-text-muted); font-size: 10.5px; font-weight: 500; line-height: 13px; text-align: center; }
 .column[data-state="NotSeeded"] .percent, .column[data-state="Available"] .percent { color: var(--omts-color-text-muted); }
@@ -52,8 +55,7 @@
 .column[data-blocked] { cursor: not-allowed; }
 .column[data-blocked] .track { border-style: dashed; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--omts-lane-inactive) 22%, var(--omts-color-surface)) 0 5px, var(--omts-lane-track) 5px 9px); }
 .column[data-blocked] .fill, .column[data-blocked] .seededFill { opacity: 0.4; }
-.column[data-blocked] .percent, .column[data-blocked] .stateLabel, .column[data-blocked] .laneNumber { opacity: 0.6; }
-.overview [data-state="NotSeeded"], .overview [data-state="Available"] { --lane-color: var(--omts-lane-empty); }
+.column[data-blocked] .percent, .column[data-blocked] .stateLabel, .column[data-blocked] .laneNumber, .column[data-blocked] .overview [data-state="NotSeeded"], .overview [data-state="Available"] { --lane-color: var(--omts-lane-empty); }
 .overview [data-state="Growing"] { --lane-color: var(--omts-lane-growing); }
 .overview [data-state="BeingHarvested"] { --lane-color: var(--omts-lane-harvesting); }
 .overview [data-state="Harvested"] { --lane-color: var(--omts-lane-harvested); }

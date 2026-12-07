@@ -10,7 +10,7 @@ import { toggleLaneSelection } from "./lane-selection";
 export type PickerLane = LaneProgressFacts & { blocked?: string };
 
 /**
- * The one lane picker of the record forms (Thu hoạch, Thả giống): the tall lane columns of the raft "Làn" tab in their select mode (the fill still shows the % farmed or harvested). Click a column to pick
+ * The one lane picker of the record forms (Thu hoạch, Thả giống): the tall lane columns of the raft "Làn" tab in their select mode (the fill shows the oysters left on each lane). Click a column to pick
  * it, Shift+click for a range from the last lane clicked, or type a range ("1-30"). A lane that cannot be picked is hatched and says why on hover. `finished` + `onFinishedChange` (harvest only) add a "thu hết" tick beside each
  * picked lane, so there is no separate list of finished lanes; a lane taken out of the picked ones is taken out of the finished ones too. With `finishedByDefault` a lane is ticked "thu hết" the moment it is picked.
  */

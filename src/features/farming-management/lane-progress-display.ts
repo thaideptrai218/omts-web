@@ -17,6 +17,15 @@ const colorTokens: Record<LaneDisplayState, string> = {
 const percent = (value?: number | null) => typeof value === "number" && Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : undefined;
 export const formatLanePercent = (value: number | null) => value === null ? "Chưa ghi %" : `${value.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}%`;
 
+/**
+ * Share of the lane that still holds oysters: what was hung, less the harvested part of it (a finished lane is 100% harvested, however much was hung). Losses are not recorded per lane, so only harvests count.
+ * Null: a harvest nobody put a percent on. Undefined: nothing to say (not seeded, damaged, out of service).
+ */
+function oystersLeft(state: LaneDisplayState, seeded: number, harvested: number | null): number | null | undefined {
+  if (state !== "Growing" && state !== "BeingHarvested" && state !== "Harvested") return undefined;
+  return harvested === null ? null : Math.round(seeded * (100 - harvested)) / 100;
+}
+
 /** Percentages are authoritative; physical incidents always win. Never invent a partial harvest percentage. */
 export function laneProgressDisplay(lane: LaneProgressFacts) {
   const legacy = typeof lane.state === "number" ? legacyStates[lane.state] : lane.state;
@@ -29,10 +38,12 @@ export function laneProgressDisplay(lane: LaneProgressFacts) {
     : harvestedPercent === null && known === "BeingHarvested" || harvestedPercent !== null && harvestedPercent > 0 ? "BeingHarvested" : seededPercent > 0 ? "Growing" : "NotSeeded";
   if (lane.isDamaged || known === "Damaged") state = "Damaged";
   if (lane.isOutOfService || lane.statusId === 2002 || known === "OutOfService") state = "OutOfService";
-  const fillPercent = state === "Damaged" || state === "OutOfService" ? 100
-    : state === "Harvested" || state === "BeingHarvested" ? harvestedPercent : seededPercent;
+  const left = oystersLeft(state, seededPercent, harvestedPercent);
+  // The column's number and height: the oysters left on a seeded lane, whatever its state.
+  const fillPercent = state === "Damaged" || state === "OutOfService" ? 100 : left === undefined ? seededPercent : left;
+  const leftText = left === undefined ? "" : ` · Còn hàu ${left === null ? "chưa rõ" : formatLanePercent(left)}`;
   return { state, label: laneStateLabels[state], colorToken: colorTokens[state], seededPercent, harvestedPercent,
-    fillPercent, percentLabel: formatLanePercent(fillPercent),
+    fillPercent, percentLabel: fillPercent === null ? "Chưa rõ" : formatLanePercent(fillPercent),
     inferred: seeded === undefined || harvested === undefined,
-    description: `${laneStateLabels[state]} · Đã thả ${formatLanePercent(seededPercent)} · Đã thu ${formatLanePercent(harvestedPercent)}` };
+    description: `${laneStateLabels[state]} · Đã thả ${formatLanePercent(seededPercent)} · Đã thu ${formatLanePercent(harvestedPercent)}${leftText}` };
 }

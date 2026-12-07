@@ -20,6 +20,9 @@ import { HarvestCycleProductBanner } from "./harvest-cycle-product-banner";
 import { LanePicker } from "@/features/farming-management/lane-picker";
 import { harvestPickerLanes } from "./harvest-lane-choices";
 import { laneSummary } from "./harvest-lane-ranges";
+import { RecordLanePercentFields } from "./record-lane-percent-fields";
+import { lanePercentsProblem, selectedLanePercents } from "./record-lane-percents";
+import { overRemainingPercentProblem } from "./seeding-lane-remaining-percent";
 import { HarvestPlanSummary } from "./harvest-plan-summary";
 import { HarvestProductLines, WHOLE_CAGES_MESSAGE, blankLine, linesPayload, linesProblem, linesTotals, useHarvestProducts, type HarvestLine } from "./harvest-product-lines";
 import { harvestWarningTexts } from "./harvest-warning-text";
@@ -36,6 +39,7 @@ export function harvestInvalidFieldText(error: z.ZodError): string {
     case "productLines": return `Sản phẩm thu hoạch: chọn sản phẩm. ${WHOLE_CAGES_MESSAGE}`;
     case "laneNumbers": return "Làn thu hoạch: chọn ít nhất một làn thu được.";
     case "finishedLaneNumbers": return "Làn đã thu hết phải nằm trong các làn của chuyến này.";
+    case "lanePercents": return "Phần trăm từng làn phải lớn hơn 0 đến 100, tối đa 2 số thập phân.";
     case "cageCount": return `Số lồng thu hoạch phải từ 1 đến 100.000. ${WHOLE_CAGES_MESSAGE}`;
     default: return "Thông tin chuyến thu hoạch chưa hợp lệ. Hãy kiểm tra lại các trường đã nhập.";
   }
@@ -47,7 +51,7 @@ export type HarvestLineTarget = Pick<HarvestPlanTarget, "lineId" | "planCode" | 
 /**
  * "Thu hoạch" of a KHT line, the one harvest form (a harvest is recorded only from the work-day plan of its line): pick the lanes of the raft that were harvested (grid, range, shift-click), tick the lanes harvested
  * to the end ("thu hết"), then the cages of the one product line and the photos. The cages are counted on the boat: required, whole numbers (a half-full cage is one cage) and never filled in from the plan, whose figure
- * is only shown as a hint. No kg and no percent of a lane is asked: the kg come from weighing at the port. The head shows the KHT, its order and the work-day plan (KNL) read-only, and the crew is the plan's.
+ * is only shown as a hint. No kg is asked: the kg come from weighing at the port. A lane not harvested to the end asks the percent this trip took, so the lane screens can say how much is left on it. The head shows the KHT, its order and the work-day plan (KNL) read-only, and the crew is the plan's.
  * After the save the next step is weighing the lot cage by cage; warnings of the lot come back as notices.
  */
 export function HarvestLaneForm({ zoneId, raftId, data, target, workPlan, onClose, onSaved }: {
@@ -58,6 +62,10 @@ export function HarvestLaneForm({ zoneId, raftId, data, target, workPlan, onClos
 }) {
   const cycleProductId = target.expectedProductId ?? data.cycleProductId ?? data.cycle?.productId ?? undefined, cycleProductName = data.cycleProductName ?? data.cycle?.productName ?? undefined;
   const [lanes, setLanes] = useState<number[]>([]), [finished, setFinished] = useState<number[]>([]);
+  const [percents, setPercents] = useState<Record<string, string>>({});
+  // A lane ticked "thu hết" needs no figure: the server gives it whatever was left.
+  const partial = lanes.filter(number => !finished.includes(number));
+  const percentLeft = Object.fromEntries(data.lanes.map(lane => [String(lane.laneNumber), Math.max(0, Math.round((100 - (lane.harvestedPercent ?? 0)) * 100) / 100)]));
   const [lines, setLines] = useState<HarvestLine[]>(() => [{ ...blankLine(), productId: cycleProductId ?? "", cages: "" }]);
   const [started] = useState(() => JSON.stringify(lines.map(line => [line.productId, line.cages])));
   // The cycle's own product stays offered even when it is no longer sold: the lot carries it.
@@ -91,7 +99,11 @@ export function HarvestLaneForm({ zoneId, raftId, data, target, workPlan, onClos
     const bad = photoValidationMessage(photos.length, false);
     setPhotoError(bad);
     if (bad || photoBusy) return;
-    const parsed = c.harvestValues.safeParse({ laneNumbers: lanes, finishedLaneNumbers: finished, cageCount: totals.cages, productLines: linesPayload(lines), harvestPlanLineId: target.lineId, workDayPlanId: workPlan.id });
+    const missing = partial.filter(number => !percents[number]?.trim());
+    if (missing.length) { setError(`Nhập % đã thu cho làn chưa thu hết: ${laneSummary(missing).toLowerCase()}.`); return; }
+    const percentsBad = lanePercentsProblem(partial, percents) ?? overRemainingPercentProblem(partial, percents, percentLeft, "thu");
+    if (percentsBad) { setError(percentsBad); return; }
+    const parsed = c.harvestValues.safeParse({ laneNumbers: lanes, finishedLaneNumbers: finished, ...(partial.length ? { lanePercents: selectedLanePercents(partial, percents) } : {}), cageCount: totals.cages, productLines: linesPayload(lines), harvestPlanLineId: target.lineId, workDayPlanId: workPlan.id });
     if (!parsed.success) { setError(harvestInvalidFieldText(parsed.error)); return; }
     setError(undefined);
     // Too early for the oysters: only a question to confirm, the harvest is never refused for it.
@@ -126,6 +138,7 @@ export function HarvestLaneForm({ zoneId, raftId, data, target, workPlan, onClos
           <LanePicker lanes={harvestPickerLanes(data.lanes)} values={lanes} onChange={setLanes} finished={finished} onFinishedChange={setFinished} finishedByDefault label="Làn thu hoạch *"
             selectAllLabel="Chọn tất cả làn thu được" pickedLabel="Thu lần này" disabled={editor.disabled || !data.canRecordHarvest}
             emptyMessage="Chưa có làn nào thu hoạch được. Làn cần được thả giống và đang hoạt động." />
+          <RecordLanePercentFields kind="harvest" lanes={partial} values={percents} onChange={setPercents} remaining={percentLeft} error={farmingFieldError(editor.mutation.failure?.problem, "LanePercent")} />
         </CollapsibleSection>
         <RecordCrewReadOnly compact plan={workPlan} responsible={workPlan.responsible?.name} crew={planCrewOf(workPlan)} outsiders={outsiderCountOf(workPlan)} />
         <CollapsibleSection title="Sản phẩm thu hoạch" description="Sản phẩm của chu kỳ: đếm số lồng ngay trên thuyền. Kg được chốt khi cân tại cảng." columns={1}>

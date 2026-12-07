@@ -91,7 +91,7 @@ export function LaneOverview(props: Props) {
             disabled={selecting ? selectionDisabled || !eligible.includes(lane.laneNumber) : !!lane.disabled}
             onToggle={shift => toggle(lane.laneNumber, shift)} onClick={async event => { const target = event.currentTarget; if (await onLaneClick?.(lane.laneNumber, event) === false) return; setAnchor(target); setLocalOpened(current => current === lane.laneNumber && !side ? undefined : lane.laneNumber); }} />)}</div>}
     </div>
-    {!!lanes.length && <p className={styles.legend}><span>Kéo ngang hoặc dùng phím ← → để xem làn</span><span>Chiều cao cột = % tiến độ</span><span><i aria-hidden="true" />Ngừng hoạt động</span></p>}
+    {!!lanes.length && <p className={styles.legend}><span>Kéo ngang hoặc dùng phím ← → để xem làn</span><span>Chiều cao cột = % hàu còn lại</span><span><i aria-hidden="true" />Ngừng hoạt động</span></p>}
     </div>
     {/* The record form that hosts the strip is itself a <form>: the panel (which holds its own forms) is mounted through a portal into this slot so the React tree has no nested forms. */}
     <div ref={setSlot} className={styles.sideSlot} />
