@@ -84,7 +84,7 @@ function ClaimWindowBlock({ days, owner, pending, onSave }: { days: number; owne
   const valid = draft !== null && Number.isInteger(draft) && draft >= 1 && draft <= MAX_CLAIM_DAYS;
   return <section className={s.block} aria-labelledby="customer-claim-window">
     <div className={s.head}><div><h3 id="customer-claim-window">Thời hạn khiếu nại, trả hàng</h3>
-      <p>Số ngày kể từ ngày hóa đơn mà thương lái còn gửi được khiếu nại để trả hàng hoặc xin giảm giá. Hợp tác xã vẫn tự lập phiếu trả hàng được sau hạn này.</p></div></div>
+      <p>Số ngày kể từ ngày hóa đơn mà thương lái còn gửi được khiếu nại để trả hàng hoặc xin giảm giá. Mỗi hóa đơn giữ hạn tại lúc lập: đổi số ngày chỉ áp dụng cho hóa đơn lập sau đó. Hợp tác xã vẫn tự lập phiếu trả hàng được sau hạn này.</p></div></div>
     <div className={s.summaryRow}>
       <UnitInput label="Số ngày được trả hàng" unit="ngày" wrapperClassName="w-32" min={1} max={MAX_CLAIM_DAYS} disabled={!owner || pending} value={draft} onChange={setDraft} />
       {owner && <Button className="w-auto" disabled={pending || !valid || draft === days} onClick={() => { if (valid) onSave(draft); }}>Lưu số ngày</Button>}
