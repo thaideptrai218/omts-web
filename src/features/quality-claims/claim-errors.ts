@@ -9,7 +9,7 @@ export function submitErrorText(failure: ClaimFailure): string | undefined {
   if (failure.uncertain) return "Chưa xác nhận được báo cáo đã được gửi hay chưa. Hãy xem mục \"Báo cáo của tôi\" để đối chiếu trước khi gửi lại.";
   if (failure.httpStatus === 400 || failure.code === "MSG-GEN-01") return "Cần có mô tả (tối đa 2.000 ký tự) và từ 1 đến 10 ảnh JPEG hoặc PNG, mỗi ảnh tối đa 10 MB.";
   if (failure.httpStatus === 404) return "Không tìm thấy hóa đơn này trong tài khoản của bạn. Hãy mở lại báo cáo từ đúng hóa đơn.";
-  if (failure.httpStatus === 409) return "Không thể báo vấn đề cho hóa đơn này: hóa đơn đã hủy, đã có phiếu trả hàng hoặc đang có một báo cáo chờ hợp tác xã phản hồi.";
+  if (failure.httpStatus === 409) return "Không thể báo vấn đề cho hóa đơn này: hóa đơn đã quá hạn khiếu nại, đã hủy, đã có phiếu trả hàng hoặc đang có một báo cáo chờ hợp tác xã phản hồi.";
   if (failure.httpStatus === 403) return "Chỉ tài khoản thương lái mới gửi được báo cáo vấn đề chất lượng.";
   return undefined;
 }

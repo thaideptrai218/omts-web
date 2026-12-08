@@ -68,6 +68,23 @@ it("turns the warning off without losing the limits", async () => {
   await waitFor(() => expect(state.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ debtWarningEnabled: false, maxDebtAmount: 700000 })));
 });
 
+it("saves the number of days a trader may still return goods", async () => {
+  state.settings.mockResolvedValue({ status: "success", data: stored({ claimWindowDays: 3 }) });
+  const user = userEvent.setup();
+  render_();
+  const days = await screen.findByLabelText("Số ngày được trả hàng");
+  await user.clear(days);
+  await user.type(days, "7");
+  await user.click(screen.getByRole("button", { name: "Lưu số ngày" }));
+  await waitFor(() => expect(state.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ claimWindowDays: 7, rowVersion: "v1" })));
+});
+
+it("hides the number of days while the backend does not send it", async () => {
+  render_();
+  await screen.findByLabelText("Email");
+  expect(screen.queryByLabelText("Số ngày được trả hàng")).toBeNull();
+});
+
 it("shows why a save failed and reads the settings again", async () => {
   state.saveSettings.mockResolvedValue({ status: "error", httpStatus: 409, uncertain: false, code: "MSG06" });
   const user = userEvent.setup();

@@ -100,7 +100,7 @@ export const customerRepository = {
 };
 
 export type SettingsBody = {
-  debtWarningEnabled: boolean; maxDebtAmount: number | null; maxDebtDays: number | null; allowMoreDebtOverLimit: boolean; noDebtForWalkIn: boolean; requiredFields: c.RequiredFields; rowVersion: string;
+  debtWarningEnabled: boolean; maxDebtAmount: number | null; maxDebtDays: number | null; allowMoreDebtOverLimit: boolean; noDebtForWalkIn: boolean; requiredFields: c.RequiredFields; rowVersion: string; claimWindowDays?: number;
 };
 
 export type PaymentBody = {
