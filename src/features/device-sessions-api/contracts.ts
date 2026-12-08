@@ -8,7 +8,7 @@ export const deviceKeySchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 export const deviceViewSchema = z.object({
   deviceKey: deviceKeySchema.nullable(),
   clientType: z.enum(["Web", "Mobile"]),
-  authMethod: z.enum(["Password", "ZaloMiniApp"]),
+  authMethod: z.enum(["Password", "ZaloMiniApp", "ZaloWeb"]),
   deviceName: z.string().max(200).nullable(),
   userAgent: z.string().max(1024).nullable(),
   maskedIpAddress: z.string().max(64).nullable(),

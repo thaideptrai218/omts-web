@@ -19,6 +19,13 @@ export const loginRequestSchema = z.strictObject({
   deviceId: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/).optional(),
 });
 
+// "Đăng nhập bằng Zalo": the code Zalo sent back and the PKCE verifier this browser's flow cookie kept (RFC 7636).
+export const zaloWebLoginRequestSchema = z.strictObject({
+  code: z.string().min(1).max(2048),
+  codeVerifier: z.string().regex(/^[A-Za-z0-9._~-]{43,128}$/),
+  deviceId: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/).optional(),
+});
+
 export const authTokensSchema = z.object({
   accessToken: apiTextSchema,
   accessTokenExpiresAt: z.iso.datetime({ offset: true }),
