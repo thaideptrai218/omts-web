@@ -8,7 +8,7 @@ import { farmingZoneListQuerySchema, prepareFarmingZoneListRequest } from "@/fea
 export const backendEndpointSchema = z.enum([
   "login", "refresh", "identity", "permissions", "profileRead", "profileUpdate", "logout",
   "employeeUpdate", "employeeUnlink", "employeeList", "employeeRead",
-  "farmingZoneList", "passwordChange",
+  "farmingZoneList", "passwordChange", "zaloWebLogin",
 ]);
 type Endpoint = z.infer<typeof backendEndpointSchema>;
 type Target = Readonly<{ url: string; method: "GET" | "POST" | "PUT" | "DELETE" }>;
@@ -23,6 +23,7 @@ const routes: Readonly<Record<StaticEndpoint, Readonly<{ path: string; method: T
   profileUpdate: { path: "/api/me/profile", method: "PUT" },
   logout: { path: "/api/auth/logout", method: "POST" },
   passwordChange: { path: "/api/me/password", method: "POST" },
+  zaloWebLogin: { path: "/api/auth/zalo/web-login", method: "POST" },
 };
 
 const employeeIdParameters = z.strictObject({ employeeId: apiIdSchema });

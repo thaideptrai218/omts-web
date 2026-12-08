@@ -15,6 +15,7 @@ describe("server backend endpoint catalog, no fetch", () => {
     ["login", "POST", "/api/auth/login"], ["refresh", "POST", "/api/auth/refresh"], ["identity", "GET", "/api/me"],
     ["permissions", "GET", "/api/me/permissions"], ["profileRead", "GET", "/api/me/profile"],
     ["profileUpdate", "PUT", "/api/me/profile"], ["logout", "POST", "/api/auth/logout"],
+    ["zaloWebLogin", "POST", "/api/auth/zalo/web-login"],
   ])("resolves only catalog endpoint %s", (endpoint, method, path) => {
     expect(resolveBackendEndpoint(config(), endpoint)).toEqual({
       status: "resolved", target: { url: `https://backend.example.test${path}`, method },

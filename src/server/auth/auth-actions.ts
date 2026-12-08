@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { authTokensSchema, loginRequestSchema } from "@/features/auth/api/auth-contract.schemas";
+import { authTokensSchema, loginRequestSchema, zaloWebLoginRequestSchema } from "@/features/auth/api/auth-contract.schemas";
 import { currentPasswordChangeSchema } from "@/features/account-security/schemas/change-password-schema";
 import type { MessageCode } from "@/shared/messages/message-catalog";
 import type { BackendRequest } from "../backend/backend-request";
@@ -64,6 +64,25 @@ export function createAuthActions(dependencies: Readonly<{
     return { status: "none", refused: refused || renewed.status === "rejected" };
   }
 
+  // An existing live session wins; otherwise the API is asked for a new one and its tokens become the cookies.
+  async function signIn(header: unknown, client: ClientMeta, signal: AbortSignal, request: BackendRequest): Promise<AuthActionResult> {
+    if (!cookies) return unavailable;
+    const existing = await existingSession(header, client);
+    if (existing.status === "active") return existing;
+    if (existing.status === "unavailable") return unavailable;
+    const response = await backend.request(request, { client, signal })
+      .catch((): BackendTransportResult => ({ status: "unavailable" }));
+    if (response.status === "http-error") {
+      return response.httpStatus >= 400 && response.httpStatus < 500
+        ? { status: "rejected", code: response.code, httpStatus: response.httpStatus } : unavailable;
+    }
+    if (response.status !== "success" || signal.aborted) return unavailable;
+    const tokens = authTokensSchema.safeParse(response.data);
+    const set = tokens.success && sessionFromAccessToken(tokens.data.accessToken) ? cookiesForTokens(cookies, tokens.data, clock()) : undefined;
+    if (!tokens.success || !set) return unavailable;
+    return { status: "created", destination: sessionDestination(phaseFromTokenFlags(tokens.data)), cookies: set };
+  }
+
   return Object.freeze({
     refresh: refresher.refresh,
     authenticate: refresher.authenticate,
@@ -79,20 +98,16 @@ export function createAuthActions(dependencies: Readonly<{
         ...(deviceId ? { deviceId } : {}),
       });
       if (!credentials.success) return { status: "invalid-input" };
-      const existing = await existingSession(header, client);
-      if (existing.status === "active") return existing;
-      if (existing.status === "unavailable") return unavailable;
-      const response = await backend.request({ endpoint: "login", body: credentials.data }, { client, signal })
-        .catch((): BackendTransportResult => ({ status: "unavailable" }));
-      if (response.status === "http-error") {
-        return response.httpStatus >= 400 && response.httpStatus < 500
-          ? { status: "rejected", code: response.code, httpStatus: response.httpStatus } : unavailable;
-      }
-      if (response.status !== "success" || signal.aborted) return unavailable;
-      const tokens = authTokensSchema.safeParse(response.data);
-      const set = tokens.success && sessionFromAccessToken(tokens.data.accessToken) ? cookiesForTokens(cookies, tokens.data, clock()) : undefined;
-      if (!tokens.success || !set) return unavailable;
-      return { status: "created", destination: sessionDestination(phaseFromTokenFlags(tokens.data)), cookies: set };
+      return signIn(header, client, signal, { endpoint: "login", body: credentials.data });
+    },
+
+    // "Đăng nhập bằng Zalo": the API exchanges the code Zalo sent back (with its PKCE verifier) and signs in the linked account.
+    async loginWithZalo(header: unknown, input: Readonly<{ code: string; codeVerifier: string }>, client: ClientMeta, signal: AbortSignal,
+      deviceId?: string): Promise<AuthActionResult> {
+      if (!cookies || signal.aborted) return unavailable;
+      const body = zaloWebLoginRequestSchema.safeParse({ code: input.code, codeVerifier: input.codeVerifier, ...(deviceId ? { deviceId } : {}) });
+      if (!body.success) return { status: "invalid-input" };
+      return signIn(header, client, signal, { endpoint: "zaloWebLogin", body: body.data });
     },
 
     // Always ends with both cookies cleared. The API session is revoked whenever a token that can

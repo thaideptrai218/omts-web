@@ -1,13 +1,25 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { LoginForm } from "./login-form";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClassName } from "@/components/ui/button";
 import { LOCAL_SIGN_OUT_MESSAGE, loginWithApi, logoutWithApi } from "../api/api-auth-client";
 import { formatMessage, messageCatalog, type MessageCode } from "@/shared/messages/message-catalog";
 
-export function ApiLoginForm() {
-  const [error, setError] = useState<string>();
+// Why "Đăng nhập bằng Zalo" sent the browser back to /login (?zalo=<reason>, set by the callback route).
+const zaloFailures: Readonly<Record<string, string>> = {
+  "not-linked": "Tài khoản Zalo này chưa liên kết với OMTS. Hãy mở OMTS trong Zalo, bấm Liên kết tài khoản, rồi đăng nhập lại.",
+  refused: "Tài khoản liên kết với Zalo này chưa được dùng hệ thống. Hãy liên hệ chủ hợp tác xã.",
+  cancelled: "Bạn chưa cho phép OMTS dùng tài khoản Zalo. Hãy thử lại nếu muốn đăng nhập bằng Zalo.",
+  expired: "Lượt đăng nhập bằng Zalo đã hết hạn. Hãy bấm Đăng nhập bằng Zalo lần nữa.",
+  invalid: "Zalo chưa xác nhận được tài khoản. Hãy bấm Đăng nhập bằng Zalo lần nữa.",
+  unavailable: "Chưa thể đăng nhập bằng Zalo lúc này. Hãy thử lại sau hoặc đăng nhập bằng mật khẩu.",
+};
+
+export function ApiLoginForm({ zaloEnabled = false }: Readonly<{ zaloEnabled?: boolean }>) {
+  const zaloReason = useSearchParams().get("zalo");
+  const [error, setError] = useState<string | undefined>(zaloReason && Object.hasOwn(zaloFailures, zaloReason) ? zaloFailures[zaloReason] : undefined);
   const [reset, setReset] = useState(false);
   const [pending, setPending] = useState(false);
   return <section className="login-panel">
@@ -30,6 +42,13 @@ export function ApiLoginForm() {
       }
       return result.status === "waited";
     }} />
+    {zaloEnabled && <div className="mt-4 grid gap-3">
+      <div className="flex items-center gap-3 text-xs text-muted" aria-hidden="true">
+        <span className="h-px flex-1 bg-border" />hoặc<span className="h-px flex-1 bg-border" />
+      </div>
+      {/* A full navigation: the start route answers with a redirect to Zalo. */}
+      <a href="/api/auth/zalo/start" className={buttonClassName("secondary")}>Đăng nhập bằng Zalo</a>
+    </div>}
     <div className="login-links mt-5 flex flex-wrap gap-4 text-sm font-semibold text-primary"><Link href="/recover">Quên mật khẩu</Link></div>
     {reset && <div className="mt-4 grid gap-3">
       <Button variant="secondary" onClick={() => window.location.reload()}>Kiểm tra lại phiên</Button>
