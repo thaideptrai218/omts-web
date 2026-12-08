@@ -14,14 +14,14 @@ import { customerRepository, errorText, type SettingsBody } from "./repository";
 import { useCustomerSettings } from "./use-customer-settings";
 import s from "./customer-settings.module.css";
 
-const MAX_AMOUNT = 999_999_999_999, MAX_DAYS = 3650;
+const MAX_AMOUNT = 999_999_999_999, MAX_DAYS = 3650, MAX_CLAIM_DAYS = 365;
 const group = (digits: string) => digits ? new Intl.NumberFormat("vi-VN").format(Number(digits)) : "";
 const bodyOf = (settings: CustomerSettings, patch: Partial<SettingsBody> = {}): SettingsBody => ({
   debtWarningEnabled: settings.debtWarningEnabled, maxDebtAmount: settings.maxDebtAmount ?? null, maxDebtDays: settings.maxDebtDays ?? null, allowMoreDebtOverLimit: settings.allowMoreDebtOverLimit,
-  noDebtForWalkIn: settings.noDebtForWalkIn, requiredFields: settings.requiredFields, rowVersion: settings.rowVersion, ...patch,
+  noDebtForWalkIn: settings.noDebtForWalkIn, requiredFields: settings.requiredFields, rowVersion: settings.rowVersion, claimWindowDays: settings.claimWindowDays, ...patch,
 });
 
-/** Thiết lập → Khách hàng: the debt warning and the fields a customer profile must have. Everyone who views customers reads it; only the Cooperative Owner changes it. */
+/** Thiết lập → Khách hàng: the debt warning, the days a trader may still complain or return, and the fields a customer profile must have. Everyone who views customers reads it; only the Cooperative Owner changes it. */
 export function CustomerSettingsPanel() {
   const owner = useApiWorkspace().identity.subjectType === "CooperativeOwner", { notify } = useToast();
   const remote = useCustomerSettings();
@@ -61,6 +61,8 @@ export function CustomerSettingsPanel() {
         <Button className="w-auto" variant="secondary" onClick={() => setDialog(true)}>Xem chi tiết</Button>
       </div>}
     </section>
+    {settings.claimWindowDays !== undefined && <ClaimWindowBlock key={settings.claimWindowDays} days={settings.claimWindowDays} owner={owner} pending={pending}
+      onSave={(claimWindowDays) => void save({ claimWindowDays }, "Đã lưu số ngày được trả hàng.")} />}
     <section className={s.block} aria-labelledby="customer-required">
       <div className={s.head}><div><h3 id="customer-required">Thiết lập thông tin bắt buộc</h3><p>Thiết lập tính bắt buộc cho các trường thông tin khách hàng.</p></div></div>
       <div className={s.grid}>
@@ -74,6 +76,20 @@ export function CustomerSettingsPanel() {
     </section>
     {dialog && <DebtWarningDialog settings={settings} onClose={() => setDialog(false)} onSave={async (patch) => { if (await save({ ...patch, debtWarningEnabled: true }, "Đã lưu cảnh báo công nợ khách hàng.")) setDialog(false); }} pending={pending} owner={owner} error={error} />}
   </div>;
+}
+
+/** Số ngày thương lái còn được khiếu nại / trả hàng. `key` theo giá trị đã lưu nên ô nhập tự lấy lại số mới sau khi lưu hoặc tải lại. */
+function ClaimWindowBlock({ days, owner, pending, onSave }: { days: number; owner: boolean; pending: boolean; onSave(days: number): void }) {
+  const [draft, setDraft] = useState<number | null>(days);
+  const valid = draft !== null && Number.isInteger(draft) && draft >= 1 && draft <= MAX_CLAIM_DAYS;
+  return <section className={s.block} aria-labelledby="customer-claim-window">
+    <div className={s.head}><div><h3 id="customer-claim-window">Thời hạn khiếu nại, trả hàng</h3>
+      <p>Số ngày kể từ ngày hóa đơn mà thương lái còn gửi được khiếu nại để trả hàng hoặc xin giảm giá. Hợp tác xã vẫn tự lập phiếu trả hàng được sau hạn này.</p></div></div>
+    <div className={s.summaryRow}>
+      <UnitInput label="Số ngày được trả hàng" unit="ngày" wrapperClassName="w-32" min={1} max={MAX_CLAIM_DAYS} disabled={!owner || pending} value={draft} onChange={setDraft} />
+      {owner && <Button className="w-auto" disabled={pending || !valid || draft === days} onClick={() => { if (valid) onSave(draft); }}>Lưu số ngày</Button>}
+    </div>
+  </section>;
 }
 
 function debtSummary(settings: CustomerSettings) {

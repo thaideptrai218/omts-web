@@ -44,6 +44,8 @@ export type RequiredFieldKey = (typeof requiredFieldKeys)[number][0];
 export const requiredFields = z.object({ phoneNumber2: z.boolean(), email: z.boolean(), gender: z.boolean(), birthDate: z.boolean(), address: z.boolean(), facebook: z.boolean(), bank: z.boolean(), taxCode: z.boolean() });
 export const customerSettings = z.object({
   debtWarningEnabled: z.boolean(), maxDebtAmount: money.nullish(), maxDebtDays: count.nullish(), allowMoreDebtOverLimit: z.boolean(), noDebtForWalkIn: z.boolean(), requiredFields, rowVersion: text,
+  // Số ngày kể từ ngày hóa đơn mà thương lái còn gửi được khiếu nại (và từ đó trả hàng). Vắng mặt khi backend chưa có trường này.
+  claimWindowDays: count.optional(),
 });
 export type CustomerSettings = z.infer<typeof customerSettings>;
 export type RequiredFields = z.infer<typeof requiredFields>;

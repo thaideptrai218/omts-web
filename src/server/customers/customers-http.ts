@@ -61,7 +61,7 @@ const paymentBody = z.strictObject({
 const reason = z.string().trim().min(1).max(1000), rowVersion = z.string().min(1).max(200);
 const settingsBody = z.strictObject({
   debtWarningEnabled: z.boolean(), maxDebtAmount: z.number().int().positive().max(999_999_999_999).nullable(), maxDebtDays: z.number().int().min(1).max(3650).nullable(), allowMoreDebtOverLimit: z.boolean(),
-  noDebtForWalkIn: z.boolean(), requiredFields: c.requiredFields.strict(), rowVersion,
+  noDebtForWalkIn: z.boolean(), requiredFields: c.requiredFields.strict(), rowVersion, claimWindowDays: z.number().int().min(1).max(365).optional(),
 });
 const write = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("create"), body: saveBody }),

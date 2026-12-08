@@ -63,7 +63,7 @@ export function buildSettingsGroups(gate: SettingsGate): SettingsSection[] {
     ]) },
     { key: "sales", label: "Bán hàng", items: keep([
       [isOwner && gate.canReadProducts, { href: panelHref("products"), panel: "products", label: "Sản phẩm", icon: "product", editor: OWNER, description: "Nhóm sản phẩm hàu; đơn vị tính dùng chung với Vật tư & Giống.", keywords: ["hàu", "nhóm sản phẩm", "đơn vị tính", "hang hoa", "hau", "nhom san pham"] }],
-      [isOwner && holds("CUSTOMERS", "View"), { href: panelHref("customers"), panel: "customers", label: "Khách hàng", icon: "users", editor: OWNER, description: "Cảnh báo công nợ và thông tin bắt buộc khi thêm khách hàng.", keywords: ["công nợ", "khách", "thương lái", "cong no", "khach", "thuong lai"] }],
+      [isOwner && holds("CUSTOMERS", "View"), { href: panelHref("customers"), panel: "customers", label: "Khách hàng", icon: "users", editor: OWNER, description: "Cảnh báo công nợ, số ngày được trả hàng và thông tin bắt buộc khi thêm khách hàng.", keywords: ["công nợ", "khách", "thương lái", "trả hàng", "khiếu nại", "số ngày", "cong no", "khach", "thuong lai", "tra hang", "khieu nai", "so ngay"] }],
     ]) },
     { key: "finance", label: "Tài chính", items: keep([
       [holds("CASH_BOOK_SETTINGS", "Edit"), { href: panelHref("cash-book"), panel: "cash-book", label: "Sổ quỹ", icon: "payment", editor: GRANTED, description: "Tài khoản ngân hàng, ví điện tử và loại thu chi dùng cho phiếu thu chi.", keywords: ["thu chi", "ngân hàng", "ví", "ví điện tử", "momo", "tiền mặt", "phiếu thu", "phiếu chi", "thu chi", "ngan hang", "vi dien tu", "tien mat", "phieu thu", "phieu chi", "quỹ", "quy"] }],

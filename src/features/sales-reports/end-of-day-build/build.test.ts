@@ -139,9 +139,9 @@ describe("Tổng hợp", () => {
   });
   it("ô chỉ số và ba bảng nhỏ", () => {
     const doc = buildDocument(summary);
-    expect(doc.tiles.map((t) => t.label)).toEqual(["Doanh thu thuần", "Thực thu", "Công nợ", "Tổng thu", "Tổng chi", "Khối lượng bán"]);
-    expect(doc.tables.map((t) => t.title)).toEqual(["Bán hàng", "Thu chi theo quỹ", "Hàng hóa"]);
-    expect(doc.tables[0].rows.find((r) => r.cells[0].text === "Tiền cọc nhận trong kỳ")?.cells[1].text).toBe("1.000.000");
+    expect(doc.tiles.map((t) => t.label)).toEqual(["Doanh thu thuần", "Thực thu", "Công nợ", "Tổng thu", "Tổng chi", "Lãi / lỗ (thu − chi)", "Khối lượng bán"]);
+    expect(doc.tables.map((t) => t.title)).toEqual(["Kết quả trong kỳ", "Bán hàng", "Thu chi theo quỹ", "Hàng hóa"]);
+    expect(doc.tables[1].rows.find((r) => r.cells[0].text === "Tiền cọc nhận trong kỳ")?.cells[1].text).toBe("1.000.000");
   });
 });
 
