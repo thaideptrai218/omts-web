@@ -98,7 +98,14 @@ describe("Ghi nhận of a plan", () => {
   });
   describe("a harvest plan whose KHT is still Phiếu tạm", () => {
     const harvest = { ...base, kind: "Harvest", status: "Ready", raft: { id: "r", code: "B01" }, harvestPlan: { harvestPlanId: "kht-1", lineId: "line-1" } };
-    const draft = (patch: object = {}, line: object = {}) => ({ id: "kht-1", code: "KHT000001", statusId: 4201, rowVersion: "k1", allowedActions: ["Edit", "Confirm"], lines: [{ id: "line-1", raftCode: "B01", canHarvest: false, lot: null, ...line }], ...patch });
+    const draft = (patch: object = {}, line: object = {}) => ({ id: "kht-1", code: "KHT000001", statusId: 4201, rowVersion: "k1", allowedActions: ["Edit", "Confirm"], orders: [], lines: [{ id: "line-1", raftCode: "B01", canHarvest: false, lot: null, ...line }], ...patch });
+    it("holds the confirm back while a purchase request is not accepted, and links to it", async () => {
+      kht.detail.mockResolvedValue({ status: "success", data: draft({ orders: [{ code: "DH000001", unacceptedRequestCode: "YC000009" }] }) });
+      view(harvest);
+      const button = await screen.findByRole("button", { name: "Chốt kế hoạch thu hoạch" }) as HTMLButtonElement;
+      expect(button.disabled).toBe(true);
+      expect(screen.getByRole("link", { name: "YC000009 (đơn DH000001)" })).toBeTruthy();
+    });
     it("cannot record yet and offers Chốt kế hoạch thu hoạch, which confirms the KHT with its row version and reads the plan again", async () => {
       kht.detail.mockResolvedValue({ status: "success", data: draft() });
       kht.confirm.mockResolvedValue({ status: "success", data: {} });

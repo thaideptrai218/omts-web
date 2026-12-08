@@ -20,6 +20,7 @@ import type { PlanAccess } from "./plan-access";
 import { PLANS_PATH, PlanStatus } from "./plan-labels";
 import { planNextStepHint, planTotals } from "./plan-logic";
 import { PlanLineActions } from "./plan-line-actions";
+import { pendingOfPlan, PendingRequestsNotice } from "./plan-pending-requests";
 import { confirmHarvestPlan, confirmWarnings } from "./plan-confirm-flow";
 import { PlanWeighingTab } from "./plan-weighing-tab";
 import { PlanWorkPlansTab, unlockedRaftsText } from "./plan-work-plans-tab";
@@ -51,6 +52,8 @@ function Body({ plan, access, onChanged }: { plan: PlanView; access: PlanAccess;
   const hint = planNextStepHint(plan.statusId, access.owner ? "owner" : "zone");
   // A plan cannot be confirmed while a raft's work-day plan is not locked; a raft short of people only warns.
   const unlocked = unlockedRaftsText(plan);
+  // A purchase request behind an order is accepted before the plan is confirmed.
+  const waiting = can("Confirm") ? pendingOfPlan(plan.orders) : [];
 
   async function run(work: () => Promise<Result<unknown> | "declined">, done: string) {
     setPending(true); setError(undefined);
@@ -76,7 +79,8 @@ function Body({ plan, access, onChanged }: { plan: PlanView; access: PlanAccess;
   return <div className={listStyles.tabBody}>{confirmation.dialog}
     <header className={docStyles.head}><div><h3>{plan.code}</h3><PlanStatus statusId={plan.statusId} /></div></header>
     {hint && <p className="text-sm text-text-muted" data-testid="plan-next-step">{hint}</p>}
-    {unlocked && can("Confirm") && <p className="text-sm text-warning" role="status" data-testid="plan-not-locked">{unlocked}. Bấm Chốt kế hoạch để chốt đội các bè cùng lúc, hoặc chốt lịch từng bè trước ở tab Bè và nhân công.</p>}
+    <PendingRequestsNotice requests={waiting} />
+    {unlocked && can("Confirm") && !waiting.length && <p className="text-sm text-warning" role="status" data-testid="plan-not-locked">{unlocked}. Bấm Chốt kế hoạch để chốt đội các bè cùng lúc, hoặc chốt lịch từng bè trước ở tab Bè và nhân công.</p>}
     <div className={`${docStyles.headFacts} ${styles.planFacts}`}>
       <div><span>Thời gian dự kiến:</span><strong>{viDateTime(plan.plannedAt)}</strong></div>
       <div><span>Vùng:</span>{plan.zones.length ? <strong className="flex flex-wrap gap-x-2">{plan.zones.map((zone) => <Link key={zone.id} className={docStyles.link} href={farmingReferenceHref("zone", { recordId: zone.id, search: zone.code })}>{zone.code}</Link>)}</strong> : <strong>—</strong>}</div>
@@ -114,7 +118,7 @@ function Body({ plan, access, onChanged }: { plan: PlanView; access: PlanAccess;
       </div>
       <div>
         {can("Edit") && access.edit && <Button className="w-auto" disabled={pending} onClick={() => router.push(`${PLANS_PATH}/${plan.id}/edit`)}><InterfaceIcon name="pencil" className="size-4" />Chỉnh sửa</Button>}
-        {can("Confirm") && access.edit && <Button className="w-auto" disabled={pending} onClick={() => void confirmPlan()}><InterfaceIcon name="check" className="size-4" />Chốt kế hoạch</Button>}
+        {can("Confirm") && access.edit && <Button className="w-auto" disabled={pending || waiting.length > 0} onClick={() => void confirmPlan()}><InterfaceIcon name="check" className="size-4" />Chốt kế hoạch</Button>}
       </div>
     </footer>
   </div>;

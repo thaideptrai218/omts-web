@@ -17,6 +17,7 @@ import { PLAN } from "@/features/harvest-plans/contracts";
 import { usePlanAccess } from "@/features/harvest-plans/plan-access";
 import { confirmHarvestPlan, confirmWarnings } from "@/features/harvest-plans/plan-confirm-flow";
 import { harvestPlanFor, lineCanHarvest } from "@/features/harvest-plans/plan-logic";
+import { pendingOfPlan, PendingRequestsNotice, type PendingRequest } from "@/features/harvest-plans/plan-pending-requests";
 import { errorText as harvestPlanErrorText, planRepository as harvestPlanRepository } from "@/features/harvest-plans/repository";
 import { NurseryBatchDialog } from "@/features/nursery-api/nursery-batch-dialog";
 import { NurseryCompleteFromPlan } from "@/features/nursery-api/nursery-complete-from-plan";
@@ -44,8 +45,8 @@ export function RecordActionButton({ action, busy = false }: { action: RecordAct
     {action.askToLock && <span className="text-xs text-text-muted" data-testid="record-ask-to-lock">{action.askToLock}</span>}
   </>;
 }
-/** "Chốt kế hoạch thu hoạch" of the KHT of a harvest plan that is still Phiếu tạm: `disabledReason` is why it cannot be pressed yet (a raft whose work-day plan is not locked yet). */
-export type ConfirmAction = { label: string; run(): void; pending: boolean; disabledReason?: string };
+/** "Chốt kế hoạch thu hoạch" of the KHT of a harvest plan that is still Phiếu tạm: `disabledReason` is why it cannot be pressed yet (a purchase request not accepted yet, listed in `waiting`). */
+export type ConfirmAction = { label: string; run(): void; pending: boolean; disabledReason?: string; waiting: PendingRequest[] };
 
 /** What a plan without a record says: over or cancelled (a plan short of people can still record: that is only a warning). */
 export function notRunning(plan: WorkDayPlan) {
@@ -126,9 +127,11 @@ export function usePlanRecord(plan: WorkDayPlan, onPlan: (plan: WorkDayPlan) => 
     else action = recordAction("Ghi nhận thu hoạch");
   }
 
-  const confirm: ConfirmAction | undefined = draftKht && draftKht.allowedActions.includes("Confirm") && planAccess.edit
-    ? { label: "Chốt kế hoạch thu hoạch", run: () => void confirmPlan(), pending: confirming, }
-    : undefined;
+  let confirm: ConfirmAction | undefined;
+  if (draftKht && draftKht.allowedActions.includes("Confirm") && planAccess.edit) {
+    const waiting = pendingOfPlan(draftKht.orders);
+    confirm = { label: "Chốt kế hoạch thu hoạch", run: () => void confirmPlan(), pending: confirming, waiting, ...(waiting.length ? { disabledReason: "Yêu cầu mua chưa được nhận đơn" } : {}) };
+  }
 
   const popups: ReactNode = <PlanLockedProvider planId={plan.id} onLocked={onPlan}>{confirmation.dialog}
     {popup === "record" && plan.kind === "Seeding" && <SeedingRecordEntry plan={plan} onClose={close} onSaved={recordSaved} />}
@@ -151,6 +154,7 @@ export function PlanRecordPanel({ plan, onPlan }: { plan: WorkDayPlan; onPlan(pl
   const careDay = allowsManualComplete(plan) && !isClosed(plan.status) && plan.allowed.canComplete;
   return <div className={listStyles.tabBody}>{lifecycle.dialog}
     <ErrorNotice error={lifecycle.error ?? record.confirmError} />
+    {record.confirm && <PendingRequestsNotice requests={record.confirm.waiting} />}
     {plan.kind === "Harvest" && record.loading ? <Skeleton />
       : plan.kind === "Harvest" && record.error ? <ListStateMessage error={record.error} onRetry={record.reload} retryLabel="Tải lại" />
         : <div className={docStyles.innerScroll}><table className={docStyles.inner} aria-label={`Ghi nhận ${planKindLabel(plan).toLowerCase()}`}>

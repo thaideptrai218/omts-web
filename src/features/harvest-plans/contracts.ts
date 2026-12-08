@@ -38,7 +38,7 @@ export const planLine = z.object({
   /** The work-day plan (Kế hoạch ngày làm) of the line's raft: who harvests it. Opened in its own dialog; `full` false = the raft is short of people and the plan cannot be handed out. */
   workPlan: z.object({ id, code: text, status: z.enum(workPlanStatuses), requiredPeople: count, present: count, missing: count, full: z.boolean(), /** Who is in charge of the raft's work: an Owner or a Zone Manager of its zone. */ responsible: account.nullish() }).nullish(),
 });
-export const planOrder = z.object({ id, code: text, statusId: count, status: text, customer: z.object({ id, code: text, name: text }).nullish() });
+export const planOrder = z.object({ id, code: text, statusId: count, status: text, customer: z.object({ id, code: text, name: text }).nullish(), unacceptedRequestCode: opt });
 /**
  * One row of "Cân và giao hàng": an order of the plan (or an order outside it that has a sheet on a lot of the plan, `inPlan` false) with the kg it asked, the kg its completed sheets weighed on the plan's lots,
  * its sheets and invoices; `canInvoice` when any sheet can be invoiced now.
