@@ -24,6 +24,7 @@ import { PlanCrewStep, type CrewEntry } from "./plan-crew-step";
 import { PLANS_PATH, planHref, planStatusLabel } from "./plan-labels";
 import { blankFormLine, buildPlanBody, coverage, formLineOf, formOf, ordersStepProblem, plannedCages, raftsStepProblem, shortageText, type FormLine, type PlanForm } from "./plan-logic";
 import { useOrderNeeds } from "./plan-order-needs";
+import { pendingOfOrders, PendingRequestsNotice } from "./plan-pending-requests";
 import { PlanOrderPicker } from "./plan-order-picker";
 import { PlanRaftStep } from "./plan-raft-step";
 import { PlanReviewStep, type ReviewEntry } from "./plan-review-step";
@@ -101,6 +102,8 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
    */
   const linked = form.orderIds.length > 0 && !orders.error && !orders.loading, wanted = useMemo(() => new Set(rows.map((row) => row.productId)), [rows]);
   const restrict = linked && wanted.size > 0;
+  // A purchase request behind a picked order is accepted before the plan is confirmed; "Lưu nháp" stays open.
+  const waiting = pendingOfOrders(orders.byOrder?.values() ?? []);
   const responsibles = useLineResponsibles(form.lines.map((line) => line.zoneId));
   const plannedDate = form.plannedAt.slice(0, 10);
 
@@ -207,7 +210,8 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
           onPickRaft={pickRaft} onPatchLine={patchLine} onAddLine={() => patch({ lines: [...form.lines, blankFormLine()] })} onRemoveLine={removeLine} />}
         {step === 2 && <PlanCrewStep entries={entries} crews={crews} plannedDate={plannedDate} startsAt={fromLocalValue(form.plannedAt)} rights={rights} disabled={pending}
           onCrew={(key, change) => setCrews((current) => new Map(current).set(key, change(crewOf(current, key))))} />}
-        {step === 3 && <PlanReviewStep form={form} orderCodes={orderCodes} entries={review} crews={crews} coverage={rows} notLocked={givenOut ? undefined : notLocked} saved={saved} failures={failures} />}
+        {step === 3 && !givenOut && <PendingRequestsNotice requests={waiting} draftFirst />}
+        {step === 3 && <PlanReviewStep form={form} orderCodes={orderCodes} entries={review} crews={crews} coverage={rows} notLocked={givenOut || waiting.length ? undefined : notLocked} saved={saved} failures={failures} />}
       </fieldset>
       {!access.owner && <p className={styles.muted}>Chỉ Chủ hợp tác xã lập và chốt kế hoạch thu hoạch.</p>}
       <footer className={styles.stepFoot}>
@@ -221,7 +225,7 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
             ? <Button className="w-auto" isPending={pending} onClick={() => void submit(false)}>Lưu</Button>
             : <>
               <Button className="w-auto" variant="secondary" disabled={pending} onClick={() => void submit(false)}>Lưu nháp</Button>
-              <Button className="w-auto" isPending={pending} disabled={pending} onClick={() => void submit(true)}>Chốt kế hoạch</Button>
+              <Button className="w-auto" isPending={pending} disabled={pending || waiting.length > 0} onClick={() => void submit(true)}>Chốt kế hoạch</Button>
             </>)}
         </div>
       </footer>

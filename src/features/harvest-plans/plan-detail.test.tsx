@@ -278,3 +278,19 @@ it("says so when the plan has no order, with no Lập hóa đơn to press", asyn
   expect(screen.getByText("Kế hoạch chưa có đơn đặt hàng nào.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Lập hóa đơn" })).toBeNull();
 });
+
+it("holds Chốt kế hoạch back while a purchase request of an order waits, and links to it", async () => {
+  await open(draft({ orders: [{ id: id(9), code: "DH000005", unacceptedRequestCode: "YC000012" }] }), ownerAccess);
+  expect((screen.getByRole("button", { name: "Chốt kế hoạch" }) as HTMLButtonElement).disabled).toBe(true);
+  const link = within(screen.getByTestId("plan-pending-requests")).getByRole("link", { name: "YC000012 (đơn DH000005)" });
+  expect(link.getAttribute("href")).toBe("/sales/orders?requests=open&request=YC000012");
+  cleanup();
+  await open(draft(), ownerAccess);
+  expect((screen.getByRole("button", { name: "Chốt kế hoạch" }) as HTMLButtonElement).disabled).toBe(false);
+  expect(screen.queryByTestId("plan-pending-requests")).toBeNull();
+});
+
+it("keeps the waiting request of an order through the schema the BFF reads the plan with", async () => {
+  const { planOrder } = await import("./contracts");
+  expect(planOrder.parse({ id: id(9), code: "DH000005", statusId: 4401, status: "Draft", unacceptedRequestCode: "YC000012" }).unacceptedRequestCode).toBe("YC000012");
+});
