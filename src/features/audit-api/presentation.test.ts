@@ -21,6 +21,23 @@ describe("owner-facing audit summary", () => {
     expect(auditAction("SupplierPayment.Recorded")).toBe("Ghi nhận");
   });
 });
+describe("cooperative profile audit", () => {
+  it("shows the short name and every other changed profile field", () => {
+    const changes = importantChanges(
+      { FullName: "Hợp tác xã Trung Nam", ShortName: "HTX Trung Nam TB1", TaxCode: "0312345678", BusinessLines: ["Nuôi hàu"], LegalRepresentative: "Nguyễn Văn A" },
+      { FullName: "Hợp tác xã Trung Nam", ShortName: "HTX Trung Nam", TaxCode: "0312345678", BusinessLines: ["Nuôi hàu", "Chế biến"], LegalRepresentative: "Nguyễn Văn A" });
+    expect(changes).toEqual([
+      { label: "Tên viết tắt", before: "HTX Trung Nam TB1", after: "HTX Trung Nam" },
+      { label: "Ngành nghề kinh doanh", before: "Nuôi hàu", after: "Nuôi hàu, Chế biến" },
+    ]);
+  });
+  it("shows a changed field it has no label for, but never ids, versions, files or nested objects", () => {
+    expect(importantChanges(
+      { PondDepth: 2, OwnerId: "a", RowVersion: "v1", LogoUrl: "k1", Nested: { a: 1 } },
+      { PondDepth: 3, OwnerId: "b", RowVersion: "v2", LogoUrl: "k2", Nested: { a: 2 } },
+    )).toEqual([{ label: "Pond depth", before: "2", after: "3" }]);
+  });
+});
 describe("audit filter presentation", () => {
   it("names a filter action by its record type and verb, and falls back for unknown values", () => {
     expect(actionOptionLabel("SupplierPayment.Recorded")).toBe("Giao dịch nhà cung cấp · Ghi nhận");

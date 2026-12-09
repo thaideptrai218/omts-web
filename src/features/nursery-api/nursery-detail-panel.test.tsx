@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
-const mocks = vi.hoisted(() => ({ detail: vi.fn(), save: vi.fn(), allowed: true }));
+const mocks = vi.hoisted(() => ({ detail: vi.fn(), save: vi.fn(), allowed: true, plans: vi.fn() }));
+const dialog = vi.hoisted(() => ({ props: undefined as Record<string, unknown> | undefined }));
+vi.mock("@/features/work-day-plans/repository", () => ({ planRepository: { list: mocks.plans } }));
+vi.mock("@/features/work-day-plans/plan-dialog", () => ({ WorkDayPlanDialog: (props: Record<string, unknown>) => { dialog.props = props; return <section aria-label="Kế hoạch ngày làm" />; } }));
 vi.mock("./service", () => ({ nurseryService: mocks }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => ({ identity: {}, permissions: { functionPermissions: [] } }) }));
 vi.mock("@/features/operations/permissions", () => ({ operationAllowed: () => mocks.allowed }));
@@ -13,10 +16,10 @@ const batch = nurseryDetailSchema.parse({ id: "n", code: "NU01", zoneId: "z", zo
   startDate: "2026-11-01", daysNursing: 13, statusId: 4002, status: "Completed", rowVersion: "v1", canCorrectSurvivors: true, survivors: 900,
   seeded: 400, remaining: 500, seedLot: { id: "lot", code: "PN1-1", itemName: "Giống hàu", unit: "con" },
   usage: [{ raftId: "r", raftCode: "B1-06", cycleId: "c", seeded: 400, lastSeedingOn: "2026-11-12" }] });
-afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.allowed = true; });
+afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.allowed = true; dialog.props = undefined; });
 function mount(record: NurseryDetail) {
   mocks.detail.mockResolvedValue({ status: "success", data: record });
-  render(<NurseryDetailPanel id="n" zoneId="z" onChanged={vi.fn()} onComplete={vi.fn()} onCorrect={vi.fn()}
+  render(<NurseryDetailPanel id="n" zoneId="z" onChanged={vi.fn()} onCorrect={vi.fn()}
     guard={{ dirty: { current: false }, pending: { current: false }, leave: vi.fn(), dialog: undefined }} />);
 }
 describe("nursery detail V2", () => {
@@ -70,6 +73,28 @@ describe("nursery detail V2", () => {
     expect(screen.getByRole("button", { name: "Hoàn tất ươm" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Xóa đợt ươm" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Sửa số sống sót|Đóng đợt ươm/ })).toBeNull();
+  });
+  it("starts the Hoàn tất ươm plan of the batch instead of completing it on the spot", async () => {
+    mocks.plans.mockResolvedValue({ status: "success", data: [] });
+    mount({ ...batch, statusId: 4001, canEdit: true, canComplete: true });
+    fireEvent.click(await screen.findByRole("button", { name: "Hoàn tất ươm" }));
+    expect(await screen.findByRole("region", { name: "Kế hoạch ngày làm" })).toBeTruthy();
+    expect(mocks.save).not.toHaveBeenCalled();
+    expect(dialog.props).toMatchObject({ planId: undefined, defaults: { kind: "Nursery", nurseryAction: "Complete", nurseryBatchId: "n", zoneId: "z" } });
+    expect(mocks.plans).toHaveBeenCalledWith(expect.objectContaining({ kind: "Nursery", zoneIds: ["z"] }));
+  });
+  it("opens the open Hoàn tất ươm plan of the batch when there is one, and ignores a closed one or another batch's", async () => {
+    const plan = (id: string, status: string, batchId: string) => ({ id, status, kind: "Nursery", nurseryAction: "Complete", nurseryBatch: { id: batchId, code: "NU01" } });
+    mocks.plans.mockResolvedValue({ status: "success", data: [plan("done", "Completed", "n"), plan("other", "Locked", "m"), plan("open", "Locked", "n")] });
+    mount({ ...batch, statusId: 4001, canEdit: true, canComplete: true });
+    fireEvent.click(await screen.findByRole("button", { name: "Hoàn tất ươm" }));
+    await screen.findByRole("region", { name: "Kế hoạch ngày làm" });
+    expect(dialog.props).toMatchObject({ planId: "open" });
+  });
+  it("shows no completion button while the batch is not Nursing, whatever the crew", async () => {
+    mount({ ...batch, crew: [{ id: "00000000-0000-4000-8000-000000000005", code: "NV01", name: "An" }] });
+    await screen.findByText("Kho ươm");
+    expect(screen.queryByRole("button", { name: "Hoàn tất ươm" })).toBeNull();
   });
   it("hides write actions without edit permission", async () => {
     mocks.allowed = false; mount(batch);

@@ -20,3 +20,6 @@ export function employeeViewerAccess(identity: Identity, functions: Held): Emplo
 
 /** Columns that carry pay figures (the salary type is empty for a caller without payroll access); hidden for a viewer without payroll access. */
 export const payrollColumnKeys: readonly string[] = ["salaryType", "debt"];
+
+/** Columns that carry personal data (ID number, birthday, gender, address, start day, notes): the API sends them only to the Owner, so a viewer who does not manage employees is not offered them. */
+export const personalColumnKeys: readonly string[] = ["idNumber", "notes", "birthday", "gender", "address", "startDate"];

@@ -24,7 +24,7 @@ import { defaultEmployeeColumns, employeeColumns, EmployeeDirectoryTable } from 
 import { EmployeeFormDialog } from "./employee-form-dialog";
 import { employeeFileRepository } from "./employee-file-repository";
 import { EmployeeImportDialog } from "./employee-import-dialog";
-import { payrollColumnKeys, type EmployeeViewerAccess } from "./employee-viewer-access";
+import { payrollColumnKeys, personalColumnKeys, type EmployeeViewerAccess } from "./employee-viewer-access";
 import { isPermissionDenied, PermissionDeniedNotice } from "./permission-denied-notice";
 import { useEmployeeDirectoryList } from "./use-employee-directory-list";
 import { exportLimitMessage, useEmployeeFileAction } from "./use-employee-file-action";
@@ -58,7 +58,8 @@ export function EmployeeDirectory({ readOnly = false, access = noAccess }: { rea
   const [form, setForm] = useState<{ record: Employee | null; serial: number; tab: "info" | "salary" }>(), [importing, setImporting] = useState(false);
   const [storedColumns, storeColumns] = useStoredValue(EMPLOYEE_COLUMNS_STORAGE, defaultEmployeeColumns.join(","));
   // Pay columns (salary type, wage debt) exist only for a viewer with payroll access; for others they are not even offered in the picker.
-  const columns = employeeColumns.filter(column => access.payroll || !payrollColumnKeys.includes(column.key));
+  // Personal columns (ID number, birthday, address...) exist only for the Owner, who alone receives that data.
+  const columns = employeeColumns.filter(column => (access.payroll || !payrollColumnKeys.includes(column.key)) && (access.manage || !personalColumnKeys.includes(column.key)));
   // Name and status are the row's identity: a saved column choice can never hide them. Both are pinned and not offered in the picker.
   const pinned = ["name", "status"], pickable = columns.filter(column => !pinned.includes(column.key));
   const offered = columns.filter(column => pinned.includes(column.key) || storedColumns.split(",").includes(column.key)).map(column => column.key);

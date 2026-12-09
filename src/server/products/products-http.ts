@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import * as c from "@/features/products/contracts";
 import { problemExtras } from "@/features/input-items/contracts";
-import { catalogueReaders, pickerReaders } from "@/features/products/product-permissions";
+import { catalogueReaders, lotReaders, pickerReaders } from "@/features/products/product-permissions";
 import { getSessionGateway } from "../auth/session-gateway.instance";
 import { createCsrfGuard } from "../auth/csrf-guard";
 import { parseServerBackendConfig } from "../config/backend-config";
@@ -30,6 +30,8 @@ const ownerOnly: Access = { owner: true };
 const catalogRead: Access = { any: catalogueReaders };
 /** The plain list and detail of products also serve whoever records harvests, to pick the products of a lot. */
 const pickerRead: Access = { any: pickerReaders };
+/** The lots of a product also serve the Xuất hủy hàu editor of whoever records harvests. */
+const lotsRead: Access = { any: lotReaders };
 const disposalAccess = (action: string): Access => ({ any: [["PRODUCT_DISPOSALS", action]] });
 
 const productFilters = ["search", "categoryId", "stock", "status", "sortBy", "sortDir"] as const;
@@ -59,7 +61,7 @@ const reads: Record<string, Read> = {
   product: (_q, ref) => ({ path: `${P}/${ref.id}`, method: "GET", access: pickerRead, schema: c.productView, expectedId: ref.id }),
   movements: (q, ref) => ({ path: `${P}/${ref.id}/movements${forward(q, ["from", "to", "kind", "includeReversals", ...paging])}`, method: "GET", access: catalogRead, schema: c.productMovementPage }),
   "movements-export": (q, ref) => ({ path: `${P}/${ref.id}/movements/export${forward(q, ["from", "to", "kind", "includeReversals"])}`, method: "GET", access: catalogRead, schema: noBody, file: "nhap-xuat-san-pham.xlsx" }),
-  "product-lots": (_q, ref) => ({ path: `${P}/${ref.id}/harvest-lots`, method: "GET", access: catalogRead, schema: c.productLots }),
+  "product-lots": (_q, ref) => ({ path: `${P}/${ref.id}/harvest-lots`, method: "GET", access: lotsRead, schema: c.productLots }),
   "price-history": (q, ref) => ({ path: `${P}/${ref.id}/price-history${forward(q, ["unitId"])}`, method: "GET", access: catalogRead, schema: z.array(c.priceChange) }),
   groups: () => ({ path: G, method: "GET", access: catalogRead, schema: z.array(c.productGroupRaw) }),
   disposals: (q) => ({ path: `${D}${forward(q, [...disposalFilters, ...paging])}`, method: "GET", access: disposalAccess("View"), schema: c.disposalPage }),

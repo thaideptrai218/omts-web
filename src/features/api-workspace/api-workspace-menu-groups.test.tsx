@@ -73,7 +73,7 @@ it("opens the Zone Manager with the field groups and gives no selling, customer,
   expect(names).toEqual(["Nuôi trồng", "Kế hoạch", "Nhân viên", "Hàng hóa", "Giao dịch", "Đối tác", "Báo cáo"]);
   expect(group("Kế hoạch").links).toEqual(["Lịch làm việc vùng", "Kế hoạch thu hoạch", "Chấm công hôm nay"]);
   expect(group("Nuôi trồng").links).toEqual(["Vùng nuôi", "Bè nuôi", "Ươm giống", "Thả giống", "Lô thu hoạch", "Chất lượng nước", "Nhật ký"]);
-  expect(group("Hàng hóa").links).toEqual(["Sản phẩm", "Xuất hủy hàu", "Giống", "Lô giống", "Vật tư", "Xuất dùng"]);
+  expect(group("Hàng hóa").links).toEqual(["Xuất hủy hàu", "Giống", "Lô giống", "Vật tư", "Xuất dùng"]);
   expect(group("Giao dịch").columns).toEqual([{ column: "Mua hàng", links: ["Nhập giống", "Nhập vật tư", "Trả giống nhập", "Trả vật tư nhập"] }]);
   expect(group("Đối tác").links).toEqual(["Nhà cung cấp"]);
   expect(group("Nhân viên").links).toEqual(["Chấm công", "Phân công", "Công việc và nghỉ phép"]);
