@@ -26,7 +26,7 @@ export function customerPaymentsPlan(method: string, query: URLSearchParams, inp
   if (method !== "POST" || query.size || !parsed.success) return;
   const { action, id: paymentId, body } = parsed.data;
   if ((action === "record" || action === "pay-back") && !paymentId) {
-    const values = c.recordPayment.safeParse(body);
+    const values = (action === "record" ? c.recordPayment : c.payBackPayment).safeParse(body);
     return values.success ? { area, action, method: "POST", permission: "Create", path: action === "record" ? "/api/customer-payments" : "/api/customer-payments/pay-back", schema: c.paymentSaved, body: values.data } : undefined;
   }
   if (action === "confirm" && !paymentId) {

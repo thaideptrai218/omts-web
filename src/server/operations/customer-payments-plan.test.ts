@@ -20,6 +20,9 @@ describe("kế hoạch BFF thanh toán của khách", () => {
     expect(planOperation("customer-payments", "POST", q(), { action: "record", body: pay })).toMatchObject({ path: "/api/customer-payments", permission: "Create" });
     expect(planOperation("customer-payments", "POST", q(), { action: "pay-back", body: pay })?.path).toBe("/api/customer-payments/pay-back");
     expect(planOperation("customer-payments", "POST", q(), { action: "record", body: { ...pay, collectedByAccountId: null } })).toBeUndefined();
+    // Money paid back in cash has no collector: the person who pays it is the caller.
+    expect(planOperation("customer-payments", "POST", q(), { action: "pay-back", body: { ...pay, collectedByAccountId: null } })?.path).toBe("/api/customer-payments/pay-back");
+    expect(planOperation("customer-payments", "POST", q(), { action: "pay-back", body: { ...pay, method: "OtherTransfer", collectedByAccountId: null } })).toBeUndefined();
     expect(planOperation("customer-payments", "POST", q(), { action: "record", body: { ...pay, method: "OtherTransfer", collectedByAccountId: null } })).toBeUndefined();
     expect(planOperation("customer-payments", "POST", q(), { action: "record", body: { ...pay, amount: 1.5 } })).toBeUndefined();
     expect(planOperation("customer-payments", "POST", q(), { action: "record", body: { ...pay, method: "VietQrInvoice" } })).toBeUndefined();

@@ -153,7 +153,7 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
   const setCash = (value: number) => setCashTyped(value);
   const totals = invoiceTotals({ lines, discount, otherCharges, advanceLeft: draft?.advanceLeft ?? 0, cash });
   const form: Form = { lines, code, note, discount, otherCharges, cash, payLater, walkIn };
-  const paid = invoice?.payments.reduce((sum, payment) => payment.statusId === PAYMENT_CANCELLED ? sum : sum + (payment.kind === "PaidBack" ? -payment.amount : payment.amount), 0) ?? 0;
+  const paid = [...(invoice?.payments ?? []), ...(invoice?.allocatedPayments ?? [])].reduce((sum, payment) => payment.statusId === PAYMENT_CANCELLED ? sum : sum + (payment.kind === "PaidBack" ? -payment.amount : payment.amount), 0);
   const locked = submitter.saving || !!pending;
 
   // Leaving the page half-way would lose what was typed.

@@ -15,10 +15,13 @@ import { DataTable, ErrorNotice, Money, Skeleton, useMutation, useRemote } from 
 import { fmt, viDate, viDateTime } from "@/features/purchase-documents/document-parts";
 import { DISCONTINUED, genderLabel, kindLabel, methodLabel, noRequiredFields, typeLabel, type DebtEntry, type RequiredFields } from "./contracts";
 import { invoiceHref } from "./customer-links";
+import { entryNote, entryStatus, showsRunningDebt } from "./debt-entry-view";
 import { CustomerFormDialog } from "./customer-form-dialog";
 import { CustomerMergeDialog } from "./customer-merge-dialog";
 import { AdjustmentDialog, CustomerPaymentDialog, CustomerPaymentView } from "./customer-payment-dialogs";
 import { CustomerQrDialog } from "./customer-qr-dialog";
+import { CustomerRefundDialog } from "./customer-refund-dialog";
+import { messageCatalog } from "@/shared/messages/message-catalog";
 import { customerError, customerRepository, errorText } from "./repository";
 import styles from "./customers.module.css";
 import listStyles from "@/features/suppliers-api/suppliers.module.css";
@@ -139,7 +142,7 @@ function RequestsTab({ id }: { id: string }) {
   </div>;
 }
 
-type Dialog = { kind: "pay" | "discount" | "adjust" | "qr" } | { kind: "payment"; id: string } | { kind: "reprint"; id: string };
+type Dialog = { kind: "pay" | "refund" | "discount" | "adjust" | "qr" } | { kind: "payment"; id: string } | { kind: "reprint"; id: string };
 const filterKinds = ["Invoice", "PriceCut", "Return", "Payment", "Discount", "PaidBack", "Adjustment"] as const;
 
 function DebtTab({ id, access, onChanged }: { id: string; access: CustomerAccess; onChanged(): void }) {
@@ -165,11 +168,12 @@ function DebtTab({ id, access, onChanged }: { id: string; access: CustomerAccess
     const result = await customerRepository.cancelPayment(entry.id, reason, current.data.rowVersion);
     return run(entry, async () => result, `Đã hủy phiếu thu ${entry.code}.`, () => errorText(result));
   }
-  const confirmEntry = async (entry: DebtEntry) => { const result = await customerRepository.confirmPayment(entry.id); return run(entry, async () => result, `Đã xác nhận phiếu thu ${entry.code}.`, () => errorText(result)); };
+  const confirmEntry = async (entry: DebtEntry) => { if (!await confirmation.confirm(`Xác nhận đã nhận phiếu thu ${entry.code} (${fmt(entry.amount)} đ)? ${messageCatalog["MSG-GEN-04"]}`)) return; const result = await customerRepository.confirmPayment(entry.id); return run(entry, async () => result, `Đã xác nhận phiếu thu ${entry.code}.`, () => errorText(result)); };
 
   const data = remote.data;
   const codeCell = (entry: DebtEntry) => {
-    if (entry.kind === "Invoice" || entry.kind === "PriceCut" || entry.kind === "Return") return <Link className={styles.link} href={invoiceHref(entry.invoiceCode ?? entry.code)}>{entry.invoiceCode ?? entry.code}</Link>;
+    if (entry.kind === "Return") return <Link className={styles.link} href={invoiceHref(entry.invoiceCode ?? entry.code)} title={entry.invoiceCode ? `Hóa đơn ${entry.invoiceCode}` : undefined}>{entry.code}</Link>;
+    if (entry.kind === "Invoice" || entry.kind === "PriceCut") return <Link className={styles.link} href={invoiceHref(entry.invoiceCode ?? entry.code)}>{entry.invoiceCode ?? entry.code}</Link>;
     if (entry.kind === "Adjustment") return entry.code;
     return <button type="button" className={managementStyles.linkButton} onClick={() => setDialog({ kind: "payment", id: entry.id })}>{entry.code}</button>;
   };
@@ -183,33 +187,35 @@ function DebtTab({ id, access, onChanged }: { id: string; access: CustomerAccess
           <option value="">Tất cả giao dịch</option>{filterKinds.map((key) => <option key={key} value={key}>{kindLabel[key]}</option>)}</SelectBox></label>
       </div>
       {!!data.reservedAdvances?.length && <p className={styles.muted}>{data.reservedAdvances.map((reserved, index) => <span key={reserved.salesOrderId}>{index > 0 && " · "}Tiền ứng của <Link className={styles.link} href={`/sales/orders?code=${encodeURIComponent(reserved.salesOrderCode)}`}>{reserved.salesOrderCode}</Link>: {fmt(reserved.amount)}</span>)} (giữ riêng cho đơn, chỉ trừ vào hóa đơn của đơn đó)</p>}
-      <div className={styles.entryScroll}><table className={styles.entryTable}><thead><tr><th>Mã phiếu</th><th>Thời gian</th><th>Loại</th><th className={styles.num}>Giá trị</th><th className={styles.num}>Nợ cần thu</th><th>Trạng thái</th><th /></tr></thead>
+      <div className={styles.entryScroll}><table className={styles.entryTable}><thead><tr><th>Mã phiếu</th><th>Thời gian</th><th>Loại</th><th className={styles.num}>Giá trị</th><th className={styles.num}>Nợ cần thu</th><th>Trạng thái</th><th>Ghi chú</th><th /></tr></thead>
         <tbody>{data.entries.items.map((entry, index) => {
-          const payment = entry.kind === "Payment" || entry.kind === "PaidBack" || entry.kind === "Discount";
+          const payment = entry.kind === "Payment" || entry.kind === "PaidBack" || entry.kind === "Discount", status = entryStatus(entry), note = entryNote(entry);
           return <tr key={`${entry.kind}:${entry.id}:${index}`} className={entry.cancelled ? styles.entryCancelled : undefined}>
             <td>{codeCell(entry)}</td><td>{entry.at ? viDateTime(entry.at) : viDate(entry.date)}</td>
             <td>{kindLabel[entry.kind]}{entry.method && payment && entry.kind !== "Discount" ? <small className={styles.muted}> · {methodLabel(entry.method)}</small> : null}</td>
-            <td className={styles.num}>{fmt(entry.amount)}</td><td className={styles.num}>{signed(entry.debtAfter)}</td>
-            <td>{entry.cancelled ? <span className={`${styles.state} ${styles.stateOff}`}>Đã hủy</span> : entry.pending ? <span className={`${styles.state} ${styles.stateWait}`}>Chờ chuyển khoản</span>
-              : entry.reservedForOrder && entry.salesOrderCode ? <span className={`${styles.state} ${styles.stateWait}`}>Giữ riêng cho {entry.salesOrderCode}</span> : entry.awaitingConfirmation ? <span className={`${styles.state} ${styles.stateWait}`}>Chờ xác nhận</span> : entry.note ? <span className={styles.muted} title={entry.note}>{entry.note.length > 40 ? `${entry.note.slice(0, 40)}…` : entry.note}</span> : null}</td>
+            <td className={styles.num}>{fmt(entry.amount)}</td><td className={styles.num}>{showsRunningDebt(entry) ? signed(entry.debtAfter) : "—"}</td>
+            <td><span className={`${styles.state} ${styles[status.tone === "done" ? "stateDone" : status.tone === "wait" ? "stateWait" : "stateOff"]}`}>{status.label}</span></td>
+            <td>{note ? <span className={styles.muted} title={note}>{note.length > 40 ? `${note.slice(0, 40)}…` : note}</span> : null}</td>
             <td><div className={styles.rowActions}>
               {entry.awaitingConfirmation && !entry.cancelled && access.confirm && <button type="button" disabled={busyId === entry.id} onClick={() => void confirmEntry(entry)}>Xác nhận</button>}
               {entry.pending && !entry.cancelled && access.pay && <button type="button" disabled={busyId === entry.id} onClick={() => setDialog({ kind: "reprint", id: entry.id })}>In lại QR</button>}
               {!entry.cancelled && access.confirm && (entry.pending || entry.awaitingConfirmation || entry.kind === "Adjustment") && <button type="button" disabled={busyId === entry.id} onClick={() => void cancelEntry(entry)}>Hủy</button>}
             </div></td></tr>;
-        })}{!data.entries.items.length && <tr><td colSpan={7} className={styles.muted}>Chưa có giao dịch nào{kind ? " thuộc loại này" : ""}.</td></tr>}</tbody></table></div>
+        })}{!data.entries.items.length && <tr><td colSpan={8} className={styles.muted}>Chưa có giao dịch nào{kind ? " thuộc loại này" : ""}.</td></tr>}</tbody></table></div>
       <ManagementPagination page={data.entries.page} pageSize={data.entries.pageSize} total={data.entries.total} unit="giao dịch" onPage={setPage} onPageSize={(size) => { setPageSize(size); setPage(1); }} />
       <ErrorNotice error={error ?? exportFile.error} />
       <footer className={listStyles.tabFooter}>
         <div>{access.exportDebt && <Button className="w-auto" variant="ghost" isPending={exportFile.pending} onClick={() => void exportFile.run(() => customerRepository.exportDebt(id), true)}><InterfaceIcon name="download" className="size-4" />Xuất file công nợ</Button>}</div>
         <div>
-          {access.pay && <Button className="w-auto" onClick={() => setDialog({ kind: "pay" })}><InterfaceIcon name="payment" className="size-4" />Thanh toán</Button>}
+          {access.pay && data.debt < 0 && <Button className="w-auto" onClick={() => setDialog({ kind: "refund" })}><InterfaceIcon name="payment" className="size-4" />Trả lại tiền</Button>}
+          {access.pay && <Button className="w-auto" variant={data.debt < 0 ? "secondary" : undefined} onClick={() => setDialog({ kind: "pay" })}><InterfaceIcon name="payment" className="size-4" />Thanh toán</Button>}
           {access.adjust && <Button className="w-auto" variant="secondary" onClick={() => setDialog({ kind: "adjust" })}>Điều chỉnh</Button>}
           {access.pay && <Button className="w-auto" variant="secondary" onClick={() => setDialog({ kind: "discount" })}>Chiết khấu thanh toán</Button>}
           {access.pay && <Button className="w-auto" variant="secondary" onClick={() => setDialog({ kind: "qr" })}>Tạo QR</Button>}
         </div>
       </footer></>}
     {dialog?.kind === "pay" && <CustomerPaymentDialog customerId={id} mode="payment" onClose={() => setDialog(undefined)} onSaved={done} />}
+    {dialog?.kind === "refund" && <CustomerRefundDialog customerId={id} onClose={() => setDialog(undefined)} onSaved={done} />}
     {dialog?.kind === "discount" && <CustomerPaymentDialog customerId={id} mode="discount" onClose={() => setDialog(undefined)} onSaved={done} />}
     {dialog?.kind === "adjust" && <AdjustmentDialog customerId={id} onClose={() => setDialog(undefined)} onSaved={done} />}
     {dialog?.kind === "qr" && <CustomerQrDialog customerId={id} onClose={(changed) => { if (changed) done(); else setDialog(undefined); }} />}

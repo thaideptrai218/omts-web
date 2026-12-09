@@ -7,7 +7,7 @@ import { businessTime, operationError, toApiTime, useRemote } from "@/features/o
 import type { PickedCustomer } from "@/features/customer-lookup/customer-search";
 import type { InvoiceConfirmation } from "@/features/sales-invoices/confirmation-problem";
 import { toMoney } from "@/features/sales-invoices/invoice-draft";
-import { paymentForm, paymentSaved, recordPayment } from "./contracts";
+import { payBackPayment, paymentForm, paymentSaved, recordPayment } from "./contracts";
 
 const repository = createOperationsRepository("customer-payments");
 export type Kind = "Payment" | "PaidBack";
@@ -51,7 +51,7 @@ export function usePaymentRecorder(onRecorded: () => void) {
     busy.current = true; setSaving(true); setError(undefined); setNotice(undefined);
     try {
       for (;;) {
-        const body = recordPayment.safeParse({
+        const body = (form.kind === "Payment" ? recordPayment : payBackPayment).safeParse({
           customerId: form.customer.id, paymentDate: form.date.slice(0, 10), ...(actor.mayChoose ? { paidAt: toApiTime(form.date) ?? undefined } : {}), amount: toMoney(form.amount), method: form.method,
           bankReference: form.method === "OtherTransfer" ? form.bankReference.trim() : null, collectedByAccountId: form.method === "Cash" && form.kind === "Payment" ? collector : null,
           note: form.note.trim() || null, confirmAboveDebt: flags.current.above, confirmDuplicateBankReference: flags.current.duplicate, deduplicationKey: key.current,

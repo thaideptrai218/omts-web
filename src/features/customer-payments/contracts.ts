@@ -26,12 +26,16 @@ export const awaiting = z.object({
 });
 export const confirmed = z.object({ confirmed: z.array(paymentDetails), cancelled: z.array(paymentDetails), message: z.string(), messageCode: z.string() });
 
-/** Ghi nhận thanh toán hoặc trả lại tiền: khách, ngày, số tiền nguyên, hình thức; tiền mặt cần người nhận, chuyển khoản cần mã giao dịch. */
-export const recordPayment = z.strictObject({
+/** Ghi nhận thanh toán hoặc trả lại tiền: khách, ngày, số tiền nguyên, hình thức; chuyển khoản cần mã giao dịch. */
+const paymentFields = z.strictObject({
   customerId: id, paymentDate: date, paidAt: at.optional(), amount: z.number().int().positive().max(999_999_999_999), method: z.enum(["Cash", "OtherTransfer"]),
   bankReference: z.string().trim().max(100).nullable(), collectedByAccountId: id.nullable(), note: z.string().trim().max(500).nullable(),
   confirmAboveDebt: z.boolean().optional(), confirmDuplicateBankReference: z.boolean().optional(), deduplicationKey: z.uuid(),
-}).refine((v) => v.method === "OtherTransfer" ? !!v.bankReference : true).refine((v) => v.method === "Cash" ? v.collectedByAccountId !== null : true);
+}).refine((v) => v.method === "OtherTransfer" ? !!v.bankReference : true);
+/** A payment of cash needs the person who took it. */
+export const recordPayment = paymentFields.refine((v) => v.method === "Cash" ? v.collectedByAccountId !== null : true);
+/** Money paid back: the person who pays it is the caller (the Owner may name another), so cash needs no collector. */
+export const payBackPayment = paymentFields;
 export const confirmPayments = z.strictObject({
   confirm: z.array(id).max(100), cancel: z.array(z.strictObject({ id, reason: z.string().trim().min(1).max(500) })).max(100),
 }).refine((v) => v.confirm.length + v.cancel.length > 0);

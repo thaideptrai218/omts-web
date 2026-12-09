@@ -251,6 +251,13 @@ it("changes an invoice like a receipt: prefilled, customer and zone locked, a ch
   await waitFor(() => expect(state.push).toHaveBeenCalledWith("/operations/sales-invoice-list?code=HD000001"));
 });
 
+it("counts what other receipts of the customer paid on the invoice in Đã thanh toán", async () => {
+  state.invoice.mockResolvedValue({ status: "success", data: { ...invoice, payments: [], allocatedPayments: [{ id: ids.line, code: "PT000010", kind: "Payment", method: "Cash", amount: 120_000, paymentDate: "2026-11-12", statusId: 3601, status: "Completed", collectedBy: null }] } });
+  mount({ invoiceId: ids.invoice });
+  await screen.findByText("Sửa hóa đơn HD000001");
+  expect(screen.getByText("Đã thanh toán").parentElement?.textContent).toContain("120.000");
+});
+
 it("asks whether the cooperative may owe the customer when the change lowers the invoice below what was paid", async () => {
   const user = userEvent.setup();
   state.update.mockResolvedValueOnce({ status: "error", httpStatus: 409, uncertain: false, invoiceConfirmation: { field: "confirmOwedBack", owedBackAmount: 120_000 } });

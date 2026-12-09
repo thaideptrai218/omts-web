@@ -33,7 +33,7 @@ describe("payments awaiting confirmation", () => {
     const summary = awaitingSummary({ total: 3, totalAmount: 6_000_000, items: [
       payment("p1", 1_000_000, { id: "c1", name: "An", code: "KH000001" }), payment("p2", 2_000_000, { id: "c1", name: "An", code: "KH000001" }), payment("p3", 4_000_000, { id: "c2", name: "Bình", code: "KH000002" }),
     ] });
-    expect(summary.groups.map((group) => group.href)).toEqual(["/workspace/customers?code=KH000002", "/workspace/customers?code=KH000001"]);
+    expect(summary.groups.map((group) => group.href)).toEqual(["/operations/customer-payments?tab=awaiting", "/operations/customer-payments?tab=awaiting"]);
     expect(summary.groups[1]).toMatchObject({ count: 2, amount: 3_000_000 });
     expect(summary).toMatchObject({ count: 3, amount: 6_000_000, unlinked: 0 });
   });

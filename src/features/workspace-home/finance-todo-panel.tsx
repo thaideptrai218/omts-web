@@ -6,7 +6,7 @@ import { InterfaceIcon, type InterfaceIconName } from "@/components/ui/interface
 import { HomeTodoGroup } from "./home-todo-group";
 import { ReportCard } from "@/features/sales-reports/report-parts";
 import { formatVndWithSymbol as vnd } from "@/shared/format/vnd";
-import { CUSTOMER_LIST_HREF, SCHEDULE_HREF, type AwaitingSummary, type PayrollDue } from "./money-today-model";
+import { AWAITING_PAYMENTS_HREF, SCHEDULE_HREF, type AwaitingSummary, type PayrollDue } from "./money-today-model";
 import local from "./finance-home.module.css";
 
 /** Số dòng tối đa mỗi nhóm; phần còn lại xem ở màn đích. */
@@ -27,7 +27,7 @@ function TodoRow({ todo }: Readonly<{ todo: Todo }>) {
 
 const awaitingTodos = (data: AwaitingSummary): Todo[] => [
   ...data.groups.slice(0, ROWS).map((group) => ({ key: group.code, icon: "receipt" as const, title: group.name, detail: `${group.code} · ${group.count} khoản`, amount: group.amount, href: group.href, action: "Xác nhận" })),
-  ...(data.unlinked ? [{ key: "unlinked", icon: "help" as const, title: `${data.unlinked} khoản chưa gắn với khách nào`, detail: "Cần tìm khách đã chuyển tiền", href: CUSTOMER_LIST_HREF, action: "Xem" }] : []),
+  ...(data.unlinked ? [{ key: "unlinked", icon: "help" as const, title: `${data.unlinked} khoản chưa gắn với khách nào`, detail: "Cần tìm khách đã chuyển tiền", href: AWAITING_PAYMENTS_HREF, action: "Xem" }] : []),
 ];
 const payrollTodos = (data: PayrollDue): Todo[] => [
   ...data.sheets.slice(0, ROWS).map((sheet) => ({ key: sheet.id, icon: "employee" as const, title: sheet.name, detail: sheet.code, amount: sheet.outstanding, href: sheet.href, action: "Chi lương" })),
@@ -45,7 +45,7 @@ export function FinanceTodoPanel({ awaiting, payroll }: Props) {
     <ReportCard title="Cần xử lý" actions={loaded && count > 0 ? <span className={local.count}>{count} mục</span> : undefined}>
       {awaiting && <HomeTodoGroup title="Khách chuyển tiền chờ xác nhận" remote={awaiting} items={awaitingTodos} row={(todo) => <TodoRow key={todo.key} todo={todo} />}
         meta={(data) => `${data.count} khoản · ${vnd(data.amount)}`}
-        more={(data) => data.groups.length > ROWS ? <p className={local.more}>Còn {data.groups.length - ROWS} khách khác trong danh sách khách hàng.</p> : null} />}
+        more={(data) => data.groups.length > ROWS ? <p className={local.more}>Còn {data.groups.length - ROWS} khách khác ở màn Chờ xác nhận.</p> : null} />}
       {payroll && <HomeTodoGroup title="Lương chờ chi" remote={payroll} items={payrollTodos} row={(todo) => <TodoRow key={todo.key} todo={todo} />}
         meta={(data) => `${data.sheets.length} bảng lương · ${vnd(data.total)}`}
         more={(data) => data.sheets.length > ROWS ? <p className={local.more}>Còn {data.sheets.length - ROWS} bảng lương khác ở màn Bảng lương.</p> : null} />}
