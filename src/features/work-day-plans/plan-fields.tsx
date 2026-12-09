@@ -3,6 +3,8 @@ import { useCallback, useMemo } from "react";
 import { CollapsibleSection } from "@/components/ui/management-screen/management-table";
 import { TimePickerField } from "@/components/ui/management-screen/time-picker-field";
 import { loadOptions } from "@/features/operations/lookups";
+import { attendanceSettingsSchema } from "@/features/operations/new-module-contracts";
+import { createOperationsRepository } from "@/features/operations/repository";
 import { ErrorNotice, Field, Note, Select, businessToday, useRemote } from "@/features/operations/ui";
 import { nurseryRepository } from "@/features/nursery-api/repository";
 import { loadInUseZones } from "@/features/zones-api/in-use-zones";
@@ -10,10 +12,12 @@ import { nurseryBatchChoices, type PlanKind, type WorkDayPlan } from "./contract
 import { batchText, batchesForRaft, choiceOf, choicePatch, kindChoices, nurseryActionHint, raftBlock, seedLotText, shiftFits, type KindChoiceValue, type PlanValues } from "./plan-form-model";
 import { atTime, moveToDay, shiftTimes } from "./plan-model";
 import { planRepository } from "./repository";
+import { PlanShiftEstimate } from "./plan-shift-estimate-note";
 import { SeedHeldNotice } from "./seed-holder-notice";
 import type { PlanRights } from "./use-plan-rights";
 
 type Patch = (patch: Partial<PlanValues>) => void;
+const workforce = createOperationsRepository("workforce");
 
 /**
  * "Công việc": the kind, code, day and times. One select names the kind and, for Ươm giống, what the plan does (the lines of `kindChoices`); a new plan offers the lines of `kinds`, an existing plan keeps its own
@@ -87,7 +91,9 @@ export function usePlaceChoices(values: PlanValues, rights: PlanRights, plan?: W
   // A caller who may not read work shifts still makes plans: the shift field is then simply empty.
   const shifts = useRemote(useCallback((signal: AbortSignal) => kind === "Harvest" && !plan ? Promise.resolve({ status: "success" as const, data: [] }) : planRepository.workShifts(signal), [kind, plan]));
   const fieldJobs = useRemote(useCallback((signal: AbortSignal) => kind === "Other" || kind === "Harvest" && !plan ? Promise.resolve({ status: "success" as const, data: [] }) : planRepository.fieldJobOptions(signal), [kind, plan]));
-  return { zones, zoneOptions, options, rafts, batches, lots, jobTypes, people, shifts, fieldJobs };
+  // The hours to công table is read by the Owner only; for anyone else (or when it cannot be read) the form simply shows no estimate.
+  const settings = useRemote(useCallback((signal: AbortSignal) => rights.owner ? workforce.read("settings", {}, attendanceSettingsSchema, signal) : Promise.resolve({ status: "success" as const, data: undefined }), [rights.owner]));
+  return { zones, zoneOptions, options, rafts, batches, lots, jobTypes, people, shifts, fieldJobs, settings };
 }
 export type PlaceChoices = ReturnType<typeof usePlaceChoices>;
 
@@ -183,6 +189,7 @@ export function PlanPlaceFields({ values, set, plan, fixed, choices }: { values:
         {people.data?.map((person) => <option key={person.accountId} value={person.accountId}>{person.name}</option>)}
       </Select>
       <Field label="Số người cần *" type="number" inputMode="numeric" min={1} max={500} required placeholder="Nhập số người" value={values.requiredPeople} onChange={(event) => set({ requiredPeople: event.target.value })} />
+      <PlanShiftEstimate values={values} settings={choices.settings.data} shifts={choices.shifts.data} plan={plan} />
       {noSeed && <p role="alert" className="text-sm text-danger sm:col-span-2">Vùng chưa có lô giống. Cần một đợt ươm đã xong còn giống trong vùng trước khi lập kế hoạch thả giống.</p>}
       {noBatch && <p role="alert" className="text-sm text-danger sm:col-span-2">Vùng chưa có đợt ươm sẵn sàng còn giống. Cần một đợt ươm đã xong còn mảnh chưa thả trước khi lập kế hoạch thả giống.</p>}
       {seeding && (allHeld
