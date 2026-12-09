@@ -1,7 +1,7 @@
 import { customerHref } from "@/features/customers/customer-links";
 
 /** Màn Tổng quan tài chính của Kế toán chỉ tóm tắt dữ liệu đã đọc; các hàm dưới không gọi mạng, chỉ cộng, gộp và dựng link tới màn thật. */
-export const SUPPLIER_LIST_HREF = "/workspace/suppliers", CUSTOMER_LIST_HREF = "/workspace/customers", CASH_BOOK_HREF = "/operations/cash-book", PAYROLL_HREF = "/operations/payroll", SCHEDULE_HREF = "/work/schedule";
+export const SUPPLIER_LIST_HREF = "/workspace/suppliers", CUSTOMER_LIST_HREF = "/workspace/customers", CASH_BOOK_HREF = "/operations/cash-book", PAYROLL_HREF = "/operations/payroll", AWAITING_PAYMENTS_HREF = "/operations/customer-payments?tab=awaiting", SCHEDULE_HREF = "/work/schedule";
 /** Số đối tác nêu tên trong mỗi bảng xếp hạng nợ. */
 export const TOP_PARTNERS = 5;
 
@@ -32,7 +32,7 @@ export function customerDebtSummary(owing: Readonly<{ total: number; items: read
 
 type AwaitingPayment = Readonly<{ id: string; amount: number; customer: Readonly<{ id: string; name: string; code?: string | null }> | null }>;
 export type AwaitingGroup = Readonly<{ code: string; name: string; count: number; amount: number; href: string }>;
-/** `groups`: khách có khoản chờ, nhiều tiền trước (xác nhận làm ở thẻ Công nợ của khách); `unlinked`: số khoản chưa gắn với khách nào có mã. */
+/** `groups`: khách có khoản chờ, nhiều tiền trước (mọi nhóm mở màn Chờ xác nhận của Thanh toán của khách); `unlinked`: số khoản chưa gắn với khách nào có mã. */
 export type AwaitingSummary = Readonly<{ count: number; amount: number; groups: readonly AwaitingGroup[]; unlinked: number }>;
 
 /** Khoản của khách chờ xác nhận, gộp theo khách. Khoản không có khách hoặc khách chưa có mã không được link theo tên: đếm riêng. */
@@ -46,7 +46,7 @@ export function awaitingSummary(awaiting: Readonly<{ total: number; totalAmount:
   }
   return {
     count: Math.max(0, awaiting.total), amount: awaiting.totalAmount, unlinked,
-    groups: [...byCustomer.values()].sort((a, b) => b.amount - a.amount).map((entry) => ({ ...entry, href: customerHref(entry.code) })),
+    groups: [...byCustomer.values()].sort((a, b) => b.amount - a.amount).map((entry) => ({ ...entry, href: AWAITING_PAYMENTS_HREF })),
   };
 }
 

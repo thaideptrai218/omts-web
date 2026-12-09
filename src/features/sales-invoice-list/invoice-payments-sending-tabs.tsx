@@ -8,10 +8,12 @@ import { DeliveryStatus, INVOICE, PaymentStatus } from "./invoice-status";
 /** Tab "Lịch sử thanh toán": các khoản khách đã trả cho hóa đơn (và khoản trả lại), cùng số còn phải thu. */
 export function InvoicePaymentsTab({ invoice }: { invoice: InvoiceDetail }) {
   const debt = invoice.debtEffect;
-  if (!invoice.payments.length) return <p className={styles.empty}>Hóa đơn này chưa có khoản thanh toán nào.</p>;
+  // Own payments first, then the receipts of the customer that were set against this invoice (their amount is the part that covers it).
+  const rows = [...invoice.payments, ...invoice.allocatedPayments];
+  if (!rows.length) return <p className={styles.empty}>Hóa đơn này chưa có khoản thanh toán nào.</p>;
   return <>
     <div className={styles.innerScroll}><table className={styles.inner} aria-label="Thanh toán của hóa đơn"><thead><tr><th>Mã phiếu</th><th>Ngày</th><th>Người thu</th><th>Phương thức</th><th>Loại</th><th>Trạng thái</th><th className={styles.num}>Số tiền</th></tr></thead>
-      <tbody>{invoice.payments.map((payment) => <tr key={payment.id}><td>{payment.code}</td><td>{viDate(payment.paymentDate)}</td><td>{payment.collectedBy?.name || "—"}</td><td>{paymentMethod(payment.method)}</td><td>{paymentKind(payment.kind)}</td>
+      <tbody>{rows.map((payment) => <tr key={payment.id}><td>{payment.code}</td><td>{viDate(payment.paymentDate)}</td><td>{payment.collectedBy?.name || "—"}</td><td>{paymentMethod(payment.method)}</td><td>{paymentKind(payment.kind)}</td>
         <td><PaymentStatus statusId={payment.statusId} /></td><td className={styles.num}>{payment.kind === "PaidBack" ? `−${fmt(payment.amount)}` : fmt(payment.amount)}</td></tr>)}</tbody></table></div>
     {debt && invoice.statusId === INVOICE.completed && <div className={styles.foot}><div />
       <div className={styles.sums}><div><span>Đã thanh toán</span><span>{fmt(debt.covered)}</span></div><div className={styles.strong}><span>Còn phải thu</span><span>{fmt(debt.unpaid)}</span></div></div></div>}

@@ -15,7 +15,8 @@ export function spread(amount: number, invoices: readonly UnpaidInvoice[]): Reco
 
 /**
  * The money set against each unpaid invoice, in step with the amount the form shows. Typing an amount spreads it oldest first; typing into
- * an invoice row sets that row, and "Số tiền" follows the rows while the two agree and grows to cover them otherwise.
+ * an invoice row sets that row, and "Số tiền" grows to cover the rows when they add up to more than it. It never shrinks to them: the part
+ * that no invoice names stays on the customer debt and covers the oldest invoices (BR-DEBT-05).
  */
 export function useAllocation(invoices: readonly UnpaidInvoice[], paying: number, discount: number, setAmount: (amount: number) => void) {
   const [applied, setApplied] = useState<Record<string, number>>({});
@@ -27,7 +28,7 @@ export function useAllocation(invoices: readonly UnpaidInvoice[], paying: number
     change: (invoiceId: string, value: number) => {
       const next = { ...applied, [invoiceId]: value }, total = sum(next);
       setApplied(next);
-      if (allocated === paying || total > paying) setAmount(Math.max(0, total - discount));
+      if (total > paying) setAmount(Math.max(0, total - discount));
     },
     named: () => invoices.filter((invoice) => (applied[invoice.id] ?? 0) > 0).map((invoice) => ({ invoiceId: invoice.id, amount: applied[invoice.id] })),
     over: () => invoices.find((invoice) => (applied[invoice.id] ?? 0) > invoice.unpaid),

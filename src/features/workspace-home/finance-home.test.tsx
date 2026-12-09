@@ -73,14 +73,15 @@ describe("the Accountant's finance overview", () => {
     render(<FinanceHome />);
     const todo = screen.getByRole("region", { name: "Cần xử lý" });
     const confirm = await within(todo).findByRole("link", { name: "Xác nhận: Thương lái An" });
-    expect(confirm.getAttribute("href")).toBe("/workspace/customers?code=KH000001");
+    // The link opens the screen that asks for the confirmation, not the customer profile.
+    expect(confirm.getAttribute("href")).toBe("/operations/customer-payments?tab=awaiting");
     expect(within(todo).getByText("KH000001 · 2 khoản")).toBeTruthy();
     expect((await within(todo).findByRole("link", { name: "Chi lương: Lương tháng 11" })).getAttribute("href")).toBe("/operations/payroll?recordId=s1&search=BL000001");
     expect(within(todo).getByRole("link", { name: "Xem: 1 khoản thuê ngoài chưa trả" }).getAttribute("href")).toBe("/work/schedule");
     expect(within(todo).getByText("4 mục")).toBeTruthy();
     expect(within(todo).queryByText("Không có việc cần xử lý")).toBeNull();
     const links = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
-    expect(links.some((href) => href?.includes("customer-payments") || href?.includes("supplier-payments"))).toBe(false);
+    expect(links.some((href) => href?.includes("supplier-payments"))).toBe(false);
   });
 
   it("says plainly when nothing needs doing", async () => {

@@ -29,7 +29,7 @@ const empty = "Khách hàng không còn hóa đơn nào chưa thu hết; khoản
 export function VoucherField({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
   return <div className={wide ? `${purchaseStyles.voucherField} ${purchaseStyles.voucherWide}` : purchaseStyles.voucherField}><span>{label}</span>{children}</div>;
 }
-function MethodChoice({ value, onChange }: { value: Method; onChange(value: Method): void }) {
+export function MethodChoice({ value, onChange }: { value: Method; onChange(value: Method): void }) {
   return <div className={purchaseStyles.methods} role="radiogroup" aria-label="Phương thức thanh toán">{methods.map(([key, label]) => <label key={key}><input type="radio" className="sr-only" name="customer-payment-method" checked={value === key} onChange={() => onChange(key)} />{label}</label>)}</div>;
 }
 const signed = (value: number) => value < 0 ? `-${fmt(-value)}` : fmt(value);
@@ -51,11 +51,15 @@ function PaymentForm_({ data, customerId, mode, onClose, onSaved }: { data: Paym
   const [code, setCode] = useState(""), [paidAt, setPaidAt] = useState(nowLocal), [collectorId, setCollectorId] = useState(""), [method, setMethod] = useState<Method>("Cash"), [bankReference, setBankReference] = useState("");
   const [cashAccountId, setCashAccountId] = useState(() => data.bankAccounts.find((row) => row.isDefault)?.id ?? data.bankAccounts[0]?.id ?? "");
   const [amount, setAmount] = useState(0), [discount, setDiscount] = useState(0), [note, setNote] = useState(""), [allocate, setAllocate] = useState(true);
-  const [error, setError] = useState<string>(), [pending, setPending] = useState<"save" | "qr">(), [key] = useState(() => crypto.randomUUID()), [qr, setQr] = useState<QrShown>();
+  const [failure, setFailure] = useState<{ text: string; signature: string }>(), [pending, setPending] = useState<"save" | "qr">(), [key] = useState(() => crypto.randomUUID()), [qr, setQr] = useState<QrShown>();
   const invoices = data.unpaidInvoices;
   const paying = amount + discount, remainingDebt = data.debt - paying;
   const allocation = useAllocation(invoices, paying, discountMode ? 0 : discount, discountMode ? (value) => setDiscount(value) : setAmount);
   const allocated = allocate ? allocation.allocated : 0;
+  // An error belongs to the values that were sent: changing any of them takes it away.
+  const signature = JSON.stringify([amount, discount, method, bankReference, cashAccountId, code, allocate, allocation.applied]);
+  const error = failure?.signature === signature ? failure.text : undefined;
+  const setError = (text?: string) => setFailure(text ? { text, signature } : undefined);
   // In the discount form the single amount is the discount; in the payment form there is no discount.
   const setMoney = (next: number) => { if (discountMode) setDiscount(next); else setAmount(next); allocation.respread(next); };
   const money = discountMode ? discount : amount;

@@ -59,7 +59,9 @@ export const salesInvoice = z.object({
   customer: z.object({ id, name: z.string(), phoneNumber: z.string().nullable(), code: z.string().nullish() }).nullable(), walkInCustomer: z.boolean(),
   salesOrder: z.object({ id, code: z.string() }).nullish(), note: z.string().nullish(),
   purchaseRequestId: id.nullable(), takesRequestInFull: z.boolean(), lines: z.array(line), totalKg: money, subtotal: money, vatTotal: wholeMoney0, discount: money, discountDecidedByOwner: z.boolean(),
-  otherCharges: money, priceCutTotal: money, total: money, paymentTerm, statusId: z.number().int(), status: z.string(), payments: z.array(payment), createdBy: accountRef,
+  otherCharges: money, priceCutTotal: money, total: money, paymentTerm, statusId: z.number().int(), status: z.string(), payments: z.array(payment),
+  // Payments of the customer that cover this invoice without being its own (debt payments that name it, an advance, the pool that pays the oldest invoice); `amount` is the part covering it.
+  allocatedPayments: z.array(payment).default([]), createdBy: accountRef,
   qrToken: z.string().nullable(), qrUrl: z.string().nullable(), qrDecidedAt: at.nullable(), deliveryStatusId: z.number().int(), deliveryStatus: z.string(), sendings: z.array(sending), rowVersion: z.string(),
 });
 /** Đơn đặt hàng sau khi lưu hóa đơn: `canFinish` = đơn còn dòng chưa giao đủ, hỏi người dùng có kết thúc đơn không. */
