@@ -39,8 +39,8 @@ export function laneProgressDisplay(lane: LaneProgressFacts) {
   if (lane.isDamaged || known === "Damaged") state = "Damaged";
   if (lane.isOutOfService || lane.statusId === 2002 || known === "OutOfService") state = "OutOfService";
   const left = oystersLeft(state, seededPercent, harvestedPercent);
-  // The column's number and height: the oysters left on a seeded lane, whatever its state.
-  const fillPercent = state === "Damaged" || state === "OutOfService" ? 100 : left === undefined ? seededPercent : left;
+  // The column's number and height: the oysters left on a seeded lane, whatever its state. A broken or stopped lane keeps the share it was seeded with (a lane never seeded is 0%, not full).
+  const fillPercent = left === undefined ? seededPercent : left;
   const leftText = left === undefined ? "" : ` · Còn hàu ${left === null ? "chưa rõ" : formatLanePercent(left)}`;
   return { state, label: laneStateLabels[state], colorToken: colorTokens[state], seededPercent, harvestedPercent,
     fillPercent, percentLabel: fillPercent === null ? "Chưa rõ" : formatLanePercent(fillPercent),

@@ -26,6 +26,9 @@ describe("laneProgressDisplay", () => {
   });
   it("prioritizes physical incidents without discarding percentages", () => {
     expect(laneProgressDisplay({ laneNumber: 1, isDamaged: true, seededPercent: 40, harvestedPercent: 20 })).toMatchObject({ state: "Damaged", seededPercent: 40, harvestedPercent: 20, colorToken: "--omts-lane-damaged" });
+    // A broken or stopped lane shows the share it was really seeded with, never a full column.
+    expect(laneProgressDisplay({ laneNumber: 3, state: "NotSeeded", isDamaged: true, seededPercent: 0, harvestedPercent: 0 })).toMatchObject({ state: "Damaged", fillPercent: 0, percentLabel: "0%" });
+    expect(laneProgressDisplay({ laneNumber: 3, isOutOfService: true, seededPercent: 40, harvestedPercent: 0 })).toMatchObject({ state: "OutOfService", fillPercent: 40 });
     for (const incident of [{ isOutOfService: true }, { statusId: 2002 }, { state: "OutOfService" }])
       expect(laneProgressDisplay({ laneNumber: 1, isDamaged: true, ...incident }).state).toBe("OutOfService");
   });
