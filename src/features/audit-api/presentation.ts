@@ -15,6 +15,9 @@ const fields: Record<string, [string, Format]> = {
   kind: ["Loại giao dịch", "text"], amount: ["Số tiền", "money"], paymentDate: ["Ngày giao dịch", "date"], method: ["Phương thức", "text"], bankReference: ["Mã giao dịch ngân hàng", "text"], note: ["Ghi chú", "text"], notes: ["Ghi chú", "text"], reason: ["Lý do", "text"], cancelReason: ["Lý do hủy", "text"],
   name: ["Tên", "text"], fullName: ["Họ và tên", "text"], displayName: ["Tên hiển thị", "text"], code: ["Mã hồ sơ", "text"], supplierName: ["Nhà cung cấp", "text"], receiptDate: ["Ngày nhập", "date"], total: ["Tổng tiền", "money"], unitPrice: ["Đơn giá", "money"], quantity: ["Số lượng", "number"],
   role: ["Vai trò", "text"], zoneCode: ["Mã vùng", "text"], zoneName: ["Vùng nuôi", "text"], scope: ["Phạm vi vùng", "text"],
+  // Cooperative profile (Hồ sơ hợp tác xã).
+  shortName: ["Tên viết tắt", "text"], taxCode: ["Mã số thuế", "text"], yearEstablished: ["Năm thành lập", "text"], officeAddress: ["Địa chỉ trụ sở", "text"], website: ["Website", "text"], socialLink: ["Liên kết mạng xã hội", "text"],
+  introductionVi: ["Giới thiệu (tiếng Việt)", "text"], introductionEn: ["Giới thiệu (tiếng Anh)", "text"], legalRepresentative: ["Người đại diện pháp luật", "text"], businessLines: ["Ngành nghề kinh doanh", "text"],
   startDate: ["Ngày bắt đầu", "date"], closeDate: ["Ngày kết thúc", "date"], expectedHarvestDate: ["Ngày thu hoạch dự kiến", "date"], expectedSeedQuantity: ["Lượng giống dự kiến", "number"], targetYieldKg: ["Sản lượng mục tiêu (kg)", "number"], harvestDate: ["Ngày thu hoạch", "date"], cageCount: ["Số lồng", "number"], estimatedKg: ["Sản lượng ước tính (kg)", "number"], visitDate: ["Ngày kiểm tra", "date"], status: ["Trạng thái", "text"], phoneNumber: ["Số điện thoại", "text"], email: ["Email", "text"], address: ["Địa chỉ", "text"], laneCount: ["Số làn", "number"],
 };
 function snapshot(raw: unknown): Record<string, unknown> {
@@ -26,17 +29,26 @@ function display(value: unknown, kind: Format): string {
   if (value == null || value === "") return "Chưa có";
   if (typeof value === "number") return value.toLocaleString("vi-VN") + (kind === "money" ? " đồng" : "");
   if (typeof value === "boolean") return value ? "Có" : "Không";
+  if (Array.isArray(value)) return value.every((item) => typeof item === "string" || typeof item === "number") ? (value.length ? value.join(", ") : "Chưa có") : "Không có thông tin hiển thị";
   if (typeof value !== "string") return "Không có thông tin hiển thị";
   if (kind === "date" && /^\d{4}-\d{2}-\d{2}/.test(value)) return value.slice(0, 10).split("-").reverse().join("/");
   return values[value] ?? value;
 }
-/** Only understood business fields; never expose raw JSON, internal IDs or versions. */
+/** Internal references and bookkeeping that are never shown: ids, row versions, files, tokens and secrets. */
+const internalKey = /(^id$|Ids?$|version|url$|key$|token|secret|hash|password)/i;
+/** A field with no listed label is still shown, under its own name in words ("shortName" → "Short name"), so a change never goes missing from the log. */
+const humanize = (key: string) => { const words = key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase(); return words[0].toUpperCase() + words.slice(1); };
+const isPlain = (value: unknown) => value == null || typeof value !== "object" || Array.isArray(value) && value.every((item) => typeof item === "string" || typeof item === "number");
+const changed = (previous: Record<string, unknown>, current: Record<string, unknown>, key: string) =>
+  (key in previous || key in current) && JSON.stringify(previous[key] ?? null) !== JSON.stringify(current[key] ?? null);
+/** The changed business fields: the listed ones first, with their label and format, then any other plain field that changed; never raw JSON, internal IDs or versions. */
 export function importantChanges(before: unknown, after: unknown) {
   const previous = snapshot(before), current = snapshot(after);
-  return Object.entries(fields).flatMap(([key, [label, kind]]) => {
-    if (!(key in previous) && !(key in current) || JSON.stringify(previous[key] ?? null) === JSON.stringify(current[key] ?? null)) return [];
-    return [{ label, before: display(previous[key], kind), after: display(current[key], kind) }];
-  });
+  const listed = Object.entries(fields).filter(([key]) => changed(previous, current, key)).map(([key, [label, kind]]) => ({ label, before: display(previous[key], kind), after: display(current[key], kind) }));
+  const others = [...new Set([...Object.keys(previous), ...Object.keys(current)])]
+    .filter((key) => !(key in fields) && !internalKey.test(key) && isPlain(previous[key]) && isPlain(current[key]) && changed(previous, current, key))
+    .map((key) => ({ label: humanize(key), before: display(previous[key], "text"), after: display(current[key], "text") }));
+  return [...listed, ...others];
 }
 export const auditTime = (value: string) => new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "medium" }).format(new Date(value));
 /** An action as the filter lists it: the verb alone repeats across record types ("Ghi nhận"), so the record it belongs to comes first. */

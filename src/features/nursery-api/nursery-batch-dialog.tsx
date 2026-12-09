@@ -25,7 +25,7 @@ export function NurseryBatchDialog({ batchId, zoneId, title = "Đợt ươm", on
   return <RecordDetailDialog title={read ? `Mẻ ươm ${read.code} · ${formatVietnameseDate(read.startDate)}` : title} onClose={() => void guard.leave(onClose)} plan={plan}
     status={read ? <StatusPill tone={nurseryStatusTone(read.statusId ?? 0)}>{nurseryStatusText(read)}</StatusPill> : undefined}>
     {guard.dialog}
-    <NurseryDetailPanel key={version} id={batchId} zoneId={zoneId} guard={guard} popup={{ onClose: () => void guard.leave(onClose), onBatch: setRead }} onChanged={(batch) => onChanged?.(batch)} onComplete={(batch) => setCompleting({ batch, mode: "complete" })} onCorrect={(batch) => setCompleting({ batch, mode: "survivors" })} />
+    <NurseryDetailPanel key={version} id={batchId} zoneId={zoneId} guard={guard} popup={{ onClose: () => void guard.leave(onClose), onBatch: setRead }} onChanged={(batch) => onChanged?.(batch)} onCorrect={(batch) => setCompleting({ batch, mode: "survivors" })} />
     {completing && <NurseryCompleteDialog batch={completing.batch} mode={completing.mode} onClose={() => setCompleting(undefined)} onSaved={(batch) => saved(batch, completing.mode === "complete" ? "Đã hoàn tất ươm, đợt" : "Đã sửa số sống sót (ước tính), đợt")} />}
   </RecordDetailDialog>;
 }

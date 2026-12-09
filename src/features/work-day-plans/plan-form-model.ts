@@ -4,7 +4,7 @@ import { fromLocalValue, nextDay, toLocalValue } from "./plan-model";
 import type { PlanBody } from "./repository";
 
 /** What a new plan starts from: the day, the zone, and the kind (a Thu hoạch plan comes from "Kế hoạch thu hoạch", so a new one is never started as such). */
-export type PlanDraftDefaults = { date?: string; zoneId?: string; raftId?: string; kind?: Exclude<PlanKind, "Harvest"> };
+export type PlanDraftDefaults = { date?: string; zoneId?: string; raftId?: string; kind?: Exclude<PlanKind, "Harvest">; /** Ươm giống: the action and the batch a new plan starts on (Hoàn tất ươm of a batch). */ nurseryAction?: NurseryAction; nurseryBatchId?: string };
 export type PlanValues = {
   kind: PlanKind; code: string; workDate: string; startsAt: string; expectedEndAt: string; zoneId: string; raftId: string; nurseryBatchId: string; responsibleId: string; requiredPeople: string; note: string;
   /** Thả giống: the nursery batch the seed comes from, and the pieces expected (text of the field). */
@@ -54,7 +54,7 @@ export function initialValues(plan: WorkDayPlan | undefined, defaults: PlanDraft
     nurseryAction: plan.nurseryAction ?? "", sourceSeedLotId: plan.sourceSeedLot?.id ?? "", jobTypeId: plan.jobType?.id ?? "", workShiftId: plan.workShift?.id ?? "",
   };
   const workDate = defaults.date ?? businessToday();
-  return { kind: defaults.kind ?? "Seeding", code: "", workDate, startsAt: `${workDate}T07:00`, expectedEndAt: "", zoneId: defaults.zoneId ?? headerZone, raftId: defaults.raftId ?? "", nurseryBatchId: "", responsibleId: "", requiredPeople: "", note: "", sourceBatchId: "", expectedQuantity: "", nurseryAction: "Start", sourceSeedLotId: "", jobTypeId: "", workShiftId: "" };
+  return { kind: defaults.kind ?? "Seeding", code: "", workDate, startsAt: `${workDate}T07:00`, expectedEndAt: "", zoneId: defaults.zoneId ?? headerZone, raftId: defaults.raftId ?? "", nurseryBatchId: defaults.nurseryBatchId ?? "", responsibleId: "", requiredPeople: "", note: "", sourceBatchId: "", expectedQuantity: "", nurseryAction: defaults.nurseryAction ?? "Start", sourceSeedLotId: "", jobTypeId: "", workShiftId: "" };
 }
 
 /** A work shift can be chosen for a plan of this zone: it is active (or the plan already has it) and names no zone or this zone. With no zone chosen yet every active shift is offered. */

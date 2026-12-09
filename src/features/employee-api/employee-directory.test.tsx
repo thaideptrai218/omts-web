@@ -48,6 +48,10 @@ it("hides the pay columns from a viewer without payroll access, and leaves out a
   render(<EmployeeDirectory readOnly access={viewer} />); await screen.findByText(first().fullName);
   const headers = screen.getAllByRole("columnheader").map(cell => cell.textContent);
   expect(headers).not.toContain("Loại lương"); expect(headers).not.toContain("Nợ và tạm ứng");
+  // The rows here carry personal data, yet a viewer who does not manage employees is offered none of those columns.
+  for (const name of ["Số CMND/CCCD", "Ghi chú"]) expect(headers).not.toContain(name);
+  fireEvent.click(screen.getByRole("button", { name: "Chọn trường hiển thị" }));
+  for (const name of ["Ngày sinh", "Giới tính", "Địa chỉ", "Ngày bắt đầu làm việc"]) expect(screen.queryByRole("checkbox", { name })).toBeNull();
   cleanup();
   // A list answer without the personal keys (an older backend) leaves those columns out instead of a wall of dashes.
   const bare: Partial<ReturnType<typeof first>> = first();

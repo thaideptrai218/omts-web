@@ -46,6 +46,19 @@ describe("products BFF", () => {
     expect((await handleProducts(get("action=products-all"))).status).toBe(403);
   });
 
+  it("keeps the catalogue screen closed to a Zone Manager but lets it pick products and lots for a disposal", async () => {
+    setup([["PRODUCT_DISPOSALS", "View"], ["PRODUCT_DISPOSALS", "Create"], ["HARVEST_LOTS", "View"], ["HARVESTS", "View"], ["HARVESTS", "Create"], ["HARVESTS", "Edit"]]);
+    const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json([]));
+    expect((await handleProducts(get("action=products"))).status).toBe(403);
+    expect((await handleProducts(get("action=groups"))).status).toBe(403);
+    expect((await handleProducts(get(`action=movements&id=${id}`))).status).toBe(403);
+    expect((await handleProducts(get(`action=price-history&id=${id}`))).status).toBe(403);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect((await handleProducts(get("action=products-all"))).status).toBe(200);
+    fetcher.mockResolvedValue(Response.json({ productId: id, productCode: "SP000001", lots: [], totalRemainingKg: 0 }));
+    expect((await handleProducts(get(`action=product-lots&id=${id}`))).status).toBe(200);
+  });
+
   it("keeps the catalogue writes to the Owner and the disposal writes to those holding the disposal function", async () => {
     setup([["SALES_INVOICES", "Create"], ["PRODUCT_DISPOSALS", "View"]]);
     const fetcher = vi.spyOn(globalThis, "fetch");
