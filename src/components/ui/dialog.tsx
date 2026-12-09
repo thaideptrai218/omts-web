@@ -115,7 +115,7 @@ export function Dialog({
     <dialog
       aria-describedby={description ? descriptionId : undefined}
       aria-labelledby={titleId}
-      className={`${dialogWidthStyles[size]} overflow-y-auto overscroll-contain border border-border bg-surface p-0 text-text shadow-2xl backdrop:bg-slate-950/45 open:motion-safe:animate-[omts-dialog-enter_220ms_cubic-bezier(0.22,1,0.36,1)_both] ${mobileLayout === "fullscreen" && size !== "full" ? "max-sm:m-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none" : ""}`}
+      className={`${dialogWidthStyles[size]} overflow-y-auto overscroll-contain whitespace-normal border border-border bg-surface p-0 text-text shadow-2xl backdrop:bg-slate-950/45 open:motion-safe:animate-[omts-dialog-enter_220ms_cubic-bezier(0.22,1,0.36,1)_both] ${mobileLayout === "fullscreen" && size !== "full" ? "max-sm:m-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none" : ""}`}
       onCancel={(event) => {
         event.preventDefault();
         // React also propagates cancel to ancestor dialogs. Escape belongs only
