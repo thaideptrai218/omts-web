@@ -152,6 +152,8 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
   const cash = cashTyped ?? (method === "cash" ? balance : 0);
   const setCash = (value: number) => setCashTyped(value);
   const totals = invoiceTotals({ lines, discount, otherCharges, advanceLeft: draft?.advanceLeft ?? 0, cash });
+  // Price cuts after a claim stay on the invoice when its lines are edited: what the customer owes is the lines total less those cuts, as the saved total is.
+  const cutTotal = invoice?.priceCutTotal ?? 0, dueTotal = totals.total - cutTotal;
   const form: Form = { lines, code, note, discount, otherCharges, cash, payLater, walkIn };
   const paid = [...(invoice?.payments ?? []), ...(invoice?.allocatedPayments ?? [])].reduce((sum, payment) => payment.statusId === PAYMENT_CANCELLED ? sum : sum + (payment.kind === "PaidBack" ? -payment.amount : payment.amount), 0);
   const locked = submitter.saving || !!pending;
@@ -278,10 +280,11 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
           <SideRow label="Giảm giá"><DiscountInput label="Giảm giá hóa đơn" base={totals.subtotal + totals.vatTotal} value={discount} invalid={discount > totals.subtotal + totals.vatTotal + otherCharges}
             onChange={(value) => { setDiscountValue(value); setDiscountTouched(true); setError(undefined); }} /></SideRow>
           <SideRow label="Chi phí khác"><MoneyInput label="Chi phí khác" value={otherCharges || null} onChange={(value) => { setOtherCharges(value); setError(undefined); }} /></SideRow>
-          <SideRow label="Khách cần trả" strong>{fmt(totals.total)}</SideRow>
+          {cutTotal > 0 && <SideRow label="Giảm giá sau khiếu nại">{fmt(cutTotal)}</SideRow>}
+          <SideRow label="Khách cần trả" strong>{fmt(dueTotal)}</SideRow>
           {invoice ? <>
             <SideRow label="Đã thanh toán">{fmt(paid)}</SideRow>
-            {totals.total !== invoice.total && <SideRow label="Chênh lệch công nợ">{totals.total > invoice.total ? "+" : "−"}{fmt(Math.abs(totals.total - invoice.total))}</SideRow>}
+            {dueTotal !== invoice.total && <SideRow label="Chênh lệch công nợ">{dueTotal > invoice.total ? "+" : "−"}{fmt(Math.abs(dueTotal - invoice.total))}</SideRow>}
           </> : <>
             <SideRow label="Khách đã trả">{fmt(draft?.advanceLeft ?? 0)}</SideRow>
             <SideRow label="Khách thanh toán (tiền mặt)"><MoneyInput label="Khách thanh toán" value={cash || null} disabled={locked} onChange={(value) => { setCash(value); setError(undefined); }} /></SideRow>
