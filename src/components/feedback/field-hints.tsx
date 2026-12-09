@@ -42,7 +42,10 @@ export function FieldHints() {
       tip.append(heading, ...lines.map((line) => Object.assign(document.createElement("span"), { textContent: line })));
       document.body.append(tip);
       // In the top layer, so a dialog does not cover it.
-      if (typeof tip.showPopover === "function") { tip.popover = "manual"; tip.showPopover(); }
+      if (typeof tip.showPopover === "function") {
+        tip.popover = "manual";
+        try { tip.showPopover(); } catch { /* Detached while its dialog closes: the tip stays an ordinary element. */ }
+      }
       const from = at.getBoundingClientRect(), above = from.top - GAP - tip.offsetHeight >= 8;
       tip.style.left = `${Math.max(8, Math.min(from.left, window.innerWidth - tip.offsetWidth - 8))}px`;
       tip.style.top = `${above ? from.top - GAP - tip.offsetHeight : from.bottom + GAP}px`;

@@ -26,6 +26,12 @@ describe("the sentences of a refused sale of a lot and of a locked cage count", 
     expect(operationError(failed("MSG-GEN-09", { reasonCode: "CAGES_LOCKED", lotCode: "LTH000007" }))).toBe(text);
     expect(farmingErrorText(failed("MSG-GEN-09", { reasonCode: "CAGES_LOCKED" }))).toBe(text);
   });
+  it("lists the rafts still in use when a zone cannot be stopped", () => {
+    expect(operationError(failed("MSG-GEN-06", { raftCodes: ["TBG1-B01", "TBG1-B02"] })))
+      .toBe("Chưa thể ngừng sử dụng vùng vì còn 2 bè đang sử dụng: TBG1-B01, TBG1-B02. Hãy ngừng sử dụng các bè này trước.");
+    // Without the codes the generic message stays.
+    expect(operationError(failed("MSG-GEN-06", {}))).toContain("Bản ghi đang được sử dụng");
+  });
   it("leaves any other 409 to the generic wording, and drops a malformed lot code", () => {
     expect(operationError(failed("MSG-GEN-09", {}))).toBe("Trạng thái hiện tại không cho phép thao tác. Hãy đọc dữ liệu mới để đối chiếu.");
     expect(projectFarmingProblem({ lotCode: "<b>x</b>" })).toBeUndefined();

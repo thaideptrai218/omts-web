@@ -149,12 +149,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const region = regionRef.current;
     if (!region || typeof region.showPopover !== "function") return;
+    // A dialog that closes in the same update as a toast takes the region with it for a moment: the region is detached until
+    // the layer moves it back to the page, and showPopover() throws on a detached element. The move bumps `placement`, which runs this again.
+    if (!region.isConnected) return;
     region.popover = "manual";
-    if (region.matches(":popover-open")) {
-      if (!empty && region.contains(document.activeElement)) return;
-      region.hidePopover();
-    }
-    if (!empty) region.showPopover();
+    try {
+      if (region.matches(":popover-open")) {
+        if (!empty && region.contains(document.activeElement)) return;
+        region.hidePopover();
+      }
+      if (!empty) region.showPopover();
+    } catch { /* The toasts stay on the page, only without the top layer. */ }
   }, [empty, host, newestId, placement]);
 
   const dismiss = useCallback((id: number) => {

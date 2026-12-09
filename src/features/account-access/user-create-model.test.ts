@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allZonesTakenByOthers, checkCreateAccount, createAccountError, grantRowsError, grantsToRows, newGrantRow, rowsToGrants, zonesTakenByOthers, type GrantRow } from "./user-create-model";
+import { allZonesTakenByOthers, checkCreateAccount, createAccountError, duplicateFieldOf, grantRowsError, grantsToRows, newGrantRow, rowsToGrants, zonesTakenByOthers, type GrantRow } from "./user-create-model";
 
 const zoneA = "11111111-1111-4111-8111-111111111111", zoneB = "22222222-2222-4222-8222-222222222222";
 const zones = [{ id: zoneA, name: "Ngọc Vừng" }, { id: zoneB, name: "Minh Châu" }];
@@ -62,6 +62,12 @@ describe("create account error copy", () => {
     expect(error(undefined, 503, true)).toMatch(/Chưa biết tài khoản đã được tạo chưa/);
     expect(error("MSG-ACCOUNT-09", 409)).toMatch(/đã có người dùng/);
     expect(error("MSG06", 409)).toMatch(/đã có tài khoản/);
+    const used = (field: string) => createAccountError({ status: "error", code: "MSG-ACCOUNT-09", httpStatus: 409, uncertain: false, field });
+    expect(used("username")).toBe("Tên đăng nhập này đã có người dùng. Hãy nhập tên đăng nhập khác.");
+    expect(used("phoneNumber")).toBe("Số điện thoại này đã có người dùng. Hãy nhập số điện thoại khác.");
+    expect(used("email")).toBe("Email này đã có người dùng. Hãy nhập email khác.");
+    expect(duplicateFieldOf({ field: "email" })?.field).toBe("email");
+    expect(duplicateFieldOf({ field: "other" })).toBeUndefined();
     expect(error(undefined, 403)).toMatch(/Chỉ chủ hợp tác xã/);
     expect(error("MSG-GEN-01", 400)).toMatch(/chưa hợp lệ/);
     expect(error(undefined, 418)).toMatch(/Chưa tạo được/);

@@ -66,7 +66,7 @@ export function PaymentCreateDialog({ supplierId, onClose, onSaved }: { supplier
   };
   const [opened, setOpened] = useState<string>();
 
-  async function save(confirmAdvance = false, confirmDuplicateBankReference = false) {
+  async function save(confirmAdvance = false, confirmDuplicateBankReference = false): Promise<void> {
     if (paying <= 0) { setError("Nhập số tiền hoặc chiết khấu lớn hơn 0."); return; }
     if (method === "BankTransfer" && !bankReference.trim()) { setError("Nhập mã giao dịch ngân hàng."); return; }
     if (method === "BankTransfer" && !cashAccountId) { setError("Chọn tài khoản trả."); return; }
@@ -78,8 +78,10 @@ export function PaymentCreateDialog({ supplierId, onClose, onSaved }: { supplier
       allocations: allocate ? receipts.filter((receipt) => (applied[receipt.id] ?? 0) > 0).map((receipt) => ({ receiptId: receipt.id, amount: applied[receipt.id] })) : null });
     setPending(false);
     if (result.status === "success") { notify({ tone: "success", title: `Đã tạo phiếu chi ${result.data.code}.` }); onSaved(); return; }
-    if (result.code === "MSG-PURCHASE-05" && await confirmation.confirm(`Khoản chi vượt công nợ hiện tại. Ghi phần vượt ${fmt(-remainingDebt)} đ là tiền trả trước cho nhà cung cấp?`)) return save(true, confirmDuplicateBankReference);
-    if (result.code === "MSG-PURCHASE-06" && await confirmation.confirm("Mã giao dịch ngân hàng này đã được ghi trước đó. Đã đối chiếu và vẫn ghi phiếu chi này?")) return save(confirmAdvance, true);
+    // Declining the question only closes it: the form stays as typed and shows no error.
+    if (result.code === "MSG-PURCHASE-05") return (await confirmation.confirm(`Khoản chi vượt công nợ hiện tại. Ghi phần vượt ${fmt(-remainingDebt)} đ là tiền trả trước cho nhà cung cấp?`)) ? save(true, confirmDuplicateBankReference) : undefined;
+    // Declining the question only closes it: the form stays as typed and shows no error.
+    if (result.code === "MSG-PURCHASE-06") return (await confirmation.confirm("Mã giao dịch ngân hàng này đã được ghi trước đó. Đã đối chiếu và vẫn ghi phiếu chi này?")) ? save(confirmAdvance, true) : undefined;
     setError(errorText(result));
   }
 
@@ -142,14 +144,15 @@ function Voucher({ payment, onClose }: { payment: PaymentView; onClose(changed?:
   const accountChoices = payment.cashAccount && !bankAccounts.some((row) => row.id === payment.cashAccount!.id) ? [...bankAccounts, { ...payment.cashAccount, kind: "Bank" as const, holderName: "", isActive: false, isReceivingAccount: false, rowVersion: "" }] : bankAccounts;
   const allocations = payment.allocations ?? [], allocated = allocations.reduce((sum, row) => sum + row.amount, 0);
 
-  async function save(confirmDuplicateBankReference = false) {
+  async function save(confirmDuplicateBankReference = false): Promise<void> {
     if (values.method === "BankTransfer" && !values.bankReference.trim()) { setError("Nhập mã giao dịch ngân hàng."); return; }
     if (values.method === "BankTransfer" && !values.cashAccountId) { setError("Chọn tài khoản trả."); return; }
     setPending(true); setError(undefined);
     const result = await editPayment(payment.id, { rowVersion: payment.rowVersion, ...values, paidAt: mayChooseStamp ? values.paidAt : "", paidById: mayChooseStamp ? values.paidById : "", confirmDuplicateBankReference });
     setPending(false);
     if (result.status === "success") { notify({ tone: "success", title: `Đã lưu ${paidBack ? "phiếu thu" : "phiếu chi"} ${payment.code}.` }); onClose(true); return; }
-    if (result.code === "MSG-PURCHASE-06" && await confirmation.confirm("Mã giao dịch ngân hàng này đã được ghi trước đó. Đã đối chiếu và vẫn lưu?")) return save(true);
+    // Declining the question only closes it: the form stays as typed and shows no error.
+    if (result.code === "MSG-PURCHASE-06") return (await confirmation.confirm("Mã giao dịch ngân hàng này đã được ghi trước đó. Đã đối chiếu và vẫn lưu?")) ? save(true) : undefined;
     setError(errorText(result));
   }
   async function cancel() {

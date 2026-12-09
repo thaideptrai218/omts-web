@@ -11,6 +11,10 @@ const harvestFieldText: Record<string, string> = {
   "Weighed at": "Giờ cân không được trước giờ thu hoạch hoặc ở tương lai.",
   "Weighed kg": "Kg cân phải lớn hơn 0 và có tối đa 3 số lẻ.",
 };
+/** MSG-GEN-06 of stopping a zone: the rafts still in use, by code. */
+export function zoneStillHasRaftsText(codes: readonly string[]): string {
+  return `Chưa thể ngừng sử dụng vùng vì còn ${codes.length} bè đang sử dụng: ${codes.join(", ")}. Hãy ngừng sử dụng các bè này trước.`;
+}
 export const CAGES_LOCKED_TEXT = "Số lồng đã khóa sau khi ghi thu hoạch. Đếm nhầm thì xóa lô rồi ghi lại.";
 /** The reason codes of a refused sale of a lot, worded the same on every screen that shows one. */
 const SALE_REASONS: ReadonlySet<string> = new Set(["WEIGHING_NOT_AGREED", "LOT_FOR_ANOTHER_ORDER", "WEIGHING_NOT_COMPLETED"]);
@@ -79,6 +83,7 @@ export function farmingErrorText(result: FailedResult, unit?: string): string | 
   const problem = result.problem;
   if ([result.code, problem?.code, problem?.reasonCode].includes("NURSERY_POOL_EXCEEDED")) return nurseryPoolExceededText(problem);
   if (!problem) return undefined;
+  if (result.httpStatus === 409 && problem.raftCodes?.length) return zoneStillHasRaftsText(problem.raftCodes);
   const sheet = sheetRefusalText(result);
   if (sheet) return sheet;
   // The work-day plan gates (409 MSG-GEN-09) of a record or a check-in: one explanation for every form.

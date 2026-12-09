@@ -74,4 +74,14 @@ describe("create user BFF route", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(backendCredential(), { status: 200 }));
     expect((await handleAccountCreate(post("/api/accounts", createBody()))).status).toBe(503);
   });
+  it.each([["Username", "username"], ["Phone number", "phoneNumber"], ["Email", "email"]])("tells which field another account already uses: %s", async (name, field) => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ code: "MSG-ACCOUNT-09", field: name, existingId: accountId }, { status: 409 }));
+    const response = await handleAccountCreate(post("/api/accounts", createBody()));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ status: "rejected", code: "MSG-ACCOUNT-09", field });
+  });
+  it("keeps no field name it does not know", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ code: "MSG-ACCOUNT-09", field: "<script>" }, { status: 409 }));
+    expect(await (await handleAccountCreate(post("/api/accounts", createBody()))).json()).toEqual({ status: "rejected", code: "MSG-ACCOUNT-09" });
+  });
 });

@@ -71,12 +71,23 @@ export function checkCreateAccount(values: CreateAccountValues, rows: readonly G
   return problem ? { ok: false, field: "grants", message: problem } : { ok: true, body: parsed.data };
 }
 
+const duplicateFields = { username: { label: "Tên đăng nhập", again: "tên đăng nhập khác" }, phoneNumber: { label: "Số điện thoại", again: "số điện thoại khác" }, email: { label: "Email", again: "email khác" } } as const;
+
+/** The field another account already uses, when the refusal names it (MSG-ACCOUNT-09). */
+export function duplicateFieldOf(result: { field?: string }): ({ field: "username" | "phoneNumber" | "email" } & (typeof duplicateFields)[keyof typeof duplicateFields]) | undefined {
+  const field = result.field;
+  return field === "username" || field === "phoneNumber" || field === "email" ? { field, ...duplicateFields[field] } : undefined;
+}
+
 /** Plain Vietnamese for a refused create; only trusted codes are mapped, backend text may contain what was typed. */
 export function createAccountError(result: Exclude<WorkspaceResult<unknown>, { status: "success" }>): string {
   if (result.uncertain) return "Chưa biết tài khoản đã được tạo chưa. Hãy đóng hộp này và xem lại danh sách trước khi tạo lại.";
   if (result.httpStatus === 403 || result.code === "MSG-GEN-08") return "Chỉ chủ hợp tác xã được tạo tài khoản.";
   if (result.httpStatus === 401) return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
-  if (["MSG-ACCOUNT-09", "MSG03", "MSG-GEN-02"].includes(result.code ?? "")) return "Tên đăng nhập, số điện thoại hoặc email này đã có người dùng. Hãy kiểm tra lại.";
+  if (["MSG-ACCOUNT-09", "MSG03", "MSG-GEN-02"].includes(result.code ?? "")) {
+    const used = duplicateFieldOf(result);
+    return used ? `${used.label} này đã có người dùng. Hãy nhập ${used.again}.` : "Tên đăng nhập, số điện thoại hoặc email này đã có người dùng. Hãy kiểm tra lại.";
+  }
   if (["MSG-GEN-09", "MSG06", "MSG-GEN-06", "MSG24"].includes(result.code ?? "")) return "Nhân viên này đã có tài khoản hoặc đã nghỉ việc. Hãy đóng hộp này và tải lại danh sách.";
   if (["MSG-GEN-01", "MSG01"].includes(result.code ?? "")) return "Thông tin chưa hợp lệ. Hãy kiểm tra tên đăng nhập, số điện thoại, email và vùng đã chọn.";
   return "Chưa tạo được tài khoản. Hãy kiểm tra lại thông tin và kết nối.";

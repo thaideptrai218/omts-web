@@ -47,6 +47,33 @@ describe("toasts over a modal dialog", () => {
   });
 });
 
+describe("a toast raised as its dialog closes", () => {
+  it("does not call showPopover on the detached region, and shows the toast once the region is back on the page", async () => {
+    const shown: boolean[] = [];
+    HTMLElement.prototype.showPopover = function (this: HTMLElement) {
+      // Browsers throw InvalidStateError here for an element that is not in the document.
+      if (!this.isConnected) throw new DOMException("Invalid on disconnected popover elements.", "InvalidStateError");
+      shown.push(true);
+    };
+    function SaveDialog() {
+      const { notify } = useToast();
+      const [open, setOpen] = useState(true);
+      return open ? <Dialog open title="Lưu" onOpenChange={() => setOpen(false)}>
+        <button type="button" onClick={() => { notify({ title: "Đã lưu", tone: "success" }); setOpen(false); }}>Lưu lại</button>
+      </Dialog> : null;
+    }
+    render(<ToastProvider><SaveDialog /></ToastProvider>);
+    await settle();
+    expect(() => press("Lưu lại")).not.toThrow();
+    await settle();
+    expect(screen.getByText("Đã lưu")).toBeTruthy();
+    expect(region().parentElement?.parentElement).toBe(document.body);
+    expect(shown.length).toBeGreaterThan(0);
+    // @ts-expect-error restoring the jsdom state (no showPopover)
+    delete HTMLElement.prototype.showPopover;
+  });
+});
+
 describe("toast countdown", () => {
   it("waits while the toast is pointed at or holds the focus, then goes on", () => {
     vi.useFakeTimers();

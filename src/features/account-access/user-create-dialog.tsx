@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -14,7 +14,7 @@ import { accountantWarningFromServer } from "./accountant-uniqueness-warning";
 import type { AccountCredential } from "./account-credential-contract";
 import { ACCOUNTANT_ROLE, ZONE_MANAGER_ROLE, copyUserGrants, type UserAccount } from "./user-account-model";
 import { UserCreateGrantRows } from "./user-create-grant-rows";
-import { checkCreateAccount, createAccountError, grantsToRows, newGrantRow, type CreateAccountField, type GrantRow } from "./user-create-model";
+import { checkCreateAccount, createAccountError, duplicateFieldOf, grantsToRows, newGrantRow, type CreateAccountField, type GrantRow } from "./user-create-model";
 import { UserCredentialDialog } from "./user-credential-dialog";
 import { createStaffAccount } from "./user-management-repository";
 import { useAccountlessStaff, type PickableEmployee } from "./use-accountless-staff";
@@ -31,8 +31,10 @@ export function UserCreateDialog({ employee, copyGrantsFrom, onClose, onCreated 
   const [values, setValues] = useState({ displayName: employee?.fullName ?? "", username: employee ? suggestUsername(employee.fullName) : "", phoneNumber: employee?.phoneNumber ?? "", email: "", note: "" });
   const [employeeId, setEmployeeId] = useState<string | null>(employee?.id ?? null), [usernameTouched, setUsernameTouched] = useState(false);
   const [rows, setRows] = useState<GrantRow[]>(() => copyGrantsFrom ? grantsToRows(copyUserGrants(copyGrantsFrom)) : [newGrantRow(1)]), [error, setError] = useState<string>(), [pending, setPending] = useState(false), [blocked, setBlocked] = useState(false);
-  const [credential, setCredential] = useState<AccountCredential>();
+  const [credential, setCredential] = useState<AccountCredential>(), [usedField, setUsedField] = useState<keyof typeof FOCUS>();
   const busy = useRef(false), form = useRef<HTMLFormElement>(null), confirmation = useActionDialog();
+  // After the form is enabled again, the cursor goes to the field another account already uses.
+  useEffect(() => { if (usedField && !pending) form.current?.querySelector<HTMLElement>(`[name="${FOCUS[usedField]}"]`)?.focus(); }, [usedField, pending]);
   const staff = useAccountlessStaff(!employee);
   const zonesRemote = useRemote(useCallback((signal: AbortSignal) => loadOptions("zones", signal), []));
   const zones = useMemo(() => (zonesRemote.data ?? []).filter((zone) => zone.statusId === 101).map((zone) => ({ id: zone.id, name: String(zone.name ?? zone.code ?? "") })), [zonesRemote.data]);
@@ -57,14 +59,19 @@ export function UserCreateDialog({ employee, copyGrantsFrom, onClose, onCreated 
       form.current?.querySelector<HTMLElement>(checked.field === "grants" ? "[data-grant-row] select, [data-grant-row] button" : `[name="${FOCUS[checked.field]}"]`)?.focus();
       return;
     }
-    busy.current = true; setPending(true); setError(undefined);
+    busy.current = true; setPending(true); setError(undefined); setUsedField(undefined);
     try {
       // A second Accountant only warns; the Owner's OK continues.
       const warning = checked.body.grants.some((grant) => grant.role === ACCOUNTANT_ROLE) ? await accountantWarningFromServer() : undefined;
       if (warning && !(await confirmation.confirm(warning))) return;
       const result = await createStaffAccount(checked.body);
       if (result.status === "success") setCredential(result.data);
-      else { setError(createAccountError(result)); setBlocked(result.uncertain); }
+      else {
+        setError(createAccountError(result)); setBlocked(result.uncertain);
+        // The refusal names the field another account already uses: mark it and put the cursor there.
+        const used = duplicateFieldOf(result);
+        setUsedField(used?.field);
+      }
     } catch { setBlocked(true); setError(createAccountError({ status: "error", httpStatus: 0, uncertain: true })); }
     finally { busy.current = false; setPending(false); }
   }
@@ -85,9 +92,9 @@ export function UserCreateDialog({ employee, copyGrantsFrom, onClose, onCreated 
     <form ref={form} className="space-y-4" noValidate onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); void save(); }}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Tên hiển thị *" name="displayName" maxLength={200} autoComplete="off" value={values.displayName} disabled={pending || blocked} onChange={(event) => set("displayName", event.target.value)} />
-        <Field label="Điện thoại *" name="phoneNumber" {...phoneInputProps} autoComplete="off" value={values.phoneNumber} disabled={pending || blocked} onChange={(event) => set("phoneNumber", phoneInputValue(event.target.value))} />
-        <Field label="Email" name="email" type="email" maxLength={254} autoComplete="off" value={values.email} disabled={pending || blocked} onChange={(event) => set("email", event.target.value)} />
-        <Field label="Tên đăng nhập *" name="username" maxLength={50} autoComplete="off" value={values.username} disabled={pending || blocked} onChange={(event) => { setUsernameTouched(true); set("username", event.target.value); }} />
+        <Field label="Điện thoại *" name="phoneNumber" aria-invalid={usedField === "phoneNumber" || undefined} {...phoneInputProps} autoComplete="off" value={values.phoneNumber} disabled={pending || blocked} onChange={(event) => set("phoneNumber", phoneInputValue(event.target.value))} />
+        <Field label="Email" name="email" aria-invalid={usedField === "email" || undefined} type="email" maxLength={254} autoComplete="off" value={values.email} disabled={pending || blocked} onChange={(event) => set("email", event.target.value)} />
+        <Field label="Tên đăng nhập *" name="username" aria-invalid={usedField === "username" || undefined} maxLength={50} autoComplete="off" value={values.username} disabled={pending || blocked} onChange={(event) => { setUsernameTouched(true); set("username", event.target.value); }} />
       </div>
       <p className="rounded-control bg-surface-subtle p-2 text-sm">Hệ thống tạo mật khẩu tạm, hiện một lần sau khi lưu.</p>
       <div className="space-y-1">

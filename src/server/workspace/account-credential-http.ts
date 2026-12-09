@@ -16,6 +16,16 @@ type Plan<T> = Readonly<{
   successStatus: 200 | 201;
 }>;
 
+const duplicateFields = { Username: "username", "Phone number": "phoneNumber", Email: "email" } as const;
+
+/** The fixed name of the field named by MSG-ACCOUNT-09; nothing else of the answer is kept. */
+async function readDuplicateField(response: Response): Promise<(typeof duplicateFields)[keyof typeof duplicateFields] | undefined> {
+  try {
+    const field = (await response.json() as { field?: unknown }).field;
+    return typeof field === "string" && Object.hasOwn(duplicateFields, field) ? duplicateFields[field as keyof typeof duplicateFields] : undefined;
+  } catch { return undefined; }
+}
+
 /**
  * Shared Owner-only POST used by "create user" and "reset password": both return a backend StaffAccountWithPassword whose
  * temporary password is shown once. The session is re-resolved after the call so a committed result is never returned to a
@@ -43,9 +53,11 @@ export async function forwardOwnerCredentialPost<T>(request: Request, plan: Plan
     const response = await fetch(new URL(path, backend.config.origin), { method: "POST", credentials: "omit", redirect: "error", cache: "no-store", signal,
       headers: { Accept: "application/json", Authorization: `Bearer ${initial.session.readAccessTokenForBackend()}`, ...(payload === undefined ? {} : { "Content-Type": "application/json" }) },
       body: payload === undefined ? undefined : JSON.stringify(payload) });
+    // The one detail a refused create gives back: which of username, phone or email another account already uses.
+    const duplicateField = response.ok ? undefined : await readDuplicateField(response.clone());
     const result = await readBackendResponse(response, "profileRead"), current = await gateway.resolve(request.headers.get("cookie"));
     if (current.status !== "resolved" || !sameEmployeeSession(initial.session, current.session)) return json({ status: "session-expired" }, 401);
-    if (result.status === "http-error") return json({ status: "rejected", code: result.code }, result.httpStatus);
+    if (result.status === "http-error") return json({ status: "rejected", code: result.code, ...(duplicateField ? { field: duplicateField } : {}) }, result.httpStatus);
     if (result.status !== "success" || result.httpStatus !== plan.successStatus) return json({ status: "unavailable" }, 503);
     const credential = backendAccountWithPasswordSchema.safeParse(result.data);
     if (!credential.success) return json({ status: "invalid-response" }, 502);

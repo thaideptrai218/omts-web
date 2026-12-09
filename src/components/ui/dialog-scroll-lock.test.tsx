@@ -147,3 +147,8 @@ it("closes the native modal while still connected before unmounting", () => {
   expect(close).toHaveBeenCalledOnce();
   expect(dialog.open).toBe(false);
 });
+
+it("resets inherited no-wrap text so a confirm question opened from a no-wrap cell is not cut", () => {
+  render(<div className="whitespace-nowrap"><Dialog open title="Xác nhận" onOpenChange={onOpenChange}><p>Câu hỏi dài</p></Dialog></div>);
+  expect(screen.getByRole("dialog", { hidden: true }).className).toContain("whitespace-normal");
+});
