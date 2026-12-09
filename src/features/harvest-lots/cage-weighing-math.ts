@@ -51,12 +51,35 @@ export function statsOf(kgs: readonly number[]): KgStats {
   return { count: sorted.length, sum: sorted.reduce((sum, value) => sum + value, 0), median: !sorted.length ? 0 : sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2 };
 }
 
+/** A cage whose kg is more than this share above or below the kg of one cage of its product is flagged: a warning, never a block. */
+const DEVIATION_LIMIT = 0.5;
+/** The kg one cage of a product should hold; undefined when nothing is known. */
+export type KgReference = (productId?: string | null) => number | undefined;
+type ReferenceLot = { cageCount: number; kgPerCage: number; estimatedKg: number; productLines: readonly { productId: string; cageCount: number; kg: number }[] };
+/**
+ * The kg of one cage unit of a product on the lot (its line's kg over its cages); when the line has none, or the cage names no product of the lot, the average kg per cage of the lot.
+ */
+export function kgReferenceOf(lot: ReferenceLot): KgReference {
+  const average = lot.cageCount > 0 && lot.estimatedKg > 0 ? lot.estimatedKg / lot.cageCount : lot.kgPerCage > 0 ? lot.kgPerCage : undefined;
+  const perLine = new Map(lot.productLines.flatMap((line) => line.cageCount > 0 && line.kg > 0 ? [[line.productId, line.kg / line.cageCount] as const] : []));
+  const only = lot.productLines.length === 1 ? lot.productLines[0].productId : undefined;
+  return (productId) => perLine.get(productId ?? only ?? "") ?? average;
+}
+/** The difference in percent from the kg one cage should hold, when it is more than 50 % either way (rounded to whole percents); undefined when the cage is in range or nothing is known to compare with. */
+export function deviationOf(kg: number, expected: number | undefined): number | undefined {
+  if (expected === undefined || expected <= 0) return undefined;
+  const ratio = kg / expected - 1;
+  return Math.abs(ratio) > DEVIATION_LIMIT ? Math.round(ratio * 100) : undefined;
+}
+
 /** The look of one tile of the grid. */
 export type TileState = "weighed" | "next" | "empty" | "saving" | "failed" | "trader";
 export type Tile = {
   key: string; number: number | null; kg?: number; state: TileState;
-  /** The kg is far from the average of the sheet. */
+  /** The kg is far from the usual weight of the sheet or from the kg one cage should hold. */
   unusual: boolean;
+  /** The kg is more than 50 % away from the kg one cage should hold: the difference in percent, with that kg. */
+  deviation?: number; expectedKg?: number;
   /** The trader weighed the same number and got another kg: `differs`, with his kg. */
   differs: boolean; traderKg?: number;
   /** Weighed tile: the id of the cage. Queued tile: the key of the queue entry. */
@@ -69,19 +92,23 @@ type QueuedLike = { key: string; number?: number; kg: number; productId?: string
  * and the "next" tile where the following cage goes. A cage typed whose number the API refused (number dropped) comes last.
  * With `slots` the sheet lists its cages ahead instead: every number 1..slots not weighed yet is an "empty" tile to type the kg into (with the trader's kg when he weighed that number), and there is no "next" tile.
  */
-export function buildTiles(sheet: { cages: readonly { id: string; number: number; kg: number; productId?: string | null }[]; traderCages: readonly { number: number; kg: number }[] }, queued: readonly QueuedLike[], editable: boolean, slots?: number): Tile[] {
+export function buildTiles(sheet: { cages: readonly { id: string; number: number; kg: number; productId?: string | null }[]; traderCages: readonly { number: number; kg: number }[] }, queued: readonly QueuedLike[], editable: boolean, slots?: number, reference?: KgReference): Tile[] {
   const trader = new Map(sheet.traderCages.map((cage) => [cage.number, cage.kg]));
   const stats = statsOf(sheet.cages.map((cage) => cage.kg));
   const taken = new Set([...sheet.cages.map((cage) => cage.number), ...queued.flatMap((entry) => entry.number === undefined ? [] : [entry.number])]);
   const listed = slots !== undefined, next = editable && !listed ? nextFreeNumber(taken) : undefined;
   const tiles: Tile[] = [];
+  const checked = (kg: number, productId?: string | null) => {
+    const expected = reference?.(productId), deviation = deviationOf(kg, expected);
+    return deviation === undefined ? {} : { deviation, expectedKg: expected };
+  };
   for (const cage of sheet.cages) {
     const theirs = trader.get(cage.number);
     const differs = theirs !== undefined && Math.abs(theirs - cage.kg) > 0.0005;
-    tiles.push({ key: `c:${cage.id}`, number: cage.number, kg: cage.kg, state: "weighed", unusual: isUnusualKg(cage.kg, stats), differs, ...(differs ? { traderKg: theirs } : {}), cageId: cage.id, ...(cage.productId ? { productId: cage.productId } : {}) });
+    tiles.push({ key: `c:${cage.id}`, number: cage.number, kg: cage.kg, state: "weighed", unusual: isUnusualKg(cage.kg, stats) || deviationOf(cage.kg, reference?.(cage.productId)) !== undefined, ...checked(cage.kg, cage.productId), differs, ...(differs ? { traderKg: theirs } : {}), cageId: cage.id, ...(cage.productId ? { productId: cage.productId } : {}) });
   }
   for (const entry of queued) {
-    tiles.push({ key: `q:${entry.key}`, number: entry.number ?? null, kg: entry.kg, state: entry.status === "failed" ? "failed" : "saving", unusual: isUnusualKg(entry.kg, stats), differs: false, entryKey: entry.key, ...(entry.productId ? { productId: entry.productId } : {}) });
+    tiles.push({ key: `q:${entry.key}`, number: entry.number ?? null, kg: entry.kg, state: entry.status === "failed" ? "failed" : "saving", unusual: isUnusualKg(entry.kg, stats) || deviationOf(entry.kg, reference?.(entry.productId)) !== undefined, ...checked(entry.kg, entry.productId), differs: false, entryKey: entry.key, ...(entry.productId ? { productId: entry.productId } : {}) });
   }
   if (next !== undefined) tiles.push({ key: "next", number: next, state: "next", unusual: false, differs: false });
   for (let number = 1; number <= (slots ?? 0); number += 1) if (!taken.has(number)) tiles.push({ key: `e:${number}`, number, state: "empty", unusual: false, differs: false, ...(trader.has(number) ? { traderKg: trader.get(number) } : {}) });

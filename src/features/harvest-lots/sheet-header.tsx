@@ -10,6 +10,8 @@ import { orderHref } from "@/features/sales-orders/order-labels";
 import type { CageSheet } from "./cage-contracts";
 
 const signed = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${fmt(Math.abs(value))}`;
+/** The kg difference with its share of the order in percent, e.g. "+99.834 · +60.505%". */
+export const differenceText = (difference: number, orderKg: number) => orderKg > 0 ? `${signed(difference)} · ${signed(Math.round((difference / orderKg) * 100))}%` : signed(difference);
 
 /**
  * The head of a weighing sheet: its code, the order and the customer it is for (links that open them in their lists), the kg the order asks for against the kg weighed so far, and when and by whom it was completed
@@ -27,7 +29,7 @@ export function SheetHeader({ sheet, liveKg }: { sheet: CageSheet; liveKg: numbe
     <div className={styles.headFacts}>
       <div><span>Đơn đặt hàng:</span>{sheet.orderCode ? viewOrders ? <Link className={styles.link} href={orderHref(sheet.orderCode)}>{sheet.orderCode}</Link> : <strong>{sheet.orderCode}</strong> : <strong>Chưa gắn đơn</strong>}</div>
       <div><span>Khách hàng:</span>{sheet.customerName || sheet.customerCode ? <span>{sheet.customerCode && <Link className={styles.link} href={customerHref(sheet.customerCode)}>{sheet.customerCode}</Link>}{sheet.customerCode && sheet.customerName ? " · " : ""}{sheet.customerName && <strong>{sheet.customerName}</strong>}</span> : <strong>—</strong>}</div>
-      <div><span>Kg:</span><strong>{orderKg == null ? sheet.orderCode ? `Đã cân ${fmt(liveKg)}` : `${fmt(liveKg)}` : `Đơn ${fmt(orderKg)} · đã cân ${fmt(liveKg)}`}{difference ? <span className="ml-1 font-normal text-text-muted">({signed(difference)})</span> : null}</strong></div>
+      <div><span>Kg:</span><strong>{orderKg == null ? sheet.orderCode ? `Đã cân ${fmt(liveKg)}` : `${fmt(liveKg)}` : `Đơn ${fmt(orderKg)} · đã cân ${fmt(liveKg)}`}{difference ? <span className="ml-1 font-normal text-text-muted">({differenceText(difference, orderKg ?? 0)})</span> : null}</strong></div>
       {sheet.weighedAt && <div><span>Người cân:</span>{weighedByName ? <StampPerson mayChoose={false} label="Người cân" name={weighedByName} people={[]} value="" onChange={() => undefined} /> : <strong>—</strong>}</div>}
       {sheet.weighedAt && <div><span>Thời gian cân:</span><StampTime mayChoose={false} label="Thời gian cân" value={vnLocal(sheet.weighedAt)} onChange={() => undefined} /></div>}
     </div>

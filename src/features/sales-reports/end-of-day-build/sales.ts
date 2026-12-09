@@ -36,10 +36,12 @@ export function buildSales(sales: NonNullable<EndOfDayReport["sales"]>): EodDocu
     }));
     return [head, ...items];
   });
-  const { totals } = sales, orders = groups.find((group) => group.kind === "Order"), invoices = groups.find((group) => group.kind === "Invoice");
+  const { totals } = sales, orders = groups.find((group) => group.kind === "Order"), invoices = groups.find((group) => group.kind === "Invoice"), returns = groups.find((group) => group.kind === "Return");
   return {
     tiles: [
-      { label: "Hóa đơn", value: count(invoices?.count ?? 0) }, { label: "Doanh thu", value: vnd(totals.revenue) }, { label: "Doanh thu thuần", value: vnd(totals.netRevenue) }, { label: "Giảm giá", value: vnd(totals.discount) },
+      { label: "Hóa đơn", value: count(invoices?.count ?? 0) },
+      // Same definition as the Bán hàng report (BR-REPORT-01): revenue of the invoices before price cuts and returns, less the returns and the discount.
+      { label: "Doanh thu", value: vnd(invoices?.revenue ?? 0) }, { label: "Trả hàng", value: vnd(-(returns?.revenue ?? 0)) }, { label: "Giảm giá", value: vnd(totals.discount) }, { label: "Doanh thu thuần", value: vnd(totals.netRevenue) },
       { label: "Thực thu", value: vnd(totals.paid) }, { label: "Công nợ", value: vnd(totals.debt) },
       { label: "Đặt hàng", value: count(orders?.count ?? 0), hint: `Tiền cọc nhận ${vnd(orders?.paid ?? 0)}` },
     ],

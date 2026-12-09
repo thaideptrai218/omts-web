@@ -10,7 +10,7 @@ export type YieldRow = YieldGroup & {
 };
 export type StatusKey = "open" | "closed" | "notFinal";
 export const statusLabel: Record<StatusKey, string> = { open: "Đang mở", closed: "Đã đóng", notFinal: "Chưa chốt" };
-export type SortKey = "label" | "lotCount" | "cages" | "estimatedKg" | "kgPerCage" | "targetPct" | "soldKg" | "remainingKg" | "lastHarvest" | "daysToLast" | "nurseryQuantityIn" | "nurseryLossPieces";
+export type SortKey = "label" | "lotCount" | "cages" | "estimatedKg" | "weighedKg" | "kgPerCage" | "targetPct" | "soldKg" | "lostKg" | "differenceKg" | "remainingKg" | "lastHarvest" | "daysToLast" | "nurseryQuantityIn" | "nurseryLossPieces";
 
 /** Tổng cho phép thiếu: toàn bộ thiếu thì kết quả thiếu (null), không phải 0. */
 export function sumNullable(values: readonly (number | null | undefined)[]): number | null {
@@ -39,7 +39,10 @@ export function metricOf(row: YieldRow, key: Exclude<SortKey, "label">): number 
     case "estimatedKg": return row.estimatedKg;
     case "kgPerCage": return kgPerCageOf(row);
     case "targetPct": return targetPctOf(row);
+    case "weighedKg": return row.weighedKg ?? null;
     case "soldKg": return row.soldKg;
+    case "lostKg": return row.lostKg;
+    case "differenceKg": return row.differenceKg;
     case "remainingKg": return row.availableKg ?? null;
     case "lastHarvest": return lastHarvestOf(row);
     case "daysToLast": return daysToLastOf(row);
@@ -90,7 +93,7 @@ function merge(key: string, label: string, parts: readonly YieldGroup[], keep: P
     lotCount: total(parts.map((part) => part.lotCount)), estimatedKg: total(parts.map((part) => part.estimatedKg)),
     soldKg: total(parts.map((part) => part.soldKg)), lostKg: total(parts.map((part) => part.lostKg)),
     differenceKg: total(parts.map((part) => part.differenceKg)), notFinal: parts.some((part) => part.notFinal),
-    harvestedCages: sumNullable(parts.map((part) => part.harvestedCages)),
+    harvestedCages: sumNullable(parts.map((part) => part.harvestedCages)), weighedKg: sumNullable(parts.map((part) => part.weighedKg)),
     targetYieldKg: sumNullable(withTarget.map((part) => part.targetYieldKg)), targetedKg: total(withTarget.map((part) => part.estimatedKg)),
     remainingKg: sumNullable(parts.map((part) => part.remainingKg)), availableKg: sumNullable(parts.map((part) => part.availableKg)),
     nurseryQuantityIn: sumNullable(parts.map(part => part.nurseryQuantityIn)), nurserySurvivors: sumNullable(parts.map(part => part.nurserySurvivors)),
@@ -105,7 +108,7 @@ function monthRow(month: string, lots: YieldGroup["lots"]): YieldRow {
     key: month, label: monthLabel(month), zoneId: "", zoneCode: "", zoneName: "", raftId: null, raftCode: null, cycleId: null, cycleStartDate: null, cycleCloseDate: null, cycleStatus: null,
     lotCount: lots.length, estimatedKg: total(lots.map((lot) => lot.estimatedKg)), soldKg: total(lots.map((lot) => lot.soldKg)),
     lostKg: total(lots.map((lot) => lot.lostKg)), differenceKg: total(lots.map((lot) => lot.differenceKg)), notFinal: lots.some((lot) => lot.notFinal),
-    harvestedCages: sumNullable(lots.map((lot) => lot.cageCount)), availableKg: sumNullable(lots.map((lot) => lot.remainingKg)), lots: [...lots].sort(byDateDesc),
+    harvestedCages: sumNullable(lots.map((lot) => lot.cageCount)), weighedKg: sumNullable(lots.map((lot) => lot.weighedKg)), availableKg: sumNullable(lots.map((lot) => lot.remainingKg)), lots: [...lots].sort(byDateDesc),
   };
 }
 

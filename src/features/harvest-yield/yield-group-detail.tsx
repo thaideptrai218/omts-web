@@ -32,14 +32,14 @@ export function YieldGroupDetail({ group }: { group: YieldRow }) {
       {!lots.length ? <p className={s.muted}>Nhóm này chưa có lô thu hoạch.</p> : <div className={s.tableScroll}>
         <table className={s.lots}>
           <caption className={s.srOnly}>Các lô của nhóm</caption>
-          <thead><tr><th scope="col">Mã lô</th><th scope="col">Ngày thu hoạch</th><th scope="col">Trạng thái lô</th><th scope="col" className={s.num}>Số lồng</th><th scope="col" className={s.num}>Kg ước tính</th><th scope="col" className={s.num}>Đã bán</th><th scope="col" className={s.num}>Trả lại</th><th scope="col" className={s.num}>Còn lại</th><th scope="col">Đã bán / còn</th><th scope="col">Thu hoạch</th></tr></thead>
+          <thead><tr><th scope="col">Mã lô</th><th scope="col">Ngày thu hoạch</th><th scope="col">Trạng thái lô</th><th scope="col" className={s.num}>Số lồng</th><th scope="col" className={s.num}>Kg ước tính</th><th scope="col" className={s.num}>Kg đã cân</th><th scope="col" className={s.num}>Đã bán</th><th scope="col" className={s.num}>Trả lại</th><th scope="col" className={s.num}>Còn lại</th><th scope="col" className={s.num}>Hao hụt</th><th scope="col" className={s.num}>Chênh lệch</th><th scope="col">Đã bán / còn</th><th scope="col">Thu hoạch</th></tr></thead>
           <tbody>{lots.map((lot) => (
             <tr key={lot.id}>
               <td className={s.code}><Link className="text-primary underline underline-offset-4" href={farmingReferenceHref("lot", { search: lot.lotCode })} aria-label={`Truy xuất lô ${lot.lotCode}`}>{lot.lotCode}</Link></td>
               <td>{formatVietnameseDate(lot.harvestDate)}{!lot.inPeriod && <span className={s.muted}> · ngoài kỳ</span>}</td>
               <td>{lotStatus[lot.status] ?? lot.status}{lot.notFinal && <> <StatusPill>Chưa chốt</StatusPill></>}</td>
-              <td className={s.num}>{cagesOrDash(lot.cageCount)}</td><td className={s.num}>{kgOrDash(lot.estimatedKg)}</td>
-              <td className={s.num}>{kgOrDash(lot.soldKg)}</td><td className={s.num}>{kgOrDash(lot.returnedKg)}</td><td className={s.num}>{kgOrDash(lot.remainingKg)}</td>
+              <td className={s.num}>{cagesOrDash(lot.cageCount)}</td><td className={s.num}>{kgOrDash(lot.estimatedKg)}</td><td className={s.num}>{kgOrDash(lot.weighedKg)}</td>
+              <td className={s.num}>{kgOrDash(lot.soldKg)}</td><td className={s.num}>{kgOrDash(lot.returnedKg)}</td><td className={s.num}>{kgOrDash(lot.remainingKg)}</td><td className={s.num}>{kgOrDash(lot.lostKg)}</td><td className={s.num}>{kgOrDash(lot.differenceKg)}</td>
               <td><SoldBar lot={lot} /></td>
               <td><Link className="text-primary underline underline-offset-4" href={farmingReferenceHref("harvest", { zoneId: lot.zoneId, raftId: lot.raftId, recordId: lot.id, search: lot.lotCode })} aria-label={`Mở thu hoạch bè ${lot.raftCode} để xem lô ${lot.lotCode}`}>Mở lô</Link></td>
             </tr>))}

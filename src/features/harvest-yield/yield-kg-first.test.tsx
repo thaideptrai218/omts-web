@@ -26,8 +26,13 @@ describe("yield screen is kg-first without loss wording", () => {
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("25");
     expect(screen.getByText("150 kg")).toBeTruthy();
     expect(screen.getByText("5 lồng")).toBeTruthy();
-    // The nursery loss column is a nursery figure, not harvest loss wording.
-    expect(screen.queryByText(/Hao hụt(?! ươm)|Chênh lệch/)).toBeNull();
+  });
+  it("lists the weighed, sold, lost and difference kg of each group beside the estimate, with the total row", () => {
+    const rows = [group({ weighedKg: 410, soldKg: 300, lostKg: 40, differenceKg: 70 })];
+    render(<YieldTable groups={rows} sort={{ key: "label", dir: "asc" }} showZone={false} totals={kpisOf(rows)} onSort={() => {}} />);
+    for (const header of ["Kg đã cân", "Đã bán", "Hao hụt", "Chênh lệch"]) expect(screen.getByRole("columnheader", { name: header })).toBeTruthy();
+    const row = screen.getByRole("row", { name: /Bè B1/ });
+    for (const text of ["410 kg", "300 kg", "40 kg", "70 kg"]) expect(within(row).getByText(text)).toBeTruthy();
   });
   it("shows a dash instead of an invented number when the target or remaining kg are missing", () => {
     render(<YieldTable groups={[group({})]} sort={{ key: "label", dir: "asc" }} showZone={false} onSort={() => {}} />);

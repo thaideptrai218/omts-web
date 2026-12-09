@@ -4,7 +4,7 @@ import type { CageRow, CageSheet } from "./cage-contracts";
 import { CageTile } from "./cage-tile";
 import { CageEditor, FailedCageEditor, type CagePatch, type MoveTarget } from "./cage-tile-editor";
 import type { QueuedCage } from "./cage-write-queue";
-import { buildTiles, type TileState } from "./cage-weighing-math";
+import { buildTiles, type KgReference, type TileState } from "./cage-weighing-math";
 import styles from "./cage-grid.module.css";
 
 const PER_ROW = 10;
@@ -24,6 +24,8 @@ type Props = {
   locked?: boolean;
   /** The kg typed into the empty tile of that number. */
   onAdd?(number: number, kg: number): void;
+  /** The kg one cage of a product should hold, to warn about a cage far from it. */
+  reference?: KgReference;
 };
 
 /**
@@ -31,8 +33,8 @@ type Props = {
  * into a list with the trader's cages and the sheet average looked up by number, never by scanning; every tile is a memoised component with plain props, so saving one cage renders one tile. Rows far from
  * the view are not laid out (`content-visibility`). A click on a tile opens its editor right under the row (Enter saves, Esc cancels) and the focus returns to the entry field afterwards.
  */
-export function CageGrid({ sheet, entries, editable, moves, onUpdate, onRemove, onRetry, onDiscard, onFocusEntry, slots, locked = false, onAdd }: Props) {
-  const tiles = useMemo(() => buildTiles(sheet, entries, editable, slots), [sheet, entries, editable, slots]);
+export function CageGrid({ sheet, entries, editable, moves, onUpdate, onRemove, onRetry, onDiscard, onFocusEntry, slots, locked = false, onAdd, reference }: Props) {
+  const tiles = useMemo(() => buildTiles(sheet, entries, editable, slots, reference), [sheet, entries, editable, slots, reference]);
   const cages = useMemo(() => new Map(sheet.cages.map((cage) => [cage.id, cage])), [sheet.cages]);
   const queued = useMemo(() => new Map(entries.map((entry) => [entry.key, entry])), [entries]);
   const [openKey, setOpenKey] = useState<string>();
@@ -70,7 +72,7 @@ export function CageGrid({ sheet, entries, editable, moves, onUpdate, onRemove, 
   for (let start = 0; start < tiles.length; start += PER_ROW) {
     const slice = tiles.slice(start, start + PER_ROW);
     rows.push(<div key={`row-${start}`} className={styles.row}>
-      {slice.map((tile) => <CageTile key={tile.key} tileKey={tile.key} number={tile.number} kg={tile.kg} state={tile.state} unusual={tile.unusual} differs={tile.differs} traderKg={tile.traderKg}
+      {slice.map((tile) => <CageTile key={tile.key} tileKey={tile.key} number={tile.number} kg={tile.kg} state={tile.state} unusual={tile.unusual} deviation={tile.deviation} expectedKg={tile.expectedKg} differs={tile.differs} traderKg={tile.traderKg}
         open={tile.key === openKey} editable={editable} locked={locked} onOpen={open} onEnter={onAdd ? enter : undefined} />)}
     </div>);
     if (openIndex >= start && openIndex < start + PER_ROW) {

@@ -3,7 +3,7 @@ import { daysBetween, filterCycleGroups, kgPerCageOf, percentOfTarget, regroup, 
 
 /** Số liệu tóm tắt của một tập nhóm theo chu kỳ (đã lọc). Thiếu dữ liệu là null, không bù bằng 0. */
 export type Kpis = {
-  lots: number; cages: number | null; kg: number; soldKg: number; remainingKg: number | null;
+  lots: number; cages: number | null; kg: number; weighedKg: number | null; soldKg: number; lostKg: number; differenceKg: number; remainingKg: number | null;
   /** Kg ước tính trung bình mỗi lồng; chỉ tính trên các nhóm có số lồng. */
   kgPerCage: number | null; rafts: number;
   /** Phần trăm so với mục tiêu, chỉ trên các chu kỳ có đặt mục tiêu. */
@@ -17,7 +17,8 @@ export function kpisOf(groups: readonly YieldGroup[]): Kpis {
   const targetKg = withTarget.reduce((sum, group) => sum + (group.targetYieldKg ?? 0), 0);
   return {
     lots: groups.reduce((sum, group) => sum + group.lotCount, 0), cages, kg: groups.reduce((sum, group) => sum + group.estimatedKg, 0),
-    soldKg: groups.reduce((sum, group) => sum + group.soldKg, 0), remainingKg: sumNullable(groups.map((group) => group.availableKg)),
+    weighedKg: sumNullable(groups.map((group) => group.weighedKg)), soldKg: groups.reduce((sum, group) => sum + group.soldKg, 0), lostKg: groups.reduce((sum, group) => sum + group.lostKg, 0),
+    differenceKg: groups.reduce((sum, group) => sum + group.differenceKg, 0), remainingKg: sumNullable(groups.map((group) => group.availableKg)),
     kgPerCage: withCages.length ? cagesKg / withCages.reduce((sum, group) => sum + (group.harvestedCages ?? 0), 0) : null,
     rafts: new Set(groups.filter((group) => group.lotCount > 0).map((group) => group.raftId ?? group.key)).size,
     targetPct: withTarget.length ? percentOfTarget(withTarget.reduce((sum, group) => sum + group.estimatedKg, 0), targetKg) ?? null : null, targetCycles: withTarget.length,
