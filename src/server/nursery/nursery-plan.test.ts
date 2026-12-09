@@ -21,6 +21,7 @@ describe("nursery BFF plan v2", () => {
   it("completion carries only survivors, date and version", () => {
     expect(completeValues.safeParse({ survivors: 9500, completedOn: "2026-11-13", rowVersion: "v" }).success).toBe(true);
     expect(completeValues.safeParse({ survivors: 9500, rowVersion: "v", allocations: [] }).success).toBe(false);
+    expect(completeValues.safeParse({ survivors: 9500, workDayPlanId: "11111111-1111-4111-8111-111111111111", rowVersion: "v" }).success).toBe(true);
   });
   it("tolerates absent v2 inventory fields in a detail response and keeps usage", () => {
     const base = { id, code: "NU1", zoneId, zoneCode: "Z", zoneName: "Vùng", quantityIn: 10, startDate: "2026-11-01", daysNursing: 1, status: "Completed", rowVersion: "v",

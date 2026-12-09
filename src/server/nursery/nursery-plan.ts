@@ -18,7 +18,8 @@ export const updateValues = z.strictObject({ quantity: positive.optional(), star
   keepPhotoIds: z.array(guid).max(3).optional(), crew: crew.optional(), replaceCrew: z.boolean().optional(), responsibleAccountId: guid.optional() });
 // V2: completing a nursery only records survivors, date and photos; no raft allocation.
 // The Cooperative Owner may complete while employees are not checked out yet (MSG-LABOR-37), with a reason.
-export const completeValues = z.strictObject({ survivors: quantity, completedOn: z.iso.date().optional(), rowVersion, ownerApproved: z.boolean().optional(), approvalReason: z.string().trim().min(1).max(1000).optional() });
+// `workDayPlanId`: the "Hoàn tất ươm" plan the batch is completed from (BR-NURSERY-02); its date is the completion date, so `completedOn` is not sent.
+export const completeValues = z.strictObject({ survivors: quantity, completedOn: z.iso.date().optional(), workDayPlanId: guid.optional(), rowVersion, ownerApproved: z.boolean().optional(), approvalReason: z.string().trim().min(1).max(1000).optional() });
 const cancelValues = z.strictObject({ reason, rowVersion });
 const survivorsValues = z.strictObject({ survivors: quantity, reason, rowVersion });
 const closeValues = z.strictObject({ reason: z.string().trim().max(1000).optional(), rowVersion });
