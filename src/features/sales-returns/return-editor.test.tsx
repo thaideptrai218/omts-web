@@ -19,7 +19,9 @@ vi.mock("@/features/customer-lookup/customer-search", () => ({
 import { ReturnEditorPage } from "./return-editor";
 import { ids, invoiceLines, preview, saved } from "./return-test-fixtures";
 
+const scrolled = vi.fn();
 beforeAll(() => {
+  Element.prototype.scrollIntoView = scrolled;
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value(this: HTMLDialogElement) { this.setAttribute("open", ""); } });
   Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value(this: HTMLDialogElement) { this.removeAttribute("open"); } });
 });
@@ -54,10 +56,11 @@ const lineBody = (a: string, b: string) => [{ invoiceLineId: ids.lineA, outcome:
 const side = () => within(screen.getByRole("complementary", { name: "Thông tin phiếu trả hàng" }));
 const row = (label: string) => side().getByText(label).parentElement!.textContent;
 /** Reads a reason and the way the refund is paid in, ready to complete. */
-const fillAll = (refundBy: "Tiền mặt" | "Chuyển khoản" = "Tiền mặt") => { fillReason(); payBy(refundBy); };
+const decideRest = () => { for (const lot of ["LTH000007", "LTH000008"]) if (!checked(lot, "Nhập lại để bán") && !checked(lot, "Hủy bỏ")) choose(lot, "Hủy bỏ"); };
+const fillAll = (refundBy: "Tiền mặt" | "Chuyển khoản" = "Tiền mặt") => { decideRest(); fillReason(); payBy(refundBy); };
 
 describe("the page of a new return", () => {
-  it("has the cards of the invoice with the quantity locked, the lots as read-only chips and Hủy bỏ preselected on every lot", async () => {
+  it("has the cards of the invoice with the quantity locked, the lots as read-only chips, a Vietnamese lot state and no outcome preselected", async () => {
     await loaded();
     expect(screen.getByRole("heading", { level: 1, name: "Tạo phiếu trả hàng" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Quay lại danh sách" }).getAttribute("href")).toBe("/operations/sales-invoice-list?code=HD000123");
@@ -67,9 +70,10 @@ describe("the page of a new return", () => {
     expect(within(screen.getByRole("group", { name: "Dòng 2: Hàu Pacific" })).getByText(/^20\/20 kg/)).toBeTruthy();
     expect(card.getByText("LTH000007 · 30 kg")).toBeTruthy();
     expect(card.getByRole("link", { name: "LTH000007" }).getAttribute("href")).toBe("/farming/harvest-lots?code=LTH000007");
-    expect(card.getByText("Closed")).toBeTruthy();
+    expect(card.getByText("Đã đóng")).toBeTruthy();
+    expect(within(screen.getByRole("group", { name: "Dòng 2: Hàu Pacific" })).getByText("Đang mở")).toBeTruthy();
     expect(screen.queryByRole("textbox", { name: /số lượng/i })).toBeNull();
-    for (const lot of ["LTH000007", "LTH000008"]) { expect(checked(lot, "Hủy bỏ")).toBe(true); expect(checked(lot, "Nhập lại để bán")).toBe(false); }
+    for (const lot of ["LTH000007", "LTH000008"]) { expect(checked(lot, "Hủy bỏ")).toBe(false); expect(checked(lot, "Nhập lại để bán")).toBe(false); }
     expect(state.preview.mock.calls[0].slice(0, 2)).toEqual([ids.invoice, undefined]);
   });
   it("shows the customer and what he owes, the invoice, the claim it carries out, and how the money is split", async () => {
@@ -93,7 +97,7 @@ describe("the page of a new return", () => {
     await loaded();
     expect(row("Cần trả lại khách")).toBe("Cần trả lại khách0");
     expect(screen.queryByRole("radiogroup", { name: /Trả lại khách/ })).toBeNull();
-    fillReason(); complete(); await answerConfirm("Đồng ý");
+    decideRest(); fillReason(); complete(); await answerConfirm("Đồng ý");
     await waitFor(() => expect(state.push).toHaveBeenCalled());
     expect(state.create.mock.calls[0][1].refund).toBeUndefined();
   });
@@ -170,8 +174,21 @@ describe("the claim the return carries out", () => {
 });
 
 describe("what the editor checks before it asks anything", () => {
-  it("wants a reason, then the way the refund is paid, and sends nothing until both are there", async () => {
+  it("wants every lot decided before anything else, naming the first lot left open", async () => {
+    await loaded(); fillReason(); payBy("Tiền mặt"); choose("LTH000007", "Nhập lại để bán"); complete();
+    expect((await screen.findByRole("alert")).textContent).toMatch(/cho lô LTH000008/);
+    expect(screen.queryByRole("dialog")).toBeNull(); expect(state.create).not.toHaveBeenCalled();
+    choose("LTH000008", "Hủy bỏ"); complete(); await answerConfirm("Quay lại");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+  it("takes the reason into view and focuses it when it is missing", async () => {
     await loaded();
+    fillAll(); fillReason(""); complete();
+    expect((await screen.findByRole("alert")).textContent).toBe("Nhập lý do trả hàng.");
+    expect(document.activeElement).toBe(screen.getByLabelText(/Lý do trả/)); expect(scrolled).toHaveBeenCalled();
+  });
+  it("wants a reason, then the way the refund is paid, and sends nothing until both are there", async () => {
+    await loaded(); decideRest();
     complete();
     expect((await screen.findByRole("alert")).textContent).toBe("Nhập lý do trả hàng.");
     fillReason("x".repeat(1001)); complete();
@@ -255,7 +272,7 @@ describe("an invoice sold to a walk-in customer", () => {
       : preview({ requiresCustomer: true, customer: null, customerDebt: null, debtAfter: null, debtPart: null, refundPart: null }),
   }));
   it("needs a customer profile before the return can be saved, and shows the split once one is chosen", async () => {
-    walkIn(); await loaded(); fillReason();
+    walkIn(); await loaded(); decideRest(); fillReason();
     expect(side().getByText("Khách lẻ")).toBeTruthy();
     expect(row("Nợ hiện tại")).toBe("Nợ hiện tại—");
     expect(row("Cần trả lại khách")).toBe("Cần trả lại khách—");
