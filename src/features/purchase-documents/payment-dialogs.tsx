@@ -66,7 +66,7 @@ export function PaymentCreateDialog({ supplierId, onClose, onSaved }: { supplier
   };
   const [opened, setOpened] = useState<string>();
 
-  async function save(confirmAdvance = false, confirmDuplicateBankReference = false) {
+  async function save(confirmAdvance = false, confirmDuplicateBankReference = false): Promise<void> {
     if (paying <= 0) { setError("Nhập số tiền hoặc chiết khấu lớn hơn 0."); return; }
     if (method === "BankTransfer" && !bankReference.trim()) { setError("Nhập mã giao dịch ngân hàng."); return; }
     if (method === "BankTransfer" && !cashAccountId) { setError("Chọn tài khoản trả."); return; }
@@ -144,7 +144,7 @@ function Voucher({ payment, onClose }: { payment: PaymentView; onClose(changed?:
   const accountChoices = payment.cashAccount && !bankAccounts.some((row) => row.id === payment.cashAccount!.id) ? [...bankAccounts, { ...payment.cashAccount, kind: "Bank" as const, holderName: "", isActive: false, isReceivingAccount: false, rowVersion: "" }] : bankAccounts;
   const allocations = payment.allocations ?? [], allocated = allocations.reduce((sum, row) => sum + row.amount, 0);
 
-  async function save(confirmDuplicateBankReference = false) {
+  async function save(confirmDuplicateBankReference = false): Promise<void> {
     if (values.method === "BankTransfer" && !values.bankReference.trim()) { setError("Nhập mã giao dịch ngân hàng."); return; }
     if (values.method === "BankTransfer" && !values.cashAccountId) { setError("Chọn tài khoản trả."); return; }
     setPending(true); setError(undefined);
