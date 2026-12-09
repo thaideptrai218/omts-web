@@ -258,6 +258,15 @@ it("counts what other receipts of the customer paid on the invoice in Đã thanh
   expect(screen.getByText("Đã thanh toán").parentElement?.textContent).toContain("120.000");
 });
 
+it("keeps the price cuts after a claim: Khách cần trả is the lines less the cuts and an untouched invoice shows no debt difference", async () => {
+  state.invoice.mockResolvedValue({ status: "success", data: { ...invoice, priceCutTotal: 50_000, total: invoice.total - 50_000 } });
+  mount({ invoiceId: ids.invoice });
+  await screen.findByText("Sửa hóa đơn HD000001");
+  expect(screen.getByText("Giảm giá sau khiếu nại").parentElement?.textContent).toContain("50.000");
+  expect(screen.getByText("Khách cần trả").parentElement?.textContent).toContain("2.909.459");
+  expect(screen.queryByText("Chênh lệch công nợ")).toBeNull();
+});
+
 it("asks whether the cooperative may owe the customer when the change lowers the invoice below what was paid", async () => {
   const user = userEvent.setup();
   state.update.mockResolvedValueOnce({ status: "error", httpStatus: 409, uncertain: false, invoiceConfirmation: { field: "confirmOwedBack", owedBackAmount: 120_000 } });
