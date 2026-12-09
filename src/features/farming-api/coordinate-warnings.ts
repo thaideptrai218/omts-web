@@ -2,9 +2,9 @@ import { z } from "zod";
 
 /** Non-blocking notices the backend returns with a saved zone, raft pin or zone boundary (nothing is refused, the user should look at the map). */
 export const coordinateWarning = z.object({
-  code: z.enum(["COORDINATES_OUTSIDE_VIETNAM", "RAFT_FAR_FROM_ZONE", "RAFT_OUTSIDE_ZONE_BOUNDARY", "RAFTS_OUTSIDE_ZONE_BOUNDARY"]),
+  code: z.enum(["COORDINATES_OUTSIDE_VIETNAM", "RAFT_FAR_FROM_ZONE", "RAFT_OUTSIDE_ZONE_BOUNDARY", "RAFTS_OUTSIDE_ZONE_BOUNDARY", "RAFT_NARROW_FOR_LANES", "RAFT_LANE_LENGTHS_DIFFER"]),
   details: z.object({
-    distanceKm: z.number().finite().optional(), limitKm: z.number().finite().optional(), distanceM: z.number().finite().nonnegative().optional(),
+    distanceKm: z.number().finite().optional(), limitKm: z.number().finite().optional(), distanceM: z.number().finite().nonnegative().optional(), widthPerLaneM: z.number().finite().nonnegative().optional(),
     count: z.number().int().nonnegative().optional(), raftCodes: z.array(z.string().max(50)).max(100).optional(),
   }).nullish().catch(undefined),
 });
@@ -22,6 +22,12 @@ const km = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDig
 /** Vietnamese sentence of a warning. */
 export function coordinateWarningText(warning: CoordinateWarning): string {
   if (warning.code === "COORDINATES_OUTSIDE_VIETNAM") return "Vị trí vừa chọn nằm ngoài Việt Nam. Hãy kiểm tra lại trên bản đồ.";
+  // MSG-FARM-05: the raft is saved; what to look at is named.
+  if (warning.code === "RAFT_LANE_LENGTHS_DIFFER") return "Đã lưu bè. Hãy kiểm tra: các làn đang dùng có độ dài dây khác nhau.";
+  if (warning.code === "RAFT_NARROW_FOR_LANES") {
+    const each = warning.details?.widthPerLaneM;
+    return `Đã lưu bè. Hãy kiểm tra: mỗi làn chỉ rộng${each !== undefined ? ` ${km(each)} m` : " dưới 1 m"}, nên kiểm tra lại chiều rộng bè.`;
+  }
   if (warning.code === "RAFT_OUTSIDE_ZONE_BOUNDARY") {
     const metres = warning.details?.distanceM;
     return `Bè nằm ngoài ranh giới vùng${metres !== undefined ? ` ${Math.round(metres).toLocaleString("vi-VN")} m` : ""}. Hãy kiểm tra lại vị trí bè.`;

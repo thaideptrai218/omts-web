@@ -123,7 +123,7 @@ export function useMutation() {
     setPending(false);
     if (result.status === "success") return result.data;
     setError(operationError(result)); setFailure(result);
-    if (!readOnly) { setBlocked(result.uncertain || result.code === "MSG06" || result.code === "MSG-GEN-06"); if (result.uncertain) setUncertain(true); }
+    if (!readOnly) { setBlocked(result.uncertain || result.code === "MSG06" || (result.code === "MSG-GEN-06" && !result.problem?.raftCodes?.length)); if (result.uncertain) setUncertain(true); }
     return undefined;
   }
   return { pending, error, failure, blocked, uncertain, run, busy: () => active.current, reviewed: () => { if (!active.current) { setBlocked(false); setError(undefined); setFailure(undefined); } } };

@@ -65,7 +65,7 @@ export function ZoneDetailPanel({ id, access, guard, zones, onChanged }: { id: s
   const content: Record<TabKey, ReactNode> = zone ? {
     info: <ZoneInfoTab zone={zone} canEdit={access.edit} canBoundary={access.boundary && zone.statusId === IN_USE} canSeeLicense={access.licenses} busy={busy} dirtyRef={guard.dirty} onSaved={saved} onReload={detail.reload} onClearBoundary={() => { mutation.reviewed(); setClearing(true); }} onStatus={() => { mutation.reviewed(); setAction(zone.statusId === IN_USE ? "discontinue" : "reactivate"); }} />,
     map: <ZoneMapTab zone={zone} canSeeRafts={access.rafts} onOpenRaft={raft => void guard.leave(() => { setOpenRaft(raft); setTab("rafts"); })} />,
-    rafts: <ZoneRaftsTab zoneId={id} zoneLabel={`${zone.code} · ${zone.name}`} canCreate={access.raftCreate && zone.statusId === IN_USE} raftAccess={access.raft} guard={guard} focus={openRaft} />, licenses: <ZoneLicensesTab zoneId={id} zones={coverable} guard={guard} canDelete={access.boundary && zone.statusId === IN_USE} />,
+    rafts: <ZoneRaftsTab zoneId={id} zoneLabel={`${zone.code} · ${zone.name}`} canCreate={access.raftCreate && zone.statusId === IN_USE} raftAccess={access.raft} guard={guard} focus={openRaft} />, licenses: <ZoneLicensesTab zoneId={id} zones={coverable} guard={guard} canChange={zone.statusId === IN_USE} canDelete={access.boundary && zone.statusId === IN_USE} />,
     staff: <ZoneStaffTab zoneId={id} />, water: <ZoneWaterTab zoneId={id} zoneName={zone.name} canCreate={access.waterCreate && zone.statusId === IN_USE} />,
   } : { info: null, map: null, rafts: null, licenses: null, staff: null, water: null };
   return <section id={`zone-preview-${id}`} className={styles.detail} aria-label="Chi tiết vùng nuôi">

@@ -34,6 +34,8 @@ export const farmingProblem = z.object({
   employees: z.array(z.object({ id: guid, code: z.string().max(40).nullish().catch(undefined), name: z.string().max(200), checkedIn: z.boolean() })).max(100).optional().catch(undefined),
   confirmFlag: z.enum(["confirmOverPlan", "confirmEmpty", "ownerApproved"]).optional().catch(undefined),
   laneNumbers: z.array(z.number().int().positive()).max(200).optional().catch(undefined),
+  /** The rafts still in use that keep a zone from being stopped (MSG-GEN-06). */
+  raftCodes: z.array(z.string().regex(/^[A-Za-z0-9\-_/.]{1,50}$/)).max(100).optional().catch(undefined),
   lanes: z.array(finishHarvestLaneProblem).max(200).optional().catch(undefined),
   onHand: num.nullish().catch(undefined), balanceAfter: num.nullish().catch(undefined),
   itemId: guid.nullish().catch(undefined), seedLotLineId: guid.nullish().catch(undefined),

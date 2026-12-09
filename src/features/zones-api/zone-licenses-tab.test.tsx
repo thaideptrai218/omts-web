@@ -71,3 +71,10 @@ it("does not offer the delete right unless the screen grants it", async () => {
   fireEvent.click(screen.getByRole("button", { name: "GP-NEW" }));
   expect(await screen.findByText("Chi tiết new · không xóa")).toBeTruthy();
 });
+
+it("offers no way to add a document for a stopped zone, only a note that it is read-only", async () => {
+  render(<ZoneLicensesTab zoneId={ZONE} zones={[]} canChange={false} />);
+  await screen.findByText("GP-NEW");
+  expect(screen.queryByRole("button", { name: /Thêm giấy tờ/ })).toBeNull();
+  expect(screen.getByRole("note").textContent).toContain("Vùng đã ngừng sử dụng");
+});
