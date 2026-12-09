@@ -9,6 +9,7 @@ import { createOperationsRepository } from "@/features/operations/repository";
 import { safeUrl } from "@/features/sales-invoice-list/invoice-info-tab";
 import { ErrorNotice, money, operationError, Skeleton, useRemote } from "@/features/operations/ui";
 import { publishCheck, salesInvoiceSent, type SalesInvoice } from "./contracts";
+import { sendFailureText } from "./invoice-send-failure";
 import s from "./invoice-screen.module.css";
 
 const sales = createOperationsRepository("sales-invoices");
@@ -75,7 +76,7 @@ export function InvoiceFinishPanel({ invoice, change, subtracted, onDone, doneLa
             {sent.qrUrl && <a className={s.link} href={sent.qrUrl} target="_blank" rel="noreferrer noopener">Mở trang nguồn gốc</a>}</p>
           {qr && <InvoiceQrCard url={qr} invoiceCode={sent.invoice.code} lines={sent.invoice.lines} />}
           {wantedQr && !sent.qrUrl && <p role="status" className={s.hint}>Chưa tạo được mã QR: {noQrReason(sent.lots)} Hóa đơn vẫn hợp lệ nhưng sẽ không có mã QR; hãy bổ sung dữ liệu truy xuất của lô trước khi lập hóa đơn sau.</p>}
-          {sent.message && <p className={s.hint}>Hóa đơn chưa gửi được cho khách (khách lẻ hoặc chưa có số điện thoại).</p>}
+          {sent.deliveryStatus !== "Sent" && <p role="status" className={s.hint}>{sendFailureText(sent)}</p>}
           <ErrorNotice error={error} />
           <div className={s.actions}>
             {sent.deliveryStatus !== "Sent" && !!sent.invoice.customer && <Button className="w-auto" variant="secondary" isPending={busy} onClick={() => void run("resend", {})}>Gửi lại</Button>}

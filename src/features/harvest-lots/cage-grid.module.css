@@ -77,3 +77,4 @@ label.tile[data-invalid="true"] { border-color:#b42318; background:#fef3f2; }
 .lotLeft strong { color:var(--omts-color-text); font-variant-numeric:tabular-nums; }
 .lotLeft[data-full="true"] { color:#b54708; }
 .gridBar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+.tile .note[data-error] { color:var(--omts-color-danger, #b42318); font-weight:600; }

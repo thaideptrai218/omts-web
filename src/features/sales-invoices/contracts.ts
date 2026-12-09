@@ -76,7 +76,7 @@ const invoiceLotOrigin = z.object({
 });
 export const publishCheck = z.object({ invoiceId: id, invoiceCode: z.string(), lots: z.array(invoiceLotOrigin), getsQrCode: z.boolean() });
 export const salesInvoiceSent = z.object({
-  invoice: salesInvoice, deliveryStatusId: z.number().int(), deliveryStatus: z.string(), qrUrl: z.string().nullable(), lots: z.array(invoiceLotOrigin), message: z.string().nullable(), messageCode: z.string().nullable(),
+  invoice: salesInvoice, deliveryStatusId: z.number().int(), deliveryStatus: z.string(), qrUrl: z.string().nullable(), lots: z.array(invoiceLotOrigin), message: z.string().nullable(), messageCode: z.string().nullable(), failureCode: z.string().nullable().optional(),
 });
 
 const code = z.string().regex(/^[A-Za-z0-9._-]{1,30}$/);

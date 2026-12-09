@@ -29,9 +29,11 @@ const labelOf = (state: TileState, number: number | null, editable: boolean) => 
 
 /** An empty tile of the sheet: type the kg of that cage and press Enter (or leave the field) to save it. */
 function EmptyTile({ number, traderKg, onEnter }: { number: number; traderKg: number | undefined; onEnter(number: number, kg: number): void }) {
-  const [text, setText] = useState(""), sent = useRef(false);
+  const [text, setText] = useState(""), [refused, setRefused] = useState(false), sent = useRef(false);
   const parsed = parseCageKg(text), invalid = Boolean(text.trim()) && parsed.kg === undefined;
   function send() {
+    // A value that cannot be saved says why on the tile (MSG-GEN-01), not only in a hover title.
+    if (invalid) setRefused(true);
     if (sent.current || parsed.kg === undefined) return;
     sent.current = true;
     onEnter(number, parsed.kg);
@@ -39,8 +41,9 @@ function EmptyTile({ number, traderKg, onEnter }: { number: number; traderKg: nu
   return <label className={styles.tile} data-state="empty" data-invalid={invalid || undefined} title={invalid ? parsed.error : undefined}>
     <span className={styles.num}>{fmt(number)}</span>
     <input type="text" inputMode="decimal" enterKeyHint="next" autoComplete="off" data-empty={number} className={styles.tileInput} aria-label={`Kg lồng số ${number}`} aria-invalid={invalid || undefined}
-      placeholder="kg" value={text} onChange={(event) => setText(event.target.value)} onBlur={send}
+      placeholder="kg" value={text} onChange={(event) => { setText(event.target.value); setRefused(false); }} onBlur={send}
       onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); send(); } }} />
+    {refused && invalid && <span className={styles.note} role="alert" data-error>{parsed.error}</span>}
     {traderKg !== undefined && <span className={styles.note}>TL {fmt(traderKg)}</span>}
   </label>;
 }
