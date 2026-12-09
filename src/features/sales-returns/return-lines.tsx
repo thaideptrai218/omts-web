@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { lotsHref } from "@/features/harvest-lots/lot-labels";
+import { lotStatusText, lotsHref } from "@/features/harvest-lots/lot-labels";
 import { shortLotLabel } from "@/features/sales-invoice-editor/invoice-editor-logic";
 import lotStyles from "@/features/sales-invoice-editor/invoice-lines.module.css";
 import { fmt } from "@/features/purchase-documents/document-parts";
@@ -26,7 +26,7 @@ export function ReturnLines({ groups, zoneCode, choices, disabled, onChoose }: P
     <span className={pos.amount}>{fmt(group.amount)}</span>
     <div className={`${pos.detail} ${s.lots}`}>{group.lines.map((line) => <div key={line.id} className={s.lotLine}>
       <span className={`${lotStyles.chip} ${s.chip}`}>{shortLotLabel(line.lotCode, zoneCode)} · {fmt(line.kg)} kg</span>
-      <Link className={s.lotLink} href={lotsHref(line.lotCode)} target="_blank">{line.lotCode}</Link>{line.lotStatus && <span className={s.status}>{line.lotStatus}</span>}
+      <Link className={s.lotLink} href={lotsHref(line.lotCode)} target="_blank">{line.lotCode}</Link><span className={s.status}>{lotStatusText(line.lotStatusId, line.lotStatus ?? undefined)}</span>
       <div className={s.outcome} role="radiogroup" aria-label={`Xử lý lô ${line.lotCode}`}>{outcomes.map((outcome) => <label key={outcome}>
         <input type="radio" name={`outcome-${line.id}`} checked={choices[line.id] === outcome} disabled={disabled} onChange={() => onChoose(line.id, outcome)} />{outcomeLabel[outcome]}</label>)}</div>
     </div>)}</div>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { detail as invoiceFixture } from "@/features/sales-invoice-list/invoice-list-test-fixtures";
 import { invoiceDetail } from "@/features/sales-invoice-list/invoice-list-contracts";
-import { claimToCarryOut, defaultChoices, groupReturnLines } from "./return-logic";
+import { claimToCarryOut, firstUndecided, groupReturnLines } from "./return-logic";
 import { ids, invoiceLines, preview } from "./return-test-fixtures";
 
 const invoice = invoiceDetail.parse(invoiceFixture({ lines: invoiceLines(invoiceFixture().lines[0]) }));
@@ -10,7 +10,7 @@ describe("the cards of a return", () => {
   it("counts a product in the unit the invoice sold it in, with the lots it came from", () => {
     const groups = groupReturnLines(preview().lines, invoice);
     expect(groups.map((group) => [group.productName, group.quantity, group.unitName, group.unitPrice, group.amount])).toEqual([["Hàu sữa", 50, "lồng", 51_000, 2_550_000], ["Hàu Pacific", 20, "kg", 85_000, 1_700_000]]);
-    expect(groups[0].lines).toEqual([{ id: ids.lineA, lotCode: "LTH000007", lotStatus: "Closed", kg: 30, amount: 2_550_000 }]);
+    expect(groups[0].lines).toEqual([{ id: ids.lineA, lotCode: "LTH000007", lotStatusId: 2903, lotStatus: "Closed", kg: 30, amount: 2_550_000 }]);
   });
   it("joins the lots of one product and unit into one card, adding up quantity and money", () => {
     const lines = [...preview().lines, { ...preview().lines[0], invoiceLineId: ids.lineB, lotCode: "LTH000009", kg: 12, amount: 612_000 }];
@@ -24,9 +24,11 @@ describe("the cards of a return", () => {
     const groups = groupReturnLines(preview().lines, null);
     expect(groups.map((group) => [group.productName, group.quantity, group.unitName])).toEqual([["Hàu sữa", 30, "kg"], ["Hàu Pacific", 20, "kg"]]);
   });
-  it("preselects what the API says for every line", () => {
-    expect(defaultChoices(preview())).toEqual({ [ids.lineA]: "ThrownAway", [ids.lineB]: "ThrownAway" });
-    expect(defaultChoices(preview({ defaultOutcome: "BackForSale" }))).toEqual({ [ids.lineA]: "BackForSale", [ids.lineB]: "BackForSale" });
+  it("names the first lot line with no choice yet, and none once every line is decided", () => {
+  const groups = groupReturnLines(preview().lines, invoice);
+    expect(firstUndecided(groups, {})?.id).toBe(ids.lineA);
+    expect(firstUndecided(groups, { [ids.lineA]: "BackForSale" })?.id).toBe(ids.lineB);
+    expect(firstUndecided(groups, { [ids.lineA]: "BackForSale", [ids.lineB]: "ThrownAway" })).toBeUndefined();
   });
 });
 

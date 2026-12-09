@@ -180,15 +180,22 @@ describe("cancel and price-cut dialogs", () => {
   async function openCancel() { serve({ detail: detail({}, true) }); await openRow(); fireEvent.click(screen.getByRole("button", { name: "Hủy hóa đơn" })); return screen.getByRole("dialog"); }
 
   it("warns that a completed order is reopened and says what happens to its advance", async () => {
-    orderDetail.mockResolvedValue({ status: "success", data: { statusId: 4403 } });
+    orderDetail.mockResolvedValue({ status: "success", data: { statusId: 4403, invoices: [{ id: ids.invoice, statusId: 3501 }, { id: "other", statusId: 3501 }], advances: [{ allocatedToInvoices: 500_000 }] } });
     const dialog = await openCancel();
     expect(await within(dialog).findByText(/DH000010 đang Hoàn thành sẽ được mở lại, chuyển về Đang giao/)).toBeTruthy();
     expect(within(dialog).getByText(/Tiền ứng của đơn DH000010/)).toBeTruthy();
     expect(orderDetail.mock.calls[0][0]).toBe(ids.order);
   });
 
+  it("says the order becomes a draft again when this is its only invoice, and names no advance the order never had", async () => {
+    orderDetail.mockResolvedValue({ status: "success", data: { statusId: 4403, invoices: [{ id: ids.invoice, statusId: 3501 }, { id: "gone", statusId: 3502 }], advances: [] } });
+    const dialog = await openCancel();
+    expect(await within(dialog).findByText(/DH000010 đang Hoàn thành sẽ được mở lại, chuyển về Phiếu tạm/)).toBeTruthy();
+    expect(within(dialog).queryByText(/Tiền ứng của đơn/)).toBeNull();
+  });
+
   it("does not warn about reopening when the order is still delivering", async () => {
-    orderDetail.mockResolvedValue({ status: "success", data: { statusId: 4402 } });
+    orderDetail.mockResolvedValue({ status: "success", data: { statusId: 4402, invoices: [], advances: [] } });
     const dialog = await openCancel();
     await waitFor(() => expect(orderDetail).toHaveBeenCalled());
     expect(within(dialog).queryByText(/Đơn đặt hàng DH000010/)).toBeNull();

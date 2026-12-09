@@ -24,7 +24,7 @@ afterAll(() => { Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal"
 const guid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const invoice = (returns: unknown[] = []) => invoiceDetail.parse(detail({ id: claimIds.invoice, salesReturns: returns }));
 const returns = [
-  { id: guid(81), code: "TL000001", returnDate: "2026-11-17", value: 4_250_000, statusId: 4101, status: "Recorded" },
+  { id: guid(81), code: "TL000001", returnDate: "2026-11-17", value: 4_250_000, statusId: 4101, status: "Recorded", reason: "Hàu chết nhiều" },
   { id: guid(82), code: "TL000000", returnDate: "2026-11-10", value: 1_000_000, statusId: 4102, status: "Cancelled" },
 ];
 const resolvedClaim = row({ id: guid(23), code: "KN000004", statusId: 3706, status: "Resolved", offer: "PriceCutWholeInvoice", offerAmount: 500_000 });
@@ -58,7 +58,7 @@ describe("the tab Trả hàng & khiếu nại of an invoice", () => {
     const table = within(await screen.findByRole("table", { name: "Trả hàng và khiếu nại của hóa đơn" }));
     await waitFor(() => expect(table.getByText("GG000003")).toBeTruthy());
     const text = (code: string) => table.getByText(code).closest("tr")!.textContent;
-    expect(text("TL000001")).toContain("Phiếu trả hàng"); expect(text("TL000001")).toContain("Đã ghi nhận"); expect(text("TL000001")).toContain("4.250.000");
+    expect(text("TL000001")).toContain("Phiếu trả hàng"); expect(text("TL000001")).toContain("Đã ghi nhận"); expect(text("TL000001")).toContain("4.250.000"); expect(text("TL000001")).toContain("Hàu chết nhiều");
     expect(text("TL000000")).toContain("Đã hủy");
     expect(text("GG000003")).toContain("Phiếu giảm giá"); expect(text("GG000003")).toContain("Trừ công nợ 200.000 đ · trả lại khách 300.000 đ"); expect(text("GG000003")).toContain("PT000321");
     expect(table.getByRole("link", { name: "KN000005" }).getAttribute("href")).toBe("/operations/sales-invoice-list?claims=open&claim=KN000005");

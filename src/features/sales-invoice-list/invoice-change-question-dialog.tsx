@@ -29,7 +29,7 @@ export function InvoiceChangeQuestionDialog({ question: c, action, onAnswer, onB
   } else if (c.field === "cashGivenBack" && c.paymentId) {
     const paymentId = c.paymentId;
     title = "Khoản tiền mặt đang chờ xác nhận";
-    text = `Khoản tiền mặt ${vnd(c.amount ?? 0)}${c.paymentDate ? ` thu ngày ${dateText(c.paymentDate)}` : ""} đang chờ xác nhận. Quản lý vùng đã trả lại số tiền này cho khách chưa? Chọn "Đã trả lại" để hủy khoản này cùng hóa đơn, hoặc "Chưa trả lại" để giữ khoản này.`;
+    text = `Khoản tiền mặt ${vnd(c.amount ?? 0)}${c.paymentDate ? ` thu ngày ${dateText(c.paymentDate)}` : ""} đang chờ xác nhận. Người thu đã trả lại số tiền này cho khách chưa? Chọn "Đã trả lại" để hủy khoản này cùng hóa đơn, hoặc "Chưa trả lại" để giữ khoản này.`;
     buttons = <>{back}<Button className="w-auto" variant="secondary" onClick={() => onAnswer({ paymentId, givenBack: false })}>Chưa trả lại</Button><Button className="w-auto" onClick={() => onAnswer({ paymentId, givenBack: true })}>Đã trả lại</Button></>;
   }
   return (

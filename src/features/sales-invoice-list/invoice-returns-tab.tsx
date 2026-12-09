@@ -48,7 +48,7 @@ export function InvoiceReturnsTab({ invoice, onChanged }: { invoice: InvoiceDeta
   const data = remote.data;
 
   const entries: Entry[] = [
-    ...invoice.salesReturns.map((row): Entry => ({ key: row.id, kind: "Return", code: row.code, at: viDate(row.returnDate), status: returnStatusLabel[row.statusId] ?? "Chưa rõ", amount: row.value, note: "", id: row.id, cancelled: row.statusId === RETURN.cancelled })),
+    ...invoice.salesReturns.map((row): Entry => ({ key: row.id, kind: "Return", code: row.code, at: viDate(row.returnDate), status: returnStatusLabel[row.statusId] ?? "Chưa rõ", amount: row.value, note: row.reason ?? "", id: row.id, cancelled: row.statusId === RETURN.cancelled })),
     ...[...(data?.resolutions.values() ?? [])].filter((row) => row.kind === "PriceAdjustment").map((row): Entry => ({ key: row.id, kind: "PriceAdjustment", code: row.code, at: viDateTime(row.recordedAt), status: "Đã ghi nhận", amount: row.amount, id: row.id,
       note: `Trừ công nợ ${fmt(row.debtPart)} đ · trả lại khách ${fmt(row.refundPart)} đ`, voucherCode: row.voucherCode })),
     ...(data?.claims ?? []).map((row): Entry => ({ key: row.id, kind: "Claim", code: row.code, at: viDateTime(row.sentAt), status: claimStatus(row.statusId), amount: row.offerAmount ?? null, note: offerText(row), id: row.id, claimCode: row.code })),
