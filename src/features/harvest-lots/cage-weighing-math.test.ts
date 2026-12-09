@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildTiles, isUnusualKg, nextFreeNumber, recentCages, sheetNumbers, statsOf } from "./cage-weighing-math";
+import { buildTiles, deviationOf, isUnusualKg, kgReferenceOf, nextFreeNumber, recentCages, sheetNumbers, statsOf } from "./cage-weighing-math";
 
-const cage = (number: number, kg: number, id = `c${number}`) => ({ id, number, kg, productId: null });
+const cage = (number: number, kg: number, id = `c${number}`) => ({ id, number, kg, productId: null as string | null });
 const sheet = (cages: ReturnType<typeof cage>[] = [], traderCages: { number: number; kg: number }[] = []) => ({ cages, traderCages });
 
 describe("the numbers of a sheet", () => {
@@ -113,5 +113,31 @@ describe("the last cages typed", () => {
     const cages = [{ number: 1, kg: 50, weighedAt: "2026-12-03T08:00:00+07:00" }, { number: 2, kg: 51, weighedAt: "2026-12-03T08:01:00+07:00" }, { number: 3, kg: 52, weighedAt: "2026-12-03T08:02:00+07:00" }];
     expect(recentCages(cages, [{ number: 4, kg: 53 }])).toEqual([{ number: 4, kg: 53 }, { number: 3, kg: 52 }, { number: 2, kg: 51 }]);
     expect(recentCages([], [])).toEqual([]);
+  });
+});
+
+describe("a cage far from the kg one cage should hold", () => {
+  const lot = { cageCount: 10, kgPerCage: 55, estimatedKg: 500, productLines: [{ productId: "p1", cageCount: 4, kg: 240 }, { productId: "p2", cageCount: 6, kg: 0 }] };
+  const reference = kgReferenceOf(lot);
+  it("takes the kg of one cage of the product, else the average kg per cage of the lot", () => {
+    expect(reference("p1")).toBe(60);
+    expect(reference("p2")).toBe(50);
+    expect(reference(null)).toBe(50);
+    expect(kgReferenceOf({ ...lot, productLines: [lot.productLines[0]] })(null)).toBe(60);
+    expect(kgReferenceOf({ cageCount: 0, kgPerCage: 55, estimatedKg: 0, productLines: [] })("p1")).toBe(55);
+  });
+  it("warns beyond 50 % either way with the difference in percent, never inside it", () => {
+    expect(deviationOf(99_999, 60)).toBe(166_565);
+    expect(deviationOf(91, 60)).toBe(52);
+    expect(deviationOf(89, 60)).toBeUndefined();
+    expect(deviationOf(29, 60)).toBe(-52);
+    expect(deviationOf(31, 60)).toBeUndefined();
+    expect(deviationOf(10, undefined)).toBeUndefined();
+  });
+  it("flags the very first cage of a sheet, which the sheet average can never do", () => {
+    const [tile] = buildTiles(sheet([{ ...cage(1, 99_999), productId: "p1" }]), [], false, undefined, reference);
+    expect(tile).toMatchObject({ unusual: true, deviation: 166_565, expectedKg: 60 });
+    expect(buildTiles(sheet([cage(1, 99_999)]), [], false)[0].unusual).toBe(false);
+    expect(buildTiles(sheet([{ ...cage(1, 62), productId: "p1" }]), [], false, undefined, reference)[0].unusual).toBe(false);
   });
 });

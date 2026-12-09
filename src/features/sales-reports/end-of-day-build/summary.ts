@@ -16,7 +16,7 @@ export function buildSummary(summary: NonNullable<EndOfDayReport["summary"]>, en
   const { sales, money: cash, goods } = summary;
   return {
     tiles: [
-      { label: "Doanh thu thuần", value: vnd(sales.netRevenue) }, { label: "Thực thu", value: vnd(sales.paid) }, { label: "Công nợ", value: vnd(sales.debt) },
+      { label: "Doanh thu", value: vnd(sales.revenue) }, { label: "Trả hàng + giảm giá", value: vnd(sales.returnValue + sales.discount) }, { label: "Doanh thu thuần", value: vnd(sales.netRevenue) }, { label: "Thực thu", value: vnd(sales.paid) }, { label: "Công nợ", value: vnd(sales.debt) },
       { label: "Tổng thu", value: vnd(cash.totals.receipts) }, { label: "Tổng chi", value: vnd(cash.totals.payments) }, { label: "Lãi / lỗ (thu − chi)", value: resultText(cash.totals.net) }, { label: "Khối lượng bán", value: `${plainKg(goods.soldKg)} kg` },
     ],
     tables: [

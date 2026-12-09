@@ -23,6 +23,8 @@ export function ProductSalesPanel({ report, rows, merge, view, onView, search }:
   const totals = report.totals, term = foldVietnamese(search.trim());
   const shown = useMemo(() => term ? rows.filter((row) => foldVietnamese(`${row.label} ${row.code ?? ""}`).includes(term)) : rows, [rows, term]);
   const top = useMemo(() => shown.filter((row) => !row.adjustment).slice(0, TOP_N), [shown]);
+  // The chart lists products only; what is not tied to a product (invoice discount, other charges, price cuts after sale) is in the total of the card, so the chart says so.
+  const adjustments = useMemo(() => rows.filter((row) => row.adjustment).reduce((sum, row) => sum + row.netRevenue, 0), [rows]);
   const subject = merge ? "nhóm hàng" : "hàng hóa";
   const columns = useMemo<ReportColumn<ProductSalesRow>[]>(() => [
     { key: "label", header: merge ? "Nhóm hàng" : "Tên hàng", cell: (row) => row.label, total: "Tổng" },
@@ -45,7 +47,10 @@ export function ProductSalesPanel({ report, rows, merge, view, onView, search }:
       <ReportCard title={view === "chart" ? chartTitle : `Số liệu theo ${subject}`} actions={<ReportViewToggle view={view} onChange={onView} />}>
         {!shown.length ? <ListStateMessage>Không có {subject} nào khớp từ khóa tìm kiếm.</ListStateMessage>
           : view === "chart"
-            ? <BarChart points={top.map((row) => ({ label: row.label, values: [row.netRevenue] }))} series={[{ name: "Doanh thu thuần" }]} valueFormat={vnd} axisFormat={formatMoneyShort} ariaLabel={`${chartTitle}, ${top.length} dòng`} />
+            ? <>
+              <BarChart points={top.map((row) => ({ label: row.label, values: [row.netRevenue] }))} series={[{ name: "Doanh thu thuần" }]} valueFormat={vnd} axisFormat={formatMoneyShort} ariaLabel={`${chartTitle}, ${top.length} dòng`} />
+              {adjustments !== 0 && <p className={s.period}>Biểu đồ chỉ gồm {subject}. Các khoản không gắn với {subject} (chiết khấu hóa đơn, phụ thu, giảm giá sau bán) cộng {vnd(adjustments)} vào Doanh thu thuần của kỳ.</p>}
+            </>
             : <ReportTable caption={`Bán hàng theo ${subject}`} columns={columns} rows={shown} rowKey={(row) => row.key} />}
       </ReportCard>
     </>

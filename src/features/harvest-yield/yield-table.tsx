@@ -36,17 +36,17 @@ export function YieldTable({ groups, sort, showZone, linkedRecordId, visible = a
   const cells = (row: YieldRow): Record<ColumnKey, ReactNode> => {
     const last = lastHarvestOf(row), days = daysToLastOf(row);
     return {
-      lotCount: row.lotCount, cages: cagesOrDash(row.harvestedCages), estimatedKg: kgOrDash(row.estimatedKg), kgPerCage: perCage(kgPerCageOf(row)),
+      lotCount: row.lotCount, cages: cagesOrDash(row.harvestedCages), estimatedKg: kgOrDash(row.estimatedKg), weighedKg: kgOrDash(row.weighedKg), kgPerCage: perCage(kgPerCageOf(row)),
       target: <YieldTargetCell harvestedKg={row.targetedKg ?? row.estimatedKg} targetKg={row.targetYieldKg} />,
-      soldKg: kgOrDash(row.soldKg), remainingKg: kgOrDash(row.availableKg), lastHarvest: last ? formatVietnameseDate(last) : "—",
+      soldKg: kgOrDash(row.soldKg), lostKg: kgOrDash(row.lostKg), differenceKg: kgOrDash(row.differenceKg), remainingKg: kgOrDash(row.availableKg), lastHarvest: last ? formatVietnameseDate(last) : "—",
       daysToLast: days == null ? "—" : `${days} ngày`, status: <StatusCell row={row} />,
       nurseryQuantityIn: row.nurseryQuantityIn == null ? "—" : formatKg(row.nurseryQuantityIn),
       nurseryLossPieces: row.nurseryLossPieces == null ? "—" : `${formatKg(row.nurseryLossPieces)} mảnh${row.nurseryLossPercent == null ? "" : ` · ${formatKg(row.nurseryLossPercent)}%`}`,
     };
   };
   const totalCells: Partial<Record<ColumnKey, ReactNode>> | undefined = totals && {
-    lotCount: totals.lots, cages: cagesOrDash(totals.cages), estimatedKg: kgOrDash(totals.kg), kgPerCage: perCage(totals.kgPerCage),
-    target: totals.targetPct == null ? "—" : `${totals.targetPct}%`, soldKg: kgOrDash(totals.soldKg), remainingKg: kgOrDash(totals.remainingKg),
+    lotCount: totals.lots, cages: cagesOrDash(totals.cages), estimatedKg: kgOrDash(totals.kg), weighedKg: kgOrDash(totals.weighedKg), kgPerCage: perCage(totals.kgPerCage),
+    target: totals.targetPct == null ? "—" : `${totals.targetPct}%`, soldKg: kgOrDash(totals.soldKg), lostKg: kgOrDash(totals.lostKg), differenceKg: kgOrDash(totals.differenceKg), remainingKg: kgOrDash(totals.remainingKg),
   };
   return (
     <div className={s.tableFrame}>

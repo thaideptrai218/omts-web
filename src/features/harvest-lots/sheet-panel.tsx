@@ -16,7 +16,7 @@ import type { CageRow, CageSheet, LotWeighingSummary } from "./cage-contracts";
 import { CageSheetTotals, CageTraderStatus } from "./cage-sheet-summary";
 import type { CagePatch, MoveTarget } from "./cage-tile-editor";
 import { applySheet, dismissCageNotices, latestWritten, queueCage, queueIdOf, queueWrite, releaseSheet, retryCage, discardCage, runInQueue, useCageNotices, useLatestSheet, useQueueBusy, useQueuedCages, watchSheet, writeSequence, type SheetRef } from "./cage-write-queue";
-import { cageErrorText, nextFreeNumber, sumKg } from "./cage-weighing-math";
+import { cageErrorText, kgReferenceOf, nextFreeNumber, sumKg } from "./cage-weighing-math";
 import { LOT } from "./contracts";
 import { lotRepository } from "./repository";
 import { WeighingClosing } from "./weighing-closing";
@@ -63,6 +63,7 @@ export function SheetPanel({ lot, zoneId, summary, sheetId, slotsBase, onSelect,
   const isFree = sheetId === FREE;
   const ref = useMemo<SheetRef>(() => ({ lotId: lot.id, sheetId, zoneId }), [lot.id, sheetId, zoneId]);
   const queueId = queueIdOf(ref);
+  const reference = useMemo(() => kgReferenceOf(lot), [lot]);
   // A read remembers the order of the writes when it started: a sheet answered by a write after that is newer than the read.
   const remote = useRemote(useCallback(async (signal: AbortSignal): Promise<WorkspaceResult<{ sheet?: CageSheet; seq: number }>> => {
     if (isFree) return { status: "success", data: { seq: 0 } };
@@ -220,7 +221,7 @@ export function SheetPanel({ lot, zoneId, summary, sheetId, slotsBase, onSelect,
     {isFree && freeError && <div className="flex flex-wrap items-center gap-2"><ErrorNotice error={freeError} /><Button type="button" variant="secondary" className="w-auto" onClick={() => void makeFreeSheet()}>Thử lại</Button></div>}
     <ErrorNotice error={error} />
     {slots > 0 || sheet.cages.length > 0
-      ? <CageGrid sheet={sheet} entries={entries} editable={editable} moves={moves} slots={slots} locked={full} onAdd={add} onUpdate={update} onRemove={remove}
+      ? <CageGrid sheet={sheet} entries={entries} editable={editable} moves={moves} slots={slots} locked={full} onAdd={add} onUpdate={update} onRemove={remove} reference={reference}
         onRetry={(item) => retryCage(queueId, item.key)} onDiscard={(item) => discardCage(queueId, item.key)} />
       : <p role="status" className="text-[13px] text-text-muted">{full ? "Phiếu chưa có lồng nào." : "Phiếu chưa có lồng nào. Bấm \"Thêm lồng\" để cân."}</p>}
     {editable && !full && <p className="text-[12px] text-text-muted">Gõ kg vào ô lồng rồi bấm Enter: lưu và sang ô trống kế tiếp. Bấm ô đã cân để sửa, chuyển phiếu hoặc xóa.</p>}

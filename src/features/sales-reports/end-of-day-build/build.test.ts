@@ -43,7 +43,11 @@ describe("Bán hàng", () => {
     const doc = buildDocument(sales);
     expect(doc.tables[0].total?.map((c) => c.text)).toEqual(["Tổng cộng", "", "", "", "18", "1.900.000", "100.000", "0", "800.000", "1.100.000"]);
     expect(doc.note).toMatch(/không cộng vào doanh thu/);
-    expect(doc.tiles.find((t) => t.label === "Doanh thu")?.value).toBe("1.900.000 ₫");
+  });
+  it("ô Doanh thu là tiền hàng của hóa đơn trước khi trừ trả hàng và giảm giá, thuần = doanh thu − trả hàng − giảm giá (cùng cách tính với báo cáo Bán hàng)", () => {
+    const tiles = buildDocument(sales).tiles;
+    const value = (label: string) => tiles.find((t) => t.label === label)?.value;
+    expect([value("Doanh thu"), value("Trả hàng"), value("Giảm giá"), value("Doanh thu thuần")]).toEqual(["2.000.000 ₫", "100.000 ₫", "100.000 ₫", "1.800.000 ₫"]);
   });
   it("thu nợ và tiền hoàn khách là nhóm riêng, mã không có link", () => {
     const withPayments = parse({ ...sales, sales: { ...sales.sales, groups: [...sales.sales!.groups, { kind: "Payment", count: 1, ...figures, paid: 1_000_000, rows: [row(7, { code: "PT000016", paid: 1_000_000 })] }] } });
@@ -139,7 +143,7 @@ describe("Tổng hợp", () => {
   });
   it("ô chỉ số và ba bảng nhỏ", () => {
     const doc = buildDocument(summary);
-    expect(doc.tiles.map((t) => t.label)).toEqual(["Doanh thu thuần", "Thực thu", "Công nợ", "Tổng thu", "Tổng chi", "Lãi / lỗ (thu − chi)", "Khối lượng bán"]);
+    expect(doc.tiles.map((t) => t.label)).toEqual(["Doanh thu", "Trả hàng + giảm giá", "Doanh thu thuần", "Thực thu", "Công nợ", "Tổng thu", "Tổng chi", "Lãi / lỗ (thu − chi)", "Khối lượng bán"]);
     expect(doc.tables.map((t) => t.title)).toEqual(["Kết quả trong kỳ", "Bán hàng", "Thu chi theo quỹ", "Hàng hóa"]);
     expect(doc.tables[1].rows.find((r) => r.cells[0].text === "Tiền cọc nhận trong kỳ")?.cells[1].text).toBe("1.000.000");
   });
