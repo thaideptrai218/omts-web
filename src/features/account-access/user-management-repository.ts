@@ -15,7 +15,7 @@ async function postCredential(path: string, body: unknown): Promise<WorkspaceRes
       const parsed = accountCredentialSchema.safeParse(value.data);
       if (parsed.success) return { status: "success", data: parsed.data };
     }
-    return { status: "error", httpStatus: response.status, code: typeof value.code === "string" ? value.code : undefined, uncertain: response.status >= 500 || response.ok || response.status === 401 };
+    return { status: "error", httpStatus: response.status, code: typeof value.code === "string" ? value.code : undefined, ...(typeof value.field === "string" ? { field: value.field } : {}), uncertain: response.status >= 500 || response.ok || response.status === 401 };
   } catch { return { status: "error", httpStatus: 0, uncertain: true }; }
 }
 
