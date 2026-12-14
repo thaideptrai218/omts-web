@@ -59,7 +59,7 @@ export default async function OriginPage({ params }: PageProps<"/origin/[qrToken
   return (
     <>
       {result.status === "ok" ? (
-        <OriginPageView page={result.page} basePath={retryHref} />
+        <OriginPageView page={result.page} />
       ) : (
         <OriginStatePanel
           problem={result.status} copy={copy} retryHref={retryHref}

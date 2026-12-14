@@ -4,6 +4,14 @@ export function formatOriginDate(iso: string): string {
   return match ? `${match[3]}/${match[2]}/${match[1]}` : iso;
 }
 
+const dateTime = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** "2026-11-01T01:30:00Z" -> "01/11/2026 08:30" theo giờ Việt Nam, ngày trước giờ sau; giá trị lạ trả nguyên văn. */
+export function formatOriginDateTime(iso: string): string {
+  const at = new Date(iso);
+  return Number.isNaN(at.getTime()) ? iso : dateTime.format(at).replace(",", "");
+}
+
 /** Số điện thoại chỉ giữ chữ số và dấu +, dùng cho liên kết tel:. Trả null nếu không đủ dài. */
 export function telHref(phone: string | null | undefined): string | null {
   const digits = (phone ?? "").replace(/[^\d+]/gu, "");

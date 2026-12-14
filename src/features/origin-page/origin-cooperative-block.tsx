@@ -38,6 +38,7 @@ export function OriginCooperativeBlock({ cooperative: c, copy }: Props) {
             {c.certifications.map((cert, index) => (
               <li key={`${cert.name}-${index}`} className={`${s.cert} ${cert.state === "Valid" ? s.certOk : cert.state === "ExpiringSoon" ? s.certSoon : s.certOver}`}>
                 <strong>{cert.name}</strong>
+                {cert.number || cert.issuer ? <span>{[cert.number ? `${copy.certNumber} ${cert.number}` : null, cert.issuer].filter(Boolean).join(" · ")}</span> : null}
                 <span>{copy.certState[cert.state]}{cert.expiryDate ? ` · ${copy.expires} ${formatOriginDate(cert.expiryDate)}` : ""}</span>
               </li>
             ))}

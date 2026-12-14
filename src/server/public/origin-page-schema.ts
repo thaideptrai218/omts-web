@@ -42,7 +42,7 @@ const farmSchema = z.object({
   seedings: z.array(z.object({ date: isoDate, photoUrls: photoList })).max(100),
   care: z.array(z.object({ date: isoDate, type: shortText, photoUrls: photoList })).max(30),
   water: z.array(z.object({ date: isoDate, ph: z.number(), salinity: z.number(), temperature: z.number(), withinThreshold: z.boolean() })).max(30),
-  nurseries: z.array(z.object({ startDate: isoDate, completedOn: isoDate.nullish(), photoUrls: photoList })).max(30),
+  nurseries: z.array(z.object({ startDate: isoDate, completedOn: isoDate.nullish(), photoUrls: photoList, code: shortText.nullish(), zoneName: shortText.nullish() })).max(30),
 });
 
 const originSchema = z.object({
@@ -54,7 +54,13 @@ const originSchema = z.object({
     longitude: z.number().min(-180).max(180),
     source: z.enum(["Raft", "Zone"]),
   }).nullish(),
-  seedings: z.array(z.object({ seedingDate: isoDate, seedItemName: shortText, supplierName: shortText.nullish() })).max(100),
+  seedings: z.array(z.object({
+    seedingDate: isoDate, seedItemName: shortText, supplierName: shortText.nullish(),
+    seedLotCode: shortText.nullish(), receivedDate: isoDate.nullish(), supplierTaxCode: shortText.nullish(), supplierAddress: text.nullish(),
+    laneNumbers: z.array(z.number().int().min(0).max(1000)).max(1000).nullish(),
+  })).max(100),
+  // Phiếu cân của lô mà hóa đơn này bán: giờ hoàn thành cân là giờ giao cho thương lái.
+  weighings: z.array(z.object({ sheetCode: shortText, weighedAt: z.string().max(40) })).max(100).nullish(),
   daysOfFarming: z.number().int().min(0).max(5000).nullish(),
   harvestPhotoUrls: z.array(url).max(50),
   raftPhotoUrls: z.array(url).max(50),
