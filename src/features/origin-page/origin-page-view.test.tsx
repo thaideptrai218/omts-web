@@ -31,20 +31,47 @@ describe("OriginPageView", () => {
     expect(out).toContain("Đã rút thông tin nguồn gốc");
     expect(out).toContain("159 ngày");
     expect(out).toContain("Giống hàu sữa");
-    expect(out).toContain("Hành trình của lô");
+    expect(out).toContain("3. Thu hoạch");
+    expect(out).not.toContain('role="tab');
+    expect(out).toContain("Đơn vị nuôi trồng");
     expect(out).toContain("HTX Trung Nam đã thu hồi thông tin nguồn gốc của lô B05-20261024");
     expect(out).not.toMatch(/lý do|reason/iu);
   });
 
   it("gives photos meaningful alt text and lazy loading, and landmarks", () => {
     const out = html();
-    expect(out).toContain('alt="Ảnh thu hoạch của lô B03-20261026, ảnh 1 trên 2"');
-    expect(out.match(/<img[^>]*alt="Ảnh[^>]*loading="lazy"/gu)?.length).toBe(2);
+    expect(out).toContain('aria-label="Phóng to ảnh: Thu hoạch ngày 26/10/2026, ảnh 1"');
+    expect(out.match(/aria-label="Phóng to ảnh: Thu hoạch[^>]*><img[^>]*loading="lazy"/gu)?.length).toBe(2);
     expect(out).toContain('id="noi-dung"');
     expect(out).toContain('href="#noi-dung"');
     expect(out).toContain("<main");
-    expect(out).toContain('aria-selected="true"');
     expect(out).not.toContain("English");
+  });
+
+  it("lists every care log and water measurement of a lot on the same page", () => {
+    const water = Array.from({ length: 8 }, (_, i) => ({ date: `2026-0${i + 1}-15`, ph: 8, salinity: 30, temperature: 25, withinThreshold: true }));
+    const farm = { raftLaneCount: 10, lotLaneCount: 2, care: [{ date: "2026-06-01", type: "Cleaning", photoUrls: [] }], water, nurseries: [], seedings: [] };
+    const out = html(page({ lots: [{ ...published, origin: { ...published.origin, farm } }] }));
+    expect(out).toContain("8 lần đo");
+    expect(out).toContain("15/01/2026");
+    expect(out).toContain("Chất lượng nước trong vụ");
+  });
+
+  it("shows each stage from the seed source to the handover, with the seed supplier as the place of origin", () => {
+    const seeding = { seedingDate: "2026-05-20", seedItemName: "Giống hàu sữa", supplierName: "Trại giống A", supplierTaxCode: "0101234567", seedLotCode: "PN000001-1", receivedDate: "2026-05-18", laneNumbers: [1, 2] };
+    const farm = { raftLaneCount: 10, lotLaneCount: 2, care: [], water: [], seedings: [], nurseries: [{ startDate: "2026-05-01", completedOn: "2026-05-19", photoUrls: [], code: "NU000001", zoneName: "Vùng ươm 1" }] };
+    const weighings = [{ sheetCode: "B03-20261026-P1", weighedAt: "2026-10-26T01:30:00+00:00" }];
+    const out = html(page({ lots: [{ ...published, origin: { ...published.origin, seedings: [seeding], farm, weighings } }] }));
+
+    for (const heading of ["1. Nguồn giống", "2. Ươm giống", "3. Thả giống", "4. Thu hoạch", "5. Cân hàng và bàn giao"]) expect(out).toContain(heading);
+    expect(out).toContain("Trại giống A (Mã số doanh nghiệp: 0101234567)");
+    for (const value of ["PN000001-1", "18/05/2026", "NU000001", "Vùng ươm 1", "1, 2", "B03-20261026-P1", "26/10/2026 08:30", "Cảng cá Đặc khu Vân Đồn, TP Quảng Ninh", "Tùy theo cách bảo quản của thương lái"]) {
+      expect(out).toContain(value);
+    }
+  });
+
+  it("says the sale time is not recorded when the invoice has no weighing sheet", () => {
+    expect(html()).toMatch(/Giờ bán \(hoàn thành cân\)<\/dt><dd>Chưa có thông tin/u);
   });
 
   it("drops unsafe website links but keeps the phone as a tel link", () => {
