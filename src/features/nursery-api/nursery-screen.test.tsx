@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { ToastProvider } from "@/components/ui/toast-provider";
 
 const state = vi.hoisted(() => ({ params: "", list: vi.fn(), zoneDetail: vi.fn() }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(state.params) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/test", useSearchParams: () => new URLSearchParams(state.params) }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => ({ identity: { subjectType: "CooperativeOwner" }, permissions: { functionPermissions: [] } }) }));
 // Full list rows: the screen reads the zones through the zone contract as well as the header.
 vi.mock("@/features/zones-api/in-use-zones", async () => {
@@ -81,12 +81,12 @@ describe("nursery screen and the header zones", () => {
     fireEvent.click(screen.getByRole("button", { name: "+ Bắt đầu ươm" }));
     expect((await screen.findByRole("dialog")).getAttribute("data-zones")).toBe(headerZoneIds[1]);
   });
-  it("opens on the zone of a link by narrowing the header to it before the first read", async () => {
+  it("opens on the zone of a link before the first read, without changing the saved header zones", async () => {
     state.params = new URLSearchParams({ zoneId: headerZoneIds[2] }).toString();
     show();
     await screen.findByText("NU03");
     expect(state.list.mock.calls.map(call => call[0].zoneIds ?? call[0].zoneId)).toEqual([headerZoneIds[2]]);
-    expect(stored()).toEqual({ kind: "ids", ids: [headerZoneIds[2]] });
+    expect(stored()).toBeNull();
   });
   it("keeps a link to a discontinued zone read-only on that zone alone, until the rail or the header picks another selection", async () => {
     state.params = new URLSearchParams({ zoneId: discontinued }).toString();

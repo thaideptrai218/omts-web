@@ -28,6 +28,8 @@ import { SeedLotDetailPanel } from "./seed-lot-detail";
 import { SeedLotProgressCell, kgText } from "./seed-lot-progress";
 import { seedLotRepository } from "./repository";
 import { DetailRow } from "@/components/ui/management-screen/detail-pane";
+import { useRefreshOnReturn } from "@/shared/hooks/use-refresh-on-return";
+import { useRememberedFilter, useRememberedFilters } from "@/components/ui/management-screen/use-remembered-filters";
 
 type Column = { key: string; label: string; sort?: string; numeric?: boolean; hidden?: boolean; render(row: SeedLotRow): ReactNode; total?: keyof SeedLotRow };
 const stop = (event: { stopPropagation(): void }) => event.stopPropagation();
@@ -72,8 +74,10 @@ function SeedLotsList({ helpHref, linkedCode }: { helpHref?: string; linkedCode:
   const { identity, permissions } = useApiWorkspace(), exportFile = useMutation(), lookups = usePurchaseLookups();
   const view = operationAllowed("seed-lots", identity, permissions.functionPermissions, "View"), mayExport = operationAllowed("seed-lots", identity, permissions.functionPermissions, "Export");
   const linkPending = useRef(linkedCode);
-  const [search, setSearch] = useState(linkedCode), [filters, setFilters] = useState<Filters>(emptyFilters), [time, setTime] = useState<TimeRangeValue>(allTime);
+  const [search, setSearch] = useState(linkedCode), [filters, setFilters] = useRememberedFilters<Filters>("seed-lots", emptyFilters, { linked: !!linkedCode }), [time, setTime] = useRememberedFilter<TimeRangeValue>("seed-lots", "time", allTime, { linked: !!linkedCode });
   const [sort, setSort] = useState<SortState>({ key: "code", direction: "desc" }), [page, setPage] = useState(1), [pageSize, setPageSize] = useState(10), [refresh, setRefresh] = useState(0);
+  // Coming back to the page reads the list again, so records another user added meanwhile appear.
+  useRefreshOnReturn(() => setRefresh(value => value + 1));
   const [data, setData] = useState<SeedLotPage>(), [loading, setLoading] = useState(true), [error, setError] = useState<string>(), [expanded, setExpanded] = useState<string>();
   const [stored, store] = useStoredValue("omts-columns-seed-lots-v2", defaults);
   const visible = useMemo(() => { const keys = stored.split(","), shown = columns.filter((column) => keys.includes(column.key)); return shown.length ? shown : columns; }, [stored]);

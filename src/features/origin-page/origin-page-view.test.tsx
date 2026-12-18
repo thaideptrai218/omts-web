@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { provenancePageSchema } from "@/server/public/origin-page-schema";
 import { originCopy } from "./origin-copy";
-import { formatOriginDate, mapHref, safeWebHref, telHref } from "./origin-format";
+import { daysBetween, formatOriginDate, safeWebHref, telHref } from "./origin-format";
 import { OriginPageView } from "./origin-page-view";
 import { OriginStatePanel } from "./origin-state-panel";
 
@@ -48,16 +48,22 @@ describe("OriginPageView", () => {
     expect(out).not.toContain("English");
   });
 
-  it("lists every care log and water measurement of a lot on the same page", () => {
+  it("counts the care by kind, shows only the care with photos and folds the water measurements", () => {
     const water = Array.from({ length: 8 }, (_, i) => ({ date: `2026-0${i + 1}-15`, ph: 8, salinity: 30, temperature: 25, withinThreshold: true }));
-    const farm = { raftLaneCount: 10, lotLaneCount: 2, care: [{ date: "2026-06-01", type: "Cleaning", photoUrls: [] }], water, nurseries: [], seedings: [] };
+    const care = [{ date: "2026-06-01", type: "FEEDING", photoUrls: [] }, { date: "2026-06-02", type: "FEEDING", photoUrls: [] }, { date: "2026-06-03", type: "CLEANING", photoUrls: ["https://blob.example/c.jpg"] }];
+    const farm = { raftLaneCount: 10, lotLaneCount: 2, care, water, nurseries: [], seedings: [] };
     const out = html(page({ lots: [{ ...published, origin: { ...published.origin, farm } }] }));
+    expect(out).toContain("Cho ăn: <strong>2</strong> lần");
+    expect(out).toContain("03/06/2026");
+    expect(out).not.toContain("01/06/2026");
+    expect(out).toContain("8/8 lần đo trong ngưỡng");
+    expect(out).toContain("<summary>Xem 8 lần đo</summary>");
     expect(out).toContain("8 lần đo");
     expect(out).toContain("15/01/2026");
     expect(out).toContain("Chất lượng nước trong vụ");
   });
 
-  it("shows each stage from the seed source to the handover, with the seed supplier as the place of origin", () => {
+  it("shows each stage from the seed source to the handover, with the seed supplier as the place of origin and no internal code", () => {
     const seeding = { seedingDate: "2026-05-20", seedItemName: "Giống hàu sữa", supplierName: "Trại giống A", supplierTaxCode: "0101234567", seedLotCode: "PN000001-1", receivedDate: "2026-05-18", laneNumbers: [1, 2] };
     const farm = { raftLaneCount: 10, lotLaneCount: 2, care: [], water: [], seedings: [], nurseries: [{ startDate: "2026-05-01", completedOn: "2026-05-19", photoUrls: [], code: "NU000001", zoneName: "Vùng ươm 1" }] };
     const weighings = [{ sheetCode: "B03-20261026-P1", weighedAt: "2026-10-26T01:30:00+00:00" }];
@@ -65,13 +71,15 @@ describe("OriginPageView", () => {
 
     for (const heading of ["1. Nguồn giống", "2. Ươm giống", "3. Thả giống", "4. Thu hoạch", "5. Cân hàng và bàn giao"]) expect(out).toContain(heading);
     expect(out).toContain("Trại giống A (Mã số doanh nghiệp: 0101234567)");
-    for (const value of ["PN000001-1", "18/05/2026", "NU000001", "Vùng ươm 1", "1, 2", "B03-20261026-P1", "26/10/2026 08:30", "Cảng cá Đặc khu Vân Đồn, TP Quảng Ninh", "Tùy theo cách bảo quản của thương lái"]) {
+    for (const value of ["18/05/2026", "Vùng ươm 1", "01/05/2026 → 19/05/2026 (18 ngày)", "20/05/2026 → 26/10/2026", "26/10/2026 08:30", "Cảng cá Đặc khu Vân Đồn, TP Quảng Ninh", "Tùy theo cách bảo quản của thương lái"]) {
       expect(out).toContain(value);
     }
+    // Seed lot, nursery and weighing sheet codes and lane numbers are internal: never on the public page.
+    for (const code of ["PN000001-1", "NU000001", "B03-20261026-P1", "Làn"]) expect(out).not.toContain(code);
   });
 
   it("says the sale time is not recorded when the invoice has no weighing sheet", () => {
-    expect(html()).toMatch(/Giờ bán \(hoàn thành cân\)<\/dt><dd>Chưa có thông tin/u);
+    expect(html()).toMatch(/Giờ cân và bàn giao<\/dt><dd>Chưa có thông tin/u);
   });
 
   it("drops unsafe website links but keeps the phone as a tel link", () => {
@@ -117,6 +125,14 @@ describe("format helpers", () => {
     expect(telHref("abc")).toBeNull();
     expect(safeWebHref("javascript:alert(1)")).toBeNull();
     expect(safeWebHref("https://htx.example.vn")).toBe("https://htx.example.vn/");
-    expect(mapHref(21.05, 107.45)).toBe("https://www.google.com/maps?q=21.050000,107.450000");
+    expect(daysBetween("2026-03-12", "2026-04-02")).toBe(21);
+    expect(daysBetween("2026-04-02", "2026-03-12")).toBeNull();
+  });
+});
+
+describe("certificate files", () => {
+  it("offers to open a certificate that has a file", () => {
+    const out = html(page({ cooperative: { ...cooperative, certifications: [{ name: "VietGAP", state: "Valid", fileUrl: "/hop-tac-xa/chung-nhan?k=x", fileKind: "pdf" }] } }));
+    expect(out).toContain("Xem chứng nhận (PDF)");
   });
 });

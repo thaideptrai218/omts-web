@@ -30,6 +30,8 @@ import { LotStatus, closeReasonLabel, lotStatusLabel } from "./lot-labels";
 import { lotRepository } from "./repository";
 import { useFarmingRecordsChanged } from "@/features/farming-management/farming-records-changed";
 import { DetailRow } from "@/components/ui/management-screen/detail-pane";
+import { useRefreshOnReturn } from "@/shared/hooks/use-refresh-on-return";
+import { useRememberedFilter, useRememberedFilters } from "@/components/ui/management-screen/use-remembered-filters";
 
 type Column = { key: string; label: string; sort?: string; numeric?: boolean; hidden?: boolean; render(row: LotRow): ReactNode; total?(totals: LotTotals): ReactNode };
 const dash = (value: string | null | undefined) => value || "—";
@@ -69,8 +71,10 @@ function LotsList({ helpHref, linkedCode, linkedZone, linkedRaft, weighLinked }:
   const { identity, permissions } = useApiWorkspace(), exportFile = useMutation();
   const view = operationAllowed("harvest", identity, permissions.functionPermissions, "View");
   const linkPending = useRef(linkedCode);
-  const [search, setSearch] = useState(linkedCode), [filters, setFilters] = useState<Filters>(emptyFilters), [raftChoice, setRaftChoice] = useState({ id: linkedZone ? linkedRaft : "", zone: linkedZone }), [time, setTime] = useState<TimeRangeValue>(allTime);
+  const [search, setSearch] = useState(linkedCode), [filters, setFilters] = useRememberedFilters<Filters>("harvest-lots", emptyFilters, { linked: !!linkedCode }), [raftChoice, setRaftChoice] = useState({ id: linkedZone ? linkedRaft : "", zone: linkedZone }), [time, setTime] = useRememberedFilter<TimeRangeValue>("harvest-lots", "time", allTime, { linked: !!linkedCode });
   const [sort, setSort] = useState<SortState>({ key: "code", direction: "desc" }), [page, setPage] = useState(1), [pageSize, setPageSize] = useState(10), [refresh, setRefresh] = useState(0);
+  // Coming back to the page reads the list again, so records another user added meanwhile appear.
+  useRefreshOnReturn(() => setRefresh(value => value + 1));
   const [data, setData] = useState<LotPage>(), [loading, setLoading] = useState(true), [error, setError] = useState<string>(), [expanded, setExpanded] = useState<string>();
   const [stored, store] = useStoredValue("omts-columns-harvest-lots", defaults);
   const visible = useMemo(() => { const keys = stored.split(","), shown = columns.filter((column) => keys.includes(column.key)); return shown.length ? shown : columns; }, [stored]);

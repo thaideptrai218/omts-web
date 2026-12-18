@@ -20,8 +20,10 @@ export function OriginProductSection({ page }: { page: ProvenancePage }) {
   if (care || water) highlights.push(["Theo dõi trong vụ", [care ? `${care} lần chăm sóc` : "", water ? `${water} lần đo nước` : ""].filter(Boolean).join(", ")]);
   if (origins.length) highlights.push(["Truy xuất", "Tới vùng nuôi, bè và ngày thu hoạch"]);
 
-  // Mỗi bè chỉ kể quy mô một lần, kể cả khi hóa đơn có nhiều lô của bè đó.
-  const scales = origins.flatMap((o, index) => (o.farm && origins.findIndex((x) => x.zoneName === o.zoneName && x.raftCode === o.raftCode) === index ? [{ o, farm: o.farm }] : []));
+  // Mỗi bè chỉ kể quy mô một lần, kể cả khi hóa đơn có nhiều lô của bè đó. Quy mô là diện tích vùng và kích thước bè;
+  // số làn là chi tiết vận hành nội bộ nên không hiện.
+  const scales = origins.flatMap((o, index) => (o.farm && (o.farm.zoneArea || raftSize(o.farm.raftLengthM, o.farm.raftWidthM))
+    && origins.findIndex((x) => x.zoneName === o.zoneName && x.raftCode === o.raftCode) === index ? [{ o, farm: o.farm }] : []));
 
   return (
     <div className={s.stack}>
@@ -41,8 +43,6 @@ export function OriginProductSection({ page }: { page: ProvenancePage }) {
               <ul className={s.tiles}>
                 {farm.zoneArea ? <li><strong>{decimal(farm.zoneArea)} ha</strong><span>Diện tích vùng nuôi</span></li> : null}
                 {raftSize(farm.raftLengthM, farm.raftWidthM) ? <li><strong>{raftSize(farm.raftLengthM, farm.raftWidthM)}</strong><span>Kích thước bè</span></li> : null}
-                <li><strong>{farm.raftLaneCount}</strong><span>Làn nuôi trên bè</span></li>
-                <li><strong>{farm.lotLaneCount}</strong><span>Làn thu trong lô này</span></li>
               </ul>
             </div>
           ))}

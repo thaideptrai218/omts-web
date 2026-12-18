@@ -29,6 +29,7 @@ import { defaultListSort, defaultStatuses, effectiveRange, filterPlans, listPlac
 import { scheduleViews, type ScheduleView } from "./schedule-views";
 import { usePlanPeriod } from "./use-week-plans";
 import styles from "./work-plan-list.module.css";
+import { useRememberedFilter } from "@/components/ui/management-screen/use-remembered-filters";
 
 type Column = { key: string; label: string; sortKey?: ListSortKey; numeric?: boolean; render(plan: WorkDayPlan): ReactNode };
 const dash = (value: string | null | undefined) => value || "—";
@@ -58,8 +59,8 @@ export function WorkPlanList({ view, onView }: { view: ScheduleView; onView(view
   const rights = usePlanRights(), today = businessToday(), { notify } = useToast(), confirmation = useActionDialog();
   // A link to one plan (`?code=KNL000004`) searches it over every status and time and opens its row.
   const linked = useSearchParams()?.get("code") ?? "", [toOpen, setToOpen] = useState(linked);
-  const [search, setSearch] = useState(linked), [kind, setKind] = useState(""), [statuses, setStatuses] = useState<readonly PlanStatus[]>(linked ? listStatuses : defaultStatuses), [raftId, setRaftId] = useState(""), [unpaidOnly, setUnpaidOnly] = useState(false);
-  const [time, setTime] = useState<TimeRangeValue>(() => linked ? allTime : thisMonth()), [sort, setSort] = useState<ListSort>(defaultListSort);
+  const [search, setSearch] = useState(linked), [kind, setKind] = useRememberedFilter("work-plans", "kind", "", { linked: !!linked }), [statuses, setStatuses] = useRememberedFilter<readonly PlanStatus[]>("work-plans", "statuses", linked ? listStatuses : defaultStatuses, { linked: !!linked }), [raftId, setRaftId] = useState(""), [unpaidOnly, setUnpaidOnly] = useState(false);
+  const [time, setTime] = useRememberedFilter<TimeRangeValue>("work-plans", "time", linked ? allTime : thisMonth(), { linked: !!linked }), [sort, setSort] = useState<ListSort>(defaultListSort);
   const [page, setPage] = useState(1), [pageSize, setPageSize] = useState(10), [expanded, setExpanded] = useState<string>(), [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set()), [bulkPending, setBulkPending] = useState(false);
   const defaults = useMemo(() => columns.map((column) => column.key).join(","), []);

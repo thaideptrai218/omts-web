@@ -6,7 +6,7 @@ import { ToastProvider } from "@/components/ui/toast-provider";
 
 const mocks = vi.hoisted(() => ({ page: vi.fn(), params: "", cycles: vi.fn(), log: vi.fn(), subject: "CooperativeOwner" as string, functions: [] as { functionCode: string; action: string }[] }));
 const zoneA = "00000000-0000-4000-8000-000000000001", zoneB = "00000000-0000-4000-8000-000000000002", zoneC = "00000000-0000-4000-8000-000000000003", raftA = "00000000-0000-4000-8000-0000000000a1", cycleA = "00000000-0000-4000-8000-0000000000c1", logId = "00000000-0000-4000-8000-0000000000d1";
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(mocks.params) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/test", useSearchParams: () => new URLSearchParams(mocks.params) }));
 vi.mock("./log-page-repository", () => ({ readLogPage: mocks.page }));
 vi.mock("@/features/cycles-api/repository", () => ({ readCycles: mocks.cycles }));
 vi.mock("@/features/cycles-api/log-repository", async original => ({ ...(await original<typeof import("@/features/cycles-api/log-repository")>()), logRequest: mocks.log }));
@@ -105,9 +105,9 @@ describe("Nhật ký chăm sóc screen", () => {
   it("preselects the zone and raft of a link", async () => {
     mocks.params = new URLSearchParams({ zoneId: zoneA, raftId: raftA }).toString();
     show();
-    // The link narrows the header to its zone once; the raft of the link stays chosen under that zone.
+    // The link shows its zone on this page only; the raft stays chosen under it and the saved header choice is untouched.
     await waitFor(() => expect(lastQuery()).toMatchObject({ zoneIds: zoneA, raftId: raftA }));
-    expect(JSON.parse(localStorage.getItem("omts.selected-zones.v1.header-zones-test")!)).toEqual({ kind: "ids", ids: [zoneA] });
+    expect(localStorage.getItem("omts.selected-zones.v1.header-zones-test")).toBeNull();
   });
   it("follows the header zones both ways: the rail shows the header state and picking a zone narrows the header", async () => {
     show();

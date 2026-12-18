@@ -38,10 +38,12 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("raft history tab", () => {
-  it("lists the seeding sessions of every cycle with their lanes, people and plan, and opens the session and the plan", async () => {
-    render(<RaftHistoryTab raft={raft} zoneId={zone} kinds={["seeding", "harvest"]} />);
+  it("opens on the running cycle and lists its seeding sessions with lanes, people, plan and a summary line, and opens the session and the plan", async () => {
+    render(<RaftHistoryTab raft={raft} zoneId={zone} kind="seeding" />);
     const row = (await screen.findByRole("button", { name: "Xem lần thả giống ngày 20/11/2026" })).closest("tr")!;
-    expect(mocks.seed).toHaveBeenCalledTimes(2);
+    expect(mocks.seed).toHaveBeenCalledTimes(1);
+    expect(mocks.seed.mock.calls[0][1]).toMatchObject({ id: cycle });
+    expect(screen.getByText("1 lần thả · 12.000 con")).toBeTruthy();
     expect(within(row).getByText("20/11/2026 10:30")).toBeTruthy();
     expect(row.textContent).toContain("Từ 12/11/2026"); expect(row.textContent).toContain("PN000013-1"); expect(row.textContent).toContain("12.000 con");
     expect(row.textContent).toContain("1, 2, 3 (40%)"); expect(row.textContent).toContain("Lan, Minh +1");
@@ -50,8 +52,11 @@ describe("raft history tab", () => {
     fireEvent.click(within(row).getByRole("button", { name: "Xem lần thả giống ngày 20/11/2026" }));
     expect((await screen.findByRole("dialog", { name: "Lần thả giống" })).textContent).toBe(`${session} · ${cycle}`);
   });
-  it("reads one cycle only once it is chosen and says when it has no session", async () => {
-    render(<RaftHistoryTab raft={raft} zoneId={zone} kinds={["seeding", "harvest"]} />);
+  it("reads every cycle when asked, one cycle once it is chosen, and says when it has no session", async () => {
+    render(<RaftHistoryTab raft={raft} zoneId={zone} kind="seeding" />);
+    await screen.findByRole("button", { name: "Xem lần thả giống ngày 20/11/2026" });
+    mocks.seed.mockClear();
+    fireEvent.change(screen.getByLabelText("Lọc theo chu kỳ"), { target: { value: "" } });
     await screen.findByRole("button", { name: "Xem lần thả giống ngày 20/11/2026" });
     mocks.seed.mockClear();
     fireEvent.change(screen.getByLabelText("Lọc theo chu kỳ"), { target: { value: older } });
@@ -60,26 +65,30 @@ describe("raft history tab", () => {
     expect(mocks.seed.mock.calls[0][1]).toMatchObject({ id: older, zoneId: zone });
   });
   it("shows the harvest lots of the raft with lanes, sold kg and both plan codes, and opens the lot", async () => {
-    render(<RaftHistoryTab raft={raft} zoneId={zone} kinds={["seeding", "harvest"]} initialKind="harvest" />);
+    render(<RaftHistoryTab raft={raft} zoneId={zone} kind="harvest" />);
     const row = (await screen.findByRole("button", { name: "Xem lô thu hoạch LTH000007" })).closest("tr")!;
-    expect(mocks.lots).toHaveBeenCalledWith(expect.objectContaining({ raftId, sort: "harvestedAt", desc: "true", page: "1", pageSize: "10" }), expect.anything());
+    expect(mocks.lots).toHaveBeenCalledWith(expect.objectContaining({ raftId, from: "2026-11-12", sort: "harvestedAt", desc: "true", page: "1", pageSize: "10" }), expect.anything());
     await waitFor(() => expect(row.textContent).toContain("4–5"));
     await waitFor(() => expect(within(row).getByRole("button", { name: "Mở kế hoạch KNL000012" })).toBeTruthy());
     expect(row.textContent).toContain("KHT000003"); expect(row.textContent).toContain("12 lồng / 590 kg"); expect(row.textContent).toContain("300");
     fireEvent.click(within(row).getByRole("button", { name: "Xem lô thu hoạch LTH000007" }));
     expect((await screen.findByRole("dialog", { name: "Lô thu hoạch LTH000007" })).textContent).toBe(`Xem lô ${lot}`);
   });
-  it("narrows the harvest list to the days of the chosen cycle and shows the empty state", async () => {
+  it("narrows the harvest list to the days of the chosen cycle and to a lot state, and shows the empty state", async () => {
     mocks.lots.mockResolvedValue({ status: "success", data: { items: [], total: 0, page: 1, pageSize: 10, totals: zeroTotals } });
-    render(<RaftHistoryTab raft={raft} zoneId={zone} kinds={["harvest"]} />);
+    render(<RaftHistoryTab raft={raft} zoneId={zone} kind="harvest" />);
+    expect(await screen.findByText("Không có lô thu hoạch trong bộ lọc này.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Lọc theo chu kỳ"), { target: { value: "" } });
     expect(await screen.findByText("Bè chưa có lô thu hoạch.")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Đã đóng"));
+    await waitFor(() => expect(mocks.lots).toHaveBeenLastCalledWith(expect.objectContaining({ statusId: "2903" }), expect.anything()));
     fireEvent.change(screen.getByLabelText("Lọc theo chu kỳ"), { target: { value: older } });
     expect(await screen.findByText("Không có lô thu hoạch trong bộ lọc này.")).toBeTruthy();
     expect(mocks.lots).toHaveBeenLastCalledWith(expect.objectContaining({ from: "2026-03-01", to: "2026-06-30" }), expect.anything());
   });
   it("offers a retry when the cycles cannot be read", async () => {
     mocks.cycles.mockResolvedValueOnce({ status: "error", httpStatus: 500, uncertain: false });
-    render(<RaftHistoryTab raft={raft} zoneId={zone} kinds={["seeding"]} />);
+    render(<RaftHistoryTab raft={raft} zoneId={zone} kind="seeding" />);
     fireEvent.click(await screen.findByRole("button", { name: "Tải lại" }));
     expect(await screen.findByRole("button", { name: "Xem lần thả giống ngày 20/11/2026" })).toBeTruthy();
   });

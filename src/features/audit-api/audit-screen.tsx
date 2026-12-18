@@ -17,6 +17,8 @@ import type { AuditPage } from "./contracts";
 import { actionOptionLabel, auditAction, auditTime, longestAuditFrom, recordNames } from "./presentation";
 import { auditRepository } from "./repository";
 import { DetailRow } from "@/components/ui/management-screen/detail-pane";
+import { useRefreshOnReturn } from "@/shared/hooks/use-refresh-on-return";
+import { useRememberedFilter, useRememberedFilters } from "@/components/ui/management-screen/use-remembered-filters";
 
 type Row = AuditPage["page"]["items"][number];
 type Column = { key: string; label: string; render(row: Row): ReactNode };
@@ -61,8 +63,10 @@ export function AuditScreen({ helpHref }: { helpHref?: string }) {
 }
 
 function AuditList({ helpHref }: { helpHref?: string }) {
-  const [search, setSearch] = useState(""), [filters, setFilters] = useState(emptyFilters), [time, setTime] = useState<TimeRangeValue>(defaultTime);
+  const [search, setSearch] = useState(""), [filters, setFilters] = useRememberedFilters("audit", emptyFilters, { linked: false }), [time, setTime] = useRememberedFilter<TimeRangeValue>("audit", "time", defaultTime(), { linked: false });
   const [page, setPage] = useState(1), [pageSize, setPageSize] = useState(10), [refresh, setRefresh] = useState(0);
+  // Coming back to the page reads the list again, so records another user added meanwhile appear.
+  useRefreshOnReturn(() => setRefresh(value => value + 1));
   const [data, setData] = useState<AuditPage>(), [loading, setLoading] = useState(true), [error, setError] = useState<string>(), [expanded, setExpanded] = useState<string>();
   const [stored, store] = useStoredValue("omts-columns-audit", defaults);
   const visible = useMemo(() => { const keys = stored.split(","), shown = columns.filter((column) => keys.includes(column.key)); return shown.length ? shown : columns; }, [stored]);

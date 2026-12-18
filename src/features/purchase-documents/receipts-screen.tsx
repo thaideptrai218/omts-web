@@ -24,6 +24,8 @@ import { download, listReceipts, removeReceipts, usePurchaseLookups } from "./re
 import { RECEIPT, itemGroups, receiptStatusLabel, type Page, type ReceiptQuery, type ReceiptRow, type ReceiptTotals } from "./types";
 import styles from "./purchases.module.css";
 import { DetailRow } from "@/components/ui/management-screen/detail-pane";
+import { useRefreshOnReturn } from "@/shared/hooks/use-refresh-on-return";
+import { useRememberedFilter, useRememberedFilters } from "@/components/ui/management-screen/use-remembered-filters";
 
 type Column = { key: string; label: string; sort?: string; numeric?: boolean; hidden?: boolean; /** Shown on the Nhập giống screen only. */ seedOnly?: boolean; render(row: ReceiptRow): ReactNode };
 const tone = (statusId: number) => statusId === RECEIPT.completed ? "success" as const : statusId === RECEIPT.cancelled ? "danger" as const : "neutral" as const;
@@ -64,8 +66,10 @@ export function PurchaseReceiptsScreen(props: { helpHref?: string; /** Fixes the
 function ReceiptsList({ helpHref, linkedCode, kind }: { helpHref?: string; linkedCode: string; kind: StockKind }) {
   const access = usePurchaseAccess(), router = useRouter(), confirmation = useActionDialog(), lookups = usePurchaseLookups(), exportFile = useMutation();
   const linkPending = useRef(linkedCode);
-  const [search, setSearch] = useState(linkedCode), [filters, setFilters] = useState(emptyFilters), [time, setTime] = useState<TimeRangeValue>(() => linkedCode ? allTime : presetValue("thisMonth"));
+  const [search, setSearch] = useState(linkedCode), [filters, setFilters] = useRememberedFilters("purchase-receipts", emptyFilters, { linked: !!linkedCode }), [time, setTime] = useRememberedFilter<TimeRangeValue>("purchase-receipts", "time", linkedCode ? allTime : presetValue("thisMonth"), { linked: !!linkedCode });
   const [sort, setSort] = useState<SortState>({ key: "code", direction: "desc" }), [page, setPage] = useState(1), [pageSize, setPageSize] = useState(10), [refresh, setRefresh] = useState(0);
+  // Coming back to the page reads the list again, so records another user added meanwhile appear.
+  useRefreshOnReturn(() => setRefresh(value => value + 1));
   const [data, setData] = useState<Page<ReceiptRow> & { totals: ReceiptTotals }>(), [loading, setLoading] = useState(true), [error, setError] = useState<string>();
   const [expanded, setExpanded] = useState<string>(), [selected, setSelected] = useState<ReadonlySet<string>>(new Set()), { notify } = useToast();
   const [stored, store] = useStoredValue(`omts-columns-purchase-receipts-${kind}`, defaults);

@@ -7,7 +7,7 @@ const state = vi.hoisted(() => ({
   list: vi.fn(), linked: "", push: vi.fn(),
 }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => state.context }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(state.linked ? { code: state.linked } : {}), useRouter: () => ({ push: state.push }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/test", useSearchParams: () => new URLSearchParams(state.linked ? { code: state.linked } : {}), useRouter: () => ({ push: state.push }) }));
 vi.mock("@/features/input-items/repository", async (original) => ({
   ...(await original<typeof import("@/features/input-items/repository")>()),
   issueRepository: { list: state.list, detail: vi.fn(async () => ({ status: "error", httpStatus: 404, uncertain: false })), receivers: vi.fn(async () => ({ status: "success", data: [] })), exportList: vi.fn() },

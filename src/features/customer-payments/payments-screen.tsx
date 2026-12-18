@@ -7,11 +7,14 @@ import { operationAllowed } from "@/features/operations/permissions";
 import { AwaitingPanel } from "./awaiting-panel";
 import { PaymentRecordPanel } from "./payment-record-panel";
 import s from "./payments-screen.module.css";
+import { useRefreshOnReturn } from "@/shared/hooks/use-refresh-on-return";
 
 /** SCR-DEBT-03 Thanh toán của khách: ghi nhận thanh toán / trả lại tiền, và xác nhận các khoản chờ (kế toán và Chủ HTX). */
 export function CustomerPaymentsScreen() {
   const { identity, permissions } = useApiWorkspace();
   const [tab, setTab] = useState<"record" | "awaiting">(useSearchParams().get("tab") === "awaiting" ? "awaiting" : "record"), [version, setVersion] = useState(0);
+  // Coming back to the page reads the list again, so records another user added meanwhile appear.
+  useRefreshOnReturn(() => setVersion(value => value + 1));
   const can = (action: string) => operationAllowed("customer-payments", identity, permissions.functionPermissions, action);
   const bump = () => setVersion((v) => v + 1);
   return (

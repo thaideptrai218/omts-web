@@ -24,6 +24,8 @@ import { SupplierImportDialog } from "./supplier-import-dialog";
 import styles from "./suppliers.module.css";
 import { findLinkedRecord } from "@/components/ui/management-screen/find-linked-record";
 import { DetailRow } from "@/components/ui/management-screen/detail-pane";
+import { useRefreshOnReturn } from "@/shared/hooks/use-refresh-on-return";
+import { useRememberedFilter, useRememberedFilters } from "@/components/ui/management-screen/use-remembered-filters";
 
 type Column = { key: string; label: string; sort?: string; render(row: SupplierRow): ReactNode; gate?: "total" | "debt"; defaultHidden?: boolean };
 const shortDate = (value: string) => new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short" }).format(new Date(value));
@@ -64,9 +66,11 @@ function SupplierList({ helpHref, linkedCode, linkedId }: { helpHref?: string; l
   const access: SupplierAccess = { edit: canEdit, history: canTotal, debt: canDebt, pay: can("SUPPLIER_PAYMENTS", "Create"), exportDebt: can("SUPPLIER_PAYMENTS", "Export") };
   // A link from another screen opens this list on one supplier by its code: ?code=NCC000002 (searched, and its row expanded).
   const linkPending = useRef(linkedCode);
-  const [search, setSearch] = useState(linkedCode), [filters, setFilters] = useState(emptyFilters), [purchaseTime, setPurchaseTime] = useState<TimeRangeValue>(allTime);
+  const [search, setSearch] = useState(linkedCode), [filters, setFilters] = useRememberedFilters("suppliers", emptyFilters, { linked: !!linkedCode }), [purchaseTime, setPurchaseTime] = useRememberedFilter<TimeRangeValue>("suppliers", "purchaseTime", allTime, { linked: !!linkedCode });
   const [sort, setSort] = useState<SortState>({ key: "code", direction: "desc" });
   const [page, setPage] = useState(1), [pageSize, setPageSize] = useState(10), [refresh, setRefresh] = useState(0);
+  // Coming back to the page reads the list again, so records another user added meanwhile appear.
+  useRefreshOnReturn(() => setRefresh(value => value + 1));
   const [data, setData] = useState<SupplierPage>(), [loading, setLoading] = useState(true), [error, setError] = useState<string>();
   const [expanded, setExpanded] = useState<string>(), [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [creating, setCreating] = useState(false), [importing, setImporting] = useState(false), { notify } = useToast(), [bulkOutcome, setBulkOutcome] = useState<BulkResult>();

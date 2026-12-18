@@ -7,13 +7,22 @@ import { createWorkspaceRepository } from "@/features/api-workspace/workspace-re
 import { readZoneMap } from "./zone-map-repository";
 import type { MapSelection } from "./vietmap-view";
 import type { MapZone } from "./zone-map-contract";
+import Link from "next/link";
+import { farmingReferenceHref } from "@/features/farming-management/farming-reference-href";
+
+const placedPoint=(point:{latitude:number|null;longitude:number|null})=>typeof point.latitude==="number"&&typeof point.longitude==="number";
+/** A zone the map can draw: a boundary, a pin of its own, or at least one raft with coordinates. */
+const onMap=(zone:MapZone)=>!!zone.boundary||placedPoint(zone)||zone.rafts.some(placedPoint);
 const VietMapView=dynamic(()=>import("./vietmap-view"),{ssr:false,loading:()=><Skeleton/>});
 /** `allowDiscontinued` adds the "include discontinued zones" choice; only the Vùng nuôi screen sets it. */
 export function GlobalZoneMap({allowDiscontinued=false}:{allowDiscontinued?:boolean}={}){
  const [include,setInclude]=useState(false),[selection,setSelection]=useState<MapSelection>();
  const remote=useRemote(useMemo(()=>(signal:AbortSignal)=>readZoneMap(allowDiscontinued&&include,signal),[allowDiscontinued,include]));
  const zone=remote.data?.find(row=>row.id===selection?.zoneId);
- return <section className="mb-6 rounded-card border border-border bg-surface p-4 sm:p-5" aria-label="Bản đồ tổng thể vùng nuôi"><div className="flex flex-wrap items-center justify-between gap-4"><div><h2 className="text-base font-semibold">Bản đồ tổng thể vùng và bè nuôi</h2><p className="mt-1 text-sm text-text-muted">Chọn vùng hoặc bè trên bản đồ để xem thông tin ngay bên dưới.</p></div><div className="flex flex-wrap items-center gap-4">{allowDiscontinued&&<label className="text-sm"><input type="checkbox" checked={include} onChange={e=>{setInclude(e.target.checked);setSelection(undefined);}}/> Bao gồm vùng ngừng dùng</label>}<Button variant="secondary" className="w-auto" disabled={remote.loading} onClick={remote.reload}>Tải lại bản đồ</Button></div></div><ErrorNotice error={remote.error}/>{remote.loading?<Skeleton/>:remote.data&&<VietMapView zones={remote.data} onSelect={setSelection}/>}
+ // Zones with nothing to place are named under the map (each opens its own "Bản đồ" tab) instead of silently left out; with none placed the map is not drawn at all.
+ const unplaced=useMemo(()=>(remote.data??[]).filter(row=>!onMap(row)),[remote.data]),anyPlaced=!!remote.data&&unplaced.length<remote.data.length;
+ return <section className="mb-6 rounded-card border border-border bg-surface p-4 sm:p-5" aria-label="Bản đồ tổng thể vùng nuôi"><div className="flex flex-wrap items-center justify-between gap-4"><div><h2 className="text-base font-semibold">Bản đồ tổng thể vùng và bè nuôi</h2><p className="mt-1 text-sm text-text-muted">Chọn vùng hoặc bè trên bản đồ để xem thông tin ngay bên dưới.</p></div><div className="flex flex-wrap items-center gap-4">{allowDiscontinued&&<label className="text-sm"><input type="checkbox" checked={include} onChange={e=>{setInclude(e.target.checked);setSelection(undefined);}}/> Bao gồm vùng ngừng dùng</label>}<Button variant="secondary" className="w-auto" disabled={remote.loading} onClick={remote.reload}>Tải lại bản đồ</Button></div></div><ErrorNotice error={remote.error}/>{remote.loading?<Skeleton/>:remote.data&&(anyPlaced?<VietMapView zones={remote.data} onSelect={setSelection}/>:<p role="status" className="my-4 rounded-card border border-dashed border-border-strong bg-surface-subtle p-6 text-center text-sm text-text-muted">{remote.data.length?"Chưa có vùng nào có vị trí trên bản đồ. Mở vùng và cập nhật ranh giới từ sơ đồ cấp phép để vẽ vùng.":"Chưa có vùng nuôi."}</p>)}
+ {anyPlaced&&unplaced.length>0&&<p className="mb-3 text-sm text-text-muted">{`${unplaced.length} vùng chưa có vị trí trên bản đồ: `}{unplaced.map((row,index)=><span key={row.id}>{index>0&&", "}<Link className="font-medium text-primary underline" href={farmingReferenceHref("zone",{recordId:row.id,tab:"map"})}>{row.code||row.name}</Link></span>)}</p>}
  {remote.data && <div className="flex flex-wrap gap-2" role="group" aria-label="Chọn vùng xem thông tin">{remote.data.map(row=><button className="rounded-control border border-border px-3 py-2 text-sm aria-pressed:border-primary aria-pressed:bg-primary-soft" type="button" key={row.id} aria-pressed={selection?.kind==="zones"&&selection.id===row.id} onClick={()=>setSelection({kind:"zones",id:row.id,zoneId:row.id,label:row.name})}>{row.code} · {row.name}</button>)}</div>}
  {selection&&zone&&<MapRecordDetail key={`${selection.kind}:${selection.id}`} selection={selection} zone={zone} onSelect={setSelection} onClose={()=>setSelection(undefined)}/>}
  </section>;

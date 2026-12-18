@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { ToastProvider } from "@/components/ui/toast-provider";
 
 const state = vi.hoisted(() => ({ params: "", rafts: vi.fn() }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(state.params) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/test", useSearchParams: () => new URLSearchParams(state.params) }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => ({ identity: { subjectType: "CooperativeOwner" }, permissions: { functionPermissions: [] } }) }));
 // Full list rows: the raft screen reads the zones through the zone contract as well as the header.
 vi.mock("@/features/zones-api/in-use-zones", async () => {
@@ -69,11 +69,11 @@ describe("raft screen and the header zones", () => {
     expect(within(zoneRail()).getByRole("option", { name: "2 vùng đã chọn" })).toBeTruthy();
     expect(zoneRail().selectedOptions[0].textContent).toBe("2 vùng đã chọn");
   });
-  it("opens on the zone of a link by narrowing the header to it, without first listing the other zones", async () => {
+  it("opens on the zone of a link without first listing the other zones or changing the saved header zones", async () => {
     state.params = new URLSearchParams({ zoneId: headerZoneIds[2] }).toString();
     show();
     await screen.findByText("B-Z3");
     expect(readZones()).toEqual([headerZoneIds[2]]);
-    expect(headerStored()).toEqual({ kind: "ids", ids: [headerZoneIds[2]] });
+    expect(headerStored()).toBeNull();
   });
 });

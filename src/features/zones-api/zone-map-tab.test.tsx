@@ -39,11 +39,11 @@ it("keeps the zone marker only when there is no boundary but a legacy pin", asyn
   expect(screen.getByText("Vùng V01: 21.005, 107.455 · 0/0 bè có tọa độ")).toBeTruthy();
 });
 
-it("shows nothing to draw for a zone without boundary, pin or raft position, and hides rafts from an account that may not see them", async () => {
+it("shows the no-location card instead of an empty map for a zone with no boundary, pin or visible raft position", async () => {
   state.readZoneMap.mockResolvedValue({ status: "success", data: [row({ latitude: null, longitude: null, rafts: [{ id: OTHER, code: "B01", latitude: 21, longitude: 107 }] })] });
   const view = render(<ZoneMapTab zone={zone()} canSeeRafts={false} onOpenRaft={vi.fn()} />);
-  await screen.findByText(/chưa có ranh giới hoặc tọa độ/);
-  expect(lastZones()).toEqual([]);
+  await screen.findByText("Vùng V01 chưa có vị trí trên bản đồ");
+  expect(state.shown).toHaveLength(0);
   expect(screen.queryByText(/bè có tọa độ/)).toBeNull();
   view.unmount();
 });

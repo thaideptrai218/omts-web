@@ -16,6 +16,7 @@ import { useFarmingRecordsChanged } from "@/features/farming-management/farming-
 import { useZoneChoice } from "@/features/farming-management/use-zone-choice";
 import { PinnedZoneField, useLinkedZoneSettled, usePinnedZone } from "@/features/farming-management/header-linked-zone";
 import { useZoneFilter, ZoneFilterField, type ZoneFilter } from "@/features/api-workspace/zone-filter";
+import { useSelectedZones } from "@/features/api-workspace/selected-zones";
 import { useUnsavedGuard } from "@/features/farming-management/use-unsaved-guard";
 import { operationAllowed } from "@/features/operations/permissions";
 import { DISCONTINUED, type ZoneRow } from "@/features/zones-api/zone-model";
@@ -26,13 +27,14 @@ import { NurserySeedingNotice } from "./nursery-seeding-notice";
 import { RaftCreateDialog } from "./raft-create-dialog";
 import type { RaftAccess } from "./raft-detail-panel";
 import type { WorkspaceResult } from "@/features/api-workspace/workspace-repository";
-import { emptyRaftFilters, filterRafts, readRaftsOfZones, readZoneRafts, sortRafts, type RaftFilters, type RaftSortKey, type ZonedRaftRow } from "./raft-model";
+import { defaultRaftFilters, filterRafts, readRaftsOfZones, readZoneRafts, sortRafts, type RaftFilters, type RaftSortKey, type ZonedRaftRow } from "./raft-model";
 import { RaftTable, raftColumns } from "./raft-table";
+import { useRememberedFilters } from "@/components/ui/management-screen/use-remembered-filters";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const zoneLabelOf = (zone?: ZoneRow) => zone ? `${zone.code} · ${zone.name}` : "";
 
-/** Bè nuôi: the backend lists rafts per zone, so the rafts of every zone chosen in the header are read together (a link may narrow the header with `?zoneId=`). */
+/** Bè nuôi: the backend lists rafts per zone, so the rafts of every zone chosen in the header are read together (a link with `?zoneId=` shows its zone on this page only). */
 export function RaftScreen({ helpHref }: { helpHref?: string }) {
   const params = useSearchParams(), id = params.get("recordId") ?? "";
   return !params.get("zoneId") && UUID.test(id) ? <LinkedRaftDirectory key={id} id={id} helpHref={helpHref} /> : <RaftDirectory helpHref={helpHref} />;
@@ -50,13 +52,15 @@ function RaftDirectory({ helpHref, linkedZoneId }: { helpHref?: string; linkedZo
   const filter = useZoneFilter(), settled = useLinkedZoneSettled(filter, params.get("zoneId") || linkedZoneId);
   const { remote: zones, zones: offered, zoneId, setChoice, readOnly } = useZoneChoice();
   const { pinnedId, release } = usePinnedZone(filter, readOnly ? zoneId : undefined);
-  // A link by raft id names the raft's zone: it narrows the header once the zones are read.
-  const linkApplied = useRef(!linkedZoneId);
+  // A link by raft id names the raft's zone: this page shows that zone once the zones are read, without changing the saved header choice
+  // (a discontinued zone, which the header never lists, becomes the screen's own read-only choice).
+  const header = useSelectedZones(), linkApplied = useRef(!linkedZoneId);
   useEffect(() => {
-    if (linkApplied.current || !zones.data) return;
-    linkApplied.current = true; setChoice(linkedZoneId!);
+    if (linkApplied.current || !zones.data || !filter.ready) return;
+    linkApplied.current = true;
+    if (filter.zones.some(zone => zone.id === linkedZoneId)) header.viewLinked([linkedZoneId!]); else setChoice(linkedZoneId!);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, when the zones arrive; `setChoice` is a new function every render
-  }, [zones.data]);
+  }, [zones.data, filter.ready]);
   // Until the raft's zone is the chosen one the list would open on the previous selection first.
   const placing = !!linkedZoneId && zoneId !== linkedZoneId && filter.zones.some(zone => zone.id === linkedZoneId);
   if (!resourceAllowed("rafts", identity, permissions.functionPermissions)) return <p role="alert" className="rounded-card border border-border bg-surface p-6">Bạn không có quyền xem chức năng này.</p>;
@@ -81,7 +85,7 @@ function RaftWorkspace({ zones: offered, filter, pinnedId, onRelease, helpHref }
     materialCreate: !frozenZone(zone) && operationAllowed("material-usages", identity, functions, "Create", zone),
     history: { seeding: operationAllowed("seeding", identity, functions, "View", zone), harvest: operationAllowed("harvest", identity, functions, "View", zone) } });
   const recordId =params.get("recordId") ?? "", linkedId = UUID.test(recordId) ? recordId : undefined;
-  const [filters, setFilters] = useState<RaftFilters>({ ...emptyRaftFilters, search: params.get("search") ?? "" }), [sort, setSort] = useState<SortState>({ key: "code", direction: "asc" });
+  const [filters, setFilters] = useRememberedFilters<RaftFilters>("rafts", defaultRaftFilters, { linked: !!linkedId || !!params.get("search"), initial: !!linkedId || !!params.get("search") ? { statusId: "", search: params.get("search") ?? "" } : undefined }), [sort, setSort] = useState<SortState>({ key: "code", direction: "asc" });
   // A link names its raft by id (`recordId`) or by code (`search`, opened when exactly one raft has that code); `tab` is the tab to open it on.
   const codeLink = !linkedId ? (params.get("search") ?? "").trim().toLowerCase() : "";
   const [page, setPage] = useState(1), [pageSize, setPageSize] = useState(10), [expanded, setExpanded] = useState(linkedId), [linkPlaced, setLinkPlaced] = useState(!linkedId && !codeLink), [linkTarget, setLinkTarget] = useState(linkedId);
@@ -119,13 +123,13 @@ function RaftWorkspace({ zones: offered, filter, pinnedId, onRelease, helpHref }
   if (shownZones !== zonesKey) { setShownZones(zonesKey); setPage(1); setExpanded(undefined); }
   const change = (apply: () => void) => void guard.leave(() => { apply(); setPage(1); setExpanded(undefined); });
   const setFilter = <K extends keyof RaftFilters>(key: K, value: RaftFilters[K]) => change(() => setFilters(previous => ({ ...previous, [key]: value })));
-  const hasFilter = !!(filters.search || filters.statusId);
+  const hasFilter = !!filters.search || filters.statusId !== defaultRaftFilters.statusId;
   const zoneLabel = zoneLabelOf(zones[0]);
   const nurseryBatch = params.get("nurseryBatch");
   // Only the pre-selection leaves the address; Next keeps `useSearchParams` in step with `replaceState`, so the list is not reloaded.
   const dropNurseryBatch = () => { const url = new URL(window.location.href); url.searchParams.delete("nurseryBatch"); window.history.replaceState(null, "", url); };
   const rail = <>
-    <RailHead canReset={hasFilter} onReset={() => change(() => setFilters(emptyRaftFilters))} />
+    <RailHead canReset={hasFilter} onReset={() => change(() => setFilters(defaultRaftFilters))} />
     {pinned ? <PinnedZoneField zone={pinned} filter={filter} className={styles.railSelect} beforeChange={apply => void guard.leave(apply)} onRelease={onRelease} />
       : <ZoneFilterField filter={filter} className={styles.railSelect} beforeChange={apply => void guard.leave(apply)} />}
     <FilterPills legend="Trạng thái" name="raft-status" value={filters.statusId} options={[["101", "Đang sử dụng"], ["102", "Ngừng sử dụng"]]} onChange={value => setFilter("statusId", value)} />

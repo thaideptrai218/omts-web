@@ -31,6 +31,8 @@ import { itemVatName, vatChoices, vatRateLabel } from "./vat-rate";
 import { errorText, inputRepository, type ListQuery } from "./repository";
 import styles from "./input-items.module.css";
 import { DetailRow } from "@/components/ui/management-screen/detail-pane";
+import { useRefreshOnReturn } from "@/shared/hooks/use-refresh-on-return";
+import { useRememberedFilter, useRememberedFilters } from "@/components/ui/management-screen/use-remembered-filters";
 
 type Column = { key: string; label: string; sort?: string; numeric?: boolean; defaultHidden?: boolean; render(row: ItemRow, unitId: string | undefined, setUnit: (unitId: string) => void): ReactNode };
 const dash = (value: string | null | undefined) => value || "—";
@@ -107,8 +109,12 @@ function ItemList({ helpHref, linkedCode, kind }: { helpHref?: string; linkedCod
   const access: ItemAccess = { owner, receive: can("PURCHASE_RECEIPTS", "Create"), issue: can("INPUT_ISSUES", "Create"), exportFile: can("PURCHASE_RECEIPTS", "Export") };
   const linkPending = useRef(linkedCode);
   // A linked code is looked for among every status, so that a discontinued item opens too.
-  const [search, setSearch] = useState(linkedCode), [filters, setFilters] = useState({ ...emptyFilters, status: linkedCode ? "All" : "InUse" }), [created, setCreated] = useState<TimeRangeValue>(allTime);
+  const [search, setSearch] = useState(linkedCode), [filters, setFilters] = useRememberedFilters("input-items", { ...emptyFilters, status: linkedCode ? "All" : "InUse" }, { linked: !!linkedCode }), [created, setCreated] = useRememberedFilter<TimeRangeValue>("input-items", "created", allTime, { linked: !!linkedCode });
   const [sort, setSort] = useState<SortState>({ key: "code", direction: "desc" }), [page, setPage] = useState(1), [pageSize, setPageSize] = useState(10), [refresh, setRefresh] = useState(0);
+  // Coming back to the page reads the list again, so records another user added meanwhile appear.
+  useRefreshOnReturn(() => setRefresh(value => value + 1));
+  // Goes up after the form saves an edit, so the open row reads its record (photos, description) again.
+  const [saves, setSaves] = useState(0);
   const [data, setData] = useState<ItemPage>(), [loading, setLoading] = useState(true), [error, setError] = useState<string>();
   const [expanded, setExpanded] = useState<string>(), [units, setUnits] = useState<Record<string, string>>({}), [selected, setSelected] = useState<ReadonlySet<string>>(new Set()), [changingVat, setChangingVat] = useState(false);
   const [editor, setEditor] = useState<{ record: ItemView | null; copy: boolean; group?: ItemType }>(), [importing, setImporting] = useState(false), { notify } = useToast(), exportFile = useMutation();
@@ -211,7 +217,7 @@ function ItemList({ helpHref, linkedCode, kind }: { helpHref?: string; linkedCod
               {visible.map((column) => <td key={column.key} className={column.numeric ? styles.num : undefined}>{column.render(row, units[row.id], (unitId) => setUnits((current) => ({ ...current, [row.id]: unitId })))}</td>)}
             </OpenableTableRow>
             {expanded === row.id && <DetailRow colSpan={columnCount} className={listStyles.detailCell}><div className={managementStyles.viewWidth}>
-              <ItemDetailPanel id={row.id} unit={row.units.find((unit) => unit.id === units[row.id])} access={access} onEdit={(record, copy) => setEditor({ record, copy })} onChanged={reload} onRemoved={() => { setExpanded(undefined); reload(); }} />
+              <ItemDetailPanel id={row.id} revision={saves} unit={row.units.find((unit) => unit.id === units[row.id])} access={access} onEdit={(record, copy) => setEditor({ record, copy })} onChanged={reload} onRemoved={() => { setExpanded(undefined); reload(); }} />
             </div></DetailRow>}
           </Fragment>)}
         </tbody></table>}
@@ -220,7 +226,7 @@ function ItemList({ helpHref, linkedCode, kind }: { helpHref?: string; linkedCod
       const edited = editor.record !== null && !editor.copy;
       if (!again) setEditor(undefined);
       notify({ tone: "success", title: `Đã ${edited ? "lưu" : "tạo"} ${text?.noun ?? "vật tư"} ${saved.code}.` });
-      if (!edited) setExpanded(undefined);
+      if (!edited) setExpanded(undefined); else setSaves((value) => value + 1);
       reload();
     }} />}
     {changingVat && <ItemVatDialog itemIds={[...selected]} onClose={() => setChangingVat(false)} onDone={(updated, rateName) => { setChangingVat(false); setSelected(new Set()); notify({ tone: "success", title: `Đã đổi VAT mua vào của ${updated} vật tư thành ${rateName}.` }); reload(); }} />}

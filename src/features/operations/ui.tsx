@@ -10,6 +10,7 @@ import { TimeInputField } from "@/components/ui/management-screen/time-input-fie
 import { ManagementHeading } from "@/components/ui/management-page";
 import type { InterfaceIconName } from "@/components/ui/interface-icon";
 import type { WorkspaceResult } from "@/features/api-workspace/workspace-repository";
+import { useRefreshOnReturn } from "@/shared/hooks/use-refresh-on-return";
 import { workspaceError } from "@/features/api-workspace/workspace-error";
 import { hrProblemMessage } from "@/shared/messages/hr-problem";
 import { farmingErrorText } from "@/features/cultivation-api/farming-error-text";
@@ -85,19 +86,21 @@ export function Paging({ page, total, pageSize = 20, disabled, onChange }: { pag
 export function useRemote<T>(loader: (signal: AbortSignal) => Promise<WorkspaceResult<T>>) {
   const [data, setData] = useState<T>(), [error, setError] = useState<string>(), [loading, setLoading] = useState(true), [version, setVersion] = useState(0);
   // A silent refresh (after a mutation) keeps the current data and shows no loading state; a plain reload starts over.
-  const silent = useRef(false);
+  // A background read (the user came back to the page) is silent too and also keeps the data when it fails.
+  const silent = useRef(false), background = useRef(false);
   useEffect(() => {
     const controller = new AbortController();
     void Promise.resolve().then(() => {
       if (controller.signal.aborted) return;
-      const quiet = silent.current; silent.current = false;
+      const quiet = silent.current, behind = background.current; silent.current = false; background.current = false;
       if (!quiet) { setLoading(true); setData(undefined); }
-      setError(undefined);
+      if (!behind) setError(undefined);
       // A loader that throws instead of returning an error result must still end the loading state, or the screen waits forever.
       return Promise.resolve().then(() => loader(controller.signal)).catch((): WorkspaceResult<T> => ({ status: "error", httpStatus: 0, uncertain: false })).then((result) => {
         if (controller.signal.aborted) return;
         setLoading(false);
-        if (result.status === "success") setData(result.data); else { if (quiet) setData(undefined); setError(operationError(result)); }
+        if (result.status === "success") { setData(result.data); setError(undefined); }
+        else if (!behind) { if (quiet) setData(undefined); setError(operationError(result)); }
       });
     });
     return () => controller.abort();
@@ -105,6 +108,8 @@ export function useRemote<T>(loader: (signal: AbortSignal) => Promise<WorkspaceR
   // Stable identities: callers list them as dependencies, and a new function every render re-ran their effects and memos.
   const reload = useCallback(() => setVersion((current) => current + 1), []);
   const refresh = useCallback(() => { silent.current = true; setVersion((current) => current + 1); }, []);
+  // Coming back to the page reads again quietly, so records another user added meanwhile appear.
+  useRefreshOnReturn(useCallback(() => { silent.current = true; background.current = true; setVersion((current) => current + 1); }, []), data !== undefined);
   return { data, error, loading, reload, refresh };
 }
 export function useMutation() {

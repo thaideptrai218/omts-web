@@ -71,7 +71,6 @@ export function buildSettingsGroups(gate: SettingsGate): SettingsSection[] {
     ]) },
     { key: "system", label: "Hệ thống", items: keep([
       [isOwner, { href: "/audit", label: "Nhật ký thao tác", icon: "search", editor: OWNER_VIEW, description: "Tra cứu ai đã thao tác, lúc nào và bản ghi nào bị thay đổi.", hint: "Tra ai đã sửa gì, lúc nào.", keywords: ["lịch sử", "nhật ký", "log", "ai sửa", "lich su", "nhat ky", "thao tac"] }],
-      [isOwner, { href: "/account/devices", label: "Phiên đăng nhập", icon: "lock", editor: OWNER, description: "Các thiết bị đang đăng nhập và thu hồi phiên.", hint: "Đăng xuất thiết bị lạ hoặc thiết bị đã mất.", keywords: ["thiết bị", "đăng xuất", "bảo mật", "thiet bi", "dang xuat", "bao mat", "đăng nhập", "dang nhap"] }],
     ]) },
   ];
   return groups.filter((group) => group.items.length);

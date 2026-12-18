@@ -7,7 +7,8 @@ import styles from "./zone-picker.module.css";
 
 /** Header chip that chooses which farming zones the workspace screens follow. */
 export function ZonePicker() {
-  const { status, zones, selectedIds, allSelected, label, selectAll, toggle, reload } = useSelectedZones();
+  // The chip shows and edits the saved choice; a page opened by a link may show other zones meanwhile (see `viewLinked`).
+  const { status, zones, saved: { selectedIds, allSelected }, label, selectAll, toggle, reload } = useSelectedZones();
   if (status === "idle") return null;
   if (status === "loading") return <span className={styles.chip} role="status" aria-label="Đang tải vùng nuôi"><InterfaceIcon name="zone" /><span className={styles.label}>Đang tải…</span></span>;
   if (status === "error") return <button type="button" className={`${styles.chip} ${styles.retry}`} aria-label="Không tải được danh sách vùng nuôi. Thử lại" onClick={reload}><InterfaceIcon name="zone" /><span className={styles.label}>Không tải được vùng nuôi · Thử lại</span></button>;

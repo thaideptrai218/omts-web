@@ -31,6 +31,8 @@ import { exportBook, fundLabel, listAccounts, listBook, listCollectors, listType
 import { VoucherDialog, VoucherInline, useCashAccess } from "./voucher-dialog";
 import styles from "./cash-book.module.css";
 import { DetailRow } from "@/components/ui/management-screen/detail-pane";
+import { useRefreshOnReturn } from "@/shared/hooks/use-refresh-on-return";
+import { useRememberedFilters } from "@/components/ui/management-screen/use-remembered-filters";
 
 type Column = { key: string; label: string; sort?: string; numeric?: boolean; hidden?: boolean; render(row: BookRow): ReactNode };
 /** Supplier and customer rows link to their own list searched by the party's code. */
@@ -48,7 +50,7 @@ const columns: readonly Column[] = [
   { key: "collector", label: "Nhân viên thu/chi", hidden: true, render: (row) => row.collector?.name ?? "—" },
   { key: "account", label: "Tài khoản", hidden: true, render: (row) => row.cashAccount ? `${row.cashAccount.accountNumber} - ${row.cashAccount.providerName}` : row.fund === "Cash" ? "—" : "Chưa rõ tài khoản" },
   { key: "fund", label: "Loại sổ quỹ", hidden: true, render: (row) => fundLabel[row.fund] },
-  { key: "amount", label: "Giá trị", sort: "amount", numeric: true, render: (row) => <span className={row.signedAmount < 0 ? styles.out : undefined}>{fmt(row.signedAmount)}</span> },
+  { key: "amount", label: "Giá trị", sort: "amount", numeric: true, render: (row) => <SignedAmount value={row.signedAmount} /> },
   { key: "note", label: "Ghi chú", hidden: true, render: (row) => row.note || "—" },
   { key: "counts", label: "Hạch toán KQKD", hidden: true, render: (row) => row.countsInResult ? "Có" : "Không" },
   { key: "status", label: "Trạng thái", render: (row) => <StatusPill tone={row.status === "Cancelled" ? "danger" : "success"}>{row.status === "Cancelled" ? "Đã hủy" : "Đã thanh toán"}</StatusPill> },
@@ -84,8 +86,10 @@ export function CashBookScreen({ helpHref }: { helpHref?: string }) {
   const access = useCashAccess(), exportFile = useMutation(), params = useSearchParams();
   // A link such as /operations/cash-book?search=TT000012 opens on that voucher (all funds, all time).
   const [start] = useState(() => cashBookStart(params));
-  const [fund, setFund] = useState<CashFund | "All">(start.fund), [time, setTime] = useState<TimeRangeValue>(start.time), [filters, setFilters] = useState(emptyFilters), [search, setSearch] = useState(start.search);
+  const [fund, setFund] = useState<CashFund | "All">(start.fund), [time, setTime] = useState<TimeRangeValue>(start.time), [filters, setFilters] = useRememberedFilters("cash-book", emptyFilters, { linked: false }), [search, setSearch] = useState(start.search);
   const [sort, setSort] = useState<SortState>({ key: "code", direction: "desc" }), [page, setPage] = useState(1), [pageSize, setPageSize] = useState(10), [refresh, setRefresh] = useState(0);
+  // Coming back to the page reads the list again, so records another user added meanwhile appear.
+  useRefreshOnReturn(() => setRefresh(value => value + 1));
   const [data, setData] = useState<BookPage>(), [loading, setLoading] = useState(true), [error, setError] = useState<string>(), [expanded, setExpanded] = useState<string>(), { notify } = useToast(), [opened, setOpened] = useState<Opened>();
   const [stored, store] = useStoredValue("omts-columns-cash-book", defaults);
   const visible = useMemo(() => { const keys = stored.split(","), shown = columns.filter((column) => keys.includes(column.key)); return shown.length ? shown : columns; }, [stored]);
@@ -191,7 +195,7 @@ function CustomerPaymentFacts({ row, onOpen }: { row: BookRow; onOpen(): void })
     <dl className={styles.facts}>
       <div><dt>Mã phiếu</dt><dd>{row.code}</dd></div>
       <div><dt>Loại thu chi</dt><dd>{row.type.name}</dd></div>
-      <div><dt>Giá trị</dt><dd className={row.signedAmount < 0 ? styles.out : styles.in}>{fmt(row.signedAmount)}</dd></div>
+      <div><dt>Giá trị</dt><dd><SignedAmount value={row.signedAmount} /></dd></div>
       <div><dt>Khách hàng</dt><dd>{row.party ? partyHref(row) ? <Link className={managementStyles.linkButton} href={partyHref(row)!}>{row.party.name}</Link> : row.party.name : "—"}</dd></div>
       <div><dt>Quỹ</dt><dd>{fundLabel[row.fund]}{row.fund !== "Cash" && ` · ${row.cashAccount ? `${row.cashAccount.accountNumber} - ${row.cashAccount.providerName}` : "Chưa rõ tài khoản"}`}</dd></div>
       <div><dt>Thời gian</dt><dd>{viDateTime(row.occurredAt)}</dd></div>
@@ -238,7 +242,7 @@ function PaymentFields({ row, payment, canEdit, canCancel, onOpen, onChanged }: 
     <dl className={styles.facts}>
       <div><dt>Mã phiếu</dt><dd>{payment.code}</dd></div>
       <div><dt>Loại thu chi</dt><dd>{row.type.name}</dd></div>
-      <div><dt>Giá trị</dt><dd className={row.signedAmount < 0 ? styles.out : styles.in}>{fmt(row.signedAmount)}</dd></div>
+      <div><dt>Giá trị</dt><dd><SignedAmount value={row.signedAmount} /></dd></div>
       <div><dt>Nhà cung cấp</dt><dd>{partyHref(row) ? <Link className={managementStyles.linkButton} href={partyHref(row)!}>{payment.supplier.name}</Link> : payment.supplier.name}</dd></div>
       <div><dt>Quỹ</dt><dd>{fundLabel[row.fund]}{row.fund !== "Cash" && ` · ${row.cashAccount ? `${row.cashAccount.accountNumber} - ${row.cashAccount.providerName}` : "Chưa rõ tài khoản"}`}</dd></div>
       {source?.kind === "PurchaseReturn" && <div><dt>Phiếu trả hàng</dt><dd><Link className={managementStyles.linkButton} href={`/operations/purchase-returns?code=${source.code}`}>{source.code}</Link></dd></div>}
@@ -260,4 +264,10 @@ function PaymentFields({ row, payment, canEdit, canCancel, onOpen, onChanged }: 
         {!readOnly && <Button className="w-auto" isPending={pending} disabled={!dirty} onClick={() => void save()}><InterfaceIcon name="check" className="size-4" />Lưu</Button>}</div>
     </footer>
   </>;
+}
+
+/** A receipt (thu) shows "+" in green and a payment (chi) "-" in red, so the two are never read the same way. */
+function SignedAmount({ value }: { value: number }) {
+  if (value > 0) return <span className={styles.in}>+{fmt(value)}</span>;
+  return <span className={value < 0 ? styles.out : undefined}>{fmt(value)}</span>;
 }

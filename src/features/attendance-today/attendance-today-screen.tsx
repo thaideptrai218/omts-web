@@ -19,6 +19,7 @@ import { attendanceAccess, attendanceSummary, grantedZones, groupPeople, isPrevi
 import { readAttendanceToday, type TodaySnapshot } from "./attendance-today-service";
 import { useAttendanceTodayActions } from "./use-attendance-today-actions";
 import styles from "./attendance-today.module.css";
+import { useRememberedFilter } from "@/components/ui/management-screen/use-remembered-filters";
 
 export function AttendanceTodayScreen() {
   const context = useApiWorkspace();
@@ -35,7 +36,7 @@ export function AttendanceTodayScreen() {
 
 function AttendanceTodayBoard({ day, allowed }: { day: string; allowed: AttendanceAllowed }) {
   const [pickedZone, setPickedZone] = useState("");
-  const [search, setSearch] = useState(""), [typeFilter, setTypeFilter] = useState("");
+  const [search, setSearch] = useState(""), [typeFilter, setTypeFilter] = useRememberedFilter("attendance-today", "typeFilter", "", { linked: false });
   const kindOf = useEmployeeKinds();
   const context = useApiWorkspace();
   const openProfiles = canReadEmployees(context.identity, context.permissions.functionPermissions);

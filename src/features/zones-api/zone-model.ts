@@ -41,6 +41,8 @@ export const parseZoneDetail = (value: unknown): ZoneDetail | undefined => {
 export type ZoneSortKey = "code" | "name" | "location" | "area" | "rafts" | "license" | "status" | "water";
 export type ZoneFilters = { search: string; statusId: string; license: string };
 export const emptyZoneFilters: ZoneFilters = { search: "", statusId: "", license: "" };
+/** What the rail shows on a first visit and after "Đặt lại": the zones in use. */
+export const defaultZoneFilters: ZoneFilters = { ...emptyZoneFilters, statusId: "101" };
 
 /** The list only has a badge (Expired / ExpiringSoon); `flags` is the flag computed from each zone's licence overview. No badge is NOT "Missing". */
 export const licenseOf = (row: ZoneRow, flags?: ReadonlyMap<string, string>): string | null => flags?.get(row.id) ?? row.licenseState ?? null;

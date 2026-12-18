@@ -27,6 +27,7 @@ import { NewMeasurement as NewMeasurementDialog } from "./water-new-measurement-
 import { waterRepository as repository } from "./water-measurement-shared";
 import { WaterThresholdCard } from "./water-threshold-card";
 import local from "./water-screen.module.css";
+import { useRememberedFilter, useRememberedFilters } from "@/components/ui/management-screen/use-remembered-filters";
 
 // Re-exported so existing imports from "./water-screen" keep working (the inbox record dialog opens a measurement in a modal).
 export { MeasurementEditor } from "./water-measurement-editor";
@@ -72,7 +73,7 @@ function WaterWorkspace({ initialZoneId, helpHref }: { initialZoneId: string; he
   const zoneId = !settled ? "" : frozenId && explicitZone === frozenId ? frozenId : scopedZone || scopedOffered[0]?.id || "";
   const frozen = (id: string) => id === frozenId;
 
-  const [time, setTime] = useState<TimeRangeValue>(allTime), [filters, setFilters] = useState<WaterFilters>(() => ({ ...emptyWaterFilters, status: linkedId ? "" : emptyWaterFilters.status }));
+  const [time, setTime] = useRememberedFilter<TimeRangeValue>("water", "time", allTime, { linked: !!linkedId }), [filters, setFilters] = useRememberedFilters<WaterFilters>("water", ({ ...emptyWaterFilters, status: linkedId ? "" : emptyWaterFilters.status }), { linked: !!linkedId });
   const [datedLink, setDatedLink] = useState(false);
   if (linked.data && !datedLink) {
     const date = businessTime(linked.data.measuredAt).slice(0, 10);

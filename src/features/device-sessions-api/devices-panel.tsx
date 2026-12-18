@@ -5,6 +5,10 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ErrorNotice, Skeleton, displayTime, useMutation, useRemote } from "@/features/operations/ui";
 import { createDeviceSessionsRepository } from "./repository";
 import type { DeviceView } from "./contracts";
+import { useOptionalToast } from "@/components/ui/toast-provider";
+import styles from "@/features/personal-api/account.module.css";
+
+const signInLabels: Record<DeviceView["authMethod"], string> = { Password: "Mật khẩu", ZaloWeb: "Zalo", ZaloMiniApp: "Zalo Mini App" };
 
 // A device is a browser or an app install. The name the client sent wins; otherwise it is read from the browser string.
 export function describeDevice(device: Pick<DeviceView, "deviceName" | "userAgent" | "clientType" | "authMethod">): string {
@@ -25,7 +29,8 @@ export function DevicesPanel() {
   const repository = useMemo(() => createDeviceSessionsRepository(), []);
   const load = useCallback((signal: AbortSignal) => repository.devices(signal), [repository]);
   const remote = useRemote(load), mutation = useMutation();
-  const [pending, setPending] = useState<Pending>(), [notice, setNotice] = useState<string>();
+  const [pending, setPending] = useState<Pending>();
+  const toast = useOptionalToast();
   const devices = remote.data ?? [];
   const others = devices.filter((device) => !device.isCurrent).length;
 
@@ -36,40 +41,46 @@ export function DevicesPanel() {
   }
   async function confirm() {
     if (!pending) return;
-    setNotice(undefined);
     if (pending.kind === "others") {
       const result = await mutation.run(() => repository.revokeOthers());
       if (!result) return;
-      setPending(undefined); setNotice(result.count > 0 ? `Đã đăng xuất ${result.count} phiên trên các thiết bị khác.` : "Không có thiết bị khác đang đăng nhập.");
+      setPending(undefined); toast?.notify({ tone: "success", title: result.count > 0 ? `Đã đăng xuất ${result.count} phiên trên các thiết bị khác.` : "Không có thiết bị khác đang đăng nhập." });
       remote.reload(); return;
     }
     const device = pending.device;
     const result = await mutation.run(() => repository.revoke(device.deviceKey ? { deviceKey: device.deviceKey } : { sessionId: device.sessionIds[0] }));
     if (!result) return;
     if (result.signedOut) { leaveSession(); return; }
-    setPending(undefined); setNotice("Đã đăng xuất thiết bị."); remote.reload();
+    setPending(undefined); toast?.notify({ tone: "success", title: "Đã đăng xuất thiết bị." }); remote.reload();
   }
   function close(open: boolean) { if (!open && !mutation.pending) { setPending(undefined); mutation.reviewed(); } }
 
-  return <section aria-label="Thiết bị đang đăng nhập" className="space-y-4">
-    <header><h2 className="text-xl font-semibold">Thiết bị đang đăng nhập</h2>
-      <p className="mt-1 text-sm text-text-muted">Mỗi thiết bị là một trình duyệt hoặc một ứng dụng đã đăng nhập vào tài khoản của bạn. Hãy đăng xuất thiết bị bạn không nhận ra, rồi đổi mật khẩu.</p></header>
-    {notice && <p role="status" className="rounded-control bg-primary-soft p-3">{notice}</p>}
+  const sorted = [...devices].sort((a, b) => Number(b.isCurrent) - Number(a.isCurrent) || b.lastActiveAt.localeCompare(a.lastActiveAt));
+  const ask = (next: Pending) => { mutation.reviewed(); setPending(next); };
+
+  return <section aria-label="Thiết bị đang đăng nhập">
+    <header className={styles.head}>
+      <div><h1>Thiết bị đăng nhập</h1>
+        <p>Mỗi dòng là một trình duyệt hoặc ứng dụng đang đăng nhập vào tài khoản của bạn. Thấy thiết bị lạ, hãy đăng xuất nó rồi đổi mật khẩu.</p></div>
+      {others > 0 && <Button className="w-auto" variant="secondary" disabled={mutation.pending || mutation.blocked} onClick={() => ask({ kind: "others" })}>Đăng xuất các thiết bị khác</Button>}
+    </header>
     {remote.loading && <Skeleton />}<ErrorNotice error={remote.error} />
-    {!remote.loading && remote.error && <Button className="w-auto" variant="secondary" onClick={remote.reload}>Tải lại danh sách</Button>}
-    {!remote.loading && remote.data && (devices.length === 0 ? <p className="text-text-muted">Chưa có thiết bị nào đang đăng nhập.</p>
-      : <ul className="space-y-3">{devices.map((device) => <li key={device.deviceKey ?? device.sessionIds[0]} className="space-y-3 rounded-card border border-border p-4">
-        <div className="flex flex-wrap items-center gap-2"><p className="break-words font-semibold">{describeDevice(device)}</p>
-          {device.isCurrent && <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-semibold text-primary">Thiết bị này</span>}</div>
-        <dl className="grid gap-2 text-sm sm:grid-cols-3">
-          <div><dt className="text-text-muted">Địa chỉ IP gần nhất</dt><dd>{device.maskedIpAddress ?? "Không rõ"}</dd></div>
-          <div><dt className="text-text-muted">Đăng nhập lần đầu</dt><dd>{displayTime(device.firstSignedInAt)}</dd></div>
-          <div><dt className="text-text-muted">Hoạt động gần nhất</dt><dd>{displayTime(device.lastActiveAt)}</dd></div>
-        </dl>
-        <Button className="w-auto" variant="secondary" disabled={mutation.pending || mutation.blocked} onClick={() => { mutation.reviewed(); setPending({ kind: "device", device }); }}>{device.isCurrent ? "Đăng xuất thiết bị này" : "Đăng xuất thiết bị"}</Button>
-      </li>)}</ul>)}
-    {others > 0 && <Button className="w-auto" variant="secondary" disabled={mutation.pending || mutation.blocked} onClick={() => { mutation.reviewed(); setPending({ kind: "others" }); }}>Đăng xuất tất cả thiết bị khác</Button>}
-    {mutation.blocked && <section className="space-y-3 rounded-card border border-border p-4"><p>Chưa xác định được kết quả lần đăng xuất vừa rồi. Hãy tải lại danh sách để đối chiếu trước khi thử lại.</p>
+    {!remote.loading && remote.error && <Button className="mt-3 w-auto" variant="secondary" onClick={remote.reload}>Tải lại danh sách</Button>}
+    {!remote.loading && remote.data && (devices.length === 0 ? <p className={styles.notice}>Chưa có thiết bị nào đang đăng nhập.</p>
+      : <div className={styles.tableWrap}><table className={styles.table}>
+        <thead><tr><th scope="col">Thiết bị</th><th scope="col">Cách đăng nhập</th><th scope="col">Địa chỉ IP</th><th scope="col">Đăng nhập lần đầu</th><th scope="col">Hoạt động gần nhất</th><th scope="col"><span className="sr-only">Thao tác</span></th></tr></thead>
+        <tbody>{sorted.map((device) => <tr key={device.deviceKey ?? device.sessionIds[0]}>
+          <td><span className={styles.device}>{describeDevice(device)}{device.isCurrent && <span className={styles.badge}>Thiết bị này</span>}</span></td>
+          <td>{signInLabels[device.authMethod]}</td>
+          <td>{device.maskedIpAddress ?? "Không rõ"}</td>
+          <td>{displayTime(device.firstSignedInAt)}</td>
+          <td>{displayTime(device.lastActiveAt)}</td>
+          <td><button type="button" className={`${styles.linkButton} ${styles.dangerLink}`} disabled={mutation.pending || mutation.blocked}
+            aria-label={`Đăng xuất ${describeDevice(device)}${device.isCurrent ? " (thiết bị này)" : ""}`}
+            onClick={() => ask({ kind: "device", device })}>Đăng xuất</button></td>
+        </tr>)}</tbody>
+      </table></div>)}
+    {mutation.blocked && <section className="mt-3 space-y-3 rounded-card border border-border p-4"><p>Chưa xác định được kết quả lần đăng xuất vừa rồi. Hãy tải lại danh sách để đối chiếu trước khi thử lại.</p>
       <Button className="w-auto" variant="secondary" onClick={() => { mutation.reviewed(); setPending(undefined); remote.reload(); }}>Tải lại danh sách</Button></section>}
     {pending && <ConfirmDialog open title={pending.kind === "others" ? "Đăng xuất các thiết bị khác?" : pending.device.isCurrent ? "Đăng xuất thiết bị này?" : "Đăng xuất thiết bị?"}
       description={pending.kind === "others" ? "Mọi thiết bị khác sẽ bị đăng xuất ngay và cần đăng nhập lại. Thiết bị bạn đang dùng được giữ nguyên."

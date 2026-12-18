@@ -23,6 +23,7 @@ import { CycleTable, cycleColumns } from "./cycle-table";
 import { zoneCycles } from "./contracts";
 import { readCycles } from "./repository";
 import { useRaftUrlSelection } from "./use-raft-url-selection";
+import { useRememberedFilters } from "@/components/ui/management-screen/use-remembered-filters";
 
 /** `readOnly`: the zone is discontinued and open only through a link, so its records cannot be changed. */
 export type RaftRowContext = { row: CycleRow; zoneId: string; zoneLabel: string; readOnly: boolean; guard: UnsavedGuard; refresh(notice: string): void };
@@ -52,7 +53,7 @@ export function RaftCycleWorkspace(props: Props) {
 function ZoneRaftList({ storageKey, icon, title, helpHref, actions, renderDetail, loadRows = readZoneRows, zones, zoneId, onZone, onSelect }: Props & { zones: readonly ZoneRow[]; zoneId: string; onZone(id: string): void; onSelect(row?: CycleRow): void }) {
   const params = useSearchParams(), raftId = params?.get("raftId") ?? undefined;
   const recordId = params?.get("recordId") ?? params?.get("cycleId") ?? undefined;
-  const [filters, setFilters] = useState<CycleFilters>({ ...emptyCycleFilters, search: raftId ? "" : params?.get("search") ?? "" }), [sort, setSort] = useState<SortState>({ key: "raft", direction: "asc" });
+  const [filters, setFilters] = useRememberedFilters<CycleFilters>("cycles", { ...emptyCycleFilters, search: raftId ? "" : params?.get("search") ?? "" }, { linked: !!(raftId || params?.get("search")) }), [sort, setSort] = useState<SortState>({ key: "raft", direction: "asc" });
   const [page, setPage] = useState(1), [pageSize, setPageSize] = useState(10), [expanded, setExpanded] = useState(raftId), [linkPlaced, setLinkPlaced] = useState(!raftId && !recordId);
   const guard = useUnsavedGuard(), { notify } = useToast();
   const [storedColumns, storeColumns] = useStoredValue(`omts-columns-${storageKey}`, cycleColumns.map(column => column.key).join(","));

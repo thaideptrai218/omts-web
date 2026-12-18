@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -7,16 +6,16 @@ import { ErrorNotice, Field, useMutation } from "@/features/operations/ui";
 import type { VerificationView } from "@/features/verification-api/contracts";
 import { createVerificationRepository } from "@/features/verification-api/repository";
 import { VerificationPanel, verificationError } from "@/features/verification-api/verification-panel";
-import { subjectLabel } from "@/shared/presentation/actor-label";
+import { useOptionalToast } from "@/components/ui/toast-provider";
+import { knownRoleNameLabel, subjectLabel } from "@/shared/presentation/actor-label";
 import { updateProfileRequestSchema, type ProfileViewDto } from "./contracts";
-import { NotificationApiDialog } from "./notification-dialog";
 import {
   ProfileContactsSection,
   ProfileGrantsSection,
   type ContactDialogRequest,
 } from "./profile-contact-and-grant-sections";
 import { contactFailureMessage, contactSavedNotice, retryableContactCodes } from "./profile-contact-messages";
-import styles from "./profile-layout.module.css";
+import styles from "./account.module.css";
 import { BlockedProfileReview, ContactReviewPanel } from "./profile-review-panels";
 import { createPersonalRepository } from "./repository";
 
@@ -24,24 +23,17 @@ import { createPersonalRepository } from "./repository";
  * Personal profile editor. The display name is saved directly; a new email/phone is verified first
  * (VerificationPanel) and only committed by "Lưu thay đổi", together with any name change.
  */
-export function PersonalApiEditor({
-  initial,
-  onShowNotifications,
-  onShowSecurity,
-}: {
-  initial: ProfileViewDto;
-  onShowNotifications?(): void;
-  onShowSecurity?(): void;
-}) {
+export function PersonalApiEditor({ initial }: { initial: ProfileViewDto }) {
   const repository = useMemo(() => createPersonalRepository(), []);
   const mutation = useMutation();
   const [record, setRecord] = useState(initial);
   const [displayName, setDisplayName] = useState(initial.displayName);
   const [fieldError, setFieldError] = useState<string>();
-  const [notice, setNotice] = useState<string>();
+  const toast = useOptionalToast();
+  // Success is confirmed by a toast.
+  const success = (text: string) => toast?.notify({ tone: "success", title: text });
   const [latest, setLatest] = useState<ProfileViewDto>();
   const [discard, setDiscard] = useState(false);
-  const [notifications, setNotifications] = useState(false);
   // Verified (or failed) contact change waiting for "Lưu thay đổi".
   const [contactFlow, setContactFlow] = useState<VerificationView>();
   const [contactDialog, setContactDialog] = useState<ContactDialogRequest>();
@@ -81,7 +73,6 @@ export function PersonalApiEditor({
     if (!preserve) setDisplayName(next.displayName);
     setLatest(undefined);
     setFieldError(undefined);
-    setNotice(undefined);
     mutation.reviewed();
   }
 
@@ -111,7 +102,6 @@ export function PersonalApiEditor({
       return;
     }
     setFieldError(undefined);
-    setNotice(undefined);
     setContactError(undefined);
     saveLock.current = true;
     let nameSaved = false;
@@ -122,7 +112,7 @@ export function PersonalApiEditor({
         setRecord(next);
         setDisplayName(next.displayName);
         nameSaved = true;
-        setNotice("Đã lưu tên hiển thị.");
+        success("Đã lưu tên hiển thị.");
       }
       if (contactFlow && alive.current) {
         setContactSaving(true);
@@ -136,7 +126,7 @@ export function PersonalApiEditor({
           setContactFlow(undefined);
           if (result.profile) setRecord(result.profile);
           else setProfileRefreshRequired(true);
-          setNotice(contactSavedNotice(nameSaved, result));
+          success(contactSavedNotice(nameSaved, result));
         } else {
           setContactError(contactFailureMessage(nameSaved, result));
           if (result.uncertain) setContactUncertain(true);
@@ -173,112 +163,63 @@ export function PersonalApiEditor({
       setFieldError(undefined);
       setDiscard(false);
       setContactError(undefined);
-      setNotice(undefined);
     } finally {
       saveLock.current = false;
       if (alive.current) setContactSaving(false);
     }
   }
 
+  const initials = (record.displayName || record.username).trim().split(/\s+/).slice(-2).map((word) => word[0]).join("").toLocaleUpperCase("vi");
+  const roles = record.grants.length ? [...new Set(record.grants.map((grant) => knownRoleNameLabel(grant.role)))].join(" · ") : subjectLabel(record.subjectType);
+
   return (
-    <div className={styles.profile}>
-      <ErrorNotice error={mutation.error || contactError} />
-      {notice && (
-        <p role="status" className="rounded-control bg-primary-soft p-3">
-          {notice}
-        </p>
-      )}
-      <section className={styles.readOnly} aria-label="Thông tin tài khoản">
-        <h2 className="mb-4 text-base font-semibold">Thông tin chỉ xem</h2>
-        <dl className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <dt className="text-sm text-text-muted">Tên đăng nhập</dt>
-            <dd className="mt-1 break-words font-semibold">{record.username}</dd>
-          </div>
-          <div>
-            <dt className="text-sm text-text-muted">Loại tài khoản</dt>
-            <dd className="mt-1">{subjectLabel(record.subjectType)}</dd>
-          </div>
-        </dl>
+    <div>
+      <header className={styles.head}><div><h1>Hồ sơ</h1><p>Tên hiển thị, liên hệ và quyền truy cập của bạn.</p></div></header>
+      <section className={styles.identity} aria-label="Thông tin tài khoản">
+        <span className={styles.avatar} aria-hidden="true">{initials || "?"}</span>
+        <div className="min-w-0">
+          <strong>{record.displayName}</strong>
+          <span>Tên đăng nhập: {record.username}</span>
+        </div>
+        <span className={`${styles.badge} ml-auto`}>{subjectLabel(record.subjectType)}</span>
       </section>
+      <ErrorNotice error={mutation.error || contactError} />
       <form
         noValidate
-        className={`${styles.edit} space-y-4`}
+        id="personal-profile-form"
+        className={styles.group}
         onSubmit={async (event) => {
           event.preventDefault();
           await saveChanges();
         }}
       >
-        <Field
-          ref={input}
-          label="Tên hiển thị"
-          required
-          autoComplete="name"
-          disabled={pending || profileRefreshRequired}
-          value={displayName}
-          aria-invalid={!!fieldError}
-          aria-describedby={fieldError ? "personal-name-error" : undefined}
-          onChange={(event) => setDisplayName(event.target.value)}
-        />
-        {fieldError && (
-          <p className="text-sm text-danger" id="personal-name-error">
-            {fieldError}
-          </p>
-        )}
-        {contactFlow && (
-          <p className="break-words rounded-control border border-border p-3">
-            {contactFlow.channel === "Email" ? "Email" : "Số điện thoại"}: {contactFlow.maskedTarget} ·{" "}
-            {contactFlow.phase === "verified" ? "Đã xác minh, chờ Lưu thay đổi" : "Cần xác minh lại, bản nháp được giữ"}
-          </p>
-        )}
-        <div className="flex flex-wrap gap-3">
-          <Button
-            type="submit"
-            className="w-auto"
-            isPending={pending}
-            disabled={
-              !dirty ||
-              mutation.blocked ||
-              contactUncertain ||
-              profileRefreshRequired ||
-              (!!contactFlow && contactFlow.phase !== "verified")
-            }
-          >
-            Lưu thay đổi
-          </Button>
-          <Button className="w-auto" variant="secondary" disabled={pending || !dirty} onClick={() => setDiscard(true)}>
-            Hủy thay đổi
-          </Button>
+        <h2>Thông tin cá nhân</h2>
+        <div className={styles.fieldRow}>
+          <Field
+            ref={input}
+            label="Tên hiển thị"
+            required
+            autoComplete="name"
+            disabled={pending || profileRefreshRequired}
+            value={displayName}
+            aria-invalid={!!fieldError}
+            aria-describedby={fieldError ? "personal-name-error" : undefined}
+            onChange={(event) => setDisplayName(event.target.value)}
+          />
+          {fieldError && (
+            <p className="mt-1 text-sm text-danger" id="personal-name-error">
+              {fieldError}
+            </p>
+          )}
         </div>
       </form>
       <ProfileContactsSection
         record={record}
+        pending={contactFlow}
         disabled={pending || contactUncertain || profileRefreshRequired}
         onRequestContact={setContactDialog}
       />
-      <ProfileGrantsSection record={record} />
-      <div className={styles.actions}>
-        {onShowSecurity ? (
-          <Button className="w-auto" variant="secondary" onClick={onShowSecurity}>
-            Đổi mật khẩu
-          </Button>
-        ) : (
-          <Link
-            className="rounded-control border border-border px-4 py-3 font-semibold text-primary"
-            href="/account/security"
-          >
-            Đổi mật khẩu
-          </Link>
-        )}
-        <Button
-          className="w-auto"
-          variant="secondary"
-          disabled={pending}
-          onClick={() => (onShowNotifications ? onShowNotifications() : setNotifications(true))}
-        >
-          Tùy chọn thông báo
-        </Button>
-      </div>
+      <ProfileGrantsSection record={record} roles={roles} />
       {(contactUncertain || profileRefreshRequired) && (
         <ContactReviewPanel
           latest={latest}
@@ -306,6 +247,31 @@ export function PersonalApiEditor({
           }}
           onAdopt={adopt}
         />
+      )}
+      {(dirty || pending) && (
+        <div className={styles.saveBar} role="region" aria-label="Thay đổi chưa lưu">
+          <p>{contactFlow && contactFlow.phase !== "verified" ? "Liên hệ mới cần xác minh lại trước khi lưu." : "Bạn có thay đổi chưa lưu."}</p>
+          <div>
+            <Button className="w-auto" variant="secondary" disabled={pending || !dirty} onClick={() => setDiscard(true)}>
+              Hủy thay đổi
+            </Button>
+            <Button
+              type="submit"
+              form="personal-profile-form"
+              className="w-auto"
+              isPending={pending}
+              disabled={
+                !dirty ||
+                mutation.blocked ||
+                contactUncertain ||
+                profileRefreshRequired ||
+                (!!contactFlow && contactFlow.phase !== "verified")
+              }
+            >
+              Lưu thay đổi
+            </Button>
+          </div>
+        </div>
       )}
       {discard && (
         <Dialog
@@ -346,12 +312,11 @@ export function PersonalApiEditor({
               setContactFlow(flow);
               setContactDialog(undefined);
               setContactError(undefined);
-              setNotice("Liên hệ đã xác minh, chờ Lưu thay đổi.");
+              success("Liên hệ đã xác minh. Bấm Lưu thay đổi để hoàn tất.");
             }}
           />
         </Dialog>
       )}
-      {notifications && <NotificationApiDialog onClose={() => setNotifications(false)} />}
     </div>
   );
 }

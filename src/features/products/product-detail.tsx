@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { StatusPill } from "@/components/ui/management-page";
@@ -24,8 +24,10 @@ const tabs = [{ key: "info" as const, label: "Thông tin" }, { key: "description
   { key: "lots" as const, label: "Lô thu hoạch" }, { key: "prices" as const, label: "Lịch sử giá" }];
 
 /** `unit` is the unit picked under the name on the list: the row then shows that unit alone (its code, price and quantity), not the unit list. */
-export function ProductDetailPanel({ id, unit, access, onEdit, onChanged, onRemoved }: { id: string; unit?: ProductUnit; access: ProductAccess; onEdit(record: ProductView, copy: boolean): void; onChanged(): void; onRemoved(): void }) {
+export function ProductDetailPanel({ id, unit, access, revision = 0, onEdit, onChanged, onRemoved }: { id: string; unit?: ProductUnit; access: ProductAccess; /** Goes up when the product was saved in the form outside this panel: the record (photos, description) is read again. */ revision?: number; onEdit(record: ProductView, copy: boolean): void; onChanged(): void; onRemoved(): void }) {
   const remote = useRemote(useCallback((signal: AbortSignal) => productRepository.detail(id, signal), [id]));
+  const { refresh } = remote;
+  useEffect(() => { if (revision) refresh(); }, [revision, refresh]);
   const [tab, setTab] = useState<Tab>("info");
   const record = remote.data;
   if (remote.loading) return <section className={listStyles.detail}><Skeleton /></section>;
