@@ -15,6 +15,8 @@ import { PayrollListTable, listColumns } from "./payroll-list-table";
 import { defaultStatuses, leftOutLines } from "./payroll-model";
 import { payrollRepository, type SheetQuery } from "./repository";
 import s from "./payroll-screen.module.css";
+import { useRefreshOnReturn } from "@/shared/hooks/use-refresh-on-return";
+import { useRememberedFilter } from "@/components/ui/management-screen/use-remembered-filters";
 
 const defaultColumns = listColumns.map((column) => column.key).join(",");
 const sameStatuses = (a: readonly PayrollStatus[], b: readonly PayrollStatus[]) => a.length === b.length && a.every((status) => b.includes(status));
@@ -23,8 +25,10 @@ const sameStatuses = (a: readonly PayrollStatus[], b: readonly PayrollStatus[]) 
 export function PayrollScreen({ helpHref }: Readonly<{ helpHref?: string }>) {
   // A link from an employee profile opens this list on one sheet: ?recordId=<id>&search=<code>. Cancelled sheets are then included.
   const params = useSearchParams(), linkedId = params?.get("recordId") ?? undefined, linkedSearch = params?.get("search") ?? "";
-  const [search, setSearch] = useState(linkedSearch), [periodType, setPeriodType] = useState<"" | PeriodType>(""), [statuses, setStatuses] = useState<readonly PayrollStatus[]>(linkedId ? payrollStatuses : defaultStatuses);
+  const [search, setSearch] = useState(linkedSearch), [periodType, setPeriodType] = useRememberedFilter<"" | PeriodType>("payroll", "periodType", "", { linked: !!(linkedId || linkedSearch) }), [statuses, setStatuses] = useRememberedFilter<readonly PayrollStatus[]>("payroll", "statuses", linkedId ? payrollStatuses : defaultStatuses, { linked: !!(linkedId || linkedSearch) });
   const [sort, setSort] = useState<SortState>({ key: "code", direction: "desc" }), [page, setPage] = useState(1), [pageSize, setPageSize] = useState(10), [refresh, setRefresh] = useState(0);
+  // Coming back to the page reads the list again, so records another user added meanwhile appear.
+  useRefreshOnReturn(() => setRefresh(value => value + 1));
   const [data, setData] = useState<SheetPage>(), [loading, setLoading] = useState(true), [error, setError] = useState<string>();
   const [expanded, setExpanded] = useState<string | undefined>(linkedId), [creating, setCreating] = useState(false), [notice, setNotice] = useState<string>();
   const exportList = useMutation(), writer = usePayrollWriter();

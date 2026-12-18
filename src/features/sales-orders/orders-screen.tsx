@@ -31,6 +31,8 @@ import { ORDERS_PATH, OrderStatus, orderSourceOptions, orderStatusLabel, sourceL
 import { daysUntilPickup, waitingText } from "./order-logic";
 import { errorText, orderRepository } from "./repository";
 import { DetailRow } from "@/components/ui/management-screen/detail-pane";
+import { useRefreshOnReturn } from "@/shared/hooks/use-refresh-on-return";
+import { useRememberedFilter, useRememberedFilters } from "@/components/ui/management-screen/use-remembered-filters";
 
 type Column = { key: string; label: string; hint?: string; sort?: string; numeric?: boolean; hidden?: boolean; render(row: OrderRow): ReactNode };
 const dash = (value: string | null | undefined) => value || "—";
@@ -78,9 +80,11 @@ function OrdersList({ helpHref, linkedCode, requestsLink }: { helpHref?: string;
   const linkKey = requestsLink ? `open:${requestsLink.reference ?? ""}` : "", [handledLink, setHandledLink] = useState(linkKey);
   if (linkKey !== handledLink) { setHandledLink(linkKey); if (requestsLink) { setRequestsOpen(true); setRequestRef(requestsLink.reference); } }
   const linkPending = useRef(linkedCode);
-  const [search, setSearch] = useState(linkedCode), [filters, setFilters] = useState<Filters>(emptyFilters), [statuses, setStatuses] = useState<number[]>(linkedCode ? [] : defaultStatuses);
-  const [time, setTime] = useState<TimeRangeValue>(() => linkedCode ? allTime : presetValue("thisMonth")), [pickup, setPickup] = useState<TimeRangeValue>(allTime);
+  const [search, setSearch] = useState(linkedCode), [filters, setFilters] = useRememberedFilters<Filters>("sales-orders", emptyFilters, { linked: !!linkedCode }), [statuses, setStatuses] = useRememberedFilter<number[]>("sales-orders", "statuses", linkedCode ? [] : defaultStatuses, { linked: !!linkedCode });
+  const [time, setTime] = useRememberedFilter<TimeRangeValue>("sales-orders", "time", linkedCode ? allTime : presetValue("thisMonth"), { linked: !!linkedCode }), [pickup, setPickup] = useRememberedFilter<TimeRangeValue>("sales-orders", "pickup", allTime, { linked: !!linkedCode });
   const [sort, setSort] = useState<SortState>({ key: "code", direction: "desc" }), [page, setPage] = useState(1), [pageSize, setPageSize] = useState(10), [refresh, setRefresh] = useState(0);
+  // Coming back to the page reads the list again, so records another user added meanwhile appear.
+  useRefreshOnReturn(() => setRefresh(value => value + 1));
   const [data, setData] = useState<OrderPage>(), [loading, setLoading] = useState(true), [error, setError] = useState<string>(), [expanded, setExpanded] = useState<string>();
   const defaults = useMemo(() => columns.filter((column) => !column.hidden).map((column) => column.key).join(","), []);
   const [stored, store] = useStoredValue("omts-columns-sales-orders", defaults);

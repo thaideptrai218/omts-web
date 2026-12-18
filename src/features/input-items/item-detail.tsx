@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { SignedImage } from "@/components/ui/signed-image";
@@ -26,8 +26,10 @@ export type ItemAccess = { owner: boolean; receive: boolean; issue: boolean; exp
 type Tab = "info" | "description" | "movements" | "lots";
 
 /** `unit` is the unit picked under the name on the list: the row then shows that unit alone (its code, cost and quantity), not the unit list. */
-export function ItemDetailPanel({ id, unit, access, onEdit, onChanged, onRemoved }: { id: string; unit?: UnitView; access: ItemAccess; onEdit(record: ItemView, copy: boolean): void; onChanged(): void; onRemoved(): void }) {
+export function ItemDetailPanel({ id, unit, access, revision = 0, onEdit, onChanged, onRemoved }: { id: string; unit?: UnitView; access: ItemAccess; /** Goes up when the item was saved in the form outside this panel: the record (photos, description) is read again. */ revision?: number; onEdit(record: ItemView, copy: boolean): void; onChanged(): void; onRemoved(): void }) {
   const remote = useRemote(useCallback((signal: AbortSignal) => inputRepository.detail(id, signal), [id]));
+  const { refresh } = remote;
+  useEffect(() => { if (revision) refresh(); }, [revision, refresh]);
   const [tab, setTab] = useState<Tab>("info");
   const record = remote.data;
   const tabs = useMemo(() => [{ key: "info" as const, label: "Thông tin" }, { key: "description" as const, label: "Mô tả, ghi chú" }, { key: "movements" as const, label: "Nhập – xuất" },

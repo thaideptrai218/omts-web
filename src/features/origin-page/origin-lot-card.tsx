@@ -29,10 +29,12 @@ function WithdrawnLot({ lot, copy }: Props) {
   );
 }
 
-/** Một lô hiện đủ thông tin tại chỗ: tóm tắt rồi lần lượt từng công đoạn từ con giống đến lúc giao hàng. */
+/** Một lô hiện đủ thông tin tại chỗ: tóm tắt (nơi nuôi, thời gian nuôi, nước, xuất xứ giống) rồi lần lượt từng công đoạn từ con giống đến lúc giao hàng. */
 export function OriginLotCard({ lot, copy }: Props) {
   if (lot.originState === "Withdrawn" || !lot.origin) return <WithdrawnLot lot={lot} copy={copy} />;
   const { origin } = lot;
+  const water = origin.farm?.water ?? [];
+  const firstSeeding = origin.seedings.map((x) => x.seedingDate).sort()[0];
   return (
     <div className={farm.stack}>
       <article className={s.card} aria-labelledby={`lot-${lot.lotCode}`}>
@@ -42,11 +44,14 @@ export function OriginLotCard({ lot, copy }: Props) {
         </header>
         <Products lot={lot} copy={copy} />
         <dl className={s.facts}>
-          <div className={s.wide}><dt>{copy.originPlace}</dt><dd>{originPlaces(origin.seedings, copy)}</dd></div>
-          <div><dt>{copy.harvestDate}</dt><dd>{formatOriginDate(origin.harvestDate)}</dd></div>
-          <div><dt>{copy.farmingDays}</dt><dd>{origin.daysOfFarming == null ? copy.noFarmingData : `${origin.daysOfFarming} ${copy.days}`}</dd></div>
           <div><dt>{copy.zone}</dt><dd>{origin.zoneName}</dd></div>
           <div><dt>{copy.raft}</dt><dd>{origin.raftCode}</dd></div>
+          <div className={s.wide}><dt>{copy.seededToHarvested}</dt><dd>
+            {firstSeeding ? `${formatOriginDate(firstSeeding)} → ` : ""}{formatOriginDate(origin.harvestDate)}
+            {origin.daysOfFarming == null ? null : <> · {origin.daysOfFarming} {copy.days}</>}
+          </dd></div>
+          {water.length ? <div className={s.wide}><dt>{copy.waterSummary}</dt><dd>{copy.waterInThreshold(water.filter((w) => w.withinThreshold).length, water.length)}</dd></div> : null}
+          <div className={s.wide}><dt>{copy.originPlace}</dt><dd>{originPlaces(origin.seedings, copy)}</dd></div>
         </dl>
       </article>
       <OriginLotStages lot={lot} copy={copy} />

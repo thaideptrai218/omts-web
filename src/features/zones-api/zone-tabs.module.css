@@ -18,3 +18,9 @@
 .footLink { display:inline-flex; align-items:center; gap:6px; min-height:30px; padding:5px 10px; border:1px solid transparent; border-radius:6px; background:transparent; font-size:12px; font-weight:500; color:var(--omts-color-text); cursor:pointer; }
 .footLink:hover { color:var(--omts-color-primary); }
 .footLink:focus-visible { outline:2px solid var(--omts-color-primary); outline-offset:1px; }
+/* "Bản đồ" of a zone with nothing to place: a card in place of the map. */
+.mapEmpty { display:flex; flex-direction:column; align-items:center; gap:8px; padding:32px 16px; border:1px dashed var(--omts-color-border-strong); border-radius:8px; background:var(--omts-color-surface-subtle); text-align:center; font-size:13px; color:var(--omts-color-text-muted); }
+.mapEmpty strong { font-size:14px; color:var(--omts-color-text); }
+.mapEmpty > div { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:4px; }
+/* Rafts are placed but the zone has no boundary: nothing can be checked against the licensed area. */
+.mapWarn { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:8px; padding:6px 10px; border:1px solid var(--omts-color-warning); border-radius:6px; background:var(--omts-color-warning-soft); font-size:13px; }

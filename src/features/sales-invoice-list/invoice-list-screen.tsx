@@ -31,6 +31,8 @@ import { RailFinder, searchCustomers, searchLots } from "./invoice-rail-finder";
 import { DeliveryStatus, INVOICE, InvoiceStatus, PaidStatus } from "./invoice-status";
 import { invoiceRepository, useInvoiceAccess } from "./use-invoice-list";
 import { DetailRow } from "@/components/ui/management-screen/detail-pane";
+import { useRefreshOnReturn } from "@/shared/hooks/use-refresh-on-return";
+import { useRememberedFilter, useRememberedFilters } from "@/components/ui/management-screen/use-remembered-filters";
 
 type Column = { key: string; label: string; numeric?: boolean; hidden?: boolean; render(row: ListRow): ReactNode };
 const stop = (event: { stopPropagation(): void }) => event.stopPropagation();
@@ -71,8 +73,10 @@ export function SalesInvoiceListScreen(props: { helpHref?: string }) {
  */
 function InvoiceList({ helpHref, linkedCode, linkedTab, claimsLink }: { helpHref?: string; linkedCode: string; linkedTab?: InvoiceTab; claimsLink?: { reference?: string } }) {
   const access = useInvoiceAccess(), router = useRouter(), { identity, permissions } = useApiWorkspace(), zone = useZoneFilter(), exportFile = useMutation(), [today] = useState(businessToday), linkPending = useRef(linkedCode);
-  const [search, setSearch] = useState(linkedCode), [filters, setFilters] = useState<Filters>(emptyFilters), [time, setTime] = useState<TimeRangeValue>(() => linkedCode ? allTime : presetValue("thisMonth"));
+  const [search, setSearch] = useState(linkedCode), [filters, setFilters] = useRememberedFilters<Filters>("sales-invoices", emptyFilters, { linked: !!linkedCode }), [time, setTime] = useRememberedFilter<TimeRangeValue>("sales-invoices", "time", linkedCode ? allTime : presetValue("thisMonth"), { linked: !!linkedCode });
   const [page, setPage] = useState(1), [pageSize, setPageSize] = useState(pageSizes[0]), [refresh, setRefresh] = useState(0);
+  // Coming back to the page reads the list again, so records another user added meanwhile appear.
+  useRefreshOnReturn(() => setRefresh(value => value + 1));
   const [data, setData] = useState<SearchResult>(), [loading, setLoading] = useState(true), [error, setError] = useState<string>(), [expanded, setExpanded] = useState<string>();
   const [stored, store] = useStoredValue("omts-columns-sales-invoice-list", defaults);
   const visible = useMemo(() => { const keys = stored.split(","), shown = columns.filter((column) => keys.includes(column.key)); return shown.length ? shown : columns; }, [stored]);

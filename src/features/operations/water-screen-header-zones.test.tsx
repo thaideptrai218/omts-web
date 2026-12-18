@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { ToastProvider } from "@/components/ui/toast-provider";
 
 const state = vi.hoisted(() => ({ read: vi.fn() }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/test", useSearchParams: () => new URLSearchParams() }));
 vi.mock("./repository", () => ({ createOperationsRepository: () => ({ read: state.read }) }));
 vi.mock("./lookups", async () => {
   const { headerZones } = await import("@/test/header-zone-rows");

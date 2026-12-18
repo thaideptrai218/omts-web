@@ -19,6 +19,7 @@ import { UserAccountsTable } from "./user-accounts-table";
 import { UserRolesTable } from "./user-roles-table";
 import { useLinkedEmployees } from "./use-linked-employees";
 import styles from "./user-accounts.module.css";
+import { useRememberedFilters } from "@/components/ui/management-screen/use-remembered-filters";
 
 export const ACCOUNT_COLUMNS_STORAGE = "omts-columns-user-accounts-v2";
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -44,7 +45,7 @@ function UserManagementContent({ selfId, ownerName }: { selfId: string; ownerNam
   const [tab, setTab] = useState<Tab>(params?.get("tab") === "roles" && !linkedId ? "roles" : "accounts");
   const [linkPending, setLinkPending] = useState(linkedId), [missing, setMissing] = useState(false);
   const [openId, setOpenId] = useState<string>(), [openRole, setOpenRole] = useState<string>();
-  const [filters, setFilters] = useState<UserFilters>(emptyUserFilters);
+  const [filters, setFilters] = useRememberedFilters<UserFilters>("user-accounts", emptyUserFilters, { linked: !!linkedId });
   const [sort, setSort] = useState<AccountSort>({ key: "", direction: "asc" });
   const [page, setPage] = useState(1), [pageSize, setPageSize] = useState(10), [creating, setCreating] = useState(false);
   const [stored, store] = useStoredValue(ACCOUNT_COLUMNS_STORAGE, defaultAccountColumns.join(","));

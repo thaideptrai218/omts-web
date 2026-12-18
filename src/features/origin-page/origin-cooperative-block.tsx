@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CertificateFile } from "./origin-certificate-file";
 import site from "@/features/public-site/public-site.module.css";
 import type { ProvenanceCooperative } from "@/server/public/origin-page-schema";
 import type { OriginCopy } from "./origin-copy";
@@ -40,6 +41,7 @@ export function OriginCooperativeBlock({ cooperative: c, copy }: Props) {
                 <strong>{cert.name}</strong>
                 {cert.number || cert.issuer ? <span>{[cert.number ? `${copy.certNumber} ${cert.number}` : null, cert.issuer].filter(Boolean).join(" · ")}</span> : null}
                 <span>{copy.certState[cert.state]}{cert.expiryDate ? ` · ${copy.expires} ${formatOriginDate(cert.expiryDate)}` : ""}</span>
+                <CertificateFile cert={cert} copy={copy} />
               </li>
             ))}
           </ul>

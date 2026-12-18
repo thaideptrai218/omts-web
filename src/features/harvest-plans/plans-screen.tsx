@@ -23,6 +23,8 @@ import { PlanDetailPanel } from "./plan-detail";
 import { PLANS_PATH, PlanStatus, allPlanStatuses, planStatusLabel } from "./plan-labels";
 import { errorText, planRepository } from "./repository";
 import { DetailRow } from "@/components/ui/management-screen/detail-pane";
+import { useRefreshOnReturn } from "@/shared/hooks/use-refresh-on-return";
+import { useRememberedFilter } from "@/components/ui/management-screen/use-remembered-filters";
 
 type Column = { key: string; label: string; numeric?: boolean; hidden?: boolean; render(row: PlanRow): ReactNode };
 const dash = (value: string | null | undefined) => value || "—";
@@ -54,9 +56,11 @@ export function PlansScreen(props: { helpHref?: string }) {
 function PlansList({ helpHref, linkedCode }: { helpHref?: string; linkedCode: string }) {
   const access = usePlanAccess(), router = useRouter();
   const linkPending = useRef(linkedCode);
-  const [search, setSearch] = useState(linkedCode), [statuses, setStatuses] = useState<number[]>(linkedCode ? [] : defaultStatuses);
-  const [time, setTime] = useState<TimeRangeValue>(allTime);
+  const [search, setSearch] = useState(linkedCode), [statuses, setStatuses] = useRememberedFilter<number[]>("harvest-plans", "statuses", linkedCode ? [] : defaultStatuses, { linked: !!linkedCode });
+  const [time, setTime] = useRememberedFilter<TimeRangeValue>("harvest-plans", "time", allTime, { linked: !!linkedCode });
   const [page, setPage] = useState(1), [pageSize, setPageSize] = useState(10), [refresh, setRefresh] = useState(0);
+  // Coming back to the page reads the list again, so records another user added meanwhile appear.
+  useRefreshOnReturn(() => setRefresh(value => value + 1));
   const [data, setData] = useState<PlanPage>(), [loading, setLoading] = useState(true), [error, setError] = useState<string>(), [expanded, setExpanded] = useState<string>();
   const defaults = useMemo(() => columns.filter((column) => !column.hidden).map((column) => column.key).join(","), []);
   const [stored, store] = useStoredValue("omts-columns-harvest-plans", defaults);

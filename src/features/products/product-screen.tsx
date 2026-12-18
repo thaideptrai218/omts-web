@@ -25,6 +25,8 @@ import { ProductImportDialog } from "./product-import-dialog";
 import { errorText, productRepository } from "./repository";
 import type { ListQuery } from "@/features/input-items/repository";
 import { DetailRow } from "@/components/ui/management-screen/detail-pane";
+import { useRefreshOnReturn } from "@/shared/hooks/use-refresh-on-return";
+import { useRememberedFilters } from "@/components/ui/management-screen/use-remembered-filters";
 
 type Column = { key: string; label: string; sort?: string; numeric?: boolean; defaultHidden?: boolean; render(row: ProductRow, unitId: string | undefined, setUnit: (unitId: string) => void): ReactNode };
 const dash = (value: string | null | undefined) => value || "—";
@@ -68,8 +70,12 @@ function ProductList({ helpHref, linkedCode }: { helpHref?: string; linkedCode: 
   const access = useProductAccess(), { owner } = access, canView = access.view;
   const linkPending = useRef(linkedCode);
   // A linked code is looked for among every status, so that a discontinued product opens too.
-  const [search, setSearch] = useState(linkedCode), [filters, setFilters] = useState({ ...emptyFilters, status: linkedCode ? "All" : "InUse" });
+  const [search, setSearch] = useState(linkedCode), [filters, setFilters] = useRememberedFilters("products", { ...emptyFilters, status: linkedCode ? "All" : "InUse" }, { linked: !!linkedCode });
   const [sort, setSort] = useState<SortState>({ key: "code", direction: "desc" }), [page, setPage] = useState(1), [pageSize, setPageSize] = useState(10), [refresh, setRefresh] = useState(0);
+  // Coming back to the page reads the list again, so records another user added meanwhile appear.
+  useRefreshOnReturn(() => setRefresh(value => value + 1));
+  // Goes up after the form saves an edit, so the open row reads its record (photos, description) again.
+  const [saves, setSaves] = useState(0);
   const [data, setData] = useState<ProductPage>(), [loading, setLoading] = useState(true), [error, setError] = useState<string>();
   const [expanded, setExpanded] = useState<string>(), [units, setUnits] = useState<Record<string, string>>({});
   const [editor, setEditor] = useState<{ record: ProductView | null; copy: boolean }>(), [importing, setImporting] = useState(false), { notify } = useToast(), exportFile = useMutation();
@@ -149,7 +155,7 @@ function ProductList({ helpHref, linkedCode }: { helpHref?: string; linkedCode: 
               {visible.map((column) => <td key={column.key} className={column.numeric ? inputStyles.num : undefined}>{column.render(row, units[row.id], (unitId) => setUnits((current) => ({ ...current, [row.id]: unitId })))}</td>)}
             </OpenableTableRow>
             {expanded === row.id && <DetailRow colSpan={columnCount} className={listStyles.detailCell}><div className={managementStyles.viewWidth}>
-              <ProductDetailPanel id={row.id} unit={row.units.find((unit) => unit.id === units[row.id])} access={{ owner }} onEdit={(record, copy) => setEditor({ record, copy })} onChanged={reload} onRemoved={() => { setExpanded(undefined); reload(); }} />
+              <ProductDetailPanel id={row.id} revision={saves} unit={row.units.find((unit) => unit.id === units[row.id])} access={{ owner }} onEdit={(record, copy) => setEditor({ record, copy })} onChanged={reload} onRemoved={() => { setExpanded(undefined); reload(); }} />
             </div></DetailRow>}
           </Fragment>)}
         </tbody></table>}
@@ -158,7 +164,7 @@ function ProductList({ helpHref, linkedCode }: { helpHref?: string; linkedCode: 
       const edited = editor.record !== null && !editor.copy;
       if (!again) setEditor(undefined);
       notify({ tone: "success", title: `Đã ${edited ? "lưu" : "tạo"} sản phẩm ${saved.code}.` });
-      if (!edited) setExpanded(undefined);
+      if (!edited) setExpanded(undefined); else setSaves((value) => value + 1);
       reload();
     }} />}
     {importing && <ProductImportDialog onClose={() => setImporting(false)} onImported={(count) => { notify({ tone: "success", title: `Đã nhập ${count} sản phẩm.` }); reload(); }} />}

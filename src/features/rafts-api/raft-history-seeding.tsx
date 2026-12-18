@@ -43,7 +43,10 @@ export function RaftHistorySeeding({ zoneId, raftId, cycles, cycleId, range, can
   if (remote.loading) return <Skeleton />;
   if (remote.error || !remote.data) return <ListStateMessage error={remote.error ?? "Không tải được lịch sử thả giống."} onRetry={remote.reload} retryLabel="Tải lại" />;
   const filtered = range.from !== "" || range.to !== "" || !!cycleId;
+  // "4 lần thả · 12.000 con": the quantity is added up per unit (a nursery cycle counts mảnh, a seed lot its own unit).
+  const perUnit = [...rows.reduce((sum, row) => sum.set(row.unit, (sum.get(row.unit) ?? 0) + row.record.quantity), new Map<string, number>())].map(([unit, quantity]) => `${fmt(quantity)}${unit ? ` ${unit}` : ""}`);
   return <>
+    {rows.length > 0 && <p className={styles.hint} aria-live="polite">{[`${fmt(rows.length)} lần thả`, ...perUnit].join(" · ")}</p>}
     {!!remote.data.failed.length && <p role="alert" className={styles.hint}>Không tải được các chu kỳ bắt đầu ngày {remote.data.failed.join(", ")}. <button type="button" className={styles.link} onClick={remote.reload}>Tải lại</button></p>}
     {rows.length === 0 ? <p className={styles.hint}>{filtered ? "Không có lần thả giống trong bộ lọc này." : "Bè chưa có lần thả giống."}</p>
       : <><div className="overflow-x-auto"><table className={styles.subTable}><thead><tr>

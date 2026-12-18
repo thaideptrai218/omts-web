@@ -13,6 +13,7 @@ import { MyAssignmentsTable, MyAttendanceTable, MyLeaveTable } from "./my-work-t
 import * as c from "./new-module-contracts";
 import { useRemote } from "./ui";
 import { useOperationEditor } from "./use-operation-editor";
+import { useRememberedFilter } from "@/components/ui/management-screen/use-remembered-filters";
 
 // The leave pop-up lives in its own module; keep exporting it for existing importers.
 export { LeaveEditor };
@@ -22,7 +23,7 @@ const matches = (term: string, ...parts: (string | null | undefined)[]) => !term
 
 /** The signed-in Staff member's own assignments, worked days and leave requests. */
 export function MyWorkScreen() {
-  const [time, setTime] = useState<TimeRangeValue>(() => presetValue("thisMonth"));
+  const [time, setTime] = useRememberedFilter<TimeRangeValue>("my-work", "time", presetValue("thisMonth"), { linked: false });
   const period = useMemo(() => ({ from: time.from, to: time.to }), [time.from, time.to]);
   const [tab, setTab] = useState<MyWorkTab>("assignments");
   const [search, setSearch] = useState("");

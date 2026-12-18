@@ -25,6 +25,7 @@ import { LogCreateDialog } from "./log-create-dialog";
 import type { LogPage, LogPageItem, LogPageQuery } from "./log-page-contract";
 import { readLogPage } from "./log-page-repository";
 import { LogsTable, logColumns } from "./logs-table";
+import { useRefreshOnReturn } from "@/shared/hooks/use-refresh-on-return";
 
 const railSelect = "h-[30px] w-full rounded-md border border-border-strong bg-surface px-2 text-[13px]";
 
@@ -45,6 +46,8 @@ function LogsList({ helpHref, linkedZone, linkedRaft }: { helpHref?: string; lin
   const canCreate = operationAllowed("cultivation-cycles", identity, functions, "LogsCreate");
   const [search, setSearch] = useState(""), [raftChoice, setRaftChoice] = useState({ id: linkedZone ? linkedRaft : "", zone: linkedZone }), [type, setType] = useState(""), [time, setTime] = useState<TimeRangeValue>(allTime);
   const [sort, setSort] = useState<SortState>({ key: "visitDate", direction: "desc" }), [page, setPage] = useState(1), [pageSize, setPageSize] = useState(20), [refresh, setRefresh] = useState(0);
+  // Coming back to the page reads the list again, so records another user added meanwhile appear.
+  useRefreshOnReturn(() => setRefresh(value => value + 1));
   const [data, setData] = useState<LogPage>(), [loading, setLoading] = useState(true), [error, setError] = useState<string>();
   const [viewing, setViewing] = useState<LogPageItem>(), [creating, setCreating] = useState(false);
   // The zone filter is the header zone chip (two-way); the Bè filter needs exactly one zone, and a raft chosen under another zone no longer applies.

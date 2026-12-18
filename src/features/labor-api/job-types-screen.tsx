@@ -19,6 +19,7 @@ import { IN_USE, NO_RATE, RATE_NOTE, statusLabel, type Job } from "./job-types-m
 import { jobTypesRepository } from "./job-types-write";
 import styles from "./job-types-screen.module.css";
 import { DetailRow } from "@/components/ui/management-screen/detail-pane";
+import { useRememberedFilter } from "@/components/ui/management-screen/use-remembered-filters";
 
 type Column = { key: string; label: string; sort?: string; render(job: Job): ReactNode };
 const columns: readonly Column[] = [
@@ -38,7 +39,7 @@ export function JobTypesScreen({ helpHref }: { helpHref?: string }) {
   const canCreate = allowed("Create"), canEdit = allowed("Edit");
   // A link from a payslip or a payroll warning names the job type to find (?search=).
   const linked = (useSearchParams()?.get("search") ?? "").trim().slice(0, 200);
-  const [search, setSearch] = useState(linked), [term, setTerm] = useState(linked), [status, setStatus] = useState("");
+  const [search, setSearch] = useState(linked), [term, setTerm] = useState(linked), [status, setStatus] = useRememberedFilter("job-types", "status", "", { linked: !!linked });
   const [page, setPage] = useState(1), [pageSize, setPageSize] = useState(20);
   // No header chosen: the backend keeps its default order (by name).
   const [sort, setSort] = useState<SortState>();

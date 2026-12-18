@@ -58,6 +58,8 @@ export const parseRaftDetail = (value: unknown): RaftDetail | undefined => {
 export type RaftSortKey = "code" | "lanes" | "status";
 export type RaftFilters = { search: string; statusId: string };
 export const emptyRaftFilters: RaftFilters = { search: "", statusId: "" };
+/** What the rail shows on a first visit and after "Đặt lại": the rafts in use. */
+export const defaultRaftFilters: RaftFilters = { ...emptyRaftFilters, statusId: "101" };
 export function filterRafts<T extends RaftRow>(rows: readonly T[], filters: RaftFilters): T[] {
   const term = foldVietnamese(filters.search.trim());
   return rows.filter(row => (!filters.statusId || String(row.statusId) === filters.statusId) && (!term || foldVietnamese(row.code).includes(term)));

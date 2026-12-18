@@ -24,6 +24,8 @@ import { IssueStatus, IssueTypeDialog } from "./issue-dialogs";
 import { kindInfo, useIssueAccess, useIssueTypes, useReceivers, type IssueAccess } from "./issue-access";
 import styles from "./input-issues.module.css";
 import { DetailRow } from "@/components/ui/management-screen/detail-pane";
+import { useRefreshOnReturn } from "@/shared/hooks/use-refresh-on-return";
+import { useRememberedFilter, useRememberedFilters } from "@/components/ui/management-screen/use-remembered-filters";
 
 type Column = { key: string; label: string; sort?: string; numeric?: boolean; hidden?: boolean; only?: IssueKind; render(row: IssueRow): ReactNode };
 const dash = (value: string | null | undefined) => value || "—";
@@ -58,9 +60,11 @@ export function IssuesScreen(props: { kind: IssueKind; helpHref?: string }) {
 function IssuesList({ kind, helpHref, linkedCode }: { kind: IssueKind; helpHref?: string; linkedCode: string }) {
   const info = kindInfo[kind], use = kind === "Use", access = useIssueAccess(kind), router = useRouter(), exportFile = useMutation();
   const linkPending = useRef(linkedCode);
-  const [search, setSearch] = useState(linkedCode), [filters, setFilters] = useState<Filters>(emptyFilters);
-  const [time, setTime] = useState<TimeRangeValue>(() => linkedCode ? allTime : presetValue("thisMonth"));
+  const [search, setSearch] = useState(linkedCode), [filters, setFilters] = useRememberedFilters<Filters>("input-issues", emptyFilters, { linked: !!linkedCode });
+  const [time, setTime] = useRememberedFilter<TimeRangeValue>("input-issues", "time", linkedCode ? allTime : presetValue("thisMonth"), { linked: !!linkedCode });
   const [sort, setSort] = useState<SortState>({ key: "code", direction: "desc" }), [page, setPage] = useState(1), [pageSize, setPageSize] = useState(10), [refresh, setRefresh] = useState(0);
+  // Coming back to the page reads the list again, so records another user added meanwhile appear.
+  useRefreshOnReturn(() => setRefresh(value => value + 1));
   const [data, setData] = useState<IssuePage>(), [loading, setLoading] = useState(true), [error, setError] = useState<string>(), [expanded, setExpanded] = useState<string>();
   const offered = useMemo(() => columns.filter((column) => !column.only || column.only === kind), [kind]);
   const defaults = useMemo(() => offered.filter((column) => !column.hidden).map((column) => column.key).join(","), [offered]);

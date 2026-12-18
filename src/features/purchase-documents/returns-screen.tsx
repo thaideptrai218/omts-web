@@ -25,6 +25,8 @@ import { cancelReturn, download, getReturn, listReturns, removeReturn, usePurcha
 import { RETURN, goodsTotal, returnStatusLabel, type Page, type ReturnQuery, type ReturnRow } from "./types";
 import styles from "./purchases.module.css";
 import { DetailRow } from "@/components/ui/management-screen/detail-pane";
+import { useRefreshOnReturn } from "@/shared/hooks/use-refresh-on-return";
+import { useRememberedFilter, useRememberedFilters } from "@/components/ui/management-screen/use-remembered-filters";
 
 type Column = { key: string; label: string; sort?: string; numeric?: boolean; hidden?: boolean; render(row: ReturnRow): ReactNode };
 const tone = (statusId: number) => statusId === RETURN.recorded ? "success" as const : statusId === RETURN.cancelled ? "danger" as const : "neutral" as const;
@@ -59,8 +61,10 @@ export function PurchaseReturnsScreen(props: { helpHref?: string; /** Fixes the 
 
 function ReturnsList({ helpHref, linkedCode, kind }: { helpHref?: string; linkedCode: string; kind: StockKind }) {
   const access = usePurchaseAccess(), router = useRouter(), lookups = usePurchaseLookups(), exportFile = useMutation(), linkPending = useRef(linkedCode);
-  const [search, setSearch] = useState(linkedCode), [filters, setFilters] = useState(emptyFilters), [time, setTime] = useState<TimeRangeValue>(() => linkedCode ? allTime : presetValue("thisMonth"));
+  const [search, setSearch] = useState(linkedCode), [filters, setFilters] = useRememberedFilters("purchase-returns", emptyFilters, { linked: !!linkedCode }), [time, setTime] = useRememberedFilter<TimeRangeValue>("purchase-returns", "time", linkedCode ? allTime : presetValue("thisMonth"), { linked: !!linkedCode });
   const [sort, setSort] = useState<SortState>({ key: "code", direction: "desc" }), [page, setPage] = useState(1), [pageSize, setPageSize] = useState(10), [refresh, setRefresh] = useState(0);
+  // Coming back to the page reads the list again, so records another user added meanwhile appear.
+  useRefreshOnReturn(() => setRefresh(value => value + 1));
   const [data, setData] = useState<Page<ReturnRow> & { totalValue: number }>(), [loading, setLoading] = useState(true), [error, setError] = useState<string>(), [expanded, setExpanded] = useState<string>(), { notify } = useToast();
   const [stored, store] = useStoredValue(`omts-columns-purchase-returns-${kind}`, defaults);
   const text = kindText[kind];

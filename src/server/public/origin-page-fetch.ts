@@ -3,7 +3,7 @@ import { parseServerBackendConfig } from "@/server/config/backend-config";
 import { readBoundedBody } from "./origin-bounded-body";
 import { originClientHeaders } from "./origin-client-headers";
 import { problemSchema, provenancePageSchema, type ProvenancePage } from "./origin-page-schema";
-import { resolvePhotoSource } from "./origin-photo-source";
+import { resolveCertificateSource, resolvePhotoSource } from "./origin-photo-source";
 import { parseQrToken } from "./origin-qr-token";
 
 const MAX_PAGE_BYTES = 1_048_576;
@@ -20,12 +20,16 @@ function withSafePhotos(page: ProvenancePage, origin: string, environment: Reado
   const safe = (urls: string[]) => urls.flatMap((raw) => resolvePhotoSource(raw, origin, environment) ?? []);
   return {
     ...page,
-    // Logo và ảnh bìa là dữ liệu công khai của HTX (hồ sơ trong Thiết lập) và đi qua proxy ảnh; tệp chứng nhận thì chưa công khai nên vẫn bị loại.
+    // Logo và ảnh bìa là dữ liệu công khai của HTX (hồ sơ trong Thiết lập) và đi qua proxy ảnh. Chứng nhận đã hết hạn không hiện;
+    // tệp của chứng nhận còn lại đi qua proxy (ảnh) hoặc route tệp chứng nhận (PDF).
     cooperative: {
       ...page.cooperative,
       logoUrl: page.cooperative.logoUrl ? resolvePhotoSource(page.cooperative.logoUrl, origin, environment) : null,
       coverPhotoUrl: page.cooperative.coverPhotoUrl ? resolvePhotoSource(page.cooperative.coverPhotoUrl, origin, environment) : null,
-      certifications: page.cooperative.certifications.map((c) => ({ ...c, fileUrl: null })),
+      certifications: page.cooperative.certifications.filter((c) => c.state !== "Expired").map((c) => {
+        const file = c.fileUrl ? resolveCertificateSource(c.fileUrl, origin, environment) : null;
+        return { ...c, fileUrl: file?.href ?? null, fileKind: file?.kind ?? null };
+      }),
     },
     lots: page.lots.map((lot) => lot.origin
       ? { ...lot, origin: { ...lot.origin, harvestPhotoUrls: safe(lot.origin.harvestPhotoUrls), raftPhotoUrls: safe(lot.origin.raftPhotoUrls), farm: lot.origin.farm && {

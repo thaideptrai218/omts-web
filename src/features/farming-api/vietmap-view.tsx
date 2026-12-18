@@ -29,7 +29,8 @@ export function failure(cause: unknown) {
   if (status === 401 || status === 403) return "Dịch vụ bản đồ chưa cấp quyền cho trang này. Vui lòng liên hệ quản trị viên.";
   return "Chưa tải được bản đồ. Bạn vẫn có thể xem danh sách vị trí bên dưới.";
 }
-export default function VietMapView({ zones, onSelect, fill }: { zones: MapZone[]; onSelect?(selection: MapSelection): void; fill?: boolean }) {
+/** `publicView`: the public origin page. Pins only show where things are (no selection, no link into the workspace) and the legend names what is drawn, without counts. */
+export default function VietMapView({ zones, onSelect, fill, publicView = false }: { zones: MapZone[]; onSelect?(selection: MapSelection): void; fill?: boolean; publicView?: boolean }) {
   const container = useRef<HTMLDivElement>(null), [attempt, setAttempt] = useState(0), [ready, setReady] = useState(false), [error, setError] = useState<string>(), [selected, setSelected] = useState<MapSelection>();
   const selectRef = useRef(onSelect);
   useEffect(() => { selectRef.current = onSelect; }, [onSelect]);
@@ -80,7 +81,8 @@ export default function VietMapView({ zones, onSelect, fill }: { zones: MapZone[
             pin.setAttribute("aria-label", `Xem ${point.selection.label}`);
             pin.style.cssText = `max-width:180px;padding:7px 10px;border:2px solid white;border-radius:8px;background:${point.selection.kind === "zones" ? point.active ? "#10243A" : "#64748b" : point.outside ? "#B3261E" : "#086F78"};color:white;font:600 12px system-ui;box-shadow:0 3px 10px #10243a40;cursor:pointer;overflow-wrap:anywhere`;
             pin.style.zIndex = point.selection.kind === "zones" ? "2" : "1";
-            pin.addEventListener("click", () => { setSelected(point.selection); selectRef.current?.(point.selection); }, { signal: events.signal });
+            if (publicView) { pin.tabIndex = -1; pin.style.pointerEvents = "none"; pin.removeAttribute("aria-label"); }
+            else pin.addEventListener("click", () => { setSelected(point.selection); selectRef.current?.(point.selection); }, { signal: events.signal });
             new sdk.Marker({ element: pin, anchor: "bottom" }).setLngLat(point.position).addTo(map);
             // With a boundary the view fits the polygons; pins alone fit it otherwise.
             if (!layers) bounds.extend(point.position);
@@ -102,8 +104,12 @@ export default function VietMapView({ zones, onSelect, fill }: { zones: MapZone[
       });
       map?.remove();
     };
-  }, [points, layers, attempt]);
+  }, [points, layers, attempt, publicView]);
   if (!apiKey) return <p className="my-4 rounded-control bg-surface-subtle p-4 text-sm">Bản đồ chưa được cấu hình. Bạn vẫn có thể xem tọa độ và mở vị trí bên dưới.</p>;
   if (!points.length && !layers) return <p className="my-4 text-sm text-text-muted">Các vùng và bè phù hợp bộ lọc chưa có tọa độ hợp lệ để hiển thị trên bản đồ.</p>;
-  return <section className={fill ? "flex h-full min-h-0 min-w-0 flex-col" : "my-4 min-w-0"}><div className="mb-2 flex flex-wrap gap-4 text-xs text-text-muted"><span>● Vùng nuôi</span><span className="text-primary">● Bè đang dùng</span>{layers && <span style={{ color: BOUNDARY_COLOR }}>▭ Ranh giới vùng</span>}{outsideCount > 0 && <span className="text-danger">● Bè ngoài ranh giới ({outsideCount})</span>}<span>{points.length} vị trí có tọa độ</span></div><div ref={container} role="region" aria-label="Bản đồ vùng và bè nuôi" className={fill ? "min-h-0 w-full flex-1 overflow-hidden rounded-card border border-border" : "h-[360px] w-full overflow-hidden rounded-card border border-border sm:h-[460px]"} />{!ready && !error && <p role="status" className="mt-2 text-sm">Đang tải bản đồ…</p>}{error && <div className="mt-3 space-y-2"><p role="alert" className="text-sm text-danger">{error}</p><Button className="w-auto" variant="secondary" onClick={() => setAttempt(v => v+1)}>Thử tải bản đồ lại</Button></div>}{selected && !onSelect && <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-control border border-border bg-surface-subtle p-3"><p className="text-sm font-medium">{selected.label}</p><a className="text-sm font-semibold text-primary underline" href={`/workspace/${selected.kind}?recordId=${encodeURIComponent(selected.id)}`}>Mở hồ sơ</a></div>}</section>;
+  // Nothing to place: say so instead of an empty frame that would wait on "Đang tải bản đồ…" for ever.
+  if (!points.length && !layers) return <p role="status" className="my-4 rounded-card border border-dashed border-border-strong bg-surface-subtle p-6 text-center text-sm text-text-muted">Chưa có vị trí nào để hiện trên bản đồ.</p>;
+  return <section className={fill ? "flex h-full min-h-0 min-w-0 flex-col" : "my-4 min-w-0"}><div className="mb-2 flex flex-wrap gap-4 text-xs text-text-muted">{publicView
+    ? <>{points.some(point => point.selection.kind === "rafts") && <span className="text-primary">● Vị trí bè</span>}{points.some(point => point.selection.kind === "zones") && <span>● Vùng nuôi</span>}{layers && <span style={{ color: BOUNDARY_COLOR }}>▭ Vùng nuôi được cấp phép</span>}</>
+    : <><span>● Vùng nuôi</span><span className="text-primary">● Bè đang dùng</span>{layers && <span style={{ color: BOUNDARY_COLOR }}>▭ Ranh giới vùng</span>}{outsideCount > 0 && <span className="text-danger">● Bè ngoài ranh giới ({outsideCount})</span>}<span>{points.length} vị trí có tọa độ</span></>}</div><div ref={container} role="region" aria-label="Bản đồ vùng và bè nuôi" className={fill ? "min-h-0 w-full flex-1 overflow-hidden rounded-card border border-border" : "h-[360px] w-full overflow-hidden rounded-card border border-border sm:h-[460px]"} />{!ready && !error && <p role="status" className="mt-2 text-sm">Đang tải bản đồ…</p>}{error && <div className="mt-3 space-y-2"><p role="alert" className="text-sm text-danger">{error}</p><Button className="w-auto" variant="secondary" onClick={() => setAttempt(v => v+1)}>Thử tải bản đồ lại</Button></div>}{selected && !onSelect && !publicView && <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-control border border-border bg-surface-subtle p-3"><p className="text-sm font-medium">{selected.label}</p><a className="text-sm font-semibold text-primary underline" href={`/workspace/${selected.kind}?recordId=${encodeURIComponent(selected.id)}`}>Mở hồ sơ</a></div>}</section>;
 }

@@ -46,7 +46,7 @@
 .summary div { display:grid; gap:2px; text-align:right; }
 .summary span { font-size:12px; color:var(--omts-color-text-muted); }
 .summary strong { font-size:17px; font-weight:700; font-variant-numeric:tabular-nums; }
-.in { color:var(--omts-color-primary); }
+.in { color:#15803d; }
 .out { color:var(--omts-color-danger, #c2410c); }
 .closing { color:var(--omts-color-success, #15803d); }
 .num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }

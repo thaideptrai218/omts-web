@@ -14,6 +14,8 @@ const certificationSchema = z.object({
   expiryDate: isoDate.nullish(),
   state: z.enum(["Valid", "ExpiringSoon", "Expired"]),
   fileUrl: url.nullish(),
+  // Đặt ở máy chủ web khi đổi tệp sang nguồn an toàn (backend không gửi): ảnh xem phóng to trong trang, PDF mở tab mới.
+  fileKind: z.enum(["image", "pdf"]).nullish(),
 });
 
 const cooperativeSchema = z.object({
@@ -65,6 +67,8 @@ const originSchema = z.object({
   harvestPhotoUrls: z.array(url).max(50),
   raftPhotoUrls: z.array(url).max(50),
   farm: farmSchema.nullish(),
+  // Ranh giới vùng nuôi đã lưu (GeoJSON FeatureCollection, chuỗi); đọc khoan dung ở trang, sai thì coi như không có.
+  zoneBoundaryGeoJson: z.string().max(500_000).nullish(),
 });
 
 export const productDetailSchema = z.object({

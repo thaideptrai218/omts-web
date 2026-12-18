@@ -64,7 +64,8 @@ export function ZoneDetailPanel({ id, access, guard, zones, onChanged }: { id: s
   const busy = detail.loading || mutation.pending || mutation.blocked;
   const content: Record<TabKey, ReactNode> = zone ? {
     info: <ZoneInfoTab zone={zone} canEdit={access.edit} canBoundary={access.boundary && zone.statusId === IN_USE} canSeeLicense={access.licenses} busy={busy} dirtyRef={guard.dirty} onSaved={saved} onReload={detail.reload} onClearBoundary={() => { mutation.reviewed(); setClearing(true); }} onStatus={() => { mutation.reviewed(); setAction(zone.statusId === IN_USE ? "discontinue" : "reactivate"); }} />,
-    map: <ZoneMapTab zone={zone} canSeeRafts={access.rafts} onOpenRaft={raft => void guard.leave(() => { setOpenRaft(raft); setTab("rafts"); })} />,
+    map: <ZoneMapTab zone={zone} canSeeRafts={access.rafts} canBoundary={access.boundary && zone.statusId === IN_USE} busy={busy} onBoundarySaved={saved} onReload={detail.reload}
+      onOpenRaft={raft => void guard.leave(() => { setOpenRaft(raft); setTab("rafts"); })} onOpenRafts={() => void guard.leave(() => setTab("rafts"))} />,
     rafts: <ZoneRaftsTab zoneId={id} zoneLabel={`${zone.code} · ${zone.name}`} canCreate={access.raftCreate && zone.statusId === IN_USE} raftAccess={access.raft} guard={guard} focus={openRaft} />, licenses: <ZoneLicensesTab zoneId={id} zones={coverable} guard={guard} canChange={zone.statusId === IN_USE} canDelete={access.boundary && zone.statusId === IN_USE} />,
     staff: <ZoneStaffTab zoneId={id} />, water: <ZoneWaterTab zoneId={id} zoneName={zone.name} canCreate={access.waterCreate && zone.statusId === IN_USE} />,
   } : { info: null, map: null, rafts: null, licenses: null, staff: null, water: null };

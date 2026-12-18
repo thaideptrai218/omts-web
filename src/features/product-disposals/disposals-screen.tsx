@@ -23,6 +23,8 @@ import listStyles from "@/features/suppliers-api/suppliers.module.css";
 import { DisposalDetailPanel } from "./disposal-detail";
 import { DISPOSALS_PATH, DisposalStatus } from "./disposal-parts";
 import { DetailRow } from "@/components/ui/management-screen/detail-pane";
+import { useRefreshOnReturn } from "@/shared/hooks/use-refresh-on-return";
+import { useRememberedFilter, useRememberedFilters } from "@/components/ui/management-screen/use-remembered-filters";
 
 type Column = { key: string; label: string; sort?: string; numeric?: boolean; hidden?: boolean; render(row: DisposalRow): ReactNode };
 const dash = (value: string | null | undefined) => value || "—";
@@ -53,9 +55,11 @@ export function DisposalsScreen(props: { helpHref?: string }) {
 function DisposalsList({ helpHref, linkedCode }: { helpHref?: string; linkedCode: string }) {
   const access = useDisposalAccess(), router = useRouter(), exportFile = useMutation();
   const linkPending = useRef(linkedCode);
-  const [search, setSearch] = useState(linkedCode), [filters, setFilters] = useState<Filters>(emptyFilters);
-  const [time, setTime] = useState<TimeRangeValue>(() => linkedCode ? allTime : presetValue("thisMonth"));
+  const [search, setSearch] = useState(linkedCode), [filters, setFilters] = useRememberedFilters<Filters>("product-disposals", emptyFilters, { linked: !!linkedCode });
+  const [time, setTime] = useRememberedFilter<TimeRangeValue>("product-disposals", "time", linkedCode ? allTime : presetValue("thisMonth"), { linked: !!linkedCode });
   const [sort, setSort] = useState<SortState>({ key: "code", direction: "desc" }), [page, setPage] = useState(1), [pageSize, setPageSize] = useState(10), [refresh, setRefresh] = useState(0);
+  // Coming back to the page reads the list again, so records another user added meanwhile appear.
+  useRefreshOnReturn(() => setRefresh(value => value + 1));
   const [data, setData] = useState<DisposalPage>(), [loading, setLoading] = useState(true), [error, setError] = useState<string>(), [expanded, setExpanded] = useState<string>();
   const defaults = useMemo(() => columns.filter((column) => !column.hidden).map((column) => column.key).join(","), []);
   const [stored, store] = useStoredValue("omts-columns-product-disposals", defaults);

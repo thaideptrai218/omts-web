@@ -9,7 +9,7 @@ vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace
 vi.mock("@/components/ui/toast-provider", () => ({ useToast: () => ({ notify: vi.fn() }) }));
 const nav = vi.hoisted(() => ({ search: "" }));
 vi.mock("@/features/zones-api/in-use-zones", async () => (await import("@/test/header-zone-rows")).inUseZonesMock);
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(nav.search), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/test", useSearchParams: () => new URLSearchParams(nav.search), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 
 const ids = { zone: "11111111-1111-4111-8111-111111111111", customer: "22222222-2222-4222-8222-222222222222" };
 const figures = { invoiceCount: 2, invoicedKg: 50, revenue: 1_000_000, priceCuts: 50_000, salesReturns: 0, netRevenue: 950_000, soldKg: 50, netMoneyReceived: null, receivable: null, owedBack: null, netDebt: null };
@@ -70,11 +70,11 @@ it("starts on the zones chosen in the header and writes pill changes back to it"
   expect(JSON.parse(localStorage.getItem("omts.selected-zones.v1.header-zones-test")!)).toEqual({ kind: "all" });
 });
 
-it("lets a link with ?zones narrow the header once", async () => {
+it("reads the zones of a ?zones link without changing the saved header zones", async () => {
   nav.search = `zones=${headerZoneIds[2]}`;
   render(<HeaderZones><SalesPerformanceScreen /></HeaderZones>);
   await waitFor(() => expect(lastZones()).toBe(headerZoneIds[2]));
-  expect(JSON.parse(localStorage.getItem("omts.selected-zones.v1.header-zones-test")!)).toEqual({ kind: "ids", ids: [headerZoneIds[2]] });
+  expect(localStorage.getItem("omts.selected-zones.v1.header-zones-test")).toBeNull();
   fireEvent.click(await screen.findByRole("button", { name: "Bỏ lọc vùng Quan Lạn" }));
   await waitFor(() => expect(lastZones()).toBeNull());
 });

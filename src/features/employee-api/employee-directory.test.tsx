@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 const repository = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn(), query: "" }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(repository.query) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/test", useSearchParams: () => new URLSearchParams(repository.query) }));
 vi.mock("@/components/ui/toast-provider", () => ({ useToast: () => ({ notify: vi.fn() }) }));
 vi.mock("@/features/operations/repository", () => ({ createOperationsRepository: () => repository }));
 vi.mock("@/features/operations/lookups", () => ({ loadOptions: async () => ({ status: "success", data: [{ id: "zone-one", code: "V01", name: "Vùng Đông", statusId: 101 }, { id: "zone-two", code: "V02", name: "Vùng Tây", statusId: 102 }, { id: "zone-three", code: "V03", name: "Vùng Nam", statusId: 101 }, { id: "zone-four", code: "V04", name: "Vùng Bắc", statusId: 101 }] }) }));

@@ -18,9 +18,10 @@ export function telHref(phone: string | null | undefined): string | null {
   return /^\+?\d{8,15}$/u.test(digits) ? `tel:${digits}` : null;
 }
 
-/** Liên kết bản đồ ngoài; toạ độ đã được zod giới hạn khoảng hợp lệ. */
-export function mapHref(latitude: number, longitude: number): string {
-  return `https://www.google.com/maps?q=${latitude.toFixed(6)},${longitude.toFixed(6)}`;
+/** Số ngày từ ngày này đến ngày kia ("2026-03-12" → "2026-04-02" = 21); null khi ngày không hợp lệ hoặc ngược. */
+export function daysBetween(from: string, to: string): number | null {
+  const start = Date.parse(`${from}T00:00:00Z`), end = Date.parse(`${to}T00:00:00Z`);
+  return Number.isNaN(start) || Number.isNaN(end) || end < start ? null : Math.round((end - start) / 86_400_000);
 }
 
 /** Chỉ cho phép liên kết http(s) cho website/mạng xã hội của hợp tác xã. */

@@ -35,6 +35,8 @@
 .certOk { background: var(--foam); border-color: #8cc9c6; color: var(--sea-deep); }
 .certSoon { background: var(--sand-soft); border-color: var(--amber-line); color: var(--amber-ink); }
 .certOver { background: var(--danger-soft); border-color: #e7a3ae; color: var(--danger-ink); }
+.certLink { justify-self: start; margin-top: .375rem; padding: 0; border: 0; background: none; font: inherit; font-size: .875rem; font-weight: 700; color: inherit; text-decoration: underline; cursor: pointer; }
+.certLink:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
 
 .notice { background: var(--sand-soft); border: 1px solid var(--amber-line); border-radius: var(--radius); padding: 1.25rem; color: var(--amber-ink); }
 .noticeTitle { margin: 0 0 .375rem; font-size: 1.25rem; font-weight: 800; }

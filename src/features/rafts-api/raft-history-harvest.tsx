@@ -23,15 +23,15 @@ const noPlans: PlanMap = new Map();
  * work-day plan of a lot, so the lots of the page are read for their lanes, and the KHT of each for its plan (the KNL of the raft). A lot opens in the lot popup; the KNL code opens the plan.
  * The parent keys this component by cycle and range, so a change of filter starts again on page 1.
  */
-export function RaftHistoryHarvest({ raftId, cycle, range, canReadPlans }: { raftId: string; cycle?: CycleSpan; range: DateRange; canReadPlans: boolean }) {
+export function RaftHistoryHarvest({ raftId, cycle, range, statusId = "", canReadPlans }: { raftId: string; cycle?: CycleSpan; range: DateRange; /** A lot state id, or empty for every state. */ statusId?: string; canReadPlans: boolean }) {
   const window = useMemo(() => harvestWindow(range, cycle), [range, cycle]);
   const [sort, setSort] = useState<SortState>({ key: "harvestedAt", direction: "desc" }), [page, setPage] = useState(1), [pageSize, setPageSize] = useState(10);
   const [viewing, setViewing] = useState<LotRow>(), [planId, setPlanId] = useState<string>();
   const lots = useStickyRemote(useCallback(async (signal: AbortSignal): Promise<WorkspaceResult<LotPage | undefined>> => {
     if (window.empty) return { status: "success", data: undefined };
-    const query = Object.fromEntries(Object.entries({ raftId, from: window.from, to: window.to, sort: sort.key, desc: String(sort.direction === "desc"), page: String(page), pageSize: String(pageSize) }).filter(([, value]) => value !== ""));
+    const query = Object.fromEntries(Object.entries({ raftId, statusId, from: window.from, to: window.to, sort: sort.key, desc: String(sort.direction === "desc"), page: String(page), pageSize: String(pageSize) }).filter(([, value]) => value !== ""));
     return lotRepository.list(query, signal);
-  }, [raftId, window, sort, page, pageSize]));
+  }, [raftId, statusId, window, sort, page, pageSize]));
   const items = useMemo(() => lots.data?.items ?? [], [lots.data]);
   const lanes = useRemote(useCallback(async (signal: AbortSignal) => {
     const found = new Map<string, string>();
@@ -44,8 +44,9 @@ export function RaftHistoryHarvest({ raftId, cycle, range, canReadPlans }: { raf
   const plans = useRemote(useCallback(async (signal: AbortSignal) => ({ status: "success" as const, data: canReadPlans && items.length ? await harvestPlans(items, signal).catch(() => noPlans) : noPlans }), [canReadPlans, items]));
   if (lots.loading && !lots.data) return <Skeleton />;
   if (lots.error || (!lots.data && !window.empty)) return <ListStateMessage error={lots.error ?? "Không tải được lịch sử thu hoạch."} onRetry={lots.reload} retryLabel="Tải lại" />;
-  const filtered = range.from !== "" || range.to !== "" || !!cycle, total = lots.data?.total ?? 0;
+  const filtered = range.from !== "" || range.to !== "" || !!cycle || !!statusId, total = lots.data?.total ?? 0, totals = lots.data?.totals;
   return <>
+    {total > 0 && totals && <p className={styles.hint} aria-live="polite">{`${fmt(total)} lô · ${fmt(totals.cageCount)} lồng · ${fmt(totals.weighedKg)} kg đã cân · đã bán ${fmt(totals.soldKg)} kg`}</p>}
     {total === 0 ? <p className={styles.hint}>{filtered ? "Không có lô thu hoạch trong bộ lọc này." : "Bè chưa có lô thu hoạch."}</p>
       : <><div className="overflow-x-auto" aria-busy={lots.loading}><table className={styles.subTable}><thead><tr>
         <SortableHeader label="Thời gian" sortKey="harvestedAt" sort={sort} onSort={next => { setSort(next); setPage(1); }} />

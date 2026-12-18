@@ -24,6 +24,7 @@ import { NurseryStartEntry } from "./nursery-start-dialog";
 import { NurseryCompleteDialog, type CompletionMode } from "./nursery-complete-dialog";
 import { NurseryDetailPanel } from "./nursery-detail-panel";
 import type { NurseryDetail } from "./contracts";
+import { useRememberedFilter } from "@/components/ui/management-screen/use-remembered-filters";
 
 export function NurseryScreen() {
   const { identity, permissions } = useApiWorkspace(), params = useSearchParams();
@@ -46,8 +47,8 @@ function NurseryDirectory({ zones, filter, initialZone, initialLot }: { zones: r
   const { pinnedId, release } = usePinnedZone(filter, linkedZone?.id);
   // More than one zone listed: each row says which zone it belongs to.
   const manyZones = !pinnedId && filter.selectedIds.length > 1;
-  const [search, setSearch] = useState(code), [status, setStatus] = useState("");
-  const [time, setTime] = useState<TimeRangeValue>({ kind: "preset", preset: "all", from: "", to: "" });
+  const [search, setSearch] = useState(code), [status, setStatus] = useRememberedFilter("nursery", "status", "", { linked: !!code });
+  const [time, setTime] = useRememberedFilter<TimeRangeValue>("nursery", "time", { kind: "preset", preset: "all", from: "", to: "" }, { linked: !!code });
   const [sort, setSort] = useState<SortState>({ key: "code", direction: "desc" }), [page, setPage] = useState(1), [pageSize, setPageSize] = useState(10);
   const [expanded, setExpanded] = useState<string>(), [linkPlaced, setLinkPlaced] = useState(!code), [detailVersion, setDetailVersion] = useState(0);
   const [creating, setCreating] = useState(!!initialLot), [completing, setCompleting] = useState<{ batch: NurseryDetail; mode: CompletionMode }>();

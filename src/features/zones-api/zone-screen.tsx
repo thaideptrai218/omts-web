@@ -20,9 +20,10 @@ import styles from "@/features/farming-management/farming-management.module.css"
 import type { ZoneAccess } from "./zone-detail-panel";
 import { ZoneCreateDialog } from "./zone-create-dialog";
 import { useZoneLicenseFlags } from "./zone-license-flags";
-import { emptyZoneFilters, filterZones, licenseFilterOptions, readAllZones, scopeZonesToHeader, sortZones, type ZoneFilters, type ZoneSortKey } from "./zone-model";
+import { defaultZoneFilters, filterZones, licenseFilterOptions, readAllZones, scopeZonesToHeader, sortZones, type ZoneFilters, type ZoneSortKey } from "./zone-model";
 import { useZoneLatestWater } from "./zone-latest-water";
 import { ZoneTable, zoneColumns } from "./zone-table";
+import { useRememberedFilters } from "@/components/ui/management-screen/use-remembered-filters";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Vùng nuôi: management frame; a row opens its record in place with tabs that reference rafts, cycles, staff and water. */
@@ -39,7 +40,7 @@ function ZoneDirectory({ helpHref }: { helpHref?: string }) {
     raft: { edit: resourceAllowed("rafts", identity, functions, "Edit"), photoEdit: owner, cycles: operationAllowed("cultivation-cycles", identity, functions, "View", zoneId), costs: operationAllowed("purchase-receipts", identity, functions, "View", zoneId),
       history: { seeding: operationAllowed("seeding", identity, functions, "View", zoneId), harvest: operationAllowed("harvest", identity, functions, "View", zoneId) } } });
   const params = useSearchParams(), recordId = params.get("recordId") ?? "", linkedId = UUID.test(recordId) ? recordId : undefined;
-  const [filters, setFilters] = useState<ZoneFilters>({ ...emptyZoneFilters, search: params.get("search") ?? "" });
+  const [filters, setFilters] = useRememberedFilters<ZoneFilters>("zones", defaultZoneFilters, { linked: !!linkedId || !!params.get("search"), initial: !!linkedId || !!params.get("search") ? { statusId: "", search: params.get("search") ?? "" } : undefined });
   const [sort, setSort] = useState<SortState>({ key: "code", direction: "asc" });
   const [page, setPage] = useState(1), [pageSize, setPageSize] = useState(10), [expanded, setExpanded] = useState(linkedId), [linkPlaced, setLinkPlaced] = useState(!linkedId);
   const [creating, setCreating] = useState(false), [mapOpen, setMapOpen] = useState(false);
@@ -71,12 +72,12 @@ function ZoneDirectory({ helpHref }: { helpHref?: string }) {
   const shown = rows.slice((current - 1) * pageSize, current * pageSize);
   const change = (apply: () => void) => void guard.leave(() => { apply(); setPage(1); setExpanded(undefined); });
   const setFilter = <K extends keyof ZoneFilters>(key: K, value: ZoneFilters[K]) => change(() => setFilters(previous => ({ ...previous, [key]: value })));
-  const hasFilter = !!(filters.search || filters.statusId || filters.license);
+  const hasFilter = !!(filters.search || filters.license) || filters.statusId !== defaultZoneFilters.statusId;
   const changed = () => { list.reload(); notify({ tone: "success", title: "Đã cập nhật vùng nuôi." }); };
 
   if (!canView) return <p role="alert" className="rounded-card border border-border bg-surface p-6">Bạn không có quyền xem chức năng này.</p>;
   const rail = <>
-    <RailHead canReset={hasFilter} onReset={() => change(() => setFilters(emptyZoneFilters))} />
+    <RailHead canReset={hasFilter} onReset={() => change(() => setFilters(defaultZoneFilters))} />
     <FilterPills legend="Trạng thái" name="zone-status" value={filters.statusId} options={[["101", "Đang sử dụng"], ["102", "Ngừng sử dụng"]]} onChange={value => setFilter("statusId", value)} />
     {owner && <FilterGroup legend="Hồ sơ giấy phép"><SelectBox aria-label="Hồ sơ giấy phép" className={styles.railSelect} value={filters.license} onChange={event => setFilter("license", event.target.value)}>
       <option value="">Tất cả</option>{licenseFilterOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</SelectBox></FilterGroup>}

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-import { backendPhotoUrl, resolvePhotoSource } from "./origin-photo-source";
+import { backendPhotoUrl, resolveCertificateSource, resolvePhotoSource } from "./origin-photo-source";
 import { parseQrToken } from "./origin-qr-token";
 
 const ORIGIN = "https://api.omts.example";
@@ -83,4 +83,12 @@ describe("R2 photos on the public page", () => {
     expect(backendPhotoUrl(new URLSearchParams({ r: KEY, "X-Amz-Signature": "b".repeat(64) }), ORIGIN, {})).toBeNull();
   });
   it("proxy rejects a key without signature parameters", () => expect(backendPhotoUrl(new URLSearchParams({ r: KEY }), ORIGIN, env)).toBeNull());
+});
+
+describe("resolveCertificateSource", () => {
+  it("sends an image through the photo proxy and a PDF through the certificate route; anything else is not shown", () => {
+    expect(resolveCertificateSource(local("certifications/2026/11/cert.jpg"), ORIGIN, {})).toEqual({ kind: "image", href: expect.stringMatching(/^\/origin\/photo\?/u) });
+    expect(resolveCertificateSource(local("certifications/2026/11/cert.pdf"), ORIGIN, {})).toEqual({ kind: "pdf", href: expect.stringMatching(/^\/hop-tac-xa\/chung-nhan\?/u) });
+    expect(resolveCertificateSource(local("certifications/2026/11/cert.docx"), ORIGIN, {})).toBeNull();
+  });
 });

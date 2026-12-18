@@ -64,6 +64,24 @@ function fromStorageUrl(url: URL, environment: Readonly<Record<string, unknown>>
   return `${PHOTO_PROXY_PATH}?${query.toString()}`;
 }
 
+export const CERTIFICATE_FILE_PATH = "/hop-tac-xa/chung-nhan";
+
+/**
+ * Tệp chứng nhận của HTX cho trang công khai. Ảnh đi qua proxy ảnh (xem phóng to ngay trong trang); PDF đi qua route tệp chứng nhận,
+ * nằm ngoài /origin vì chính sách bảo mật của trang nguồn gốc chặn trình xem PDF. Loại tệp đoán từ đuôi tên; tệp khác thì không hiện.
+ */
+export function resolveCertificateSource(raw: string, backendOrigin: string, environment: Readonly<Record<string, unknown>> = process.env):
+  { kind: "image" | "pdf"; href: string } | null {
+  let path: string;
+  try { path = new URL(raw, "http://origin.invalid").pathname.toLowerCase(); } catch { return null; }
+  const kind = /\.(jpe?g|png|webp)$/u.test(path) ? "image" : path.endsWith(".pdf") ? "pdf" : null;
+  const href = kind && resolvePhotoSource(raw, backendOrigin, environment);
+  if (!kind || !href) return null;
+  // Ảnh bên ngoài không tải được dưới chính sách img-src 'self' của trang; PDF bên ngoài mở thẳng trong tab mới thì được.
+  if (!href.startsWith(PHOTO_PROXY_PATH)) return kind === "pdf" ? { kind, href } : null;
+  return { kind, href: kind === "pdf" ? `${CERTIFICATE_FILE_PATH}${href.slice(PHOTO_PROXY_PATH.length)}` : href };
+}
+
 /** Đổi URL ảnh của backend thành nguồn an toàn cho thẻ img, hoặc null nếu không dùng được. */
 export function resolvePhotoSource(raw: string, backendOrigin: string, environment: Readonly<Record<string, unknown>> = process.env): string | null {
   try {

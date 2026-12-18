@@ -32,6 +32,8 @@ import { useCustomerSettings } from "./use-customer-settings";
 import styles from "./customers.module.css";
 import listStyles from "@/features/suppliers-api/suppliers.module.css";
 import { DetailRow } from "@/components/ui/management-screen/detail-pane";
+import { useRefreshOnReturn } from "@/shared/hooks/use-refresh-on-return";
+import { useRememberedFilters } from "@/components/ui/management-screen/use-remembered-filters";
 
 type Column = { key: string; label: string; sort?: string; numeric?: boolean; gate?: "debt"; defaultHidden?: boolean; render(row: CustomerRow): ReactNode };
 const dash = (value: string | null | undefined) => value || "—";
@@ -85,10 +87,12 @@ function CustomerList({ helpHref, linkedCode, linkedId }: { helpHref?: string; l
     pay: can("CUSTOMER_PAYMENTS", "Create"), adjust: can("CUSTOMER_PAYMENTS", "Edit"), confirm: can("CUSTOMER_PAYMENTS", "Edit"), exportDebt: can("CUSTOMER_DEBTS", "Export") };
   const linkPending = useRef(linkedCode);
   // A linked code is looked for among every status, so that a discontinued customer opens too.
-  const [search, setSearch] = useState(linkedCode), [filters, setFilters] = useState({ ...emptyFilters, status: linkedCode ? "All" : "InUse" });
+  const [search, setSearch] = useState(linkedCode), [filters, setFilters] = useRememberedFilters("customers", { ...emptyFilters, status: linkedCode ? "All" : "InUse" }, { linked: !!linkedCode });
   const [birthday, setBirthday] = useState<TimeRangeValue>(allTime), [lastTransaction, setLastTransaction] = useState<TimeRangeValue>(allTime), [salesTime, setSalesTime] = useState<TimeRangeValue>(allTime), [created, setCreated] = useState<TimeRangeValue>(allTime);
   const [sort, setSort] = useState<SortState>({ key: "code", direction: "desc" });
   const [page, setPage] = useState(1), [pageSize, setPageSize] = useState(10), [refresh, setRefresh] = useState(0);
+  // Coming back to the page reads the list again, so records another user added meanwhile appear.
+  useRefreshOnReturn(() => setRefresh(value => value + 1));
   const [data, setData] = useState<CustomerPage>(), [loading, setLoading] = useState(true), [error, setError] = useState<string>();
   const [expanded, setExpanded] = useState<string>(), [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [creating, setCreating] = useState(false), [importing, setImporting] = useState(false), { notify } = useToast(), [bulkOutcome, setBulkOutcome] = useState<BulkResult>();
@@ -227,7 +231,7 @@ function CustomerList({ helpHref, linkedCode, linkedId }: { helpHref?: string; l
         </tbody></table>}
     </ManagementScroller>
     {creating && <CustomerFormDialog record={null} required={settings?.requiredFields ?? noRequiredFields} onClose={() => setCreating(false)} onSaved={(saved) => { setCreating(false); notify({ tone: "success", title: `Đã tạo khách hàng ${saved.code}.` }); setExpanded(undefined); reload(); }} />}
-    {requestsOpen && <TraderRequestsDialog onClose={() => { setRequestsOpen(false); pendingRequests.reload(); reload(); }} />}
+    {requestsOpen && <TraderRequestsDialog onChanged={() => { pendingRequests.refresh(); reload(); }} onClose={() => { setRequestsOpen(false); pendingRequests.reload(); reload(); }} />}
     {importing && <CustomerImportDialog onClose={() => setImporting(false)} onImported={(count) => { setImporting(false); notify({ tone: "success", title: `Đã nhập ${count} khách hàng.` }); reload(); }} />}
   </ManagementLayout>;
 }

@@ -29,6 +29,7 @@ import { isPermissionDenied, PermissionDeniedNotice } from "./permission-denied-
 import { useEmployeeDirectoryList } from "./use-employee-directory-list";
 import { exportLimitMessage, useEmployeeFileAction } from "./use-employee-file-action";
 import styles from "./employee-directory.module.css";
+import { useRememberedFilter } from "@/components/ui/management-screen/use-remembered-filters";
 
 /** v5: the columns follow the KiotViet list (photo, code, name, phone, ID number, type, zones, salary type, debt, notes, status). */
 export const EMPLOYEE_COLUMNS_STORAGE = "omts-columns-employees-v5";
@@ -43,13 +44,13 @@ export function EmployeeDirectory({ readOnly = false, access = noAccess }: { rea
   // A link from another screen (for example a zone's staff tab) opens one employee: ?recordId=<id>&search=<name>.
   const params = useSearchParams(), linkedSearch = params?.get("search") ?? "", linkedId = params?.get("recordId") ?? undefined;
   const [search, setSearch] = useState(linkedSearch), [term, setTerm] = useState(linkedSearch.trim());
-  const [statusId, setStatusId] = useState(linkedId ? "" : "401");
+  const [statusId, setStatusId] = useRememberedFilter("employees", "statusId", linkedId ? "" : "401", { linked: !!linkedId });
   // The zone filter is the header selection. A link to a zone the header does not list (a discontinued one) is read-only: it filters by that zone until the rail is set back to the header.
   const zoneFilter = useZoneFilter(), [linkCleared, setLinkCleared] = useState(false);
-  const [employeeType, setEmployeeType] = useState("");
+  const [employeeType, setEmployeeType] = useRememberedFilter("employees", "employeeType", "", { linked: !!linkedId });
   // Simple account filter (Owner only): ?account=has|none. Role, zones and the account itself are managed on the Tài khoản người dùng screen.
   const accountParam = params?.get("account") ?? "";
-  const [accountFilter, setAccountFilter] = useState<AccountFilter>(() => access.manage && (accountParam === "has" || accountParam === "none") ? accountParam : "");
+  const [accountFilter, setAccountFilter] = useRememberedFilter<AccountFilter>("employees", "accountFilter", access.manage && (accountParam === "has" || accountParam === "none") ? accountParam : "", { linked: !!accountParam });
   // No header chosen: the backend keeps its own default order.
   const [sort, setSort] = useState<SortState>();
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());

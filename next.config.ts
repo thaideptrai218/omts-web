@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 // Public provenance page (/origin/<qr token>): reachable by anyone who scans a QR code, so it is never framed, sends no referrer (the token is in the URL),
-// and loads only same-origin content (photos come through the signed image proxy). Inline script/style are kept because Next injects its own; dev also needs eval for hot reload.
+// and loads only same-origin content (photos come through the signed image proxy) plus the Vietmap map service. Inline script/style are kept because Next injects its own; dev also needs eval for hot reload.
 const developing = process.env.NODE_ENV !== "production";
 const originSecurityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
@@ -13,9 +13,12 @@ const originSecurityHeaders = [
       "default-src 'self'",
       `script-src 'self' 'unsafe-inline'${developing ? " 'unsafe-eval'" : ""}`,
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data:",
+      // The lot map is drawn by Vietmap: its style, tiles and glyphs come from maps.vietmap.vn and the map runs a worker from a blob.
+      "img-src 'self' data: blob: https://maps.vietmap.vn",
       "font-src 'self' data:",
-      `connect-src 'self'${developing ? " ws: wss:" : ""}`,
+      `connect-src 'self' https://maps.vietmap.vn${developing ? " ws: wss:" : ""}`,
+      "worker-src 'self' blob:",
+      "child-src blob:",
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'none'",

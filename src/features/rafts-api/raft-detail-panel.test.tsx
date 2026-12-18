@@ -77,19 +77,20 @@ describe("raft detail loads lazily", () => {
     expect(mocks.ops).toHaveBeenCalledWith("detail", { id: raft }, expect.anything(), expect.anything());
     expect(screen.getAllByRole("tab").map(item => item.textContent)).toEqual(["Thông tin", "Chu kỳ nuôi", "Nhật ký", "Vật tư", "Làn"]);
   });
-  it("maps ?tab=history, seeding and harvest to the history tab and keeps the other names", () => {
-    for (const name of ["history", "seeding", "harvest"]) expect(raftTabOf(name)).toBe("history");
+  it("opens ?tab=seeding and harvest on their own tabs, maps the old ?tab=history to Thả giống and keeps the other names", () => {
+    expect(raftTabOf("seeding")).toBe("seeding"); expect(raftTabOf("harvest")).toBe("harvest"); expect(raftTabOf("history")).toBe("seeding");
     expect(raftTabOf("journey")).toBe("cycles"); expect(raftTabOf("logs")).toBe("logs"); expect(raftTabOf("unknown")).toBeUndefined();
   });
-  it("puts Thả giống & Thu hoạch between Chu kỳ nuôi and Nhật ký for an account that reads either, and opens the subtab a link names", async () => {
+  it("puts Thả giống and Thu hoạch as two tabs between Chu kỳ nuôi and Nhật ký, each for an account that reads it, and opens the tab a link names", async () => {
     mount({}, { ...access, history: { seeding: true, harvest: true } }, "harvest");
     await screen.findByRole("tab", { name: "Thu hoạch" });
-    expect(screen.getAllByRole("tab").map(item => item.textContent)).toEqual(["Thông tin", "Chu kỳ nuôi", "Thả giống & Thu hoạch", "Nhật ký", "Vật tư", "Làn", "Thả giống", "Thu hoạch"]);
+    expect(screen.getAllByRole("tab").map(item => item.textContent)).toEqual(["Thông tin", "Chu kỳ nuôi", "Thả giống", "Thu hoạch", "Nhật ký", "Vật tư", "Làn"]);
     expect(tab("Thu hoạch").getAttribute("aria-selected")).toBe("true");
     cleanup();
-    mount({}, { ...access, history: { seeding: false, harvest: true } }, "seeding");
+    mount({}, { ...access, history: { seeding: false, harvest: true } }, "history");
     await screen.findByRole("tab", { name: "Thu hoạch" });
     expect(screen.queryByRole("tab", { name: "Thả giống" })).toBeNull();
+    expect(tab("Thu hoạch").getAttribute("aria-selected")).toBe("true");
   });
   it("reads each tab's data only when the tab is first opened", async () => {
     mount({ currentCycle });

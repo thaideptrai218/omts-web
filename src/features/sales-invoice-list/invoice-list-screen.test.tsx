@@ -6,7 +6,7 @@ import { HeaderZones, chooseHeaderZones, headerZoneIds } from "@/test/header-zon
 
 const { read, write, download, workspace, zones, push, orderDetail, notify, customers, search } = vi.hoisted(() => ({ search: { value: "" }, read: vi.fn(), write: vi.fn(), download: vi.fn(), workspace: vi.fn(), zones: vi.fn(), push: vi.fn(), orderDetail: vi.fn(), notify: vi.fn(), customers: vi.fn() }));
 vi.mock("@/components/ui/toast-provider", () => ({ useToast: () => ({ notify }) }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: push }), useSearchParams: () => new URLSearchParams(search.value) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/test", useRouter: () => ({ push, replace: push }), useSearchParams: () => new URLSearchParams(search.value) }));
 vi.mock("@/features/sales-orders/repository", () => ({ orderRepository: { detail: orderDetail } }));
 vi.mock("@/features/operations/repository", () => ({ createOperationsRepository: () => ({ read, write, download }) }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: workspace }));

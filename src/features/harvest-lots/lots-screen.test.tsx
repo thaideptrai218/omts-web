@@ -7,7 +7,7 @@ const state = vi.hoisted(() => ({
   list: vi.fn(), exportList: vi.fn(), detail: vi.fn(), movements: vi.fn(), linked: "",
 }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => state.context }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(state.linked ? { code: state.linked } : {}), useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/test", useSearchParams: () => new URLSearchParams(state.linked ? { code: state.linked } : {}), useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("./repository", () => ({ lotRepository: { list: state.list, exportList: state.exportList, detail: state.detail, movements: state.movements, weigh: vi.fn(), reopen: vi.fn(), close: vi.fn(), remove: vi.fn() } }));
 vi.mock("@/features/operations/lookups", () => ({ loadOptions: vi.fn(async () => ({ status: "success", data: [{ id: "5b0e2f6e-6c5b-4c75-a0a3-0c7a1e3e1a22", code: "B1" }] })) }));
 vi.mock("@/features/products/repository", () => ({ productRepository: { all: vi.fn(async () => ({ status: "success", data: [{ id: "0f1c0a8e-3d3a-4f6b-9e57-2a3c7f1d0b01", code: "SP1", name: "Hàu sữa", statusId: 101 }] })) } }));
