@@ -17,10 +17,10 @@ import { useNurseryMutation } from "./use-nursery-mutation";
 import { RecordCrewReadOnly, outsiderCountOf, planCrewOf } from "@/features/cultivation-api/record-crew-readonly";
 import type { WorkDayPlan } from "@/features/work-day-plans/contracts";
 import { LockNowForFailure } from "@/features/work-day-plans/lock-now-button";
-import { AttendanceGatePanel, openAttendanceOf, openCrewOf, ownerOverride, useIsCooperativeOwner } from "@/features/cultivation-api/record-crew-attendance";
+import { AttendanceGatePanel, openAttendanceOf, ownerOverride, useIsCooperativeOwner } from "@/features/cultivation-api/record-crew-attendance";
 
 export type CompletionMode = "complete" | "survivors";
-type CompletionProps = { batch: NurseryDetail; mode: CompletionMode; /** The Hoàn tất ươm plan the batch is completed from: its day, batch, person in charge and crew are fixed. */ fromPlan?: WorkDayPlan; onClose(): void; onSaved(batch: NurseryDetail): void };
+type CompletionProps = { batch: NurseryDetail; mode: CompletionMode; /** Only when completed from an older Hoàn tất ươm plan: its day, batch, person in charge and crew are fixed. */ fromPlan?: WorkDayPlan; onClose(): void; onSaved(batch: NurseryDetail): void };
 const titles: Record<CompletionMode, string> = { complete: "Hoàn tất ươm", survivors: "Sửa số sống sót (ước tính)" };
 
 export function NurseryCompleteDialog(props: CompletionProps) {
@@ -34,9 +34,8 @@ function NurseryCompletionForm({ batch, mode, fromPlan, onClose, onSaved }: Comp
   const [photos, setPhotos] = useState<NurseryPhotoDraft[]>([]), [photoBusy, setPhotoBusy] = useState(false), [reason, setReason] = useState("");
   const [step, setStep] = useState<NurseryCompletionStep>("result"), [error, setError] = useState<string>();
   const mutation = useNurseryMutation(), confirmation = useActionDialog();
-  // MSG-LABOR-37: the crew of the completion plan (a completion without a plan: the crew of the batch) is not checked out yet; only the Owner may complete anyway, with a reason. With a plan the API names who is open, so
-  // the batch's own crew (the start plan's) does not close the form before the first try.
-  const openCrew = openAttendanceOf(mutation.failure as never) ?? (mode === "complete" && !fromPlan ? openCrewOf(batch.crew) : undefined), isOwner = useIsCooperativeOwner(), [approval, setApproval] = useState("");
+  // MSG-LABOR-37: the API names who of the completion plan's crew is not checked out yet; only the Owner may complete anyway, with a reason. Without a plan nobody is asked: the batch's own crew only started it.
+  const openCrew = openAttendanceOf(mutation.failure as never), isOwner = useIsCooperativeOwner(), [approval, setApproval] = useState("");
   const review = step === "review", disabled = mutation.pending || mutation.blocked || photoBusy, gateClosed = !!openCrew && !isOwner;
 
   async function close() {

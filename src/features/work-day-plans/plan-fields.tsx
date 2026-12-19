@@ -9,7 +9,7 @@ import { ErrorNotice, Field, Note, Select, businessToday, useRemote } from "@/fe
 import { nurseryRepository } from "@/features/nursery-api/repository";
 import { loadInUseZones } from "@/features/zones-api/in-use-zones";
 import { nurseryBatchChoices, type PlanKind, type WorkDayPlan } from "./contracts";
-import { batchText, batchesForRaft, choiceOf, choicePatch, kindChoices, nurseryActionHint, raftBlock, seedLotText, shiftFits, type KindChoiceValue, type PlanValues } from "./plan-form-model";
+import { batchText, batchesForRaft, choiceOf, choicePatch, kindChoices, newKindChoices, nurseryActionHint, raftBlock, seedLotText, shiftFits, type KindChoiceValue, type PlanValues } from "./plan-form-model";
 import { atTime, moveToDay, shiftTimes } from "./plan-model";
 import { planRepository } from "./repository";
 import { PlanShiftEstimate } from "./plan-shift-estimate-note";
@@ -20,7 +20,7 @@ type Patch = (patch: Partial<PlanValues>) => void;
 const workforce = createOperationsRepository("workforce");
 
 /**
- * "Công việc": the kind, code, day and times. One select names the kind and, for Ươm giống, what the plan does (the lines of `kindChoices`); a new plan offers the lines of `kinds`, an existing plan keeps its own
+ * "Công việc": the kind, code, day and times. One select names the kind and, for Ươm giống, what the plan does (the lines of `kindChoices`); a new plan offers the `newKindChoices` of `kinds`, an existing plan keeps its own
  * and cannot change it. A Việc khác plan also picks its job type (searchable), which sets the shift rate of its people.
  */
 export function PlanJobFields({ values, set, kinds, creating, fixed, kindOnly = false, jobTypes, shifts, plan }: {
@@ -32,7 +32,7 @@ export function PlanJobFields({ values, set, kinds, creating, fixed, kindOnly = 
   shifts?: PlaceChoices["shifts"];
 }) {
   const current = kindChoices.find((choice) => choice.value === choiceOf(values));
-  const options = creating ? kindChoices.filter((choice) => kinds.includes(choice.kind)) : current ? [current] : [];
+  const options = creating ? newKindChoices.filter((choice) => kinds.includes(choice.kind)) : current ? [current] : [];
   const jobList = jobTypes?.data ?? [], action = values.kind === "Nursery" ? values.nurseryAction || undefined : undefined;
   const shiftList = (shifts?.data ?? []).filter((shift) => shiftFits(shift, values.zoneId, plan?.workShift?.id));
   const chosenShift = shiftList.find((shift) => shift.id === values.workShiftId);

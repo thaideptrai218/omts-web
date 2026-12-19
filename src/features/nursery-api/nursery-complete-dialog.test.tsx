@@ -48,6 +48,13 @@ describe("hoàn tất ươm một bước nhập rồi xem lại", () => {
     expect(form.getAll("photos")).toHaveLength(1);
     expect(screen.queryByText(/phân bổ|bè/i)).toBeNull();
   });
+  it("không cần kế hoạch và không hỏi chấm công của người đã bắt đầu mẻ ươm", async () => {
+    const onSaved = mount("complete", { ...batch, crew: [{ id: "00000000-0000-4000-8000-000000000005", code: "NV01", name: "An", attendance: "NotCheckedIn" }] });
+    enter("Số sống sót (ước tính)", "95"); click("Thêm ảnh hiện trường"); click("Tiếp tục"); click("Xác nhận hoàn tất ươm");
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    const form = mocks.save.mock.calls[0][2] as FormData;
+    expect([form.has("workDayPlanId"), form.has("ownerApproved"), form.has("completedOn")]).toEqual([false, false, true]);
+  });
   it("chặn khi thiếu ảnh; cho sống sót 0 kèm lời nhắc không còn mảnh để thả", () => {
     mount(); enter("Số sống sót (ước tính)", "0"); click("Tiếp tục");
     expect(screen.getByText("Bước 1/2 · Kết quả ươm")).toBeTruthy();

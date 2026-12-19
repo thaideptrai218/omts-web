@@ -67,10 +67,10 @@ describe("making a plan in steps", () => {
     expect(mocks.push).toHaveBeenCalledWith("/farming/harvest-plans/new?date=2099-01-01");
   });
 
-  it("offers Thu hoạch, Thả giống, the three jobs of Ươm giống and Việc khác in one select", () => {
+  it("offers Thu hoạch, Thả giống, the two planned jobs of Ươm giống and Việc khác in one select", () => {
     setup();
     const kinds = [...screen.getByLabelText("Loại kế hoạch").querySelectorAll("option")].map((option) => option.textContent);
-    expect(kinds).toEqual(["Thu hoạch (lập từ KHT)", "Thả giống", "Ươm giống · Bắt đầu mẻ ươm mới", "Ươm giống · Chăm sóc đợt ươm", "Ươm giống · Hoàn tất ươm", "Việc khác"]);
+    expect(kinds).toEqual(["Thu hoạch (lập từ KHT)", "Thả giống", "Ươm giống · Bắt đầu mẻ ươm mới", "Ươm giống · Chăm sóc đợt ươm", "Việc khác"]);
   });
 
   it("lists only the rafts that can be seeded and blocks Next when the zone has no seed lot", async () => {
@@ -164,8 +164,10 @@ describe("making a plan in steps", () => {
       expect(screen.getByText(nurseryActionHint.Start)).toBeTruthy();
       expect(screen.queryByRole("group", { name: "Công việc ươm *" })).toBeNull();
       expect(screen.queryByRole("radio")).toBeNull();
-      fireEvent.change(screen.getByLabelText("Loại kế hoạch"), { target: { value: "Nursery:Complete" } });
-      expect(screen.getByText(nurseryActionHint.Complete)).toBeTruthy();
+      fireEvent.change(screen.getByLabelText("Loại kế hoạch"), { target: { value: "Nursery:Care" } });
+      expect(screen.getByText(nurseryActionHint.Care)).toBeTruthy();
+      // Hoàn tất ươm is recorded on the batch itself, so no new plan is made for it.
+      expect(screen.queryByRole("option", { name: "Ươm giống · Hoàn tất ươm" })).toBeNull();
     });
     it("Start asks for a seed lot in stock and the pieces, shows what is free of the lot and stops above it", async () => {
       await nurseryStep();
