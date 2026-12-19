@@ -35,7 +35,7 @@ export function PersonBoard({ days, people, plans, today, canInvite, selecting, 
             return <td key={day} data-past={past || undefined} data-selected={chosen || undefined}>
               {here.length ? <div className={styles.cellPlans}>{here.map((plan) => {
                 const invited = plan.members?.find((member) => member.employeeId === person.id)?.state === "Invited";
-                return <button key={plan.id} type="button" className={styles.chip} data-invited={invited || undefined} aria-label={`${person.name}, ${weekdayLabels[index]} ${formatVietnameseDate(day)}: ${plan.code}, ${planKindLabel(plan)}${invited ? ", đã mời" : ""}`}
+                return <button key={plan.id} type="button" className={styles.chip} data-status={plan.status} data-invited={invited || undefined} aria-label={`${person.name}, ${weekdayLabels[index]} ${formatVietnameseDate(day)}: ${plan.code}, ${planKindLabel(plan)}${invited ? ", đã mời" : ""}`}
                   onClick={() => onOpenPlan(plan)}>{plan.code} · {planKindLabel(plan)}{invited && <small> · đã mời</small>}</button>;
               })}</div>
                 : <button type="button" className={styles.cell} disabled={!canInvite || past} aria-pressed={selecting || chosen ? chosen : undefined}

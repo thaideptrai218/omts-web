@@ -27,7 +27,9 @@ import { useRememberedFilters } from "@/components/ui/management-screen/use-reme
 
 /** `readOnly`: the zone is discontinued and open only through a link, so its records cannot be changed. */
 export type RaftRowContext = { row: CycleRow; zoneId: string; zoneLabel: string; readOnly: boolean; guard: UnsavedGuard; refresh(notice: string): void };
-type Props = { storageKey: string; icon: InterfaceIconName; title: string; area: OperationArea; helpHref?: string; actions?: ReactNode; renderDetail(context: RaftRowContext): ReactNode;
+/** What a toolbar action may need from the screen: the zone chosen in the filter column and a quiet reload of the raft list. */
+export type RaftToolbarContext = { zoneId: string; reload(): void };
+type Props = { storageKey: string; icon: InterfaceIconName; title: string; area: OperationArea; helpHref?: string; actions?: ReactNode | ((context: RaftToolbarContext) => ReactNode); renderDetail(context: RaftRowContext): ReactNode;
   /** Reads the rafts of a zone with their latest cycle; must be a stable function. Defaults to the cycle API read. */
   loadRows?(zoneId: string, signal: AbortSignal): Promise<WorkspaceResult<CycleRow[]>>;
   /** Tab the opened row starts on; written to the URL (`?tab=`) with the raft and cycle. */
@@ -86,7 +88,7 @@ function ZoneRaftList({ storageKey, icon, title, helpHref, actions, renderDetail
   </>;
   return <ManagementLayout storageKey={storageKey} icon={icon} title={title} filters={rail} filterLabel={`Bộ lọc ${title.toLocaleLowerCase("vi")}`}
     search={<input type="search" aria-label="Tìm bè nuôi" placeholder="Theo mã bè" maxLength={200} value={filters.search} onChange={event => setFilter("search", event.target.value)} />}
-    actions={<>{actions}<ColumnPicker columns={cycleColumns} visible={visible} onChange={keys => storeColumns(keys.join(","))} /><HelpLink helpHref={helpHref} /></>}
+    actions={<>{typeof actions === "function" ? actions({ zoneId, reload: list.reload }) : actions}<ColumnPicker columns={cycleColumns} visible={visible} onChange={keys => storeColumns(keys.join(","))} /><HelpLink helpHref={helpHref} /></>}
     footer={<ManagementPagination page={current} pageSize={pageSize} total={rows.length} unit="bè" disabled={list.loading && !list.data} onPage={next => void guard.leave(() => { setPage(next); collapse(); })} onPageSize={size => change(() => setPageSize(size))} />}>
     {guard.dialog}
     <ManagementScroller busy={list.loading}>

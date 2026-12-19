@@ -31,7 +31,7 @@ const product = { id: ids.product, code: "SP000001", name: "Hàu sữa", unitPri
   { id: ids.kg, unitId: ids.kg, name: "kg", factor: 1, code: "SP000001-K", isBase: true, salePrice: 60000 }, { id: ids.cage, unitId: ids.cage, name: "Lồng", factor: 15, code: "SP000001-L", isBase: false, salePrice: 850000 }] };
 const draft = {
   purchaseRequestId: ids.request, customer: { id: ids.customer, code: "KH000001", name: "Thương lái An", phoneNumber: "0900000001" }, sentAt: "2026-11-12T08:00:00+07:00", requestStatusId: 3201,
-  lines: [{ productId: ids.product, productCode: "SP000001", productName: "Hàu sữa", unitId: ids.kg, unitCode: "K", unitName: "kg", quantity: 120.5, unitPrice: 60000 }], pickupAt: "2099-11-14T00:00:00+07:00", source: "App", note: "Lấy sớm",
+  lines: [{ productId: ids.product, productCode: "SP000001", productName: "Hàu sữa", unitId: ids.kg, unitCode: "K", unitName: "kg", quantity: 120.5, unitPrice: 60000 }], pickupAt: "2099-11-14T00:00:00+07:00", source: "Phone", note: "Lấy sớm",
 };
 const order = {
   id: ids.order, code: "DH000001", statusId: 4401, status: "Draft", orderedAt: "2026-11-12T08:00:00+07:00", pickupAt: null, customer: null, walkInCustomer: true,
@@ -60,13 +60,13 @@ it("prefills customer, line, pickup and source from a purchase request and sends
   render(<ToastProvider><OrderEditorPage requestId={ids.request} /></ToastProvider>);
   expect(await screen.findByText("Thương lái An")).toBeTruthy();
   expect((screen.getByLabelText("số lượng dòng 1") as HTMLInputElement).value).toBe("120,5");
-  expect((screen.getByLabelText("Nguồn đặt") as HTMLSelectElement).disabled).toBe(true);
+  expect(screen.queryByLabelText("Nguồn đặt")).toBeNull();
   expect(screen.getByText("Thuế GTGT").parentElement!.textContent).toBe("Thuế GTGTKCT");
   expect(screen.getByText("Thuế GTGT").parentElement!.nextElementSibling?.textContent).toMatch(/^Giảm giá/);
   await user.click(screen.getByRole("button", { name: "Đặt hàng" }));
   await waitFor(() => expect(state.create).toHaveBeenCalledTimes(1));
   expect(state.create.mock.calls[0][0]).toMatchObject({
-    purchaseRequestId: ids.request, customerId: ids.customer, walkInCustomer: false, source: "App", pickupAt: "2099-11-14T00:00:00+07:00", note: "Lấy sớm",
+    purchaseRequestId: ids.request, customerId: ids.customer, walkInCustomer: false, source: "Phone", pickupAt: "2099-11-14T00:00:00+07:00", note: "Lấy sớm",
     lines: [{ productId: ids.product, unitId: ids.kg, quantity: 120.5, unitPrice: 60000, priceDecidedByOwner: false }],
   });
   expect(state.create.mock.calls[0][0]).not.toHaveProperty("advance");
@@ -87,13 +87,13 @@ it("defaults a new line to the cage unit at its list price, without an approxima
   expect((screen.getByLabelText("Đơn giá dòng 1") as HTMLInputElement).value).toBe("850.000");
   // The cage line shows no approximate kg: the weighed kg are the truth.
   expect(screen.queryByText(/≈/)).toBeNull();
-  expect((screen.getByLabelText("Nguồn đặt") as HTMLSelectElement).value).toBe("AtPort");
+  expect(screen.queryByLabelText("Nguồn đặt")).toBeNull();
   await user.click(screen.getByRole("button", { name: "Đặt hàng" }));
   expect(await screen.findByText("Đơn giá khác bảng giá")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Chủ HTX đã đồng ý" }));
   await waitFor(() => expect(state.create).toHaveBeenCalledTimes(2));
   expect(state.create.mock.calls[0][0].lines[0]).toMatchObject({ unitId: ids.cage, quantity: 1, unitPrice: 850000, priceDecidedByOwner: false });
-  expect(state.create.mock.calls[1][0]).toMatchObject({ walkInCustomer: true, customerId: null, source: "AtPort", deduplicationKey: state.create.mock.calls[0][0].deduplicationKey });
+  expect(state.create.mock.calls[1][0]).toMatchObject({ walkInCustomer: true, customerId: null, source: "Web", deduplicationKey: state.create.mock.calls[0][0].deduplicationKey });
   expect(state.create.mock.calls[1][0].lines[0].priceDecidedByOwner).toBe(true);
 });
 
@@ -145,9 +145,20 @@ it("takes one more advance when an open order is opened again: it travels with t
   await user.click(screen.getByRole("button", { name: "Lưu" }));
   await waitFor(() => expect(state.update).toHaveBeenCalledTimes(1));
   expect(state.update.mock.calls[0][0]).toBe(ids.order);
-  expect(state.update.mock.calls[0][1]).toMatchObject({ rowVersion: "v1", advance: { amount: 20000, method: "OtherTransfer", bankReference: "FT1" } });
+  expect(state.update.mock.calls[0][1]).toMatchObject({ rowVersion: "v1", source: "AtPort", advance: { amount: 20000, method: "OtherTransfer", bankReference: "FT1" } });
   expect(state.update.mock.calls[0][1]).not.toHaveProperty("zoneId");
   await waitFor(() => expect(state.push).toHaveBeenCalledWith("/sales/orders?code=DH000001"));
+});
+
+it("sends the web as the source of a copy, whatever source the copied order had", async () => {
+  state.detail.mockResolvedValue({ status: "success", data: { ...order, source: "Phone" } });
+  const user = userEvent.setup();
+  render(<ToastProvider><OrderEditorPage copyFrom={ids.order} /></ToastProvider>);
+  await user.type(await screen.findByLabelText("Tìm hàng hóa theo mã hoặc tên"), "Hàu");
+  await user.click(await screen.findByRole("button", { name: /Hàu sữa/ }));
+  await user.click(screen.getByRole("button", { name: "Đặt hàng" }));
+  await waitFor(() => expect(state.create).toHaveBeenCalled());
+  expect(state.create.mock.calls[0][0]).toMatchObject({ walkInCustomer: true, source: "Web" });
 });
 
 it("offers the advance only to a customer with a profile and no zone at all", async () => {

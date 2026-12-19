@@ -126,7 +126,8 @@
 .dayStatus { display:inline-flex; align-items:center; gap:6px; cursor:help; }
 .dayDot { width:9px; height:9px; border-radius:50%; border:1px solid transparent; display:inline-block; flex:none; }
 .dayDot[data-tone="complete"] { background:#2f8f5b; border-color:#2f8f5b; }
-.dayDot[data-tone="missing"] { background:#b42318; border-color:#b42318; }
+.dayDot[data-tone="missing"] { background:#eab308; border-color:#eab308; }
+.dayDot[data-tone="unchecked"] { background:#b42318; border-color:#b42318; }
 .dayDot[data-tone="todo"] { background:#d9892b; border-color:#d9892b; }
 .dayDot[data-tone="leave"] { background:#8496ad; border-color:#8496ad; }
 .dayDot[data-tone="none"] { background:transparent; border-color:#8496ad; border-style:dashed; opacity:.6; }

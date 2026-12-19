@@ -21,6 +21,7 @@ import { HarvestLotPreview } from "./harvest-lot-preview";
 import { MaterialsPanel } from "./records-materials-panel";
 import { SeedingPanel } from "./records-seeding-panel";
 import type { RecordsArea } from "./records-shared";
+import { RaftSeedingPlanAction } from "./seeding-plan-actions";
 
 type TabKey = "records" | "progress";
 const recordsLabel: Record<RecordsArea, string> = { seeding: "Thả giống", "material-usages": "Sử dụng vật tư", harvest: "Thu hoạch" };
@@ -42,12 +43,12 @@ export function RecordsRaftPanel({ area, row, zoneId, zoneLabel, onChanged }: { 
   const params = useSearchParams(), selectedCycleId = (params.get("raftId") ?? row.raftId) === row.raftId ? params.get("cycleId") ?? row.cycle?.id : row.cycle?.id;
   const [tab, setTab] = useState<TabKey>("records"), prefix = `records-${area}-${row.raftId}`;
   const tabs = useMemo(() => [{ key: "records" as const, label: recordsLabel[area] }, ...(area === "material-usages" ? [] : [{ key: "progress" as const, label: "Tiến độ làn" }])], [area]);
-  const state = cycleStateOf(row);
+  const state = cycleStateOf(row), raftInUse = row.raftStatusId === 101;
   const unavailableHarvestCycle = area === "harvest" && !!selectedCycleId && selectedCycleId !== row.cycle?.id;
   const harvestRecordId = area === "harvest" ? params.get("recordId") : null;
   const noOpenCycle = !selectedCycleId || state !== "open";
   const content: Record<TabKey, ReactNode> = {
-    records: area === "seeding" ? !noOpenCycle && selectedCycleId ? <SeedingPanel zoneId={zoneId} raftId={row.raftId} cycleId={selectedCycleId} cycleStartDate={row.cycle?.id === selectedCycleId ? row.cycle.startDate : undefined} /> : <div className={flowStyles.empty}><p>Bè chưa có chu kỳ nuôi. Hãy bắt đầu chu kỳ nuôi trước</p>{canStart && <div className="mt-2"><CycleStartAction row={row} zoneId={zoneId} zoneLabel={zoneLabel} canCreate variant="button" onStarted={started} /></div>}</div>
+    records: area === "seeding" ? !noOpenCycle && selectedCycleId ? <SeedingPanel zoneId={zoneId} raftId={row.raftId} cycleId={selectedCycleId} cycleStartDate={row.cycle?.id === selectedCycleId ? row.cycle.startDate : undefined} raftInUse={raftInUse} /> : <div className={flowStyles.empty}><p>Bè chưa có chu kỳ nuôi. Lần thả giống đầu tiên sẽ tự mở chu kỳ nuôi; hoặc bắt đầu chu kỳ nuôi trước.</p><div className="mt-2 flex flex-wrap items-center gap-2"><RaftSeedingPlanAction raftId={row.raftId} zoneId={zoneId} raftInUse={raftInUse} onChanged={() => onChanged("Đã cập nhật kế hoạch thả giống")} />{canStart && <CycleStartAction row={row} zoneId={zoneId} zoneLabel={zoneLabel} canCreate variant="button" onStarted={started} />}</div></div>
       : area === "material-usages" ? <MaterialsPanel zoneId={zoneId} raftId={row.raftId} cycleId={selectedCycleId} /> : unavailableHarvestCycle && harvestRecordId ? <HistoricalHarvestRecord key={harvestRecordId} id={harvestRecordId} zoneId={zoneId} /> : unavailableHarvestCycle ? <div className="space-y-2 p-3 text-sm"><p>Chu kỳ đã chọn không phải chu kỳ gần nhất của bè. Màn ghi nhận thu hoạch chỉ hỗ trợ chu kỳ gần nhất; chọn một lô trong Sản lượng nuôi để xem thu hoạch cũ.</p><Link className="text-primary underline" href={farmingReferenceHref("yield", { zoneId, raftId: row.raftId, cycleId: selectedCycleId })}>Xem thu hoạch của chu kỳ đã chọn</Link><br /><Link className="text-primary underline" href={farmingReferenceHref("harvest", { zoneId, raftId: row.raftId })}>Mở thu hoạch chu kỳ gần nhất</Link></div> : <HarvestPanel zoneId={zoneId} raftId={row.raftId} />,
     progress: <CycleProgressTab row={row} zoneId={zoneId} canSeeFlow={true} />,
   };

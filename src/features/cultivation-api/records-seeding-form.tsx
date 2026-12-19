@@ -151,35 +151,39 @@ export function SeedingForm({ zoneId, raftId, cycleId, cycleStartDate, data, rec
   return <EditorFrame size="xl" inline={!!record} title={record ? "Bản ghi thả giống" : "Ghi nhận thả giống"} editor={editor} error={error || stockError || lots.error}>
     {record && !record.canCorrect && <p className="mb-4 text-sm text-text-muted">Bản ghi đang được khóa theo trạng thái chu kỳ hoặc lô thu hoạch. Không thể sửa hoặc xóa ở trạng thái này.</p>}
     <form onSubmit={event => { event.preventDefault(); void save(); }}>
-      <fieldset disabled={!editable || editor.disabled} className="grid min-w-0 items-start gap-4 md:grid-cols-[minmax(0,1fr)_232px]"><div className="grid min-w-0 items-start gap-4 sm:grid-cols-2">
-        {planMode && <PlanFactsRow plan={fromPlan} className="sm:col-span-2" facts={[
-          ["Ngày thả giống", fromPlan.workDate.split("-").reverse().join("/")], ["Bè", data.raftCode],
-          ["Đợt ươm nguồn", source?.batchCode ?? fromPlan.sourceNurseryBatch?.code], ["Loại hàu", source?.kindName ?? fromPlan.product?.name],
-          ["Số mảnh dự kiến", fromPlan.expectedQuantity == null ? undefined : `${n(fromPlan.expectedQuantity)} mảnh`], ["Còn lại của đợt ươm", remaining == null ? undefined : `${n(Math.max(0, remaining))} mảnh (ước tính)`],
-        ]} />}
-        {fromNursery && !planMode ? <SeedingNurseryQuantitySummary code={data.nurseryCode ?? record?.nurseryCode} name={data.seedLot?.itemName ?? record?.seedLot.itemName} remaining={remaining} />
-          : !fromNursery && <div className="min-w-0 sm:col-span-2"><p className="mb-2 text-xs text-text-muted">Không qua ươm</p><Select label="Lô giống *" required value={lot} onChange={event => edited(setLot)(event.target.value)}>
-          <option value="">Chọn lô giống</option>
-          {record && !lots.data?.lots.some(v => v.id === record.seedLot.id) && <option value={record.seedLot.id}>{record.seedLot.code}</option>}
-          {lotsWithStockFirst(lots.data?.lots ?? []).map(v => <option key={v.id} value={v.id}>{v.code} · {v.itemName ?? "Giống"} · {v.supplierName}{lotIsEmpty(v) ? " · Hết" : v.onHand != null ? ` · còn ${n(v.onHand)} ${v.unit}` : ` · ${v.unit}`}</option>)}
-        </Select></div>}
-        {!planMode && <div className="min-w-0"><Field label="Ngày thả giống *" type="date" required min={dateWindow.min} max={dateWindow.max} value={date} onChange={event => edited(setDate)(event.target.value)} /></div>}
-        {fromNursery && <div className="min-w-0"><UnitField key="nursery-seeding-quantity" label="Số mảnh lấy hôm nay *" unit="mảnh" decimals={3} min={0.001} max={capacityNursery ?? undefined} required value={quantity} onChange={edited(setQuantity)} error={quantityError}
-          hint={record ? "Khi sửa, số mảnh cũ được hoàn kho trước khi trừ số mới (ước tính)." : "Số mảnh lấy từ kho ươm (ước tính)."} /></div>}
-        {!fromNursery && <div className="min-w-0"><UnitField key="seeding-quantity" label="Số lượng giống *" unit={seedUnit} decimals={3} min={0.001} max={noNegative && capacity !== null ? capacity : undefined} required value={quantity} onChange={edited(setQuantity)}
-          hint={onHand !== null ? `Còn ${n(onHand)} ${seedUnit} trong lô${over ? (noNegative ? ". Không được vượt tồn kho" : ". Số nhập đang lớn hơn tồn kho") : ""}` : undefined} /></div>}
-        <div className="min-w-0 space-y-4 sm:col-span-2">
-        {!fromNursery && plan.planned !== null && <PlanBar label="Giống đã thả" actual={plan.total} plan={plan.planned} unit={plan.seedUnit ?? seedUnit} hideOverNote note={`Giống đã thả ${n(plan.total)} / kế hoạch ${n(plan.planned)} ${plan.seedUnit ?? seedUnit} (${n(plan.percent!)}%) nếu lưu lần thả này.`} />}
+      <fieldset disabled={!editable || editor.disabled} className="grid min-w-0 gap-4">
+        {/* Top row: where the seed comes from (the plan's facts, or the source and day) beside the photos, equal height; everything under it spans the whole form. */}
+        <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1fr)_232px]">
+          <div className="grid min-w-0 content-start gap-4 sm:grid-cols-2">
+            {planMode && <PlanFactsRow plan={fromPlan} className="sm:col-span-2" facts={[
+              ["Ngày thả giống", fromPlan.workDate.split("-").reverse().join("/")], ["Bè", data.raftCode],
+              ["Đợt ươm nguồn", source?.batchCode ?? fromPlan.sourceNurseryBatch?.code], ["Loại hàu", source?.kindName ?? fromPlan.product?.name],
+              ["Số mảnh dự kiến", fromPlan.expectedQuantity == null ? undefined : `${n(fromPlan.expectedQuantity)} mảnh`], ["Còn lại của đợt ươm", remaining == null ? undefined : `${n(Math.max(0, remaining))} mảnh (ước tính)`],
+            ]} />}
+            {fromNursery && !planMode ? <SeedingNurseryQuantitySummary code={data.nurseryCode ?? record?.nurseryCode} name={data.seedLot?.itemName ?? record?.seedLot.itemName} remaining={remaining} />
+              : !fromNursery && <div className="min-w-0 sm:col-span-2"><p className="mb-2 text-xs text-text-muted">Không qua ươm</p><Select label="Lô giống *" required value={lot} onChange={event => edited(setLot)(event.target.value)}>
+              <option value="">Chọn lô giống</option>
+              {record && !lots.data?.lots.some(v => v.id === record.seedLot.id) && <option value={record.seedLot.id}>{record.seedLot.code}</option>}
+              {lotsWithStockFirst(lots.data?.lots ?? []).map(v => <option key={v.id} value={v.id}>{v.code} · {v.itemName ?? "Giống"} · {v.supplierName}{lotIsEmpty(v) ? " · Hết" : v.onHand != null ? ` · còn ${n(v.onHand)} ${v.unit}` : ` · ${v.unit}`}</option>)}
+            </Select></div>}
+            {!planMode && <div className="min-w-0"><Field label="Ngày thả giống *" type="date" required min={dateWindow.min} max={dateWindow.max} value={date} onChange={event => edited(setDate)(event.target.value)} /></div>}
+          </div>
+          <PhotoPicker fill files={photos} onChange={value => { edited(setPhotos)(value); setPhotoError(undefined); }} existing={kept} onRemoveExisting={id => setKept(kept.filter(photo => (photo.id ?? photo.key ?? photo.url) !== id))} required={!record || !!record.photos?.length} onBusyChange={setPhotoBusy} error={photoError || farmingFieldError(editor.mutation.failure?.problem, "Photos")} />
+        </div>
+        <div className="grid min-w-0 items-start gap-4 sm:grid-cols-2">
+          {fromNursery && <div className="min-w-0"><UnitField key="nursery-seeding-quantity" label="Số mảnh lấy hôm nay *" unit="mảnh" decimals={3} min={0.001} max={capacityNursery ?? undefined} required value={quantity} onChange={edited(setQuantity)} error={quantityError}
+            hint={record ? "Khi sửa, số mảnh cũ được hoàn kho trước khi trừ số mới (ước tính)." : "Số mảnh lấy từ kho ươm (ước tính)."} /></div>}
+          {!fromNursery && <div className="min-w-0"><UnitField key="seeding-quantity" label="Số lượng giống *" unit={seedUnit} decimals={3} min={0.001} max={noNegative && capacity !== null ? capacity : undefined} required value={quantity} onChange={edited(setQuantity)}
+            hint={onHand !== null ? `Còn ${n(onHand)} ${seedUnit} trong lô${over ? (noNegative ? ". Không được vượt tồn kho" : ". Số nhập đang lớn hơn tồn kho") : ""}` : undefined} /></div>}
+          {!fromNursery && plan.planned !== null && <PlanBar label="Giống đã thả" actual={plan.total} plan={plan.planned} unit={plan.seedUnit ?? seedUnit} hideOverNote note={`Giống đã thả ${n(plan.total)} / kế hoạch ${n(plan.planned)} ${plan.seedUnit ?? seedUnit} (${n(plan.percent!)}%) nếu lưu lần thả này.`} />}
+        </div>
         <LanePicker lanes={seedingPickerLanes(data.lanes, data.notSeededLanes, choices)} values={lanes} onChange={edited(setLanes)} label="Làn thả giống *"
           selectAllLabel="Chọn tất cả làn thả được" pickedLabel="Thả lần này" disabled={!editable || editor.mutation.pending} emptyMessage="Không có làn đủ điều kiện." />
         <RecordLanePercentFields lanes={lanes} values={shownPercents} onChange={value => { edited(setPercents)(value); setPercentError(undefined); }} kind="seeding" defaultValue={record ? undefined : 100} remaining={remainingByLane} error={percentError || farmingFieldError(editor.mutation.failure?.problem, "LanePercent")} />
-        <div className="min-w-0 sm:col-span-2">{record
+        <div className="min-w-0">{record
           ? <RecordCrewReadOnly plan={record.workDayPlanId && record.workDayPlanCode ? { id: record.workDayPlanId, code: record.workDayPlanCode } : undefined} responsible={record.responsibleName} crew={record.crew} />
           : <RecordCrewReadOnly plan={fromPlan} responsible={fromPlan?.responsible?.name} crew={fromPlan ? planCrewOf(fromPlan) : []} outsiders={fromPlan ? outsiderCountOf(fromPlan) : 0} emptyResponsible="Bạn (người ghi nhận)" />}</div>
         {record && <Note label="Lý do điều chỉnh *" required value={reason} onChange={event => setReason(event.target.value)} />}
-        </div>
-        </div>
-        <PhotoPicker files={photos} onChange={value => { edited(setPhotos)(value); setPhotoError(undefined); }} existing={kept} onRemoveExisting={id => setKept(kept.filter(photo => (photo.id ?? photo.key ?? photo.url) !== id))} required={!record || !!record.photos?.length} onBusyChange={setPhotoBusy} error={photoError || farmingFieldError(editor.mutation.failure?.problem, "Photos")} />
       </fieldset>
       {question && editable && <OverPlanConfirm reason={overReason} onReason={setOverReason} pending={editor.mutation.pending} dismissLabel="Sửa lại số liệu" confirmLabel="Xác nhận vượt kế hoạch" onDismiss={() => { setAsked(false); editor.mutation.reviewed(); }} onConfirm={() => void confirmOver()}
         message={`Tổng giống thả sẽ là ${n(plan.total)} ${plan.seedUnit ?? seedUnit}${plan.planned !== null ? `, ${n(plan.percent!)}% kế hoạch ${n(plan.planned)}` : ", vượt kế hoạch của chu kỳ"}.`} />}

@@ -8,13 +8,15 @@ import { managementStyles, SortableHeader, type SortState } from "@/components/u
 import { OpenableTableRow } from "@/components/ui/openable-table-row";
 import styles from "@/features/farming-management/farming-management.module.css";
 import { formatVietnameseDate } from "@/shared/format/date-only";
-import { farmedSeedText } from "./cycle-farmed-seed";
+import { farmedKindText } from "./cycle-farmed-kind";
 import { cycleStateLabel, cycleStateOf, raftStatusLabel, type CycleRow, type CycleSortKey } from "./cycle-model";
 import { DetailRow } from "@/components/ui/management-screen/detail-pane";
 
+/** "5 làn nuôi · Hàu sữa Trung Quốc": the lanes and, for an open cycle, the oyster kind (a list row cannot tell whether seed is on the raft, so it claims neither). */
+const raftMeta = (row: CycleRow) => `${row.laneCount} làn nuôi${row.cycle && !row.cycle.closeDate ? ` · ${farmedKindText(row.cycle)}` : ""}`;
 type Column = { key: string; label: string; weight: number; sort: CycleSortKey; render(row: CycleRow): ReactNode };
 export const cycleColumns: readonly Column[] = [
-  { key: "raft", label: "Bè nuôi", weight: 24, sort: "raft", render: row => <><span className={`${styles.truncated} ${styles.name}`} title={row.raftCode}>{row.raftCode}</span><small className={styles.meta}>{row.laneCount} làn nuôi{row.cycle && !row.cycle.closeDate ? ` · Đang nuôi: ${farmedSeedText(row.cycle)}` : ""}</small></> },
+  { key: "raft", label: "Bè nuôi", weight: 24, sort: "raft", render: row => <><span className={`${styles.truncated} ${styles.name}`} title={row.raftCode}>{row.raftCode}</span><small className={styles.meta}>{raftMeta(row)}</small></> },
   { key: "raftStatus", label: "Trạng thái bè", weight: 20, sort: "raftStatus", render: row => raftStatusLabel(row.raftStatusId) },
   { key: "state", label: "Chu kỳ gần nhất", weight: 22, sort: "state", render: row => <StatusPill tone={cycleStateOf(row) === "open" ? "success" : "neutral"}>{cycleStateLabel(cycleStateOf(row))}</StatusPill> },
   { key: "start", label: "Ngày bắt đầu", weight: 17, sort: "start", render: row => row.cycle ? formatVietnameseDate(row.cycle.startDate) : "—" },
@@ -25,7 +27,7 @@ export const cycleColumns: readonly Column[] = [
 function RaftCell({ row, zoneId }: { row: CycleRow; zoneId?: string }) {
   return <>
     <Link className={`${styles.truncated} ${styles.name} ${styles.link}`} title={`Mở bè ${row.raftCode}`} href={farmingReferenceHref("raft", { zoneId, recordId: row.raftId, search: row.raftCode })} onClick={event => event.stopPropagation()}>{row.raftCode}</Link>
-    <small className={styles.meta}>{row.laneCount} làn nuôi{row.cycle && !row.cycle.closeDate ? ` · Đang nuôi: ${farmedSeedText(row.cycle)}` : ""}</small>
+    <small className={styles.meta}>{raftMeta(row)}</small>
   </>;
 }
 

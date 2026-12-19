@@ -7,7 +7,7 @@ const shiftJob = (shifts: number, amount: number) => ({ jobName: "Thu hoạch", 
 
 it("gives each status its colour family like the attendance sheet legend", () => {
   const tones = Object.fromEntries(["Paid", "FixedSalary", "Incomplete", "NotCheckedIn", "BelowThreshold", "Unrated", "NoSetup", "LeaveExcused", "LeaveUnexcused", "NoSchedule"].map((status) => [status, dayStatusInfo(day(status)).tone]));
-  expect(tones).toEqual({ Paid: "complete", FixedSalary: "complete", Incomplete: "missing", NotCheckedIn: "todo", BelowThreshold: "todo", Unrated: "todo", NoSetup: "todo", LeaveExcused: "leave", LeaveUnexcused: "leave", NoSchedule: "none" });
+  expect(tones).toEqual({ Paid: "complete", FixedSalary: "complete", Incomplete: "missing", NotCheckedIn: "unchecked", BelowThreshold: "todo", Unrated: "todo", NoSetup: "todo", LeaveExcused: "leave", LeaveUnexcused: "leave", NoSchedule: "none" });
   expect(dayStatusInfo(day("Paid")).label).toBe("Đủ vào-ra");
   expect(dayStatusInfo(day("Incomplete")).label).toBe("Chấm công thiếu");
   expect(dayStatusInfo(day("NoSchedule")).label).toBe("Không có lịch");

@@ -66,7 +66,7 @@ it("colours the status dot like the attendance sheet legend and explains the sta
   await showAll();
   const dot = (name: string) => tone(name).querySelector("i")!.getAttribute("data-tone");
   expect([dot("Chấm công thiếu"), dot("Chưa chấm công"), dot("Dưới mức tính công"), dot("Chưa có đơn giá"), dot("Nghỉ có phép"), dot("Không có lịch")])
-    .toEqual(["missing", "todo", "todo", "todo", "leave", "none"]);
+    .toEqual(["missing", "unchecked", "todo", "todo", "leave", "none"]);
   expect(tone("Chấm công thiếu").getAttribute("title")).toContain("Thiếu giờ vào hoặc giờ ra");
 });
 

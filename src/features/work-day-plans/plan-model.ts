@@ -8,8 +8,9 @@ export const statusLabel: Record<PlanStatus, string> = { Staffing: "Chưa đủ 
 export const memberLabel: Record<MemberState, string> = {
   Invited: "Đã mời", Accepted: "Đã nhận", ConfirmedOnBehalf: "Xác nhận thay", Declined: "Từ chối", Expired: "Hết hạn", Unsuccessful: "Không thành công",
 };
-type Tone = "success" | "danger" | "neutral" | "info" | "primary" | "warning";
-export const statusTone: Record<PlanStatus, Tone> = { Staffing: "warning", Ready: "success", Locked: "info", InProgress: "primary", Completed: "neutral", Cancelled: "danger" };
+type Tone = "success" | "danger" | "neutral" | "info" | "primary" | "warning" | "indigo" | "green" | "blue";
+/** One colour for each status of a plan, shared by the pills and the cards of the week; none of them follows the brand colour of the theme. The `success` of the app is a teal, so a finished plan has its own `green`. */
+export const statusTone: Record<PlanStatus, Tone> = { Staffing: "warning", Ready: "success", Locked: "blue", InProgress: "indigo", Completed: "green", Cancelled: "danger" };
 export const memberTone: Record<MemberState, Tone> = { Invited: "info", Accepted: "success", ConfirmedOnBehalf: "success", Declined: "danger", Expired: "neutral", Unsuccessful: "warning" };
 
 /** A member who counts toward the people needed (the same two states the API counts). */

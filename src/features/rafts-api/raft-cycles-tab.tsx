@@ -7,7 +7,7 @@ import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { ListStateMessage } from "@/components/ui/management-screen/management-table";
 import { cycleHistory, type cycleSummary } from "@/features/cycles-api/contracts";
 import type { z } from "zod";
-import { farmedSeedText } from "@/features/cycles-api/cycle-farmed-seed";
+import { farmedKindText } from "@/features/cycles-api/cycle-farmed-kind";
 import { CycleJourneyTab } from "@/features/cycles-api/cycle-journey-tab";
 import type { CycleRow } from "@/features/cycles-api/cycle-model";
 import { CyclePlanTab, type CycleAccess } from "@/features/cycles-api/cycle-plan-tab";
@@ -65,11 +65,11 @@ export function RaftCyclesTab({ raft, zoneId, zoneLabel, access, guard, onChange
       : <CycleStartAction row={row} zoneId={zoneId} zoneLabel={zoneLabel} canCreate={rights.create} variant="empty" onStarted={() => changed("Đã bắt đầu chu kỳ nuôi")} />}
     {cycles.length > 0 && <section aria-label="Lịch sử chu kỳ" className="mt-4">
       <h4 className="mb-2 text-sm font-semibold">Lịch sử chu kỳ</h4>
-      <table className={styles.subTable}><thead><tr><th scope="col">Chu kỳ</th><th scope="col">Bắt đầu</th><th scope="col">Đóng</th><th scope="col">Giống</th><th scope="col">Tình trạng</th></tr></thead>
+      <table className={styles.subTable}><thead><tr><th scope="col">Chu kỳ</th><th scope="col">Bắt đầu</th><th scope="col">Đóng</th><th scope="col">Loại hàu</th><th scope="col">Tình trạng</th></tr></thead>
         <tbody>{cycles.map(cycle => <tr key={cycle.id}>
           <td><button type="button" className={styles.link} aria-label={`Xem chu kỳ từ ${formatVietnameseDate(cycle.startDate)}`} onClick={() => setViewing(cycle)}>Chu kỳ {formatVietnameseDate(cycle.startDate)}</button></td>
           <td>{formatVietnameseDate(cycle.startDate)}</td><td>{cycle.closeDate ? formatVietnameseDate(cycle.closeDate) : "—"}</td>
-          <td>{farmedSeedText(cycle)}</td><td>{cycle.closeDate ? "Đã đóng" : "Đang nuôi"}</td></tr>)}</tbody></table>
+          <td>{farmedKindText(cycle)}</td><td>{cycle.closeDate ? "Đã đóng" : "Đang nuôi"}</td></tr>)}</tbody></table>
     </section>}
     {open && <TabFooter left={<Button key="plan" type="button" variant="ghost" className="w-auto" onClick={() => setPlanOpen(true)}><InterfaceIcon name="calendar" className="size-4" />Kế hoạch chu kỳ</Button>} />}
     {planOpen && open && <Dialog open size="lg" title="Kế hoạch chu kỳ" onOpenChange={next => { if (!next) void guard.leave(() => setPlanOpen(false)); }}>
@@ -78,7 +78,7 @@ export function RaftCyclesTab({ raft, zoneId, zoneLabel, access, guard, onChange
     {completing && open && <CompleteSeedingJourneyDialog zoneId={zoneId} cycleId={open.id} onClose={() => setCompleting(false)} onDone={() => { setCompleting(false); changed(""); }} />}
     {planning && <WorkDayPlanDialog key={planning.planId ?? "new"} planId={planning.planId} defaults={{ kind: "Seeding", zoneId, raftId: raft.id }} onChanged={() => openPlans.refresh()} onClose={() => { setPlanning(undefined); openPlans.refresh(); }} />}
     {viewing && <Dialog open size="xl" title={`Chu kỳ từ ${formatVietnameseDate(viewing.startDate)}`} onOpenChange={next => { if (!next) setViewing(undefined); }}>
-      <Facts items={[["Bắt đầu", formatVietnameseDate(viewing.startDate)], ["Kết thúc", viewing.closeDate ? formatVietnameseDate(viewing.closeDate) : "Đang nuôi"], ["Giống", farmedSeedText(viewing)], ["Đợt ươm", viewing.nurseryCode]]} />
+      <Facts items={[["Bắt đầu", formatVietnameseDate(viewing.startDate)], ["Kết thúc", viewing.closeDate ? formatVietnameseDate(viewing.closeDate) : "Đang nuôi"], ["Loại hàu", farmedKindText(viewing)], ["Đợt ươm", viewing.nurseryCode]]} />
       <div className="mt-3"><CycleJourneyTab key={viewing.id} part="all" row={rowOf(viewing, false)} zoneId={zoneId} access={viewOnly} onJump={() => undefined} onChanged={() => undefined} /></div>
     </Dialog>}
   </>;

@@ -48,8 +48,9 @@
 .cards { display: flex; flex-direction: column; gap: 4px; min-height: 28px; }
 .card { position: relative; display: grid; gap: 1px; padding: 4px 6px; border: 1px solid transparent; border-left: 4px solid; border-radius: 6px; text-align: left; width: 100%; font-size: 12px; line-height: 1.3; }
 .card[data-status="Complete"] { background: #e8f5ee; border-color: #bfe0cd; border-left-color: #2f8f5b; }
-.card[data-status="Missing"] { background: #fdeceb; border-color: #f5c6c2; border-left-color: #b42318; }
-.card[data-status="NotChecked"] { background: #fdf1e0; border-color: #f3d6a8; border-left-color: #d9892b; }
+/* Chưa chấm công is red; Chấm công thiếu (one of in or out is missing) is yellow. */
+.card[data-status="NotChecked"] { background: #fdeceb; border-color: #f5c6c2; border-left-color: #b42318; }
+.card[data-status="Missing"] { background: #fef9c3; border-color: #fde047; border-left-color: #eab308; }
 .card[data-status="ExcusedLeave"], .card[data-status="UnexcusedLeave"] { background: #eef1f5; border-color: #d3dae3; border-left-color: #8496ad; color: #4a5a6e; }
 .card[data-status="Upcoming"] { background: transparent; border: 1px dashed var(--omts-color-border-strong, #8496ad); border-left: 4px solid var(--omts-color-border-strong, #8496ad); }
 .card[data-selected] { outline: 2px solid var(--omts-brand, #315a96); outline-offset: 1px; }
@@ -63,16 +64,16 @@
 .muted { color: var(--omts-color-text-muted, #64748b); }
 .dayCell { display: grid; place-items: center; width: 100%; min-height: 30px; border-radius: 4px; font-weight: 650; font-variant-numeric: tabular-nums; cursor: pointer; background: none; }
 .dayCell[data-status="Complete"] { background: #e8f5ee; color: #1f6b43; }
-.dayCell[data-status="Missing"] { background: #fdeceb; color: #b42318; }
-.dayCell[data-status="NotChecked"] { background: #fdf1e0; color: #a15c07; }
+.dayCell[data-status="NotChecked"] { background: #fdeceb; color: #b42318; }
+.dayCell[data-status="Missing"] { background: #fef9c3; color: #854d0e; }
 .dayCell[data-status="ExcusedLeave"], .dayCell[data-status="UnexcusedLeave"] { background: #eef1f5; color: #4a5a6e; }
 .dayCell[data-status="Upcoming"] { border: 1px dashed var(--omts-color-border-strong, #8496ad); color: var(--omts-color-text-muted, #64748b); }
 .dayCell:disabled { cursor: default; }
 .dayCell { position: relative; }
-.dayCell[data-suspicious]::after { content: ""; position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: var(--omts-color-danger, #b42318); }
+.dayCell[data-suspicious]::after { content: ""; position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: var(--omts-color-danger, #b42318); box-shadow: 0 0 0 1.5px #fff; }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 11px; }
 .method { padding: 0 5px; border-radius: 4px; border: 1px solid var(--omts-color-border, #dbe1e8); background: var(--omts-color-surface, white); color: var(--omts-color-text-muted, #64748b); font-weight: 600; }
-.suspect { padding: 0 5px; border-radius: 4px; background: #fdeceb; border: 1px solid #f5c6c2; color: #b42318; font-weight: 700; }
+.suspect { padding: 0 5px; border-radius: 4px; background: #fff; border: 1px solid #b42318; color: #b42318; font-weight: 700; }
 .evidence { display: grid; gap: 14px; }
 .evidence h3 { margin: 0 0 6px; font-size: 13px; font-weight: 650; }
 .evidence .facts { margin: 0; }
@@ -82,15 +83,15 @@
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid; }
 .dot[data-status="Complete"] { background: #2f8f5b; border-color: #2f8f5b; }
-.dot[data-status="Missing"] { background: #b42318; border-color: #b42318; }
-.dot[data-status="NotChecked"] { background: #d9892b; border-color: #d9892b; }
+.dot[data-status="NotChecked"] { background: #b42318; border-color: #b42318; }
+.dot[data-status="Missing"] { background: #eab308; border-color: #eab308; }
 .dot[data-status="ExcusedLeave"] { background: #8496ad; border-color: #8496ad; }
 .dot[data-status="Upcoming"] { background: transparent; border-color: #8496ad; border-style: dashed; }
 .state { display: grid; place-items: center; min-height: 160px; padding: 16px; color: var(--omts-color-text-muted, #64748b); text-align: center; }
 .pill { display: inline-flex; padding: 2px 8px; border-radius: 5px; font-size: 12px; font-weight: 600; border: 1px solid; }
 .pill[data-status="Complete"] { background: #e8f5ee; color: #1f6b43; border-color: #bfe0cd; }
-.pill[data-status="Missing"] { background: #fdeceb; color: #b42318; border-color: #f5c6c2; }
-.pill[data-status="NotChecked"] { background: #fdf1e0; color: #a15c07; border-color: #f3d6a8; }
+.pill[data-status="NotChecked"] { background: #fdeceb; color: #b42318; border-color: #f5c6c2; }
+.pill[data-status="Missing"] { background: #fef9c3; color: #854d0e; border-color: #fde047; }
 .pill[data-status="ExcusedLeave"], .pill[data-status="UnexcusedLeave"] { background: #eef1f5; color: #4a5a6e; border-color: #d3dae3; }
 .pill[data-status="Upcoming"] { background: transparent; color: var(--omts-color-text-muted, #64748b); border-color: var(--omts-color-border-strong, #8496ad); border-style: dashed; }
 .who2 { margin: -4px 0 12px; color: var(--omts-color-text-muted, #64748b); }

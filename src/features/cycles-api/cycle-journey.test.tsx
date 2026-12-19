@@ -25,14 +25,15 @@ describe("journey model: five steps, plan vs actual, one primary action each", (
   it("lists Kế hoạch, Thả giống, Chăm sóc, Thu hoạch, Tổng kết in order with plan vs actual bars", () => {
     const steps = buildJourney(input());
     expect(steps.map(entry => entry.key)).toEqual(["plan", "seeding", "care", "harvest", "summary"]);
-    expect(step(steps, "seeding").bars[0]).toMatchObject({ actual: 5000, plan: 250, unit: "con" });
+    expect(step(steps, "seeding").bars).toEqual([]);
+    expect(step(steps, "seeding").lines).toContain("Giống đã thả: 5.000 con");
     expect(step(steps, "harvest").bars[0]).toMatchObject({ actual: 580, plan: 8500, unit: "kg", estimate: true });
     expect(step(steps, "plan").lines.join(" ")).not.toContain("Ngày thu dự kiến");
   });
-  it("plans the yield, not the seed: the planned yield line leads and a planned seed shows only on an old cycle", () => {
+  it("plans the yield, not the seed: only the planned yield shows, even on an old cycle that still carries a planned seed", () => {
     const planned = step(buildJourney(input({ cycle: cycle({ expectedSeedQuantity: null, targetYieldKg: 2000 }) })), "plan");
     expect(planned.lines).toEqual(["Sản lượng dự kiến: 2.000 kg"]); expect(planned.action).toBeUndefined();
-    expect(step(buildJourney(input()), "plan").lines).toEqual(["Sản lượng dự kiến: 8.500 kg", "Giống dự kiến: 250 con"]);
+    expect(step(buildJourney(input()), "plan").lines).toEqual(["Sản lượng dự kiến: 8.500 kg"]);
   });
   it("shows the nursed batch with what the cycle hung and what is left in the nursery pool, never an allocation", () => {
     const steps = buildJourney(input({ cycle: cycle({ nurseryBatchId: "n1", nurseryCode: "NU000007", seedLot: { itemName: "Hàu giống" }, nurserySeeded: 3000.4, nurseryRemaining: 6499.6 }) }));
@@ -88,7 +89,8 @@ describe("journey tab", () => {
     const optional = screen.getByRole("complementary", { name: "Hoạt động tùy chọn" });
     expect(optional.textContent).toContain("Chăm sóc");
     expect(optional.textContent).toContain("Vật tư");
-    expect(within(list).getByRole("progressbar", { name: /Giống đã thả/ })).toBeTruthy();
+    expect(within(list).getByRole("progressbar", { name: /Sản lượng thu hoạch/ })).toBeTruthy();
+    expect(within(list).queryByRole("progressbar", { name: /Giống đã thả/ })).toBeNull();
     fireEvent.click(within(optional).getByRole("button", { name: "Ghi nhật ký chăm sóc" }));
     expect(onJump).toHaveBeenCalledWith("logs");
     expect(within(list).getByRole("link", { name: "Lên kế hoạch thu hoạch" }).getAttribute("href")).toBe(`/farming/rafts?zoneId=${zoneId}&recordId=${raftId}&tab=harvest`);

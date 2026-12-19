@@ -21,11 +21,11 @@ describe("journey bar items", () => {
     expect(build().cycle).toMatchObject({ mark: "active", figure: "Ngày 12 · Đang nuôi" });
     expect(build(cycle({ closeDate: "2026-11-01" })).cycle).toMatchObject({ mark: "done", figure: "Đã kết thúc · 12 ngày" });
   });
-  it("shows seeding progress against the plan, completed or not started", () => {
-    expect(build().seeding).toMatchObject({ mark: "active", figure: "400/900 mảnh · 44,4%", percent: 44.4, over: false });
-    expect(build(cycle({ seedingCompletedOn: "2026-11-10" }), figures({ seedHung: 900 })).seeding).toMatchObject({ mark: "done", figure: "Hoàn tất · 900/900 mảnh · 100%" });
+  it("shows the seed hung, completed or not started, without a planned seed quantity", () => {
+    expect(build().seeding).toMatchObject({ mark: "active", figure: "400 mảnh" });
+    expect(build().seeding?.percent).toBeUndefined();
+    expect(build(cycle({ seedingCompletedOn: "2026-11-10" }), figures({ seedHung: 900 })).seeding).toMatchObject({ mark: "done", figure: "Hoàn tất · 900 mảnh" });
     expect(build(cycle(), figures({ seedHung: 0, seedingSessionCount: 0 })).seeding).toMatchObject({ mark: "todo", figure: "Chưa thả giống" });
-    expect(build(cycle(), figures({ seedHung: 1000 })).seeding).toMatchObject({ over: true });
   });
   it("shows harvested kg (estimate) against the target and finished lanes", () => {
     expect(build().harvest).toMatchObject({ mark: "todo", figure: "Chưa thu hoạch" });

@@ -87,7 +87,7 @@ export function StatusPill({
   tone = "neutral",
 }: {
   children: ReactNode;
-  tone?: "success" | "danger" | "neutral" | "info" | "primary" | "warning" | "indigo";
+  tone?: "success" | "danger" | "neutral" | "info" | "primary" | "warning" | "indigo" | "green" | "blue";
 }) {
   const color =
     tone === "success"
@@ -102,7 +102,11 @@ export function StatusPill({
               ? "border-warning/30 bg-warning-soft text-warning"
               : tone === "indigo"
                 ? "border-[#4338ca]/20 bg-[#eef2ff] text-[#4338ca]"
-                : "border-border/60 bg-[#f5f6f5] text-text-muted";
+                : tone === "green"
+                  ? "border-[#16a34a]/30 bg-[#dcfce7] text-[#166534]"
+                  : tone === "blue"
+                    ? "border-[#2563eb]/25 bg-[#eff6ff] text-[#1d4ed8]"
+                    : "border-border/60 bg-[#f5f6f5] text-text-muted";
   return (
     <span
       className={`inline-flex w-fit shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[5px] border px-1.5 py-0.5 text-[11px] font-medium leading-4 ${color}`}

@@ -39,11 +39,8 @@ export function buildStripItems({ cycle, lanes, figures: f }: StripInput): Strip
 
   const seedStarted = f.seedHung > 0 || f.seedingSessionCount > 0;
   const seedDone = !!cycle.seedingCompletedOn || closed && seedStarted;
-  const seedPlan = f.expectedSeedQuantity;
-  const seedPercent = planPercent(f.seedHung, seedPlan);
-  const seedFigure = !seedStarted && !seedDone ? "Chưa thả giống"
-    : `${seedDone ? "Hoàn tất · " : ""}${num(f.seedHung)}${seedPercent !== undefined ? `/${num(seedPlan as number)}` : ""} ${unit}${seedPercent !== undefined ? ` · ${num(seedPercent)}%` : ""}`;
-  const seedingItem = item(seedDone ? "done" : seedStarted ? "active" : "todo", seedFigure, { actual: f.seedHung, target: seedPlan });
+  const seedFigure = !seedStarted && !seedDone ? "Chưa thả giống" : `${seedDone ? "Hoàn tất · " : ""}${num(f.seedHung)} ${unit}`;
+  const seedingItem = item(seedDone ? "done" : seedStarted ? "active" : "todo", seedFigure);
 
   // Lanes with seed (a removed lane is not part of the raft); a lane out of service counts as finished (BR-CYCLE-07).
   const seeded = lanes.filter(lane => lane.statusId !== 2002 && !laneIs(lane, "NotSeeded"));

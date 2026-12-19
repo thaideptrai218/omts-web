@@ -38,6 +38,13 @@ describe("sales orders BFF", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
+  it("lets the list be filtered by every source, the web included", async () => {
+    setup([["SALES_ORDERS", "View"]]);
+    const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ items: [], page: 1, pageSize: 15, total: 0, summary: { total: 0, invoiced: 0, customerPaid: 0 } }));
+    for (const source of ["Web", "Phone", "App", "AtPort"]) expect((await handleSalesOrders(get(`action=orders&source=${source}`))).status).toBe(200);
+    expect(fetcher.mock.calls.map((call) => new URL(String(call[0])).searchParams.get("source"))).toEqual(["Web", "Phone", "App", "AtPort"]);
+  });
+
   it("reads one order by id and by code and checks the answer names the same record", async () => {
     setup([["SALES_ORDERS", "View"]]);
     const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json(view)).mockResolvedValueOnce(Response.json(view)).mockResolvedValueOnce(Response.json({ ...view, id: other }));

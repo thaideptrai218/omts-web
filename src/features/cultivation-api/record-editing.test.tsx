@@ -10,6 +10,7 @@ vi.mock("./records-shared", async importOriginal => {
   const original = await importOriginal<typeof import("./records-shared")>();
   return { ...original, seedRepo: { read, write }, useAllowed: () => () => true };
 });
+vi.mock("./seeding-plan-actions", () => ({ RaftSeedingPlanAction: () => null }));
 import { SeedingPanel } from "./records-seeding-panel";
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });

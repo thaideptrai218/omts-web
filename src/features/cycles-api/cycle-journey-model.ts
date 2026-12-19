@@ -1,7 +1,7 @@
 import { formatVietnameseDate } from "@/shared/format/date-only";
 import { compressLaneNumbers } from "@/features/farming-management/lane-ranges";
 import type { CycleFigures } from "./close-contracts";
-import { farmedSeedName } from "./cycle-farmed-seed";
+import { farmedKindName } from "./cycle-farmed-kind";
 import type { CycleView } from "./cycle-model";
 
 export type JourneyKey = "nursery" | "plan" | "seeding" | "care" | "harvest" | "summary";
@@ -35,17 +35,16 @@ export function buildJourney(input: JourneyInput): JourneyStep[] {
   const unit = f.seedUnit ?? "mảnh";
   const planned = cycle.targetYieldKg !== null;
 
-  // The planned yield belongs to the cycle (NURSERY MODEL V2); the pieces to seed come from the nursed batch, so a planned seed quantity shows only on an old cycle that has one.
+  // Only the planned yield belongs to the cycle; the pieces to seed come from the nursed batch and the work-day plan, so a cycle has no planned seed quantity.
   const plan: JourneyStep = { key: "plan", label: "Kế hoạch", status: "done", chip: `Bắt đầu ${formatVietnameseDate(cycle.startDate)}`, bars: [],
-    lines: [cycle.targetYieldKg !== null ? `Sản lượng dự kiến: ${kg(cycle.targetYieldKg)} kg` : "Chưa lập sản lượng dự kiến",
-      ...(cycle.expectedSeedQuantity != null ? [`Giống dự kiến: ${kg(cycle.expectedSeedQuantity)}${unit ? ` ${unit}` : ""}`] : [])],
+    lines: [cycle.targetYieldKg !== null ? `Sản lượng dự kiến: ${kg(cycle.targetYieldKg)} kg` : "Chưa lập sản lượng dự kiến"],
     ...(!closed && !planned && input.canEditPlan ? { action: { key: "journey-plan", label: "Lập kế hoạch", tab: "plan" as const } } : {}) };
 
   const seedingDone = closed || !!cycle.seedingCompletedOn;
   const seeding: JourneyStep = { key: "seeding", label: "Thả giống", status: seedingDone ? "done" : "active",
     chip: cycle.seedingCompletedOn ? `Đã hoàn tất ${formatVietnameseDate(cycle.seedingCompletedOn)}` : lanes.length ? `${seeded.length}/${lanes.length} làn đã thả` : "Chưa thả giống",
-    bars: [{ label: "Giống đã thả", actual: f.seedHung, plan: f.expectedSeedQuantity ?? null, unit }],
-    lines: [`${f.seedingSessionCount} lần thả giống`, ...(notSeeded.length ? [`Làn chưa thả: ${list(notSeeded.map(lane => lane.laneNumber))}`] : [])],
+    bars: [],
+    lines: [`${f.seedingSessionCount} lần thả giống`, ...(f.seedHung > 0 || f.seedingSessionCount ? [`Giống đã thả: ${kg(f.seedHung)}${unit ? ` ${unit}` : ""}`] : []), ...(notSeeded.length ? [`Làn chưa thả: ${list(notSeeded.map(lane => lane.laneNumber))}`] : [])],
     ...(!seedingDone && input.canRecord ? { action: { key: notSeeded.length ? "journey-seeding-record" : "journey-seeding-complete", label: notSeeded.length ? "Lên kế hoạch thả giống" : "Hoàn tất thả giống", screen: "seeding" as const } } : {}) };
 
   const care: JourneyStep = { key: "care", label: "Chăm sóc", status: closed ? "done" : seeded.length || f.seedingSessionCount ? "active" : "todo", chip: closed ? "Đã kết thúc" : seeded.length || f.seedingSessionCount ? "Đang làm" : "Chưa tới",
@@ -67,7 +66,7 @@ export function buildJourney(input: JourneyInput): JourneyStep[] {
       ...(!closed && f.damagedLanes?.length ? [`Làn ${list(f.damagedLanes)} đang hỏng, chưa sửa.`] : []), ...(!closed && early ? [early] : []), ...(closed && cycle.assessment ? [`Đánh giá: ${cycle.assessment}`] : [])],
     ...(!closed && input.canClose ? { action: { key: "journey-close", label: "Kết thúc chu kỳ", close: true as const } } : {}) };
   // The nursed batch of the cycle and what is left in its nursery pool (shared by every raft that takes seed from it).
-  const nursery: JourneyStep[] = cycle.nurseryBatchId ? [{ key: "nursery", label: "Ươm", status: "done", chip: [cycle.nurseryCode ?? "Đợt ươm", farmedSeedName(cycle), cycle.seedLot?.code ? `lô ${cycle.seedLot.code}` : null].filter(Boolean).join(" · "), bars: [],
+  const nursery: JourneyStep[] = cycle.nurseryBatchId ? [{ key: "nursery", label: "Ươm", status: "done", chip: [cycle.nurseryCode ?? "Đợt ươm", farmedKindName(cycle)].filter(Boolean).join(" · "), bars: [],
     lines: [...(cycle.nurserySeeded != null ? [`Đã thả: ${pcs(cycle.nurserySeeded)} mảnh`] : []), ...(cycle.nurseryRemaining != null ? [`Còn trong kho ươm: ${pcs(cycle.nurseryRemaining)} mảnh`] : [])] }] : [];
   return [...nursery, plan, seeding, care, harvest, summary];
 }

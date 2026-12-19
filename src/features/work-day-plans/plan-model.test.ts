@@ -59,7 +59,7 @@ describe("plans a record can be made from", () => {
 describe("Chốt lịch in the model", () => {
   it("names the Locked status Đã chốt and puts it between Đủ người and Đang làm", () => {
     expect(statusLabel.Locked).toBe("Đã chốt");
-    expect(statusTone.Locked).toBe("info");
+    expect(statusTone).toEqual({ Staffing: "warning", Ready: "success", Locked: "blue", InProgress: "indigo", Completed: "green", Cancelled: "danger" });
     expect(isLockedIn("Locked") && isLockedIn("InProgress")).toBe(true);
     expect(isLockedIn("Ready") || isLockedIn("Staffing") || isLockedIn("Completed")).toBe(false);
     expect(isStaffing("Staffing") && isStaffing("Ready")).toBe(true);
