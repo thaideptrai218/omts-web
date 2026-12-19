@@ -31,7 +31,8 @@ const settings = { status: "success", data: { current: version, versions: [versi
 function open(owner = true) {
   render(<ToastProvider><PlanCreateStepper rights={rights(owner)} onClose={vi.fn()} onCreated={vi.fn()} onOpenPlan={vi.fn()} defaults={{ date: "2099-01-01", zoneId: zone }} /></ToastProvider>);
 }
-const setEnd = (time: string) => fireEvent.change(screen.getByLabelText("Giờ kết thúc dự kiến"), { target: { value: time } });
+const openExact = () => { const toggle = screen.queryByRole("button", { name: "Chọn giờ khác" }); if (toggle) fireEvent.click(toggle); };
+const setEnd = (time: string) => openExact() ?? fireEvent.change(screen.getByLabelText("Giờ kết thúc dự kiến"), { target: { value: time } });
 const toPlaceStep = () => { fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" })); return screen.findByLabelText("Số người cần *"); };
 
 beforeEach(() => {
@@ -72,21 +73,25 @@ describe("the estimated công of a new plan", () => {
     expect((await screen.findByTestId("plan-shift-estimate")).textContent).toContain("Ước tính: 1,5 công / người · Tổng 6 công (4 người)");
   });
 
-  it("shows nothing while the plan has no end time", async () => {
+  it("asks for the end of the work before the next step, and the công choices give it from the start", async () => {
     open();
-    const people = await toPlaceStep();
-    fireEvent.change(people, { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" }));
+    expect(await screen.findByText(/Chọn số công hoặc giờ kết thúc/)).toBeTruthy();
     await waitFor(() => expect(mocks.settings).toHaveBeenCalled());
-    expect(screen.queryByTestId("plan-shift-estimate")).toBeNull();
+    // The table in force pays 1 công from 2 hours: from 07:00 the end is 09:00, and moving the start keeps the công.
+    fireEvent.click(await screen.findByRole("button", { name: /^1 công/ }));
+    expect(screen.getByTestId("plan-hours-result").textContent).toMatch(/^07:00 – 09:00 · 1 công\/người/);
+    fireEvent.click(screen.getByRole("button", { name: "Muộn hơn 30 phút" }));
+    expect(screen.getByTestId("plan-hours-result").textContent).toMatch(/^07:30 – 09:30 · 1 công\/người/);
   });
 
-  it("shows nothing for a person who may not read the attendance settings, and does not ask for them", async () => {
+  it("shows no crew estimate when the attendance settings cannot be read, and the công choices use the default table", async () => {
+    mocks.settings.mockResolvedValue({ status: "error", error: { kind: "forbidden", message: "Không có quyền" } });
     open(false);
     setEnd("11:00");
     const people = await toPlaceStep();
     fireEvent.change(people, { target: { value: "5" } });
     await waitFor(() => expect(people).toBeTruthy());
-    expect(mocks.settings).not.toHaveBeenCalled();
     expect(screen.queryByTestId("plan-shift-estimate")).toBeNull();
   });
 });

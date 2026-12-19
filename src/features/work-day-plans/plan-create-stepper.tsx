@@ -119,7 +119,7 @@ export function PlanCreateStepper({ defaults = {}, thenInvite = [], rights, onCl
         <ErrorNotice error={problem} />
         {plan && step === 3 && <PlanSendResult plan={plan} failures={failures} pending={pending} />}
         <fieldset disabled={pending || locked} className="min-w-0">
-          {step === 0 && <PlanJobFields values={values} set={set} kinds={planKinds} creating fixed={false} jobTypes={choices.jobTypes} shifts={choices.shifts} />}
+          {step === 0 && <PlanJobFields values={values} set={set} kinds={planKinds} creating fixed={false} jobTypes={choices.jobTypes} shifts={choices.shifts} settings={choices.settings} />}
           {step === 1 && <PlanPlaceFields values={values} set={set} fixed={false} choices={choices} />}
           {step === 2 && <PeopleStep date={values.workDate} zoneId={values.zoneId} startsAt={times.startsAt} endsAt={times.endsAt} people={people} setPeople={setPeople} rights={rights} staffing={staffing} onOutsider={(key) => setOutsider({ key })} />}
           {step === 3 && <Review values={values} choices={choices} people={people} staffing={staffing} saved={locked} />}

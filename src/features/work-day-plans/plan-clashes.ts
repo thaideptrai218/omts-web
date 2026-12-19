@@ -32,7 +32,7 @@ export async function loadPlanClashes({ date, startsAt, endsAt, planId }: PlanTi
   try {
     const day = await planRepository.list({ from: date, to: date }, signal);
     if (day.status !== "success") return found;
-    const meeting = day.data.filter((plan) => plan.id !== planId && plan.workDate === date && plan.status !== "Cancelled" && plan.staffing.confirmed > 0 && timesOverlap({ startsAt, endsAt }, plan));
+    const meeting = day.data.filter((plan) => plan.id !== planId && plan.workDate === date && plan.status !== "Cancelled" && plan.status !== "Completed" && plan.staffing.confirmed > 0 && timesOverlap({ startsAt, endsAt }, plan));
     const reads = await Promise.all(meeting.map((plan) => planRepository.detail(plan.id, signal).catch(() => undefined)));
     for (const read of reads) {
       if (read?.status !== "success") continue;

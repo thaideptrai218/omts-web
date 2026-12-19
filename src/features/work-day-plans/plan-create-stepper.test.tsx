@@ -37,7 +37,9 @@ const setup = (extra: Partial<Parameters<typeof PlanCreateStepper>[0]> = {}) => 
 };
 /** The people needed start empty and are required: a step that has the field gets its number typed before moving on, as the owner has to. */
 const typePeople = () => { const field = screen.queryByLabelText("Số người cần *") as HTMLInputElement | null; if (field && !field.value) fireEvent.change(field, { target: { value: "1" } }); };
-const next = () => { typePeople(); fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" })); };
+/** Step 1 needs the end of the work: the 2 công choice gives it. */
+const pickHours = () => { const chip = screen.queryByRole("button", { name: /^2 công/ }); if (chip && chip.getAttribute("aria-pressed") !== "true") fireEvent.click(chip); };
+const next = () => { pickHours(); typePeople(); fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" })); };
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -285,7 +287,7 @@ describe("making a plan in steps", () => {
 
 describe("people who already work at that time", () => {
   const person = "55555555-5555-4555-8555-555555555555";
-  const busyPlan = { id: "abababab-abab-4bab-8bab-abababababab", code: "KNL000003", status: "Completed", workDate: "2099-01-01", startsAt: "2099-01-01T07:00:00+07:00", expectedEndAt: null, staffing: { confirmed: 1 }, members: [{ employeeId: person, state: "ConfirmedOnBehalf" }] };
+  const busyPlan = { id: "abababab-abab-4bab-8bab-abababababab", code: "KNL000003", status: "Locked", workDate: "2099-01-01", startsAt: "2099-01-01T07:00:00+07:00", expectedEndAt: null, staffing: { confirmed: 1 }, members: [{ employeeId: person, state: "ConfirmedOnBehalf" }] };
   const busy = () => {
     mocks.plans.mockResolvedValue({ status: "success", data: [busyPlan] });
     mocks.planDetail.mockResolvedValue({ status: "success", data: busyPlan });

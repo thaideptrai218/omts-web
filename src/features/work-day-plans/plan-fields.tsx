@@ -1,7 +1,6 @@
 "use client";
 import { useCallback, useMemo } from "react";
 import { CollapsibleSection } from "@/components/ui/management-screen/management-table";
-import { TimePickerField } from "@/components/ui/management-screen/time-picker-field";
 import { loadOptions } from "@/features/operations/lookups";
 import { attendanceSettingsSchema } from "@/features/operations/new-module-contracts";
 import { createOperationsRepository } from "@/features/operations/repository";
@@ -10,7 +9,8 @@ import { nurseryRepository } from "@/features/nursery-api/repository";
 import { loadInUseZones } from "@/features/zones-api/in-use-zones";
 import { nurseryBatchChoices, type PlanKind, type WorkDayPlan } from "./contracts";
 import { batchText, batchesForRaft, choiceOf, choicePatch, kindChoices, newKindChoices, nurseryActionHint, raftBlock, seedLotText, shiftFits, type KindChoiceValue, type PlanValues } from "./plan-form-model";
-import { atTime, moveToDay, shiftTimes } from "./plan-model";
+import { moveToDay, shiftTimes } from "./plan-model";
+import { PlanHoursPicker } from "./plan-hours-picker";
 import { planRepository } from "./repository";
 import { PlanShiftEstimate } from "./plan-shift-estimate-note";
 import { SeedHeldNotice } from "./seed-holder-notice";
@@ -23,13 +23,15 @@ const workforce = createOperationsRepository("workforce");
  * "Công việc": the kind, code, day and times. One select names the kind and, for Ươm giống, what the plan does (the lines of `kindChoices`); a new plan offers the `newKindChoices` of `kinds`, an existing plan keeps its own
  * and cannot change it. A Việc khác plan also picks its job type (searchable), which sets the shift rate of its people.
  */
-export function PlanJobFields({ values, set, kinds, creating, fixed, kindOnly = false, jobTypes, shifts, plan }: {
+export function PlanJobFields({ values, set, kinds, creating, fixed, kindOnly = false, jobTypes, shifts, settings, plan }: {
   values: PlanValues; set: Patch; kinds: readonly PlanKind[]; creating: boolean; /** A Thu hoạch plan follows its KHT line: day and start are not changed here. */ fixed: boolean;
   /** Only the kind: a Thu hoạch plan is not made from this form. */ kindOnly?: boolean;
   /** The job types a Việc khác plan can use (from `usePlaceChoices`) and the plan being edited, whose own job type stays chosen even when it is no longer offered. */
   jobTypes?: PlaceChoices["jobTypes"]; plan?: WorkDayPlan;
   /** The work shifts to choose from (from `usePlaceChoices`); without them the shift field is not shown. */
   shifts?: PlaceChoices["shifts"];
+  /** The hours to công table (from `usePlaceChoices`) the công choices of the times read; the default table without it. */
+  settings?: PlaceChoices["settings"];
 }) {
   const current = kindChoices.find((choice) => choice.value === choiceOf(values));
   const options = creating ? newKindChoices.filter((choice) => kinds.includes(choice.kind)) : current ? [current] : [];
@@ -64,12 +66,8 @@ export function PlanJobFields({ values, set, kinds, creating, fixed, kindOnly = 
       {shiftList.map((shift) => <option key={shift.id} value={shift.id}>{`${shift.name} · ${shift.start.slice(0, 5)} - ${shift.end.slice(0, 5)}${shift.endsNextDay ? " (hôm sau)" : ""}`}</option>)}
     </Select>}
     {chosenShift && <p className="text-xs text-text-muted sm:col-span-2">Giờ làm lấy từ ca {chosenShift.name}, bạn vẫn sửa được. {chosenShift.breakMinutes ? `Trừ ${chosenShift.breakMinutes} phút nghỉ giữa ca khi tính công. ` : ""}Chấm công bằng mã của kế hoạch chỉ nhận trong giờ cho phép của ca.</p>}
-    <div className="block text-xs font-medium text-text-muted">Giờ làm (HH:mm)
-      <div className="mt-1 grid grid-cols-2 gap-2">
-        <TimePickerField prefix="Từ" label="Giờ bắt đầu" placeholder="07:00" disabled={fixed} allowClear value={values.startsAt.slice(11, 16)} onChange={(time) => set({ startsAt: atTime(values.workDate, time) })} />
-        <TimePickerField prefix="Đến" label="Giờ kết thúc dự kiến" placeholder="--:--" allowClear value={values.expectedEndAt.slice(11, 16)} onChange={(time) => set({ expectedEndAt: atTime(values.workDate, time) })} />
-      </div>
-    </div>
+    <PlanHoursPicker values={values} set={set} fixed={fixed} settings={settings?.data}
+      shift={chosenShift ? { start: chosenShift.start.slice(0, 5), end: chosenShift.end.slice(0, 5), breakMinutes: chosenShift.breakMinutes } : undefined} />
     </>}
   </CollapsibleSection>;
 }
@@ -91,8 +89,9 @@ export function usePlaceChoices(values: PlanValues, rights: PlanRights, plan?: W
   // A caller who may not read work shifts still makes plans: the shift field is then simply empty.
   const shifts = useRemote(useCallback((signal: AbortSignal) => kind === "Harvest" && !plan ? Promise.resolve({ status: "success" as const, data: [] }) : planRepository.workShifts(signal), [kind, plan]));
   const fieldJobs = useRemote(useCallback((signal: AbortSignal) => kind === "Other" || kind === "Harvest" && !plan ? Promise.resolve({ status: "success" as const, data: [] }) : planRepository.fieldJobOptions(signal), [kind, plan]));
-  // The hours to công table is read by the Owner only; for anyone else (or when it cannot be read) the form simply shows no estimate.
-  const settings = useRemote(useCallback((signal: AbortSignal) => rights.owner ? workforce.read("settings", {}, attendanceSettingsSchema, signal) : Promise.resolve({ status: "success" as const, data: undefined }), [rights.owner]));
+  // The hours to công table: whoever makes plans reads it to pick the times by công; when it cannot be read the default table is used and no estimate of the crew is shown.
+  const mayPlan = rights.can("Create");
+  const settings = useRemote(useCallback((signal: AbortSignal) => mayPlan ? workforce.read("settings", {}, attendanceSettingsSchema, signal) : Promise.resolve({ status: "success" as const, data: undefined }), [mayPlan]));
   return { zones, zoneOptions, options, rafts, batches, lots, jobTypes, people, shifts, fieldJobs, settings };
 }
 export type PlaceChoices = ReturnType<typeof usePlaceChoices>;
