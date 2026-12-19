@@ -71,7 +71,7 @@ export const salesInvoiceSaved = z.object({
   order: orderAfterSave.nullish(), orderCanFinish: z.boolean().nullish(),
 });
 
-const invoiceLotOrigin = z.object({
+export const invoiceLotOrigin = z.object({
   harvestLotId: id, lotCode: z.string(), originState, missing: z.array(z.unknown()), message: z.string().nullable(), messageCode: z.string().nullable(),
 });
 export const publishCheck = z.object({ invoiceId: id, invoiceCode: z.string(), lots: z.array(invoiceLotOrigin), getsQrCode: z.boolean() });

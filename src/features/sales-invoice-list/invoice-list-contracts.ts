@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { salesInvoice, salesInvoiceSent } from "@/features/sales-invoices/contracts";
+import { invoiceLotOrigin, salesInvoice, salesInvoiceSent } from "@/features/sales-invoices/contracts";
 
 /**
  * Hợp đồng dữ liệu Hóa đơn bán (SCR-SALE-05) khớp backend:
@@ -23,7 +23,7 @@ export const searchResult = z.object({
 });
 
 /** Tên lệnh trong allowedActions. Lệnh lạ (backend thêm sau) bị bỏ qua thay vì làm hỏng cả chi tiết. */
-export const knownActions = ["Resend", "CreateReturn", "CancelReturn", "Edit", "Correct", "Cancel", "Print"] as const;
+export const knownActions = ["Resend", "CreateReturn", "CancelReturn", "Edit", "Correct", "Cancel", "Print", "PublishOrigin"] as const;
 export type InvoiceAction = (typeof knownActions)[number];
 
 const priceCut = z.object({ amount: money, cutDate: day, reason: z.string() });
@@ -40,6 +40,9 @@ export const invoiceDetail = salesInvoice.extend({
   corrections: z.array(correction).optional(), cancelledAt: at.nullable().optional(), cancelReason: z.string().nullable().optional(),
 });
 export const invoiceSent = salesInvoiceSent.extend({ invoice: invoiceDetail });
+/** Công khai nguồn gốc cho hóa đơn chưa có mã QR (POST .../publish-origin): qrUrl null khi chưa lô nào đủ dữ liệu để công bố. */
+export const originPublished = z.object({ invoice: invoiceDetail, qrUrl: z.string().nullable(), lots: z.array(invoiceLotOrigin) });
+export type OriginPublished = z.infer<typeof originPublished>;
 export type InvoiceDetail = z.infer<typeof invoiceDetail>;
 export type ListRow = z.infer<typeof listRow>;
 export type SearchResult = z.infer<typeof searchResult>;
