@@ -9,20 +9,37 @@
 .withdrawnNote { margin: 0; color: var(--amber-ink); font-weight: 600; }
 .withdrawnDate { margin: -.5rem 0 0; color: var(--amber-ink); font-size: .9375rem; }
 
-.facts { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .625rem; }
-.facts > div { background: var(--foam); border-radius: .75rem; padding: .75rem .875rem; }
-.facts dt { color: var(--ink-soft); font-size: .875rem; }
-.facts dd { margin: 0; font-size: 1.125rem; font-weight: 800; line-height: 1.35; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 
-.facts > .wide { grid-column: 1 / -1; }
-.muted { margin: 0; color: var(--ink-soft); }
 .careList { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
 .careList li { border-bottom: 1px solid var(--line); padding-bottom: .5rem; }
 .careList li:last-child { border-bottom: 0; padding-bottom: 0; }
 .careList p { margin: 0; display: flex; flex-wrap: wrap; gap: .25rem .75rem; }
 .careList time { color: var(--sea-deep); font-weight: 700; font-variant-numeric: tabular-nums; }
-.subTitle { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; font-size: 1.0625rem; font-weight: 700; }
-.subTitle span { font-size: .875rem; font-weight: 500; color: var(--ink-soft); }
+
+.lotDetails { display: block; }
+.lotDetails > summary { cursor: pointer; margin-left: 1.25rem; list-style: disclosure-closed outside; }
+.lotDetails[open] > summary { margin-bottom: 1.25rem; list-style-type: disclosure-open; }
+.lotLine { display: block; color: var(--ink-soft); }
+.lotDetails > summary:focus-visible { outline: 2px solid var(--sea); outline-offset: 4px; border-radius: 4px; }
+
+.sections { display: grid; gap: 2rem; min-width: 0; }
+.section { display: grid; gap: 1rem; min-width: 0; }
+.section + .section { border-top: 1px solid var(--line); padding-top: 2rem; }
+.place { display: grid; gap: 1rem; min-width: 0; }
+.placeFacts { display: grid; align-content: start; gap: .75rem; min-width: 0; }
+
+/* Dòng thời gian dọc: ngày, rồi việc; đường nối chạy qua các chấm. */
+.journey { list-style: none; margin: 0; padding: 0; }
+.journey > li { position: relative; padding: 0 0 1.5rem 1.75rem; min-width: 0; }
+.journey > li::before { content: ""; position: absolute; left: 0; top: .375rem; width: .875rem; height: .875rem; border-radius: 50%; background: var(--sea); }
+.journey > li::after { content: ""; position: absolute; left: .375rem; top: 1.5rem; bottom: -.125rem; width: .125rem; background: var(--line); }
+.journey > li:last-child { padding-bottom: 0; }
+.journey > li:last-child::after { display: none; }
+.when { margin: 0; color: var(--sea-deep); font-weight: 700; font-variant-numeric: tabular-nums; }
+.step { display: grid; gap: .375rem; min-width: 0; }
+.step h4 { margin: 0; font-size: 1.0625rem; font-weight: 800; }
+.step p { margin: 0; overflow-wrap: anywhere; }
+.waterLead { margin: 0; font-size: 1.125rem; font-weight: 700; color: var(--sea-deep); }
 
 .careCounts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
 .careCounts li { padding: .375rem .75rem; border-radius: 999px; background: var(--foam); font-size: .9375rem; }
@@ -32,25 +49,13 @@
 .map { min-width: 0; }
 .mapLoading { height: 22.5rem; border-radius: .75rem; background: var(--foam); }
 
-.mapCard { display: flex; flex-wrap: wrap; align-items: center; gap: .875rem; padding: 1rem; border-radius: .75rem; border: 1px solid var(--line); color: var(--ink); text-decoration: none; }
-.mapCard:hover { border-color: var(--sea); background: var(--foam); }
-.mapPin { display: grid; place-items: center; width: 3rem; height: 3rem; flex: none; border-radius: 50%; background: var(--sand-soft); color: var(--amber-ink); }
-.mapText { display: grid; flex: 1; min-width: 10rem; }
-.mapText span { color: var(--ink-soft); font-size: .9375rem; font-variant-numeric: tabular-nums; }
-.mapAction { display: inline-flex; align-items: center; gap: .375rem; color: var(--sea-deep); font-weight: 700; }
 
-.gallery { min-width: 0; }
-.galleryTitle { margin: 0 0 .625rem; font-size: 1.0625rem; font-weight: 700; }
-.photoGrid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .625rem; }
-.photoItem { aspect-ratio: 4 / 3; }
-.photoLink { position: relative; display: block; width: 100%; height: 100%; border-radius: .75rem; overflow: hidden; background: #dcebe8; }
-.photoLink img { display: block; width: 100%; height: 100%; object-fit: cover; font-size: .75rem; }
-.photoHint { position: absolute; right: .5rem; bottom: .5rem; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: rgb(7 41 47 / .8); color: #fff; }
 
 @media (min-width: 48rem) {
+  .place { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1.5rem; }
+  .place > :only-child { grid-column: 1 / -1; }
+  .journey > li { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 1rem; }
   .card { padding: 2rem; gap: 1.75rem; }
   .products { margin-top: -1.25rem; }
-  .facts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .photoGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-@media print { .photoHint, .mapAction { display: none; } .card { break-inside: avoid; box-shadow: none; } }
+@media print { .card { box-shadow: none; } }

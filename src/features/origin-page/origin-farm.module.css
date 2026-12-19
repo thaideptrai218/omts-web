@@ -7,10 +7,9 @@
 .highlights div { background: var(--foam); border-radius: .75rem; padding: .75rem .875rem; }
 .highlights dt { color: var(--ink-soft); font-size: .875rem; }
 .highlights dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
-.scale { display: grid; gap: .5rem; }
-.scaleName { margin: 0; font-weight: 700; color: var(--sea-deep); }
-.tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .625rem; }
-.tiles li { display: grid; gap: .125rem; border: 1px solid var(--line); border-radius: .75rem; padding: .875rem; text-align: center; }
+.highlights small { display: block; font-size: .875rem; font-weight: 500; color: var(--ink-soft); }
+.tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 28%), 1fr)); gap: .625rem; }
+.tiles li { display: grid; gap: .125rem; border: 1px solid var(--line); border-radius: .75rem; padding: .875rem .5rem; text-align: center; }
 .tiles strong { font-size: 1.25rem; font-weight: 800; color: var(--sea-deep); font-variant-numeric: tabular-nums; }
 .tiles span { font-size: .8125rem; color: var(--ink-soft); }
 

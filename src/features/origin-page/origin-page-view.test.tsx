@@ -5,7 +5,7 @@ import { provenancePageSchema } from "@/server/public/origin-page-schema";
 import { originCopy } from "./origin-copy";
 import { daysBetween, formatOriginDate, safeWebHref, telHref } from "./origin-format";
 import { CertificateFile } from "./origin-certificate-file";
-import { OriginCooperativeBlock } from "./origin-cooperative-block";
+import { OriginKeyFacts } from "./origin-key-facts";
 import { OriginPageView } from "./origin-page-view";
 import { OriginStatePanel } from "./origin-state-panel";
 
@@ -34,7 +34,8 @@ describe("OriginPageView", () => {
     expect(out).toContain("Đã rút thông tin nguồn gốc");
     expect(out).toContain("159 ngày");
     expect(out).toContain("Giống hàu sữa");
-    expect(out).toContain("3. Thu hoạch");
+    expect(out).toContain("1. Nuôi ở đâu");
+    expect(out).toContain("2. Hành trình từ con giống đến khi giao hàng");
     expect(out).not.toContain('role="tab');
     expect(out).toContain("Đơn vị nuôi trồng");
     expect(out).toContain("HTX Trung Nam đã thu hồi thông tin nguồn gốc của lô B05-20261024");
@@ -59,30 +60,46 @@ describe("OriginPageView", () => {
     expect(out).toContain("Cho ăn: <strong>2</strong> lần");
     expect(out).toContain("03/06/2026");
     expect(out).not.toContain("01/06/2026");
-    expect(out).toContain("8/8 lần đo trong ngưỡng");
-    expect(out).toContain("<summary>Xem 8 lần đo</summary>");
-    expect(out).toContain("8 lần đo");
+    expect(out).toContain("8/8 lần đo nằm trong ngưỡng cho phép");
+    expect(out).toContain("<summary>Xem từng lần đo</summary>");
     expect(out).toContain("15/01/2026");
-    expect(out).toContain("Chất lượng nước trong vụ");
+    expect(out).toContain("3. Chất lượng nước nuôi");
   });
 
-  it("shows each stage from the seed source to the handover, with the seed supplier as the place of origin and no internal code", () => {
-    const seeding = { seedingDate: "2026-05-20", seedItemName: "Giống hàu sữa", supplierName: "Trại giống A", supplierTaxCode: "0101234567", seedLotCode: "PN000001-1", receivedDate: "2026-05-18", laneNumbers: [1, 2] };
+  it("tells the journey by date from the seed to the handover, with no internal code", () => {
+    const seeding = { seedingDate: "2026-05-20", seedItemName: "Giống hàu sữa", supplierName: "Trại giống A", supplierTaxCode: "0101234567", seedLotCode: "PN000001-1", receivedDate: "2026-04-28", laneNumbers: [1, 2] };
     const farm = { raftLaneCount: 10, lotLaneCount: 2, care: [], water: [], seedings: [], nurseries: [{ startDate: "2026-05-01", completedOn: "2026-05-19", photoUrls: [], code: "NU000001", zoneName: "Vùng ươm 1" }] };
     const weighings = [{ sheetCode: "B03-20261026-P1", weighedAt: "2026-10-26T01:30:00+00:00" }];
-    const out = html(page({ lots: [{ ...published, origin: { ...published.origin, seedings: [seeding], farm, weighings } }] }));
+    const out = html(page({ lots: [{ ...published, origin: { ...published.origin, seedings: [seeding, { ...seeding, seedingDate: "2026-05-22" }], farm, weighings } }] }));
 
-    for (const heading of ["1. Nguồn giống", "2. Ươm giống", "3. Thả giống", "4. Thu hoạch", "5. Cân hàng và bàn giao"]) expect(out).toContain(heading);
-    expect(out).toContain("Trại giống A (Mã số doanh nghiệp: 0101234567)");
-    for (const value of ["18/05/2026", "Vùng ươm 1", "01/05/2026 → 19/05/2026 (18 ngày)", "20/05/2026 → 26/10/2026", "26/10/2026 08:30", "Cảng cá Đặc khu Vân Đồn, TP Quảng Ninh", "Tùy theo cách bảo quản của thương lái"]) {
-      expect(out).toContain(value);
-    }
+    const journey = out.slice(out.indexOf("2. Hành trình"));
+    const order = ["28/04/2026", "Trại giống A (Mã số doanh nghiệp: 0101234567)", "01/05/2026 – 19/05/2026", "Ươm 18 ngày tại Vùng ươm 1", "20/05/2026", "22/05/2026", "Sau 159 ngày nuôi trên bè", "26/10/2026 08:30", "Cảng cá Đặc khu Vân Đồn, TP Quảng Ninh"].map((text) => journey.indexOf(text));
+    expect(order).not.toContain(-1);
+    expect(order).toEqual([...order].sort((x, y) => x - y));
+    expect(out.match(/Trại giống A/gu)).toHaveLength(1);
     // Seed lot, nursery and weighing sheet codes and lane numbers are internal: never on the public page.
     for (const code of ["PN000001-1", "NU000001", "B03-20261026-P1", "Làn"]) expect(out).not.toContain(code);
   });
 
-  it("says the sale time is not recorded when the invoice has no weighing sheet", () => {
-    expect(html()).toMatch(/Giờ cân và bàn giao<\/dt><dd>Chưa có thông tin/u);
+  it("gives the farming place as the origin in the top card, not the seed supplier", () => {
+    const origin = { ...published.origin, zoneLocation: "Vân Đồn, Quảng Ninh", seedings: [{ seedingDate: "2026-05-20", seedItemName: "Giống hàu sữa", supplierName: "Trại giống A" }] };
+    const out = html(page({ cooperative: { ...cooperative, officeAddress: "Thôn 1, Vân Đồn" }, lots: [{ ...published, origin }] }));
+    expect(out).toContain("<dt>Xuất xứ</dt><dd>Vùng nuôi 1, Vân Đồn, Quảng Ninh, Việt Nam</dd>");
+    expect(out).toContain("<dt>Số lô</dt><dd>B03-20261026</dd>");
+    expect(out).toContain("<dt>Ngày thu hoạch</dt><dd>26/10/2026</dd>");
+    expect(out.match(/Thôn 1, Vân Đồn/gu)).toHaveLength(1);
+    expect(html()).toContain("<dt>Xuất xứ</dt><dd>Vùng nuôi 1, Việt Nam</dd>");
+  });
+
+  it("opens the only lot directly, and folds all but the first when there are more", () => {
+    expect(html(page({ lots: [published] }))).not.toContain("<details");
+    const out = html(page({ lots: [published, { ...published, lotCode: "B04-20261027" }] }));
+    expect(out.match(/<details[^>]*>/gu)?.map((tag) => tag.includes("open"))).toEqual([true, false]);
+    expect(out).toContain("Hàu sữa · Vùng nuôi 1 · Bè B03 · thu hoạch 26/10/2026");
+  });
+
+  it("leaves the handover out when the invoice has no weighing sheet", () => {
+    expect(html()).not.toContain("Cân hàng và giao cho thương lái");
   });
 
   it("drops unsafe website links but keeps the phone as a tel link", () => {
@@ -147,7 +164,7 @@ describe("certificate files", () => {
       if (node.type === CertificateFile) found.push(node.props);
       walk(node.props.children as ReactNode);
     };
-    walk(OriginCooperativeBlock({ cooperative: page().cooperative, copy: originCopy() }));
+    walk(OriginKeyFacts({ page: page(), copy: originCopy() }));
     expect(found).toHaveLength(1);
     expect(() => structuredClone(found)).not.toThrow();
   });

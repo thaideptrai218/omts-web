@@ -3,8 +3,7 @@ import type { ProvenanceLot } from "@/server/public/origin-page-schema";
 import type { OriginCopy } from "./origin-copy";
 import { formatOriginDate } from "./origin-format";
 import { ShieldCheckIcon, UndoIcon } from "./origin-icons";
-import { originPlaces, OriginLotStages } from "./origin-lot-stages";
-import farm from "./origin-farm.module.css";
+import { OriginLotStages } from "./origin-lot-stages";
 import s from "./origin-lot.module.css";
 
 type Props = { lot: ProvenanceLot; copy: OriginCopy };
@@ -18,7 +17,7 @@ function WithdrawnLot({ lot, copy }: Props) {
   return (
     <article className={`${s.card} ${s.cardWithdrawn}`} aria-labelledby={`lot-${lot.lotCode}`}>
       <header className={s.cardHead}>
-        <h3 id={`lot-${lot.lotCode}`} className={s.lotTitle}>{copy.lot} {lot.lotCode}</h3>
+        <h2 id={`lot-${lot.lotCode}`} className={s.lotTitle}>{copy.lot} {lot.lotCode}</h2>
         <span className={`${site.chip} ${s.badgeWithdrawn}`}><UndoIcon />{copy.withdrawn}</span>
       </header>
       <Products lot={lot} copy={copy} />
@@ -29,32 +28,27 @@ function WithdrawnLot({ lot, copy }: Props) {
   );
 }
 
-/** Một lô hiện đủ thông tin tại chỗ: tóm tắt (nơi nuôi, thời gian nuôi, nước, xuất xứ giống) rồi lần lượt từng công đoạn từ con giống đến lúc giao hàng. */
-export function OriginLotCard({ lot, copy }: Props) {
+/**
+ * Một lô của hóa đơn. Hóa đơn chỉ có một lô thì hiện thẳng; có nhiều lô thì mỗi lô là một khối mở ra được, lô đầu mở sẵn,
+ * dòng tóm tắt đủ để phân biệt các lô khi đang đóng.
+ */
+export function OriginLotCard({ lot, copy, only, open }: Props & { only: boolean; open: boolean }) {
   if (lot.originState === "Withdrawn" || !lot.origin) return <WithdrawnLot lot={lot} copy={copy} />;
+  const title = (
+    <span className={s.cardHead}>
+      <h2 id={`lot-${lot.lotCode}`} className={s.lotTitle}>{copy.lot} {lot.lotCode}</h2>
+      <span className={site.chip}><ShieldCheckIcon />{copy.valid}</span>
+    </span>
+  );
+  if (only) return <article className={s.card} aria-labelledby={`lot-${lot.lotCode}`}>{title}<OriginLotStages lot={lot} copy={copy} /></article>;
   const { origin } = lot;
-  const water = origin.farm?.water ?? [];
-  const firstSeeding = origin.seedings.map((x) => x.seedingDate).sort()[0];
   return (
-    <div className={farm.stack}>
-      <article className={s.card} aria-labelledby={`lot-${lot.lotCode}`}>
-        <header className={s.cardHead}>
-          <h3 id={`lot-${lot.lotCode}`} className={s.lotTitle}>{copy.lot} {lot.lotCode}</h3>
-          <span className={site.chip}><ShieldCheckIcon />{copy.valid}</span>
-        </header>
-        <Products lot={lot} copy={copy} />
-        <dl className={s.facts}>
-          <div><dt>{copy.zone}</dt><dd>{origin.zoneName}</dd></div>
-          <div><dt>{copy.raft}</dt><dd>{origin.raftCode}</dd></div>
-          <div className={s.wide}><dt>{copy.seededToHarvested}</dt><dd>
-            {firstSeeding ? `${formatOriginDate(firstSeeding)} → ` : ""}{formatOriginDate(origin.harvestDate)}
-            {origin.daysOfFarming == null ? null : <> · {origin.daysOfFarming} {copy.days}</>}
-          </dd></div>
-          {water.length ? <div className={s.wide}><dt>{copy.waterSummary}</dt><dd>{copy.waterInThreshold(water.filter((w) => w.withinThreshold).length, water.length)}</dd></div> : null}
-          <div className={s.wide}><dt>{copy.originPlace}</dt><dd>{originPlaces(origin.seedings, copy)}</dd></div>
-        </dl>
-      </article>
+    <details className={`${s.card} ${s.lotDetails}`} open={open}>
+      <summary>
+        {title}
+        <span className={s.lotLine}>{[...lot.products, origin.zoneName, `${copy.raft} ${origin.raftCode}`, `${copy.harvested} ${formatOriginDate(origin.harvestDate)}`].join(" · ")}</span>
+      </summary>
       <OriginLotStages lot={lot} copy={copy} />
-    </div>
+    </details>
   );
 }
