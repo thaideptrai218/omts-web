@@ -41,7 +41,7 @@ export function OriginCooperativeBlock({ cooperative: c, copy }: Props) {
                 <strong>{cert.name}</strong>
                 {cert.number || cert.issuer ? <span>{[cert.number ? `${copy.certNumber} ${cert.number}` : null, cert.issuer].filter(Boolean).join(" · ")}</span> : null}
                 <span>{copy.certState[cert.state]}{cert.expiryDate ? ` · ${copy.expires} ${formatOriginDate(cert.expiryDate)}` : ""}</span>
-                <CertificateFile cert={cert} copy={copy} />
+                <CertificateFile cert={cert} label={copy.viewCertificate} imageAlt={`${copy.certifications} ${cert.name}`} />
               </li>
             ))}
           </ul>
