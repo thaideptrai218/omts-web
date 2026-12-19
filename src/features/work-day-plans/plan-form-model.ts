@@ -36,6 +36,8 @@ export const kindChoices: readonly { value: KindChoiceValue; kind: PlanKind; lab
   { value: "Nursery:Complete", kind: "Nursery", label: `Ươm giống · ${nurseryActionLabel.Complete}` },
   { value: "Other", kind: "Other", label: "Việc khác" },
 ];
+/** The lines a new plan can take. "Hoàn tất ươm" is recorded on the batch itself and needs no plan, so it stays in `kindChoices` only to name the plans made before. */
+export const newKindChoices = kindChoices.filter((choice) => choice.value !== "Nursery:Complete");
 /** The line of the select a plan stands on; an older nursery plan without a job reads as the API reads it (Start without a batch, Care with one). */
 export const choiceOf = (values: Pick<PlanValues, "kind" | "nurseryAction" | "nurseryBatchId">): KindChoiceValue =>
   values.kind === "Nursery" ? `Nursery:${values.nurseryAction || (values.nurseryBatchId ? "Care" : "Start")}` : values.kind;
