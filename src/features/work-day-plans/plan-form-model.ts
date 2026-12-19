@@ -110,6 +110,9 @@ export function jobProblem(values: PlanValues, creating: boolean): string | unde
   if (values.kind === "Other" && !values.jobTypeId) return "Chọn loại công việc.";
   if (!values.workDate) return "Chọn ngày làm.";
   if (creating && values.workDate < businessToday()) return "Ngày làm phải là hôm nay hoặc sau đó.";
+  // A new plan says when its work starts and ends: the công of its people and the other plans they can take that day are read from the two times.
+  if (creating && !values.startsAt) return "Chọn giờ bắt đầu.";
+  if (creating && !values.expectedEndAt) return "Chọn số công hoặc giờ kết thúc.";
   if (values.startsAt && values.startsAt.slice(0, 10) !== values.workDate) return "Giờ bắt đầu phải nằm trong ngày làm.";
   // A plan with a work shift that runs overnight ends on the day after its work date.
   const endDay = values.expectedEndAt.slice(0, 10);

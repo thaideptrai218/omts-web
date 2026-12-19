@@ -119,14 +119,14 @@ describe("new real modules read contracts", () => {
     const day = "2026-11-19";
     expect(planOperation("workforce", "GET", q("action=leaves"))).toMatchObject({ permission: "AttendanceEdit" });
     expect(planOperation("workforce", "GET", q(`action=attendance&employeeId=${ids.receipt}&day=${day}`))).toMatchObject({ permission: "AttendanceEdit" });
-    expect(planOperation("workforce", "GET", q("action=settings"))).toMatchObject({ permission: "Owner" });
+    expect(planOperation("workforce", "GET", q("action=settings"))).toMatchObject({ permission: "View" });
   });
   it("uses the real attendance overview and save envelope, with versioned TimeOnly input", () => {
     const tiers = [{ fromMinutes: 75, toMinutes: 165, shifts: 0.5 }, { fromMinutes: 165, toMinutes: null, shifts: 1 }];
     const version = { effectiveFrom: "2026-10-31", breakStart: "12:00:00", breakEnd: "13:00:00", roundingUnit: "Minutes15", hoursCounted: "Actual", tiers };
     const overview = { current: version, versions: [version], rowVersion: "AAAA" };
     const read = planOperation("workforce", "GET", q("action=settings"))!;
-    expect(read).toMatchObject({ method: "GET", path: "/api/attendance-settings", permission: "Owner" });
+    expect(read).toMatchObject({ method: "GET", path: "/api/attendance-settings", permission: "View" });
     expect(read.schema.parse(overview)).toEqual(overview);
     expect(read.schema.safeParse([version]).success).toBe(false);
     const write = planOperation("workforce", "POST", q(), { action: "settings", body: { ...version, breakStart: "12:00", breakEnd: "13:00", rowVersion: "AAAA" } })!;

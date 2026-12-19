@@ -105,7 +105,7 @@ export function planNewModule(area: OperationArea, method: string, query: URLSea
     if (q.success && !q.data.employeeId && !q.data.day && q.data.action === "work-plan-settings") return { area, action: "work-plan-settings", method: "GET", path: "/api/work-plan-settings", permission: "Owner", schema: c.workPlanSettingsSchema };
     if (!q.success || q.data.employeeId || ["list", "lookups"].includes(q.data.action) !== !!q.data.day) return undefined;
     return { area, action: q.data.action, method: "GET", path: q.data.action === "list" ? `/api/workforce/assignments?day=${q.data.day}` : q.data.action === "lookups" ? `/api/workforce/lookups?day=${q.data.day}`
-      : q.data.action === "leaves" ? "/api/workforce/leave-requests" : "/api/attendance-settings", permission: ["list", "lookups"].includes(q.data.action) ? "View" : q.data.action === "leaves" ? "AttendanceEdit" : "Owner",
+      : q.data.action === "leaves" ? "/api/workforce/leave-requests" : "/api/attendance-settings", permission: ["list", "lookups"].includes(q.data.action) ? "View" : q.data.action === "leaves" ? "AttendanceEdit" : q.data.action === "settings" ? "View" : "Owner",
       schema: q.data.action === "list" ? z.array(c.assignmentSchema) : q.data.action === "lookups" ? c.workforceLookupsSchema : q.data.action === "leaves" ? z.array(c.leaveSchema) : c.attendanceSettingsSchema };
   }
   if (area === "my-work") {

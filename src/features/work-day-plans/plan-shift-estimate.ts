@@ -71,6 +71,39 @@ export function plannedMinutes(plan: { workDate: string; startsAt: string; expec
   return unit ? Math.floor(net / unit) * unit : net;
 }
 
+const pad = (value: number) => String(value).padStart(2, "0");
+/** Minutes of the continuous scale of `localMinutes` back to a local "yyyy-MM-ddTHH:mm". */
+function localValue(minutes: number) {
+  const date = new Date(minutes * 60_000);
+  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}T${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
+}
+
+const STEP = 5, LONGEST = 18 * 60;
+/**
+ * The earliest end (on a 5-minute step) at which one person working from the planned start earns `shifts` công, by the same rules as `plannedMinutes` (break, shift, rounding, table).
+ * Undefined without a start or when no end within 18 hours reaches it.
+ */
+export function endForShifts(plan: { workDate: string; startsAt: string; shift?: EstimateShift }, settings: EstimateSettings, shifts: number): string | undefined {
+  const start = localMinutes(plan.startsAt);
+  if (start === undefined) return undefined;
+  for (let end = start + STEP; end <= start + LONGEST; end += STEP) {
+    const minutes = plannedMinutes({ ...plan, expectedEndAt: localValue(end) }, settings);
+    if (minutes !== undefined && shiftsOfMinutes(settings, minutes) >= shifts) return localValue(end);
+  }
+  return undefined;
+}
+
+/** The start moved by `delta` minutes, kept within its day. */
+export function shiftStart(startsAt: string, delta: number) {
+  const start = localMinutes(startsAt);
+  if (start === undefined) return startsAt;
+  const moved = localValue(start + delta);
+  return moved.slice(0, 10) === startsAt.slice(0, 10) ? moved : startsAt;
+}
+
+/** The settings used when the real ones cannot be read: no break, no rounding, the default table. */
+export const fallbackSettings: EstimateSettings = { breakStart: null, breakEnd: null, roundingUnit: "None", hoursCounted: "Actual", tiers: [] };
+
 export type ShiftEstimate = { minutes: number; perPerson: number; people?: number; total?: number };
 
 /** The estimate of a plan form: công per person for the planned hours, and for the whole crew when the number of people is a whole number from 1. */
