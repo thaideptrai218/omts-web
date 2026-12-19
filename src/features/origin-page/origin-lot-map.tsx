@@ -1,6 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { parseZoneBoundary, type MapZone } from "@/features/farming-api/zone-map-contract";
 import type { ProvenanceLot } from "@/server/public/origin-page-schema";
 import s from "./origin-lot.module.css";
@@ -17,6 +17,7 @@ function boundaryOf(raw: string | null | undefined) {
 /**
  * Where the lot was farmed, on Vietmap (it draws Vietnam's sea borders): the licensed area of the zone and a pin on the raft.
  * A zone without a boundary shows its own pin when the raft has no position; with nothing to place the map is left out.
+ * It starts when it scrolls into view: in a lot that is still folded it would open at zero size, and every map costs map quota.
  */
 export function OriginLotMap({ origin }: { origin: Origin }) {
   const zones = useMemo<MapZone[]>(() => {
@@ -30,6 +31,13 @@ export function OriginLotMap({ origin }: { origin: Origin }) {
       rafts: raftPlaced ? [{ id: "raft", code: origin.raftCode, latitude: map.latitude, longitude: map.longitude }] : [],
     }];
   }, [origin]);
+  const box = useRef<HTMLDivElement>(null), [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (!box.current || seen) return;
+    const observer = new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) setSeen(true); }, { rootMargin: "200px" });
+    observer.observe(box.current);
+    return () => observer.disconnect();
+  }, [seen]);
   if (zones.length === 0) return null;
-  return <div className={s.map}><VietMapView zones={zones} publicView /></div>;
+  return <div ref={box} className={s.map}>{seen ? <VietMapView zones={zones} publicView /> : <div className={s.mapLoading} aria-hidden="true" />}</div>;
 }

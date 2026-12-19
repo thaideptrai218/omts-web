@@ -7,6 +7,7 @@ import { originCopy } from "./origin-copy";
 import { OriginCooperativeBlock } from "./origin-cooperative-block";
 import { formatOriginDate, telHref } from "./origin-format";
 import { ShieldCheckIcon } from "./origin-icons";
+import { OriginKeyFacts } from "./origin-key-facts";
 import { OriginLotCard } from "./origin-lot-card";
 import { OriginPageShell } from "./origin-page-shell";
 import { OriginProductSection } from "./origin-product-section";
@@ -38,9 +39,8 @@ export function OriginPageView({ page, sampleNotice }: Props) {
               ? <p className={site.chip}><ShieldCheckIcon />{copy.publishedChip}</p>
               : <p className={site.eyebrow}>{copy.eyebrow}</p>}
             <h1 id="origin-title" className={s.title}>{products.length > 0 ? products.join(", ") : cooperativeName}</h1>
-            {products.length > 0 ? <p className={s.titleCoop}>{cooperativeName}</p> : null}
             {page.invoice ? <p className={s.invoiceLine}>{`${copy.invoice} ${page.invoice.code} · ${copy.invoiceDate}`} <time dateTime={page.invoice.date}>{formatOriginDate(page.invoice.date)}</time></p> : null}
-            <p className={s.lead}>{copy.lead}</p>
+            <OriginKeyFacts page={page} copy={copy} />
           </div>
           <div className={s.cover}>
             {coverPhoto ? (
@@ -52,13 +52,11 @@ export function OriginPageView({ page, sampleNotice }: Props) {
       <div className={`${site.wrap} ${s.content}`}>
         {page.status === "Ok" ? (
           <>
-            <OriginProductSection page={page} />
-            <section aria-labelledby="origin-lots">
-              <h2 id="origin-lots" className={s.lotsHeading}>{copy.lotsHeading} <span className={s.count}>({page.lots.length})</span></h2>
-              <div className={s.lotList}>
-                {page.lots.map((lot) => <OriginLotCard key={lot.lotCode} lot={lot} copy={copy} />)}
-              </div>
+            <section className={s.lotList} aria-label={copy.lotsHeading}>
+              {page.lots.length > 1 ? <p className={s.lotsHint}>{copy.lotsHint(page.lots.length)}</p> : null}
+              {page.lots.map((lot) => <OriginLotCard key={lot.lotCode} lot={lot} copy={copy} only={page.lots.length === 1} open={lot === published[0]} />)}
             </section>
+            <OriginProductSection page={page} copy={copy} />
           </>
         ) : (
           <section className={s.notice} aria-labelledby="origin-notice">
@@ -67,7 +65,7 @@ export function OriginPageView({ page, sampleNotice }: Props) {
             {phone ? <a className={site.button} href={phone}>{copy.contact}</a> : null}
           </section>
         )}
-        <OriginCooperativeBlock cooperative={page.cooperative} copy={copy} />
+        <OriginCooperativeBlock cooperative={page.cooperative} copy={copy} showAddress={published.length === 0} />
       </div>
     </OriginPageShell>
   );

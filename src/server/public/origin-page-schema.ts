@@ -69,6 +69,8 @@ const originSchema = z.object({
   farm: farmSchema.nullish(),
   // Ranh giới vùng nuôi đã lưu (GeoJSON FeatureCollection, chuỗi); đọc khoan dung ở trang, sai thì coi như không có.
   zoneBoundaryGeoJson: z.string().max(500_000).nullish(),
+  // Địa danh của vùng nuôi như HTX đã nhập: xuất xứ của sản phẩm.
+  zoneLocation: text.nullish(),
 });
 
 export const productDetailSchema = z.object({
