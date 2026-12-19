@@ -1,8 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
+import { isValidElement, type ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { provenancePageSchema } from "@/server/public/origin-page-schema";
 import { originCopy } from "./origin-copy";
 import { daysBetween, formatOriginDate, safeWebHref, telHref } from "./origin-format";
+import { CertificateFile } from "./origin-certificate-file";
+import { OriginCooperativeBlock } from "./origin-cooperative-block";
 import { OriginPageView } from "./origin-page-view";
 import { OriginStatePanel } from "./origin-state-panel";
 
@@ -134,5 +137,18 @@ describe("certificate files", () => {
   it("offers to open a certificate that has a file", () => {
     const out = html(page({ cooperative: { ...cooperative, certifications: [{ name: "VietGAP", state: "Valid", fileUrl: "/hop-tac-xa/chung-nhan?k=x", fileKind: "pdf" }] } }));
     expect(out).toContain("Xem chứng nhận (PDF)");
+  });
+  // Static markup does not cross the server/client boundary, so it cannot catch this: a function in these props breaks the whole page in Next.js.
+  it("hands the client certificate component only data that can be sent to the browser", () => {
+    const found: Record<string, unknown>[] = [];
+    const walk = (node: ReactNode): void => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (!isValidElement<Record<string, unknown>>(node)) return;
+      if (node.type === CertificateFile) found.push(node.props);
+      walk(node.props.children as ReactNode);
+    };
+    walk(OriginCooperativeBlock({ cooperative: page().cooperative, copy: originCopy() }));
+    expect(found).toHaveLength(1);
+    expect(() => structuredClone(found)).not.toThrow();
   });
 });
