@@ -10,7 +10,7 @@ import { QrScanner } from "./qr-scanner";
 import s from "./trace-lookup.module.css";
 
 export const lookupErrors = {
-  "khong-thay": "Không tìm thấy hóa đơn có mã này. Kiểm tra lại mã in trên hóa đơn, ví dụ HD000001.",
+  "khong-thay": "Không tìm thấy hóa đơn có mã này, hoặc hóa đơn chưa công khai nguồn gốc. Kiểm tra lại mã in trên hóa đơn, ví dụ HD000001.",
   "qua-nhieu": "Bạn tra cứu quá nhiều lần. Vui lòng đợi một phút rồi thử lại.",
   "loi": "Chưa tra cứu được. Vui lòng thử lại sau ít phút.",
 } as const;

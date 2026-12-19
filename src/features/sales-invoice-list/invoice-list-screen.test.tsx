@@ -175,6 +175,31 @@ describe("SalesInvoiceListScreen", () => {
   });
 });
 
+describe("the origin of an invoice", () => {
+  const noQr = (extra: object = {}) => detail({ qrUrl: null, allowedActions: ["Resend", "Print", "PublishOrigin"], ...extra }, true);
+  it("offers Công khai nguồn gốc beside Chỉnh sửa on an invoice without a QR code and opens the QR code once it is published", async () => {
+    serve({ detail: noQr() }); await openRow();
+    expect(screen.queryByRole("button", { name: "Mã QR nguồn gốc" })).toBeNull();
+    write.mockResolvedValue({ status: "success", data: { invoice: noQr({ qrUrl: "https://example.test/origin/abc", allowedActions: ["Resend", "Print"], rowVersion: "BBBB" }), qrUrl: "https://example.test/origin/abc", lots: [] } });
+    fireEvent.click(screen.getByRole("button", { name: "Công khai nguồn gốc" }));
+    await waitFor(() => expect(write).toHaveBeenCalledWith("publish-origin", {}, expect.anything(), ids.invoice));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Công khai nguồn gốc" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Mã QR nguồn gốc" })).toBeTruthy();
+  });
+  it("names the lots that still miss origin data when nothing could be published", async () => {
+    serve({ detail: noQr() }); await openRow();
+    const lot = { harvestLotId: ids.invoice, lotCode: "ZoneA-B01-20261219-2", originState: "NotPublished", missing: [], message: null, messageCode: null };
+    write.mockResolvedValue({ status: "success", data: { invoice: noQr(), qrUrl: null, lots: [lot] } });
+    fireEvent.click(screen.getByRole("button", { name: "Công khai nguồn gốc" }));
+    await waitFor(() => expect(notify).toHaveBeenCalledWith(expect.objectContaining({ tone: "warning", description: expect.stringContaining("ZoneA-B01-20261219-2") })));
+  });
+  it("never offers it on a cancelled invoice", async () => {
+    serve({ detail: noQr({ statusId: 3502, status: "Cancelled" }) }); await openRow();
+    expect(screen.queryByRole("button", { name: "Công khai nguồn gốc" })).toBeNull();
+  });
+});
+
 describe("cancel and price-cut dialogs", () => {
   const cancelled = () => detail({ statusId: 3502, status: "Cancelled", allowedActions: ["Print"], cancelReason: "Bán nhầm" }, true);
   async function openCancel() { serve({ detail: detail({}, true) }); await openRow(); fireEvent.click(screen.getByRole("button", { name: "Hủy hóa đơn" })); return screen.getByRole("dialog"); }

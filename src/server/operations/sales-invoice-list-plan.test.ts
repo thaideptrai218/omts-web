@@ -47,6 +47,8 @@ describe("kế hoạch BFF cho danh sách hóa đơn bán", () => {
     expect(plan("POST", q(), { action: "resend", id: id(1), body: {} })).toMatchObject({ method: "POST", permission: "Create", path: `/api/sales-invoices/${id(1)}/resend` });
     expect(plan("POST", q(), { action: "resend", id: id(1), body: { x: 1 } })).toBeUndefined();
     expect(plan("POST", q(), { action: "resend", id: "abc" })).toBeUndefined();
+    expect(plan("POST", q(), { action: "publish-origin", id: id(1), body: {} })).toMatchObject({ method: "POST", permission: "Create", path: `/api/sales-invoices/${id(1)}/publish-origin` });
+    expect(plan("POST", q(), { action: "publish-origin", id: id(1), body: { x: 1 } })).toBeUndefined();
   });
   it("điều chỉnh: PUT, quyền Edit, chỉ giảm giá sau khiếu nại; sửa dòng hàng đi qua PUT hóa đơn", () => {
     const line = { productId: id(2), harvestLotId: id(3), kg: 10, unitPrice: 85000 };

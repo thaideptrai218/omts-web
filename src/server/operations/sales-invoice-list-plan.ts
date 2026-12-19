@@ -15,7 +15,7 @@ const readQuery = z.strictObject({
   page: z.string().regex(/^[1-9]\d{0,6}$/).optional(), pageSize: z.enum(["10", "20", "30", "50", "100"]).optional(),
 });
 const filterNames = Object.keys(filters) as (keyof typeof filters)[];
-const writeInput = z.strictObject({ action: z.enum(["resend", "correct", "cancel"]), id, zoneId: z.undefined().optional(), body: z.unknown().default({}) });
+const writeInput = z.strictObject({ action: z.enum(["resend", "publish-origin", "correct", "cancel"]), id, zoneId: z.undefined().optional(), body: z.unknown().default({}) });
 
 /**
  * Kế hoạch gọi backend cho Hóa đơn bán (SALE-09, SCR-SALE-05).
@@ -52,6 +52,7 @@ export function salesInvoiceListPlan(method: string, query: URLSearchParams, inp
   if (method !== "POST" || query.size || !parsed.success) return;
   const { action, id: invoiceId, body } = parsed.data, base = { area, action, method: "POST" as const };
   if (action === "resend") return z.strictObject({}).safeParse(body).success ? { ...base, path: `/api/sales-invoices/${invoiceId}/resend`, permission: "Create", schema: c.invoiceSent } : undefined;
+  if (action === "publish-origin") return z.strictObject({}).safeParse(body).success ? { ...base, path: `/api/sales-invoices/${invoiceId}/publish-origin`, permission: "Create", schema: c.originPublished } : undefined;
   if (action === "correct") {
     const values = c.correctionBody.safeParse(body);
     return values.success ? { ...base, method: "PUT", path: `/api/sales-invoices/${invoiceId}/correction`, permission: "Edit", schema: c.invoiceSent, body: values.data } : undefined;

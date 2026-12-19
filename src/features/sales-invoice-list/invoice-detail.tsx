@@ -30,44 +30,48 @@ const tabs = [{ key: "info" as const, label: "Thông tin" }, { key: "payments" a
 /** The row opened under the list, laid out like the purchase receipt row: tabs, then the invoice with its lines and money, then the buttons the API allows on this invoice now. */
 export function InvoiceDetailPanel({ id, canExport, onChanged, initialTab }: Props) {
   const remote = useRemote(useCallback((signal: AbortSignal) => invoiceRepository.read("detail", { id }, invoiceDetail, signal), [id]));
-  const [tab, setTab] = useState<Tab>(initialTab ?? "info"), [fresh, setFresh] = useState<InvoiceDetail>();
+  const [tab, setTab] = useState<Tab>(initialTab ?? "info"), [fresh, setFresh] = useState<InvoiceDetail>(), [qrShown, setQrShown] = useState(false);
   const invoice = fresh ?? remote.data;
-  const apply = useCallback((next: InvoiceDetail) => { setFresh(next); onChanged(); }, [onChanged]);
+  // Hóa đơn mới đổi phiên bản làm khung nút dựng lại; showQr giữ ý "mở mã QR" qua lần dựng lại đó.
+  const apply = useCallback((next: InvoiceDetail, showQr?: boolean) => { setFresh(next); setQrShown(showQr === true); onChanged(); }, [onChanged]);
   if (remote.loading && !invoice) return <div className={listStyles.detail}><Skeleton /></div>;
   if (remote.error || !invoice) return <ListStateMessage error={remote.error ?? "Chưa tải được chi tiết hóa đơn."} onRetry={remote.reload} retryLabel="Tải lại chi tiết" />;
   const reload = () => { setFresh(undefined); remote.reload(); onChanged(); };
   return <section className={listStyles.detail} aria-label={`Chi tiết ${invoice.code}`}>
     <Subtabs<Tab> label={`Hóa đơn ${invoice.code}`} tabs={tabs} value={tab} onChange={setTab} />
-    <Body key={invoice.rowVersion} invoice={invoice} tab={tab} canExport={canExport} onChanged={apply} onReload={reload} />
+    <Body key={invoice.rowVersion} invoice={invoice} tab={tab} canExport={canExport} showQr={qrShown} onChanged={apply} onReload={reload} />
   </section>;
 }
 
-function Body({ invoice, tab, canExport, onChanged, onReload }: { invoice: InvoiceDetail; tab: Tab; canExport: boolean; onChanged(invoice: InvoiceDetail): void; onReload(): void }) {
+type Changed = (invoice: InvoiceDetail, showQr?: boolean) => void;
+
+function Body({ invoice, tab, canExport, showQr, onChanged, onReload }: { invoice: InvoiceDetail; tab: Tab; canExport: boolean; showQr: boolean; onChanged: Changed; onReload(): void }) {
   return <div className={listStyles.tabBody}>
     {tab === "info" && <InvoiceInfoTab invoice={invoice} />}
     {tab === "payments" && <InvoicePaymentsTab invoice={invoice} />}
     {tab === "sending" && <InvoiceSendingTab invoice={invoice} />}
     {tab === "history" && <InvoiceHistoryTab invoice={invoice} />}
     {tab === "returns" && <InvoiceReturnsTab invoice={invoice} onChanged={onReload} />}
-    <Actions invoice={invoice} tab={tab} canExport={canExport} onChanged={onChanged} onReload={onReload} />
+    <Actions invoice={invoice} tab={tab} canExport={canExport} showQr={showQr} onChanged={onChanged} onReload={onReload} />
   </div>;
 }
 
-function Actions({ invoice, tab, canExport, onChanged, onReload }: { invoice: InvoiceDetail; tab: Tab; canExport: boolean; onChanged(invoice: InvoiceDetail): void; onReload(): void }) {
+function Actions({ invoice, tab, canExport, showQr, onChanged, onReload }: { invoice: InvoiceDetail; tab: Tab; canExport: boolean; showQr: boolean; onChanged: Changed; onReload(): void }) {
   const router = useRouter(), { notify } = useToast(), actions = useInvoiceActions(invoice.id, onChanged), { identity, permissions } = useApiWorkspace();
   const mayReturn = operationAllowed("sales-returns", identity, permissions.functionPermissions, "Create");
-  const [cancelling, setCancelling] = useState(false), [cutting, setCutting] = useState(false), [showingQr, setShowingQr] = useState(false);
+  const [cancelling, setCancelling] = useState(false), [cutting, setCutting] = useState(false), [showingQr, setShowingQr] = useState(showQr);
   const originUrl = safeUrl(invoice.qrUrl);
   const allowed = allowedSet(invoice.allowedActions), completed = invoice.statusId === INVOICE.completed;
   const can = (action: InvoiceAction) => allowed.has(action), mayChange = completed && (can("Edit") || can("Correct"));
   return <><ErrorNotice error={actions.error} /><footer className={listStyles.tabFooter}>
     <div>
       {completed && can("Cancel") && <Button className="w-auto" variant="ghost" onClick={() => setCancelling(true)}><InterfaceIcon name="trash" className="size-4" />Hủy hóa đơn</Button>}
-      {originUrl && <Button className="w-auto" variant="ghost" onClick={() => setShowingQr(true)}><InterfaceIcon name="grid" className="size-4" />Mã QR nguồn gốc</Button>}
       {can("Print") && canExport && <Button className="w-auto" variant="ghost" isPending={actions.printing} disabled={actions.printing} onClick={actions.print}><InterfaceIcon name="download" className="size-4" />In</Button>}
     </div>
     <div>
       {mayChange && <Button className="w-auto" onClick={() => router.push(`/sales/invoices/${invoice.id}/edit`)}><InterfaceIcon name="pencil" className="size-4" />Chỉnh sửa</Button>}
+      {originUrl && <Button className="w-auto" variant="secondary" onClick={() => setShowingQr(true)}><InterfaceIcon name="grid" className="size-4" />Mã QR nguồn gốc</Button>}
+      {!originUrl && completed && can("PublishOrigin") && <Button className="w-auto" variant="secondary" isPending={actions.publishing} disabled={actions.publishing} onClick={() => void actions.publishOrigin()}><InterfaceIcon name="grid" className="size-4" />Công khai nguồn gốc</Button>}
       {can("Resend") && <Button className="w-auto" variant="secondary" isPending={actions.resending} disabled={actions.blocked || actions.resending} onClick={() => void actions.resend()}><InterfaceIcon name="refresh" className="size-4" />Gửi lại</Button>}
       {mayChange && tab === "history" && <Button className="w-auto" variant="secondary" onClick={() => setCutting(true)}><InterfaceIcon name="payment" className="size-4" />Giảm giá sau khiếu nại</Button>}
       {can("CreateReturn") && completed && mayReturn && <Button className="w-auto" variant="secondary" onClick={() => router.push(returnHref(invoice.code))}><InterfaceIcon name="upload" className="size-4" />Trả hàng</Button>}
