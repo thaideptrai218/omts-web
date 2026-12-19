@@ -26,14 +26,17 @@
 .addButton:hover { background: var(--omts-brand-soft, #edf3fc); }
 .addButton:focus-visible, .card:focus-visible, .chip:focus-visible, .cell:focus-visible { outline: 2px solid var(--omts-brand, #315a96); outline-offset: 2px; }
 .cards { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
-.card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; text-align: left; padding: 8px 10px; border: 1px solid var(--omts-color-border, #dbe1e8); border-left: 4px solid var(--omts-color-border-strong, #8496ad); border-radius: 6px; background: var(--omts-color-surface, white); }
-.card:hover { background: var(--omts-brand-soft, #edf3fc); }
-.card[data-status="Staffing"] { border-left-color: #d9892b; }
-.card[data-status="Ready"] { border-left-color: #2f8f5b; }
-.card[data-status="Locked"] { border-left-color: #1f6fb2; }
-.card[data-status="InProgress"] { border-left-color: var(--omts-brand, #315a96); }
-.card[data-status="Completed"] { border-left-color: #8496ad; }
-.card[data-status="Cancelled"] { border-left-color: #b42318; opacity: .65; }
+/* A plan card and the chip of a person's cell wear the colour of the plan status: a bar, a tint and a border of one family. The colours are fixed, they never follow the theme brand colour. */
+.card, .chip { --bar: var(--omts-color-border-strong, #8496ad); --tint: var(--omts-color-surface, white); --edge: var(--omts-color-border, #dbe1e8); }
+:is(.card, .chip)[data-status="Staffing"] { --bar: #d97706; --tint: #fff4dc; --edge: #f6cf8a; }
+:is(.card, .chip)[data-status="Ready"] { --bar: #0e8f9a; --tint: #def5f6; --edge: #93d5da; }
+:is(.card, .chip)[data-status="Locked"] { --bar: #2563eb; --tint: #e8f0fe; --edge: #aecbfa; }
+:is(.card, .chip)[data-status="InProgress"] { --bar: #4f46e5; --tint: #eceefe; --edge: #bdc1f8; }
+:is(.card, .chip)[data-status="Completed"] { --bar: #16a34a; --tint: #e2f9e9; --edge: #9adcb0; }
+:is(.card, .chip)[data-status="Cancelled"] { --bar: #dc2626; --tint: #fdecec; --edge: #f4b4b4; }
+.card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; text-align: left; padding: 8px 10px; border: 1px solid var(--edge); border-left: 4px solid var(--bar); border-radius: 6px; background: var(--tint); }
+.card:hover { filter: brightness(.96); }
+.card[data-status="Cancelled"] { opacity: .85; }
 .cardHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
 .ratio { font-variant-numeric: tabular-nums; font-weight: 650; color: #a15c07; }
 .ratio[data-full] { color: #2f8f5b; }
@@ -55,8 +58,9 @@
 .cell:hover:not(:disabled) { background: var(--omts-brand-soft, #edf3fc); }
 .cell:disabled { cursor: default; }
 .cellPlans { display: flex; flex-direction: column; gap: 4px; }
-.chip { display: block; width: 100%; text-align: left; padding: 4px 6px; border-left: 3px solid var(--omts-brand, #315a96); border-radius: 4px; background: var(--omts-brand-soft, #edf3fc); }
-.chip[data-invited] { border-left-style: dashed; background: transparent; border-top: 1px dashed var(--omts-color-border-strong, #8496ad); border-right: 1px dashed var(--omts-color-border-strong, #8496ad); border-bottom: 1px dashed var(--omts-color-border-strong, #8496ad); }
+.chip { display: block; width: 100%; text-align: left; padding: 4px 6px; border: 1px solid var(--edge); border-left: 3px solid var(--bar); border-radius: 4px; background: var(--tint); }
+.chip:not([data-status]) { --bar: var(--omts-brand, #315a96); --tint: var(--omts-brand-soft, #edf3fc); }
+.chip[data-invited] { border-left-style: dashed; background: transparent; border-style: dashed; border-color: var(--omts-color-border-strong, #8496ad); border-left-color: var(--bar); }
 .chip:hover { filter: brightness(.97); }
 .warning { border: 1px solid #f2c879; background: #fff8e8; color: #754c06; padding: 10px; border-radius: 6px; }
 @media (max-width: 900px) {

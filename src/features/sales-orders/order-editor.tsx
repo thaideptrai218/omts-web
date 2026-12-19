@@ -12,7 +12,6 @@ import { DatePickerField } from "@/components/ui/management-screen/date-picker-f
 import { DiscountInput } from "@/components/ui/management-screen/discount-input";
 import { ListStateMessage } from "@/components/ui/management-screen/management-table";
 import { StampPerson } from "@/features/api-workspace/document-stamp";
-import { SelectBox } from "@/components/ui/select-box";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { useToast } from "@/components/ui/toast-provider";
 import type { WorkspaceResult } from "@/features/api-workspace/workspace-repository";
@@ -27,12 +26,12 @@ import type { ItemOption } from "@/features/purchase-documents/types";
 import type { InvoiceConfirmation } from "@/features/sales-invoices/confirmation-problem";
 import { IN_USE, type ProductRow } from "@/features/products/contracts";
 import { productRepository } from "@/features/products/repository";
-import { ORDER, orderSources, type OrderSource, type OrderView, type RequestDraft } from "./contracts";
+import { ORDER, type OrderSource, type OrderView, type RequestDraft } from "./contracts";
 import { useOrderAccess, type OrderAccess } from "./order-access";
 import { OrderAdvanceFields } from "./order-advance-fields";
 import { OrderCustomerPicker, type OrderCustomer } from "./order-customer-picker";
 import { OrderQuestionDialog, type OrderQuestion } from "./order-dialogs";
-import { ORDERS_PATH, orderHref, orderSourceOptions, orderStatusLabel } from "./order-labels";
+import { ORDERS_PATH, orderHref, orderStatusLabel } from "./order-labels";
 import { OrderLinesTable, type EditorLine, type LineUnit } from "./order-lines-table";
 import { buildOrderBody, defaultPrice, orderTotals, parseQuantity, validateForm, withAnswer, type Advance, type Decisions, type OrderForm } from "./order-logic";
 import { errorText, orderRepository, problemText } from "./repository";
@@ -96,7 +95,8 @@ function Editor({ access, start, products, people }: { access: OrderAccess; star
   const [code, setCode] = useState(order?.code ?? "");
   const [orderedAt] = useState(order ? vnLocal(order.orderedAt) : nowLocal());
   const [pickupAt, setPickupAt] = useState(order?.pickupAt ? vnLocal(order.pickupAt) : draft ? vnLocal(draft.pickupAt) : "");
-  const [source, setSource] = useState<OrderSource>(access.owner ? draft?.source ?? origin?.source ?? "Phone" : order?.source ?? "AtPort");
+  // Nobody picks the source: a changed order keeps its own, one made from a purchase request takes the request's, anything else is made on the web.
+  const source: OrderSource = order?.source ?? draft?.source ?? "Web";
   const [receivedById, setReceivedById] = useState(order?.receivedBy.id ?? "");
   const [note, setNote] = useState(order?.note ?? draft?.note ?? copy?.note ?? "");
   const [discount, setDiscount] = useState(order?.discount ?? copy?.discount ?? 0);
@@ -107,7 +107,6 @@ function Editor({ access, start, products, people }: { access: OrderAccess; star
   const totals = orderTotals(lines.map((line) => ({ quantity: parseQuantity(line.quantity), unitPrice: line.unitPrice, vatPercent: line.vatPercent })), discount);
   // A new order cannot be picked up in the past; a changed one only not before it was placed (an agreed pickup that has passed may stay).
   const earliestPickup = order ? orderedAt : nowLocal();
-  const sourceLocked = !!draft || !access.owner;
   /** Advances of this order whose VietQR is still waiting for the transfer: their code can be shown again. */
   const waitingQr = order ? order.advances.filter((row) => row.statusId === PAYMENT.pending) : [];
   // What is already taken with the order (a cancelled payment does not count) leaves the room for one more advance.
@@ -178,8 +177,6 @@ function Editor({ access, start, products, people }: { access: OrderAccess; star
           <OrderCustomerPicker customer={customer} walkIn={walkIn} locked={lockedCustomer} canAdd={access.addCustomer} onPick={(next) => { setCustomer(next); setWalkIn(false); if (!next) setAdvance(noAdvance); }} onWalkIn={() => { setWalkIn(true); setCustomer(null); setAdvance(noAdvance); }} />
           <SideRow label="Mã đặt hàng"><input aria-label="Mã đặt hàng" maxLength={30} placeholder="Mã đơn tự động" title="Để trống để hệ thống tự cấp mã" value={code} onChange={(event) => setCode(event.target.value.replace(/\s/g, ""))} /></SideRow>
           <SideRow label="Hẹn lấy hàng"><DatePickerField label="Hẹn lấy hàng" withTime value={pickupAt} min={earliestPickup} onChange={setPickupAt} /></SideRow>
-          <SideRow label="Nguồn đặt"><SelectBox aria-label="Nguồn đặt" value={source} disabled={sourceLocked} onChange={(event) => setSource(event.target.value as OrderSource)}>
-            {orderSourceOptions.filter(([value]) => orderSources.includes(value)).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</SelectBox></SideRow>
           <SideRow label="Trạng thái">{orderStatusLabel[order?.statusId ?? ORDER.draft]}</SideRow>
           <div className={purchaseStyles.divider} />
           <SideRow label={`Tổng tiền hàng (${lines.length})`}>{fmt(totals.subtotal)}</SideRow>

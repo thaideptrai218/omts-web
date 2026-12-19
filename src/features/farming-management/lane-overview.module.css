@@ -51,6 +51,10 @@
 .column[data-found] .track { box-shadow: 0 0 0 3px var(--omts-color-warning); }
 .column:focus-visible, .column:focus-within, .filters button:focus-visible, .selectButton:focus-visible { outline: 3px solid var(--omts-color-focus-ring); outline-offset: 2px; }
 .laneCheck { position: absolute; top: 26px; left: 6px; z-index: 2; }
+/* Picker strips: the native checkbox stays for keyboard and screen readers but is not drawn; the column itself shows picked state and the keyboard focus ring. */
+.laneCheckHidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); opacity: 0; }
+.pickable:focus-within { outline: none; }
+.pickable:has(.laneCheckHidden:focus-visible) { outline: 3px solid var(--omts-color-focus-ring); outline-offset: 2px; }
 /* Select mode: a lane that cannot be picked is hatched and dimmed; its reason is the tooltip. */
 .column[data-blocked] { cursor: not-allowed; }
 .column[data-blocked] .track { border-style: dashed; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--omts-lane-inactive) 22%, var(--omts-color-surface)) 0 5px, var(--omts-lane-track) 5px 9px); }

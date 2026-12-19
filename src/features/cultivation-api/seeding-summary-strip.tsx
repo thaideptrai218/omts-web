@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { z } from "zod";
 import type * as c from "./records-contracts";
 import { StatusPill } from "@/components/ui/management-page";
-import { farmedSeedName, farmedSeedText } from "@/features/cycles-api/cycle-farmed-seed";
+import { farmedKindText } from "@/features/cycles-api/cycle-farmed-kind";
 import { formatVietnameseDate } from "@/shared/format/date-only";
 
 type SeedingData = z.infer<typeof c.seedingList>;
@@ -12,11 +12,13 @@ const n = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigi
 export function SeedingSummaryStrip({ data }: { data: SeedingData }) {
   const hung = data.nurserySeeded ?? data.records.reduce((sum, record) => sum + record.quantity, 0), unit = data.nurseryBatchId ? "mảnh (ước tính)" : data.records[0]?.seedLot.unit ?? "";
   const remaining = data.nurseryRemaining;
-  // The seed bought and nursed ("Hàu giống … · lô PN… · đợt ươm NU…"), then what is left of the nursery pool.
+  // Where the seed comes from (the nursery batch, its seed and what is left of its pool); the oyster kind is its own fact above.
+  const seedName = data.seedLot?.itemName ?? data.seedItemName ?? null;
   const source = data.nurseryBatchId
-    ? `${farmedSeedText({ ...data, nurseryCode: data.nurseryCode ?? "—" })} · kho ươm còn ${remaining == null ? "—" : n(remaining)} mảnh (ước tính)`
-    : farmedSeedName(data) ? `${farmedSeedText({ ...data, nurseryCode: null })} · không qua ươm` : "Không qua ươm";
+    ? [data.nurseryCode ?? "—", seedName, `kho ươm còn ${remaining == null ? "—" : n(remaining)} mảnh (ước tính)`].filter(Boolean).join(" · ")
+    : seedName ? `${seedName} · không qua ươm` : "Không qua ươm";
   const facts: [string, ReactNode][] = [
+    ["Loại hàu", farmedKindText(data, !!data.records.length)],
     ["Nguồn giống", source], ["Đã thả trong chu kỳ", `${n(hung)}${unit ? ` ${unit}` : ""}`],
     ["Làn đã thả", `${data.seededCount}/${data.laneCount} làn`],
     ["Trạng thái thả giống", data.seedingCompletedOn ? <StatusPill tone="success">Hoàn tất thả giống ngày {formatVietnameseDate(data.seedingCompletedOn)}</StatusPill> : <StatusPill>Chưa hoàn tất thả giống</StatusPill>],

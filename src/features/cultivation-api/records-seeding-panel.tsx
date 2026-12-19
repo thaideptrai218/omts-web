@@ -20,6 +20,7 @@ import { defaultSeedingSort, seedingRunningTotals, sortSeedingRecords } from "./
 import { SeedingRecordDetails } from "./seeding-record-details";
 import { SeedingSummaryStrip } from "./seeding-summary-strip";
 import { seedRepo, useAllowed } from "./records-shared";
+import { RaftSeedingPlanAction } from "./seeding-plan-actions";
 import { DetailRow } from "@/components/ui/management-screen/detail-pane";
 
 const n = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 3 });
@@ -27,7 +28,7 @@ const n = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigi
 const nurserySortKeys = ["date", "pieces", "lane", "recorder", "total"], legacySortKeys = ["date", "lot", "lane", "pieces", "recorder"];
 
 /** Seeding records of the raft's current cycle, per day, and the "mark seeding complete" action. */
-export function SeedingPanel({ zoneId, raftId, cycleId, cycleStartDate }: { zoneId: string; raftId: string; cycleId: string; cycleStartDate?: string }) {
+export function SeedingPanel({ zoneId, raftId, cycleId, cycleStartDate, raftInUse = true }: { zoneId: string; raftId: string; cycleId: string; cycleStartDate?: string; raftInUse?: boolean }) {
   const query = useSearchParams();
   const [expanded, setExpanded] = useState<string | undefined>(() => query.get("recordId") ?? undefined);
   const allowed = useAllowed("seeding", zoneId);
@@ -59,8 +60,9 @@ export function SeedingPanel({ zoneId, raftId, cycleId, cycleStartDate }: { zone
           <h3>Các lần thả giống</h3>
           <p>{data ? `${data.records.length} lần ghi nhận · ${data.seededCount}/${data.laneCount} làn đã thả giống` : "Theo dõi giống trong chu kỳ đang chọn"}</p>
         </div>
-        {/* [Hoàn tất thả giống] [Tải lại]: a new seeding is planned and recorded on its work-day plan; completing is the primary action once the prompt applies. */}
+        {/* [Lập kế hoạch thả giống / chip của kế hoạch] [Hoàn tất thả giống] [Tải lại]: a new seeding is planned and recorded on its work-day plan; completing is the primary action once the prompt applies. */}
         <div className={flowStyles.actions}>
+          {!completed && <RaftSeedingPlanAction raftId={raftId} zoneId={zoneId} raftInUse={raftInUse} onChanged={remote.reload} />}
           {showComplete && <Button type="button" variant={completionPrompt ? "primary" : "secondary"} className={completionPrompt ? "ring-2 ring-primary/40 ring-offset-2" : ""}
             disabled={remote.loading || !hasRecords || !!crewOpen && !isOwner} title={hasRecords ? crewOpen && !isOwner ? `Còn ${crewOpen.length} nhân viên chưa điểm danh ra về` : undefined : "Cần ít nhất một lần thả giống"} onClick={() => setCompleting(true)}>Hoàn tất thả giống</Button>}
           <Button type="button" variant="secondary" disabled={remote.loading} onClick={remote.reload}>Tải lại</Button>

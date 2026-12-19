@@ -1,3 +1,4 @@
+import type { SortState } from "@/components/ui/management-screen/management-table";
 import type { PlanAvailability } from "./contracts";
 
 /** Someone who can be invited: an employee still working, with what the picker shows and filters by. */
@@ -32,6 +33,58 @@ export function matchesSearch(person: PickedPerson, search: string): boolean {
 export function listedPeople(roster: readonly PickedPerson[], scope: InviteScope, zoneId: string, search: string, skip: ReadonlySet<string>): PickedPerson[] {
   if (scope === "Custom" && !search.trim()) return [];
   return roster.filter((person) => !skip.has(person.id) && inScope(person, scope, zoneId) && matchesSearch(person, search));
+}
+
+/** What the headings of the people table sort by; `day` is "Tình trạng ngày đó". */
+export type InviteSortKey = "code" | "name" | "kind" | "zone" | "phone" | "day";
+export const defaultInviteSort: SortState = { key: "name", direction: "asc" };
+
+const collator = new Intl.Collator("vi", { numeric: true, sensitivity: "base" });
+const isBlank = (value: string) => !value.trim() || value === "—";
+
+/** The text a person is sorted by under a heading; `dayLabel` is what the day holds for them. */
+export function personSortValue(person: PickedPerson, key: string, dayLabel: string): string {
+  switch (key) {
+    case "code": return person.code;
+    case "kind": return person.kind ? employeeKindLabel(person.kind) : "";
+    case "zone": return person.zones?.map((zone) => zone.code).join(", ") ?? "";
+    case "phone": return person.phone;
+    case "day": return dayLabel;
+    default: return person.name;
+  }
+}
+
+/**
+ * The people ordered by one heading, in Vietnamese order with numbers read as numbers (NV2 before NV10). A blank value is last in both directions; equal values keep name then code order.
+ * `valueOf` reads the text of a person under a heading, so a caller can fill what its entries lack.
+ */
+export function sortPeople<T extends PickedPerson>(people: readonly T[], sort: SortState, valueOf: (person: T, key: string) => string): T[] {
+  const sign = sort.direction === "asc" ? 1 : -1;
+  return [...people].sort((a, b) => {
+    const left = valueOf(a, sort.key), right = valueOf(b, sort.key), blankLeft = isBlank(left), blankRight = isBlank(right);
+    if (blankLeft !== blankRight) return blankLeft ? 1 : -1;
+    const primary = blankLeft ? 0 : sign * collator.compare(left, right);
+    return primary || collator.compare(a.name, b.name) || collator.compare(a.code, b.code);
+  });
+}
+
+export type InviteGroup<T> = Readonly<{ key: "Staff" | "SeasonalWorker" | "Other" | "All"; label: string; total: number; rows: T[] }>;
+const groupLabel = { Staff: "Nội bộ", SeasonalWorker: "Thời vụ", Other: "Khác" } as const;
+
+/**
+ * The rows of the table as groups, at most `limit` rows drawn over all of them. Under "Tất cả" the people are grouped Nội bộ, Thời vụ, then Khác (nobody of a known kind), each keeping the order
+ * it came in and a group nobody belongs to left out; `total` counts the whole group, also past the cut. Any other scope is one group without a heading.
+ */
+export function groupPeople<T extends PickedPerson>(people: readonly T[], scope: InviteScope, limit: number): InviteGroup<T>[] {
+  const parts: { key: InviteGroup<T>["key"]; label: string; list: T[] }[] = scope === "All"
+    ? (["Staff", "SeasonalWorker", "Other"] as const).map((key) => ({ key, label: groupLabel[key], list: people.filter((person) => (person.kind ?? "Other") === key) }))
+    : [{ key: "All", label: "", list: [...people] }];
+  let room = limit;
+  return parts.filter((part) => part.list.length).map((part) => {
+    const rows = part.list.slice(0, Math.max(room, 0));
+    room -= rows.length;
+    return { key: part.key, label: part.label, total: part.list.length, rows };
+  });
 }
 
 export type DayState = Readonly<{ label: string; tone: "free" | "warn" }>;

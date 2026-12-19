@@ -4,9 +4,9 @@ import { laneProgressDisplay } from "./lane-progress-display";
 import type { LaneOverviewItem } from "./lane-overview";
 import styles from "./lane-overview.module.css";
 
-export function LaneColumn({ lane, active, expanded, found, selecting, disabled, side = false, onClick, onToggle }: {
-  /** `active` = ticked (chosen); `expanded` = its details are open (own marker). `side`: the details are a panel, not a popup. */
-  lane: LaneOverviewItem; active: boolean; expanded: boolean; found: boolean; selecting: boolean; disabled: boolean; side?: boolean;
+export function LaneColumn({ lane, active, expanded, found, selecting, disabled, side = false, hideCheck = false, onClick, onToggle }: {
+  /** `active` = ticked (chosen); `expanded` = its details are open (own marker). `side`: the details are a panel, not a popup. `hideCheck` (picker strips): the select-mode checkbox stays for keyboard and screen readers but is not drawn. */
+  lane: LaneOverviewItem; active: boolean; expanded: boolean; found: boolean; selecting: boolean; disabled: boolean; side?: boolean; hideCheck?: boolean;
   onClick(event: MouseEvent<HTMLButtonElement>): void; onToggle(shift: boolean): void;
 }) {
   const shift = useRef(false), display = laneProgressDisplay(lane);
@@ -37,7 +37,7 @@ export function LaneColumn({ lane, active, expanded, found, selecting, disabled,
   </>;
   const props = { "data-lane": lane.laneNumber, "data-state": display.state, "data-active": active || undefined, "data-opened": expanded || undefined, "data-found": found || undefined, "data-blocked": selecting && lane.disabled || undefined,
     style: { "--lane-color": `var(${display.colorToken})` } as CSSProperties, title: description, onKeyDown: navigate };
-  return selecting ? <label className={styles.column} {...props}>
-    <input type="checkbox" className={`omts-check ${styles.laneCheck}`} aria-label={description} checked={active} disabled={disabled} onClick={event => { shift.current = event.shiftKey; }} onChange={() => { onToggle(shift.current); shift.current = false; }} />{contents}
+  return selecting ? <label className={hideCheck ? `${styles.column} ${styles.pickable}` : styles.column} {...props}>
+    <input type="checkbox" className={hideCheck ? styles.laneCheckHidden : `omts-check ${styles.laneCheck}`} aria-label={description} checked={active} disabled={disabled} onClick={event => { shift.current = event.shiftKey; }} onChange={() => { onToggle(shift.current); shift.current = false; }} />{contents}
   </label> : <button type="button" className={styles.column} {...props} aria-label={description} aria-pressed={active} aria-expanded={expanded} aria-haspopup={side ? undefined : "dialog"} disabled={disabled} onClick={onClick}>{contents}</button>;
 }

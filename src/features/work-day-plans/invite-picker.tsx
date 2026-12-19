@@ -1,12 +1,13 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
-import { ListStateMessage, managementStyles } from "@/components/ui/management-screen/management-table";
+import { ListStateMessage, managementStyles, SortableHeader, type SortState } from "@/components/ui/management-screen/management-table";
+import { StatusPill } from "@/components/ui/management-page";
 import { Select, Skeleton, useRemote } from "@/features/operations/ui";
 import type { PlanAvailability } from "./contracts";
 import { loadDayState, loadInviteRoster } from "./invite-roster";
 import { clashText, type PlanClashes } from "./plan-clashes";
-import { dayState, employeeKindLabel, inviteScopeLabel, inviteScopes, listedPeople, type InviteScope, type PickedPerson } from "./invite-scope";
+import { dayState, defaultInviteSort, employeeKindLabel, groupPeople, inviteScopeLabel, inviteScopes, listedPeople, personSortValue, sortPeople, type InviteScope, type PickedPerson } from "./invite-scope";
 import s from "./work-day-plans.module.css";
 
 export type { PickedPerson };
@@ -47,7 +48,13 @@ export function InvitePicker<T extends PickedPerson = PickedPerson>({ date, plan
     return [...found.entries()];
   }, [people, zoneId]);
   const listed = useMemo(() => listedPeople(people ?? [], scope, zone, search, skip), [people, scope, zone, search, skip]);
-  const shown = listed.slice(0, SHOWN);
+  const stateOf = useCallback((id: string) => { const clash = clashes?.get(id); return clash ? { label: clashText(clash), tone: "warn" as const } : dayState(state.availability.get(id), planId, state.codes); }, [clashes, state, planId]);
+  // A person who came in without a phone (a cell of the schedule) shows the phone the roster knows.
+  const rosterById = useMemo(() => new Map((people ?? []).map((person) => [person.id, person])), [people]);
+  const [sort, setSort] = useState<SortState>(defaultInviteSort), [chosenSort, setChosenSort] = useState<SortState>(defaultInviteSort);
+  // The whole filtered list is ordered first, then cut to the rows drawn, so a heading orders everyone and not only the page.
+  const groups = useMemo(() => groupPeople(sortPeople(listed, sort, (person, key) => personSortValue(person, key, stateOf(person.id).label)), scope, SHOWN), [listed, sort, scope, stateOf]);
+  const shown = useMemo(() => groups.flatMap((group) => group.rows), [groups]);
   const allTicked = shown.length > 0 && shown.every((person) => picked.has(person.id)), someTicked = shown.some((person) => picked.has(person.id));
   const master = useRef<HTMLInputElement>(null);
   useEffect(() => { if (master.current) master.current.indeterminate = someTicked && !allTicked; }, [someTicked, allTicked]);
@@ -56,10 +63,9 @@ export function InvitePicker<T extends PickedPerson = PickedPerson>({ date, plan
   const toggle = (person: PickedPerson) => { const next = new Map(picked); if (!next.delete(person.id)) next.set(person.id, keep(person)); onChange(next); };
   const toggleAll = () => { const next = new Map(picked); for (const person of shown) { if (allTicked) next.delete(person.id); else if (!next.has(person.id)) next.set(person.id, keep(person)); } onChange(next); };
   const remove = (id: string) => { const next = new Map(picked); next.delete(id); onChange(next); };
-  const stateOf = (id: string) => { const clash = clashes?.get(id); return clash ? { label: clashText(clash), tone: "warn" as const } : dayState(state.availability.get(id), planId, state.codes); };
-  const chosen = [...picked.values()];
-  // A person who came in without a phone (a cell of the schedule) shows the phone the roster knows.
-  const rosterById = useMemo(() => new Map((people ?? []).map((person) => [person.id, person])), [people]);
+  const chosen = useMemo(() => sortPeople([...picked.values()], chosenSort, (person, key) => personSortValue(
+    { ...person, code: person.code || rosterById.get(person.id)?.code || "", phone: person.phone || rosterById.get(person.id)?.phone || "" }, key, stateOf(person.id).label)), [picked, chosenSort, rosterById, stateOf]);
+  const dayPill = (id: string) => { const day = stateOf(id); return <StatusPill tone={day.tone === "warn" ? "warning" : "success"}>{day.label}</StatusPill>; };
 
   return <div className={`${managementStyles.theme} ${s.picker}`}>
     <div className={s.scopeBar}>
@@ -80,18 +86,20 @@ export function InvitePicker<T extends PickedPerson = PickedPerson>({ date, plan
       <div className={`${s.subTable} ${s.pickList}`} role="region" aria-label="Nhân viên có thể mời" tabIndex={0}><table className={`${s.table} ${s.fixedRows}`}>
         <thead><tr>
           <th className={s.checkCell}><input ref={master} type="checkbox" className="omts-check" aria-label="Chọn tất cả nhân viên đang hiện" checked={allTicked} disabled={!shown.length} onChange={toggleAll} /></th>
-          <th>Mã</th><th>Tên</th><th>Loại</th><th>Vùng</th><th>SĐT</th><th>Tình trạng ngày đó</th>
+          <SortableHeader label="Mã" sortKey="code" sort={sort} onSort={setSort} /><SortableHeader label="Tên" sortKey="name" sort={sort} onSort={setSort} />
+          <SortableHeader label="Loại" sortKey="kind" sort={sort} onSort={setSort} /><SortableHeader label="Vùng" sortKey="zone" sort={sort} onSort={setSort} />
+          <SortableHeader label="SĐT" sortKey="phone" sort={sort} onSort={setSort} /><SortableHeader label="Tình trạng ngày đó" sortKey="day" sort={sort} onSort={setSort} />
         </tr></thead>
         <tbody>
-          {shown.map((person) => {
-            const day = stateOf(person.id);
-            return <tr key={person.id} data-picked={picked.has(person.id) || undefined} data-busy={clashes?.has(person.id) || undefined}>
+          {groups.map((group) => <Fragment key={group.key}>
+            {scope === "All" && <tr className={s.groupRow}><td colSpan={7}>{group.label} ({group.total})</td></tr>}
+            {group.rows.map((person) => <tr key={person.id} data-picked={picked.has(person.id) || undefined} data-busy={clashes?.has(person.id) || undefined}>
               <td className={s.checkCell}><input type="checkbox" className="omts-check" aria-label={`Chọn ${person.name}`} checked={picked.has(person.id)} onChange={() => toggle(person)} /></td>
               <td>{person.code}</td><td><strong>{person.name}</strong></td><td>{employeeKindLabel(person.kind)}</td>
               <td>{person.zones?.map((item) => item.code).join(", ") || "—"}</td><td>{person.phone || "—"}</td>
-              <td className={day.tone === "warn" ? s.warn : s.free}>{day.label}</td>
-            </tr>;
-          })}
+              <td>{dayPill(person.id)}</td>
+            </tr>)}
+          </Fragment>)}
           {!shown.length && <tr><td colSpan={7} className={s.emptyCell}>{scope === "Custom" && !search.trim() ? "Nhập tên, số điện thoại hoặc mã để tìm nhân viên cần mời." : scope === "Zone" && !zone ? "Chọn vùng để xem nhân viên của vùng." : "Không có nhân viên phù hợp."}</td></tr>}
         </tbody>
       </table></div>
@@ -101,12 +109,15 @@ export function InvitePicker<T extends PickedPerson = PickedPerson>({ date, plan
     <section aria-label="Nhân viên đã chọn" className={s.block}>
       <h4>Đã chọn ({chosen.length})</h4>
       <div className={s.subTable}><table className={`${s.table} ${s.fixedRows}`}>
-        <thead><tr><th>Mã</th><th>Tên</th><th>SĐT</th><th>Tình trạng ngày đó</th>{extra && <th>{extra.head}</th>}<th aria-label="Bỏ chọn" /></tr></thead>
+        <thead><tr>
+          <SortableHeader label="Mã" sortKey="code" sort={chosenSort} onSort={setChosenSort} /><SortableHeader label="Tên" sortKey="name" sort={chosenSort} onSort={setChosenSort} />
+          <SortableHeader label="SĐT" sortKey="phone" sort={chosenSort} onSort={setChosenSort} /><SortableHeader label="Tình trạng ngày đó" sortKey="day" sort={chosenSort} onSort={setChosenSort} />
+          {extra && <th>{extra.head}</th>}<th aria-label="Bỏ chọn" />
+        </tr></thead>
         <tbody>
           {chosen.map((person) => {
-            const day = stateOf(person.id);
             return <tr key={person.id} data-busy={clashes?.has(person.id) || undefined}>
-              <td>{person.code || rosterById.get(person.id)?.code}</td><td><strong>{person.name}</strong></td><td>{person.phone || rosterById.get(person.id)?.phone || "—"}</td><td className={day.tone === "warn" ? s.warn : s.free}>{day.label}</td>
+              <td>{person.code || rosterById.get(person.id)?.code}</td><td><strong>{person.name}</strong></td><td>{person.phone || rosterById.get(person.id)?.phone || "—"}</td><td>{dayPill(person.id)}</td>
               {extra && <td>{extra.cell(person)}</td>}
               <td className={s.actions}><button type="button" className={s.iconButton} aria-label={`Bỏ chọn ${person.name}`} onClick={() => remove(person.id)}><InterfaceIcon name="trash" className="size-4" /></button></td>
             </tr>;

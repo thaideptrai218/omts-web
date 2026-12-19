@@ -5,8 +5,8 @@ import { formatVietnameseDate } from "@/shared/format/date-only";
 const count = z.number().int().nonnegative();
 /** Lanes of a raft by state, as the backend counts them (list item `laneSummary`). */
 export const raftLaneSummarySchema = z.object({ farming: count, notSeeded: count, harvested: count, damaged: count, outOfService: count });
-/** The open cultivation cycle joined into the raft record; `null` when the raft has none. */
-export const raftCurrentCycleSchema = z.object({ id: apiIdSchema, startDate: z.string(), daysFarming: count, seedNames: z.array(z.string()).default([]), laneSummary: raftLaneSummarySchema.nullish() });
+/** The open cultivation cycle joined into the raft record; `null` when the raft has none. `productName` is the oyster kind (tolerant: an older backend sends only the seed names). */
+export const raftCurrentCycleSchema = z.object({ id: apiIdSchema, startDate: z.string(), daysFarming: count, productName: z.string().nullish(), seedNames: z.array(z.string()).default([]), laneSummary: raftLaneSummarySchema.nullish() });
 export type RaftLaneSummary = z.infer<typeof raftLaneSummarySchema>;
 export type RaftCurrentCycle = z.infer<typeof raftCurrentCycleSchema>;
 
@@ -23,7 +23,7 @@ export function currentStateText(cycle: RaftCurrentCycle | null): string {
   if (!cycle) return "Chưa có chu kỳ";
   const lanes = cycle.laneSummary;
   return [`Chu kỳ đang mở từ ${formatVietnameseDate(cycle.startDate)}`, `${cycle.daysFarming} ngày nuôi`,
-    ...(cycle.seedNames.length ? [`Giống: ${cycle.seedNames.join(", ")}`] : []),
+    ...(cycle.productName?.trim() || cycle.seedNames.length ? [`Loại hàu: ${cycle.productName?.trim() || cycle.seedNames.join(", ")}`] : []),
     ...(lanes ? [laneSummaryText(lanes).text, ...(lanes.notSeeded > 0 ? [`${lanes.notSeeded} chưa thả`] : [])] : [])].join(" · ");
 }
 

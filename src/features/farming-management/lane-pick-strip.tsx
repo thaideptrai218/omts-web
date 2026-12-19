@@ -5,7 +5,7 @@ import styles from "./lane-overview.module.css";
 
 /**
  * The tall lane columns of the raft "Làn" tab as a picker: the same `LaneColumn` (percent on top, number badge and state under it, fill height = % of oysters left) in the same horizontally scrolling strip,
- * in its select mode. A picked column has the brand border, a ✓ and a tint; a lane with `disabled` is hatched and its reason (`description`) is the tooltip. `onToggle` gets the lane and whether Shift was held.
+ * in its select mode without the visible tick box (the native checkbox stays for keyboard and screen readers). A picked column has the brand border, a ✓ and a tint; a lane with `disabled` is hatched and its reason (`description`) is the tooltip. `onToggle` gets the lane and whether Shift was held.
  */
 export function LanePickStrip({ lanes, picked, onToggle, label, pickedLabel, disabled = false }: {
   lanes: readonly LaneOverviewItem[]; picked: readonly number[]; onToggle(laneNumber: number, shift: boolean): void; label: string; pickedLabel: string; disabled?: boolean;
@@ -14,7 +14,7 @@ export function LanePickStrip({ lanes, picked, onToggle, label, pickedLabel, dis
   const hasBlocked = lanes.some(lane => lane.disabled);
   return <section className={styles.overview} aria-label={label} data-lane-overview style={{ marginTop: 0 }}>
     <div className={styles.viewport} data-lane-scroller>
-      <div className={styles.columns} role="group" aria-label={label} data-lane-columns>{lanes.map(lane => <LaneColumn key={lane.laneNumber} lane={lane} found={false} expanded={false} selecting
+      <div className={styles.columns} role="group" aria-label={label} data-lane-columns>{lanes.map(lane => <LaneColumn key={lane.laneNumber} lane={lane} found={false} expanded={false} selecting hideCheck
         active={picked.includes(lane.laneNumber)} disabled={disabled || !!lane.disabled} onClick={() => undefined} onToggle={shift => onToggle(lane.laneNumber, shift)} />)}</div>
     </div>
     <p className={styles.legend}>

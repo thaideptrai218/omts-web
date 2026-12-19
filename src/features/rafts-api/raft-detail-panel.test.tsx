@@ -69,7 +69,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 describe("raft detail loads lazily", () => {
   it("reads only the raft record and the photos of Thông tin when a raft opens, and shows Hiện trạng from the record without water", async () => {
     mount({ currentCycle });
-    expect((await screen.findByLabelText("Hiện trạng")).textContent).toContain("Chu kỳ đang mở từ 12/11/2026 · 15 ngày nuôi · Giống: Hàu giống A · 6/10 làn đang nuôi · 4 chưa thả");
+    expect((await screen.findByLabelText("Hiện trạng")).textContent).toContain("Chu kỳ đang mở từ 12/11/2026 · 15 ngày nuôi · Loại hàu: Hàu giống A · 6/10 làn đang nuôi · 4 chưa thả");
     expect(screen.queryByText(/pH|Đo nước|nước/)).toBeNull();
     expect(mocks.detail).toHaveBeenCalledTimes(1);
     for (const other of [mocks.cycles, mocks.costs, mocks.log]) expect(other).not.toHaveBeenCalled();

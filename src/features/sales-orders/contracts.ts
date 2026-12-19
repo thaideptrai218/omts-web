@@ -14,7 +14,7 @@ const lineVat = { vatRateId: id.nullish(), vatRateName: opt, vatPercent: num.nul
 
 export const ORDER = { draft: 4401, delivering: 4402, completed: 4403, cancelled: 4404 } as const;
 export const REQUEST_ORDERED = 3206;
-export const orderSources = ["App", "Phone", "AtPort"] as const;
+export const orderSources = ["Web", "Phone", "App", "AtPort"] as const;
 export const advanceMethods = ["Cash", "OtherTransfer", "VietQr"] as const;
 export type OrderSource = (typeof orderSources)[number];
 export type AdvanceMethod = (typeof advanceMethods)[number];

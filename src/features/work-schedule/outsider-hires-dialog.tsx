@@ -36,7 +36,7 @@ export function OutsiderHiresDialog({ hires, canPay, onClose, onPaid }: { hires:
               <td>{line.raft ? line.raft.code : `Vùng ${line.zone.code}`}</td>
               <td className={s.right}>{line.people} × {fmt(line.ratePerSession)}</td>
               <td className={s.right}>{fmt(line.amount)}</td>
-              <td>{line.payeeName || "—"}{line.planStatus === "Completed" && <small className={s.sub}><StatusPill tone="neutral">Đã hoàn thành</StatusPill></small>}</td>
+              <td>{line.payeeName || "—"}{line.planStatus === "Completed" && <small className={s.sub}><StatusPill tone="green">Đã hoàn thành</StatusPill></small>}</td>
               <td className={s.actions}>{canPay && <Button className="w-auto" onClick={() => setPaying(line)}>Thanh toán</Button>}</td>
             </tr>)}
             {!lines.length && <tr><td colSpan={7} className={s.emptyCell}>Không còn nhân công thuê ngoài nào chưa trả.</td></tr>}

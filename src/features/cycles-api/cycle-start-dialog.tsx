@@ -16,7 +16,7 @@ const started = z.object({ cycle: z.object({ id: z.guid() }) });
 const amount = (text: string, unit: string) => `${Number(text.replace(",", ".")).toLocaleString("vi-VN", { maximumFractionDigits: 2 })} ${unit}`;
 
 /**
- * "Bắt đầu chu kỳ nuôi": a cycle is "raft X farms oyster kind Y from day Z". It is created by hand on an empty raft in use with the kind, the planned total yield, the optional pieces of seed expected and
+ * "Bắt đầu chu kỳ nuôi": a cycle is "raft X farms oyster kind Y from day Z". It is created by hand on an empty raft in use with the kind, the planned total yield and
  * the start date; it is not bound to one nursery batch, any ready batch of the same kind seeds it later (and the first seeding of a raft with no cycle opens one by itself). Step 1 collects them, step 2
  * reviews before the multipart submit. `onStarted` receives the id of the new cycle so the screen can open it.
  */
@@ -32,7 +32,7 @@ export function CycleStartDialog({ raftId, raftCode, zoneLabel, onClose, onStart
   const form = useRef<HTMLFormElement>(null);
   // A refusal that names an input sends the user back to step 1, where the message sits at that input.
   const reviewing = review && !Object.keys(server?.errors ?? {}).length;
-  const dirty = !!(values.productId || values.targetYieldKg || values.expectedSeedQuantity || values.note);
+  const dirty = !!(values.productId || values.targetYieldKg || values.note);
   const edit = (key: keyof CycleStartValues, value: string) => { mutation.reviewed(); setErrors(current => ({ ...current, [key]: undefined })); setValues(current => ({ ...current, [key]: value })); };
   const leave = async () => { if (!mutation.busy() && (!dirty || await confirmation.confirm("Bỏ thông tin chu kỳ nuôi chưa lưu?"))) onClose(); };
 
@@ -51,8 +51,7 @@ export function CycleStartDialog({ raftId, raftCode, zoneLabel, onClose, onStart
     <form ref={form} noValidate onSubmit={event => { event.preventDefault(); void submit(); }}>
       <p className="mb-3 text-sm font-medium">Bước {reviewing ? "2/2 · Xem lại và xác nhận" : "1/2 · Thông tin chu kỳ"}</p>
       <fieldset disabled={mutation.pending || mutation.blocked} className="min-w-0 space-y-3">
-        {reviewing ? <NurseryReviewTable rows={[["Bè nuôi", raftCode], ["Loại hàu nuôi", product?.name ?? "—"], ["Số mảnh giống dự kiến", values.expectedSeedQuantity.trim() ? amount(values.expectedSeedQuantity, "mảnh") : "Chưa nhập"],
-          ["Sản lượng dự kiến", amount(values.targetYieldKg, "kg")], ["Ngày bắt đầu", formatVietnameseDate(values.startDate)], ...(values.note.trim() ? [["Ghi chú", values.note.trim()] as const] : [])]} />
+        {reviewing ? <NurseryReviewTable rows={[["Bè nuôi", raftCode], ["Loại hàu nuôi", product?.name ?? "—"], ["Sản lượng dự kiến", amount(values.targetYieldKg, "kg")], ["Ngày bắt đầu", formatVietnameseDate(values.startDate)], ...(values.note.trim() ? [["Ghi chú", values.note.trim()] as const] : [])]} />
           : <CycleStartFields raftCode={raftCode} zoneLabel={zoneLabel} values={values} errors={fieldErrors} onValue={edit} productSelect={productSelect} />}
       </fieldset>
       {reviewing && <p className="text-xs text-text-muted">Đợt ươm nào đã xong và cùng loại hàu cũng thả được vào bè; số mảnh thả thật ghi ở bước Thả giống.</p>}

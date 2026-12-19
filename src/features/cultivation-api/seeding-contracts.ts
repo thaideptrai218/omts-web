@@ -55,8 +55,8 @@ export const seedingRecord = z.object({
 
 const seedingListRead = z.object({
   ...nurseryReadFields,
-  // The seed the cycle farms; a legacy cycle (no nursery batch) names it from its seeding records, `seedItemNames` when several items.
-  seedItemName: z.string().nullish(), seedItemNames: z.array(z.string()).nullish(),
+  // The oyster kind the cycle farms (`productName`, tolerant: an older backend omits it) and the seed item it takes; a legacy cycle (no nursery batch) names the seed item from its seeding records, `seedItemNames` when several items.
+  productName: z.string().nullish(), seedItemName: z.string().nullish(), seedItemNames: z.array(z.string()).nullish(),
   // Kept readable for historical payloads, never used to derive V2 pool capacity.
   nurseryAllocated: z.number().nullish(),
   cycleId: z.guid(), raftId: z.guid(), raftCode: z.string(),

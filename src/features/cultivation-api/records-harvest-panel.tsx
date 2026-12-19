@@ -21,6 +21,7 @@ import { farmingReferenceHref } from "@/features/farming-management/farming-refe
 import { HarvestRaftProgressBar } from "./harvest-raft-progress-bar";
 import { HarvestLanesBoard } from "./harvest-lanes-board";
 import { FinishRaftHarvestButton } from "./finish-raft-harvest-button";
+import { seededStateOf } from "@/features/cycles-api/cycle-farmed-kind";
 import { HarvestCycleProductBanner } from "./harvest-cycle-product-banner";
 import { lotStatusText } from "@/features/harvest-lots/lot-labels";
 import { HarvestPlanSummary } from "./harvest-plan-summary";
@@ -99,7 +100,7 @@ export function HarvestPanel({ zoneId, raftId }: { zoneId: string; raftId: strin
                 : "Bè chưa có chu kỳ đang nuôi"}
               {plans.view ? <Link href={PLANS_PATH}>Thu hoạch theo kế hoạch</Link> : <span>Thu hoạch được ghi từ kế hoạch thu hoạch.</span>}
             </p>
-            {remote.data.cycle && <HarvestCycleProductBanner cycle={remote.data.cycle} />}
+            {remote.data.cycle && <HarvestCycleProductBanner cycle={{ ...remote.data.cycle, productName: remote.data.cycle.productName ?? remote.data.cycleProductName }} seeded={seededStateOf(remote.data.cycle, remote.data.lanes.map(lane => lane.state))} />}
             <HarvestPlanSummary data={remote.data} />
             <FinishRaftHarvestButton data={remote.data} zoneId={zoneId} raftId={raftId} canFinish={remote.data.canRecordHarvest && allowed("Create")} onChanged={remote.reload} />
             <div className="mb-3"><HarvestRaftProgressBar lanes={remote.data.lanes} /></div>

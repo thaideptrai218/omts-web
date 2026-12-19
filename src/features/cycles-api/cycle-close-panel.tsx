@@ -41,7 +41,7 @@ export function CycleClosePanel({ cycleId, raftCode, onDismiss, onClosed }: { cy
   return <form noValidate aria-label="Kết thúc chu kỳ" className="mt-3 grid gap-3 rounded-control border border-border bg-surface-subtle p-3" onSubmit={event => { event.preventDefault(); void close(); }}>
     {confirmation.dialog}
     <h4 className="text-sm font-semibold">Kết thúc chu kỳ từ {formatVietnameseDate(f.startDate)}</h4>
-    <PlanBar label="Giống đã thả" actual={f.seedHung} plan={f.expectedSeedQuantity} unit={f.seedUnit ?? ""} />
+    <p className="text-sm"><span className="text-text-muted">Giống đã thả:</span> <strong>{kg(f.seedHung)}{f.seedUnit ? ` ${f.seedUnit}` : ""}</strong></p>
     <PlanBar label="Sản lượng thu hoạch" actual={f.kgHarvested} plan={f.targetYieldKg} unit="kg" estimate note={`${f.harvestLotCount} chuyến · ${(f.harvestedCages ?? 0).toLocaleString("vi-VN", { maximumFractionDigits: 2 })} lồng · ${f.daysOfFarming} ngày nuôi`} />
     <CycleNurserySummary nursery={f.nursery} />
     {data.isEarly && <p role="status" className="rounded-control border border-warning/30 bg-warning-soft p-2 text-sm">

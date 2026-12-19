@@ -70,19 +70,14 @@ describe("Bắt đầu chu kỳ nuôi", () => {
     expect(screen.getByRole("alert").textContent).toContain("tối đa 1.000.000 kg");
     expect(next().disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("Sản lượng dự kiến (kg) *"), { target: { value: "2000" } });
-    fireEvent.change(screen.getByLabelText(/Số mảnh giống dự kiến/), { target: { value: "10000001" } });
-    expect(screen.getByRole("alert").textContent).toContain("từ 1 đến 10.000.000");
-    expect(next().disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText(/Số mảnh giống dự kiến/), { target: { value: "10000000" } });
     expect(screen.queryByRole("alert")).toBeNull();
     expect(next().disabled).toBe(false);
   });
 
-  it("stays on step 1 when the optional pieces are not a number", async () => {
+  it("has no planned seed quantity: the yield and the start date sit side by side", async () => {
     mount(); await fill();
-    fireEvent.change(screen.getByLabelText(/Số mảnh giống dự kiến/), { target: { value: "abc" } });
-    click("Tiếp tục");
-    expect(screen.getByText("Bước 1/2 · Thông tin chu kỳ")).toBeTruthy();
+    expect(screen.queryByLabelText(/Số mảnh giống dự kiến/)).toBeNull();
+    expect(screen.getByLabelText("Sản lượng dự kiến (kg) *").closest(".grid")).toBe(screen.getByRole("textbox", { name: "Ngày bắt đầu *" }).closest(".grid"));
   });
 
   it("reviews, then sends the multipart start for the raft with the oyster kind and reports the new cycle", async () => {
@@ -98,14 +93,13 @@ describe("Bắt đầu chu kỳ nuôi", () => {
     expect(form.get("startDate")).toMatch(/^\d{4}-\d{2}-\d{2}$/); expect(form.has("photos")).toBe(false);
   });
 
-  it("sends the optional expected seed pieces and the note along with the start", async () => {
+  it("sends the note along with the start and never the pieces of seed", async () => {
     mount(); await fill();
-    fireEvent.change(screen.getByLabelText(/Số mảnh giống dự kiến/), { target: { value: "9500" } });
     fireEvent.change(screen.getByLabelText("Ghi chú"), { target: { value: "  Vụ đông  " } });
     click("Tiếp tục"); click("Xác nhận bắt đầu chu kỳ");
     await waitFor(() => expect(mocks.write).toHaveBeenCalled());
     const form = mocks.write.mock.calls[0][2] as FormData;
-    expect(form.get("expectedSeedQuantity")).toBe("9500"); expect(form.get("note")).toBe("Vụ đông");
+    expect(form.has("expectedSeedQuantity")).toBe(false); expect(form.get("note")).toBe("Vụ đông");
   });
 
   it("sends a refusal about the oyster kind back to step 1, at the kind field", async () => {

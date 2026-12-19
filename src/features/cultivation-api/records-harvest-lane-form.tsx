@@ -16,6 +16,7 @@ import type { HarvestPlanTarget } from "@/features/harvest-plans/plan-logic";
 import { earlyHarvestQuestion } from "@/features/harvest-plans/plan-maturity";
 import type { WorkDayPlan } from "@/features/work-day-plans/contracts";
 import { farmingFieldError } from "./farming-problem";
+import { seededStateOf } from "@/features/cycles-api/cycle-farmed-kind";
 import { HarvestCycleProductBanner } from "./harvest-cycle-product-banner";
 import { LanePicker } from "@/features/farming-management/lane-picker";
 import { harvestPickerLanes } from "./harvest-lane-choices";
@@ -132,7 +133,7 @@ export function HarvestLaneForm({ zoneId, raftId, data, target, workPlan, onClos
           <div><dt className="text-xs text-text-muted">Sản phẩm</dt><dd>{productName ?? (products.loading ? "Đang tải…" : "Sản phẩm của chu kỳ")}</dd></div>
           {orders.length > 0 && <div><dt className="text-xs text-text-muted">Đơn và khách</dt><dd>{orders.map(order => <span key={order.code} className="block">{order.code}{order.customer?.name ? ` · ${order.customer.name}` : ""}</span>)}</dd></div>}
         </dl>
-        {data.cycle && <HarvestCycleProductBanner cycle={data.cycle} />}
+        {data.cycle && <HarvestCycleProductBanner cycle={{ ...data.cycle, productName: data.cycle.productName ?? data.cycleProductName }} seeded={seededStateOf(data.cycle, data.lanes.map(lane => lane.state))} />}
         <HarvestPlanSummary data={data} />
         <CollapsibleSection title="Làn thu hoạch" description="Chọn các làn đã thu trong chuyến này. Làn mới chọn được tích thu hết; bỏ tích nếu làn chưa thu hết." columns={1}>
           <LanePicker lanes={harvestPickerLanes(data.lanes)} values={lanes} onChange={setLanes} finished={finished} onFinishedChange={setFinished} finishedByDefault label="Làn thu hoạch *"

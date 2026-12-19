@@ -1,13 +1,13 @@
+import { farmedKindName, unknownKindText } from "./cycle-farmed-kind";
 import { cycleNurseryText } from "./nursery-batch-options";
 import type { CycleView } from "./cycle-model";
 
-/** "Kế hoạch chu kỳ" side panel of Tiến độ làn: the oyster kind, the planned yield and the nursed batch of an older cycle (a planned seed quantity when there is one). */
+/** "Kế hoạch chu kỳ" side panel of Tiến độ làn: the oyster kind, the planned yield and the nursed batch. */
 export function CyclePlanSummary({ cycle }: { cycle: CycleView }) {
   const facts: (readonly [string, string])[] = [
     ["Sản lượng dự kiến", cycle.targetYieldKg == null ? "Chưa lập" : `${cycle.targetYieldKg.toLocaleString("vi-VN")} kg`],
-    ...(cycle.productId ? [["Loại hàu nuôi", cycle.productName ?? "Chưa xác định"] as const] : []),
+    ["Loại hàu nuôi", farmedKindName(cycle) ?? unknownKindText],
     ["Đợt ươm", cycle.nurseryBatchId ? cycleNurseryText(cycle) : cycle.productId ? "Theo từng lần thả (cùng loại hàu)" : "Không qua ươm"],
-    ...(cycle.expectedSeedQuantity != null ? [["Lượng giống dự kiến", `${cycle.expectedSeedQuantity.toLocaleString("vi-VN")} mảnh`] as const] : []),
   ];
   return <section className="rounded-card border border-border p-4">
     <h3 className="mb-3 text-sm font-semibold">Kế hoạch chu kỳ</h3>

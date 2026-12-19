@@ -11,7 +11,7 @@ import styles from "@/features/farming-management/farming-management.module.css"
 import { formatVietnameseDate } from "@/shared/format/date-only";
 import { RecordHistory } from "@/features/history/record-history";
 import { isNurseryBatchLocked, planBody, seedLockedFailure, planDraftOf, validatePlan, type CycleRow, type PlanDraft, type PlanField } from "./cycle-model";
-import { farmedSeedText } from "./cycle-farmed-seed";
+import { farmedKindName, unknownKindText } from "./cycle-farmed-kind";
 import { CyclePlanFields } from "./cycle-plan-fields";
 import { validateTargetYield } from "./cycle-plan-limits";
 import { cycleProgress } from "./contracts";
@@ -56,10 +56,8 @@ export function CyclePlanTab({ row, access, dirtyRef, onChanged }: { row: CycleR
     <fieldset disabled={locked || mutation.blocked} className="min-w-0 border-0 p-0">
       {editing && draft ? <CyclePlanFields cycle={cycle} draft={draft} errors={errors} kindLocked={batchLocked} onChange={(key, value) => { setErrors(previous => ({ ...previous, [key]: undefined })); setDraft(previous => previous && { ...previous, [key]: value }); }} />
         : <Facts items={[["Ngày bắt đầu", day(cycle.startDate)], ["Tình trạng", cycle.closeDate ? "Đã đóng" : "Đang nuôi"], ["Số ngày nuôi", cycle.daysOfFarming],
-          ["Loại hàu nuôi", <>{cycle.productName ?? "Chưa xác định"}{batchLocked && <small className="block text-text-muted">Đã thả giống, không đổi được loại hàu</small>}</>],
+          ["Loại hàu nuôi", <>{farmedKindName(cycle) ?? unknownKindText}{batchLocked && <small className="block text-text-muted">Đã thả giống, không đổi được loại hàu</small>}</>],
           ["Đợt ươm", cycle.nurseryBatchId ? cycleNurseryText(cycle) : cycle.productId ? "Theo từng lần thả (mọi đợt ươm cùng loại hàu)" : "Không qua ươm"],
-          ["Giống", farmedSeedText({ ...cycle, nurseryCode: null })],
-          ...(cycle.expectedSeedQuantity != null ? [["Số mảnh giống dự kiến", `${cycle.expectedSeedQuantity.toLocaleString("vi-VN", { maximumFractionDigits: 3 })} mảnh`] as const] : []),
           ["Sản lượng dự kiến", cycle.targetYieldKg === null ? "Chưa lập" : `${cycle.targetYieldKg.toLocaleString("vi-VN")} kg`], ["Ghi chú", cycle.note],
           ["Thả giống hoàn tất", day(cycle.seedingCompletedOn)], ["Ngày đóng", day(cycle.closeDate)], ["Đánh giá", cycle.assessment]]} />}
     </fieldset>

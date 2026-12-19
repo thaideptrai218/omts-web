@@ -7,8 +7,8 @@ export const ORDERS_PATH = "/sales/orders";
 /** An order is opened in its list by its code. */
 export const orderHref = (code: string) => `${ORDERS_PATH}?code=${encodeURIComponent(code)}`;
 export const orderStatusLabel: Record<number, string> = { 4401: "Phiếu tạm", 4402: "Đang giao", 4403: "Hoàn thành", 4404: "Đã hủy" };
-export const sourceLabel: Record<OrderSource, string> = { App: "Ứng dụng", Phone: "Điện thoại", AtPort: "Tại cảng" };
-export const orderSourceOptions: readonly (readonly [OrderSource, string])[] = [["App", "Ứng dụng"], ["Phone", "Điện thoại"], ["AtPort", "Tại cảng"]];
+export const sourceLabel: Record<OrderSource, string> = { Web: "Trên web", Phone: "Điện thoại", App: "Ứng dụng", AtPort: "Tại cảng" };
+export const orderSourceOptions: readonly (readonly [OrderSource, string])[] = [["Web", "Trên web"], ["Phone", "Điện thoại"], ["App", "Ứng dụng"], ["AtPort", "Tại cảng"]];
 export const advanceMethodLabel: Record<string, string> = { Cash: "Tiền mặt", OtherTransfer: "Chuyển khoản", VietQrInvoice: "VietQR", EWallet: "Ví điện tử" };
 
 const tone = (statusId: number) => statusId === ORDER.completed ? "success" as const : statusId === ORDER.cancelled ? "danger" as const : "neutral" as const;
