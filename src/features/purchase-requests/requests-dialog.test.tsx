@@ -289,3 +289,31 @@ describe("closing", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 });
+
+describe("selling a request from lots with kg left", () => {
+  const lot = (id: string, code: string, freeKg: number, productId: string) => ({ id, lotCode: code, raftCode: "B01", harvestDate: "2026-12-22", remainingKg: freeKg, products: [{ productId, remainingKg: freeKg, freeKg }] });
+  const first = "529ec3ce-af8f-42f7-a08f-4bab36ba7e91", second = "529ec3ce-af8f-42f7-a08f-4bab36ba7e92";
+  beforeEach(() => {
+    mocks.orderDetail.mockResolvedValue({ status: "success", data: { id: orderId, harvestPlans: [] } });
+    const read = mocks.read.getMockImplementation()!;
+    // The request needs about 300 kg; the third lot holds another product.
+    mocks.read.mockImplementation(async (action: string, ...rest: unknown[]) => action === "lots"
+      ? { status: "success", data: { lots: [lot(first, "LO-1", 200, request().productId), lot(second, "LO-2", 150, request().productId), lot(orderId, "LO-3", 900, planId)], message: null, messageCode: null, orderSheets: [] } } : read(action, ...rest));
+  });
+
+  it("enables Nhận đơn only once the ticked lots hold enough kg, and sends those lots", async () => {
+    const user = userEvent.setup(); mount();
+    expect(await screen.findByText("Lô còn dư: 350 kg")).toBeTruthy(); expect(screen.queryByText("LO-3")).toBeNull();
+    const accept = () => screen.getByRole("button", { name: "Nhận đơn" }) as HTMLButtonElement;
+    expect(accept().disabled).toBe(true);
+    await user.click(screen.getByRole("checkbox", { name: /LO-1/ })); expect(accept().disabled).toBe(true);
+    await user.click(screen.getByRole("checkbox", { name: /LO-2/ })); expect(accept().disabled).toBe(false);
+    await user.click(accept());
+    const dialog = await screen.findByRole("dialog", { name: "Nhận đơn YC000012" });
+    mocks.write.mockResolvedValue({ status: "success", data: request({ statusId: 3202 }) });
+    await user.click(within(dialog).getByRole("button", { name: "Nhận đơn" }));
+    await waitFor(() => expect(mocks.write).toHaveBeenCalled());
+    expect(mocks.write.mock.calls[0][0]).toBe("accept"); expect(mocks.write.mock.calls[0][1]).toMatchObject({ acceptedCages: 12, harvestLotIds: [first, second] });
+    expect((await screen.findByRole("link", { name: /Tạo hóa đơn/ })).getAttribute("href")).toBe(`/sales/invoices/new?order=${orderId}`);
+  });
+});

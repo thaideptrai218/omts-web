@@ -16,7 +16,7 @@ import { viDateTime } from "@/features/purchase-documents/document-parts";
 import { formatDate } from "@/features/trader-purchases/presentation";
 import { AcceptDialog, PlaceDialog, ProposeDialog } from "./request-action-dialogs";
 import { RequestDetail, type RequestAction } from "./request-detail";
-import { GROUP_STATUSES, groupLabel, groupOf, inTimeRange, matchesCustomer, peopleText, statusLabel, termsOf, type PlanState, type RequestGroup } from "./request-flow";
+import { GROUP_STATUSES, groupLabel, groupOf, inTimeRange, matchesCustomer, peopleText, statusLabel, termsOf, type ChosenLots, type PlanState, type RequestGroup } from "./request-flow";
 import { findRequest, loadRequests, requestRepository } from "./request-repository";
 import { useRequestPlans } from "./use-request-plans";
 import s from "./purchase-requests.module.css";
@@ -61,7 +61,7 @@ export function PurchaseRequestsDialog({ reference, onClose, onChanged }: { refe
   const { kgPerCage } = useKgPerCage(owner ? identity.accountId : undefined);
   const [group, setGroup] = useState<RequestGroup>("waiting"), [term, setTerm] = useState(""), [time, setTime] = useState<TimeRangeValue>(allTime);
   const [selected, setSelected] = useState<string>();
-  const [action, setAction] = useState<{ kind: "accept" | "propose"; request: PurchaseRequest }>(), [placing, setPlacing] = useState(false);
+  const [action, setAction] = useState<{ kind: "accept" | "propose"; request: PurchaseRequest; lots?: ChosenLots }>(), [placing, setPlacing] = useState(false);
   const [linked, setLinked] = useState<PurchaseRequest>(), [linkError, setLinkError] = useState<string>();
   const confirmation = useActionDialog(), mutation = useMutation();
 
@@ -104,7 +104,7 @@ export function PurchaseRequestsDialog({ reference, onClose, onChanged }: { refe
     notify({ tone: "success", title: kind === "decline" ? `Đã từ chối yêu cầu mua ${name}.` : `Đã hủy yêu cầu mua ${name}.` });
     refresh();
   }
-  const run = (kind: RequestAction, request: PurchaseRequest) => { if (kind === "accept" || kind === "propose") setAction({ kind, request }); else void reasoned(kind, request); };
+  const run = (kind: RequestAction, request: PurchaseRequest, lots?: ChosenLots) => { if (kind === "accept" || kind === "propose") setAction({ kind, request, lots }); else void reasoned(kind, request); };
 
   const listState = list.error ? <ListStateMessage error={list.error} onRetry={list.reload} retryLabel="Tải lại" />
     : list.loading && !list.data ? <Skeleton />
@@ -117,10 +117,10 @@ export function PurchaseRequestsDialog({ reference, onClose, onChanged }: { refe
     listLabel="Danh sách yêu cầu mua" cards={rows.map((request) => ({ id: request.id, content: <RequestCard request={request} plan={plans.planOf(request)} kgPerCage={kgPerCage} /> }))} listState={listState}
     listNote={list.data && list.data.total > list.data.items.length ? `Đang hiện ${list.data.items.length} yêu cầu mới nhất trong ${list.data.total}. Dùng bộ lọc thời gian để thu hẹp.` : undefined}
     notice={<ErrorNotice error={linkError ?? mutation.error} />} selectedId={selected} onSelect={setSelected}
-    renderDetail={(id) => { const request = byId.get(id); return request ? <RequestDetail request={request} plan={plans.planOf(request)} owner={owner} planAccess={planAccess.view} kgPerCage={kgPerCage} onAction={(kind) => run(kind, request)} /> : null; }}
+    renderDetail={(id) => { const request = byId.get(id); return request ? <RequestDetail key={request.id} request={request} plan={plans.planOf(request)} owner={owner} planAccess={planAccess.view} kgPerCage={kgPerCage} onAction={(kind, lots) => run(kind, request, lots)} /> : null; }}
     footerStart={owner ? <Button className="w-auto" variant="ghost" onClick={() => setPlacing(true)}><InterfaceIcon name="add" className="size-4" />Lập yêu cầu thay khách</Button> : undefined}>
     {confirmation.dialog}
-    {action?.kind === "accept" && <AcceptDialog request={action.request} plan={plans.planOf(action.request)} planAccess={planAccess} onClose={() => setAction(undefined)} onChanged={refresh} />}
+    {action?.kind === "accept" && <AcceptDialog request={action.request} lots={action.lots} plan={plans.planOf(action.request)} planAccess={planAccess} onClose={() => setAction(undefined)} onChanged={refresh} />}
     {action?.kind === "propose" && <ProposeDialog request={action.request} kgPerCage={kgPerCage} onClose={() => setAction(undefined)} onChanged={refresh} />}
     {placing && <PlaceDialog onClose={() => setPlacing(false)} onPlaced={(request) => { setGroup("waiting"); setSelected(request.id); refresh(); }} />}
   </ReviewDialogLayout>;

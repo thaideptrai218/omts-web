@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
@@ -13,7 +14,8 @@ import { viDate, viDateTime } from "@/features/purchase-documents/document-parts
 import { orderHref } from "@/features/sales-orders/order-labels";
 import { REQUEST_STATUS_IDS as S } from "@/features/trader-purchases/contracts";
 import { formatDate } from "@/features/trader-purchases/presentation";
-import { acceptGate, agreementHistory, blockedReason, declineGate, flowSteps, peopleText, planGate, proposeGate, statusLabel, termsOf, type PlanInfo, type PlanState, type StepState } from "./request-flow";
+import { acceptGate, agreementHistory, blockedReason, declineGate, flowSteps, peopleText, planGate, proposeGate, statusLabel, termsOf, type PlanInfo, type PlanState, type StepState, type ChosenLots } from "./request-flow";
+import { useStockLots } from "./use-stock-lots";
 import s from "./purchase-requests.module.css";
 
 export type RequestAction = "accept" | "propose" | "decline" | "cancel";
@@ -29,8 +31,8 @@ export function Gated({ reason, children }: { reason?: string; children: ReactNo
   return <span title={reason} className="inline-flex">{children}</span>;
 }
 
-function Steps({ request, plan }: { request: PurchaseRequest; plan: PlanState }) {
-  const steps = flowSteps(request, plan), reason = blockedReason(request, plan);
+function Steps({ request, plan, lots }: { request: PurchaseRequest; plan: PlanState; lots?: ChosenLots }) {
+  const steps = flowSteps(request, plan, lots), reason = blockedReason(request, plan, lots);
   return <ol className={s.strip} aria-label="Các bước của yêu cầu mua">{steps.map((step, index) =>
     <li key={step.key} className={`${s.step} ${stepClass[step.state]}`.trim()} aria-current={step.state === "current" || step.state === "blocked" ? "step" : undefined} title={step.state === "blocked" ? reason : undefined}>
       <span className={s.stepLabel}>{`${"①②③④⑤"[index]} ${step.label}`}{step.state === "blocked" && <> <span aria-hidden="true">⚠</span><span className="sr-only"> Bị chặn: {reason}</span></>}</span>
@@ -53,7 +55,24 @@ function TermsCard({ request, kgPerCage }: { request: PurchaseRequest; kgPerCage
   </section>;
 }
 
-function PlanCard({ request, plan, canPlan, planAccess }: { request: PurchaseRequest; plan: PlanState; canPlan: boolean; planAccess: boolean }) {
+/** The weighed lots with kg left, ticked by the Owner to sell the request from stock instead of planning a harvest. */
+function StockLots({ lots, needed, chosen, onChoose }: { lots: ReturnType<typeof useStockLots>; needed: number | null; chosen: string[]; onChoose(ids: string[]): void }) {
+  const rows = lots.data ?? [];
+  if (lots.error) return <p className={s.note} role="alert">Chưa tải được lô còn dư. <button type="button" className="font-medium text-primary underline" onClick={lots.reload}>Tải lại</button></p>;
+  if (lots.loading) return <p className={s.note} role="status">Đang tìm lô còn dư…</p>;
+  if (!rows.length) return <p className={s.note}>Không có lô đã cân nào còn dư sản phẩm này.</p>;
+  const total = rows.reduce((sum, lot) => sum + lot.freeKg, 0), picked = rows.filter((lot) => chosen.includes(lot.id)).reduce((sum, lot) => sum + lot.freeKg, 0);
+  return <fieldset className={s.lots}>
+    <legend>Lô còn dư: {kgText(total)}</legend>
+    {rows.map((lot) => <label key={lot.id}>
+      <input type="checkbox" checked={chosen.includes(lot.id)} onChange={(event) => onChoose(event.target.checked ? [...chosen, lot.id] : chosen.filter((id) => id !== lot.id))} />
+      <span><strong>{lot.code}</strong> · thu {formatDate(lot.harvestDate)}</span><strong>{kgText(lot.freeKg)}</strong>
+    </label>)}
+    <p className={s.note} role="status">{chosen.length ? <>Đã chọn {kgText(picked)}{needed !== null ? ` / cần ~${kgText(needed)}` : ""}{needed !== null && picked < needed ? <span className={s.warn}> Chưa đủ</span> : null}</> : "Chọn lô để nhận đơn mà không cần thu hoạch mới."}</p>
+  </fieldset>;
+}
+
+function PlanCard({ request, plan, canPlan, planAccess, stock }: { request: PurchaseRequest; plan: PlanState; canPlan: boolean; planAccess: boolean; stock?: ReactNode }) {
   const router = useRouter(), create = planGate(request, plan);
   const info = typeof plan === "object" ? plan : undefined;
   return <section className={s.card} aria-label="Kế hoạch thu hoạch"><h4>Kế hoạch thu hoạch</h4>
@@ -61,6 +80,7 @@ function PlanCard({ request, plan, canPlan, planAccess }: { request: PurchaseReq
     {plan === "unknown" && <p className={s.note}>{planAccess ? "Chưa đọc được kế hoạch thu hoạch của đơn." : "Bạn không có quyền xem kế hoạch thu hoạch."}</p>}
     {plan === "none" && <>
       <p className={s.note}>{request.salesOrderId ? "Chưa có kế hoạch thu hoạch (KHT) cho đơn của yêu cầu này." : "Yêu cầu chưa có đơn hàng nên chưa lập được kế hoạch."}</p>
+      {stock}
       {canPlan && create.allowed && request.salesOrderId && <div><Button className="w-auto" onClick={() => router.push(newPlanHref([request.salesOrderId as string]))}><InterfaceIcon name="calendar" className="size-4" />Lập kế hoạch thu hoạch</Button></div>}
     </>}
     {info && <>
@@ -86,8 +106,13 @@ function History({ request }: { request: PurchaseRequest }) {
 }
 
 /** The right pane for the selected request: the code and status on top, the five steps, who asked, the terms in force, the harvest plan, the history of the agreement, and a footer with the buttons its status allows. */
-export function RequestDetail({ request, plan, owner, planAccess, kgPerCage, onAction }: { request: PurchaseRequest; plan: PlanState; owner: boolean; planAccess: boolean; kgPerCage?: number; onAction(action: RequestAction): void }) {
-  const accept = acceptGate(request, plan), propose = proposeGate(request), decline = declineGate(request);
+export function RequestDetail({ request, plan, owner, planAccess, kgPerCage, onAction }: { request: PurchaseRequest; plan: PlanState; owner: boolean; planAccess: boolean; kgPerCage?: number; onAction(action: RequestAction, lots?: ChosenLots): void }) {
+  // Only the Owner accepts, and only a request still waiting with no harvest planned may be sold from stock.
+  const fromStock = owner && plan === "none" && (request.statusId === S.awaiting || request.statusId === S.awaitingStaff);
+  const stock = useStockLots(request.productId, fromStock), [picked, setPicked] = useState<string[]>([]);
+  const pickedLots = fromStock ? (stock.data ?? []).filter((lot) => picked.includes(lot.id)) : [];
+  const lots: ChosenLots | undefined = pickedLots.length ? { ids: pickedLots.map((lot) => lot.id), kg: pickedLots.reduce((sum, lot) => sum + lot.freeKg, 0) } : undefined;
+  const accept = acceptGate(request, plan, lots), propose = proposeGate(request), decline = declineGate(request);
   const open = request.statusId === S.awaiting || request.statusId === S.awaitingStaff || request.statusId === S.awaitingTrader;
   const orderCode = request.salesOrderCode;
   const closedNote = request.statusId === S.declined ? `HTX đã từ chối${request.response?.note ? `: ${request.response.note}` : "."}` : request.statusId === S.cancelled ? `Yêu cầu đã hủy${request.cancelReason ? `: ${request.cancelReason}` : "."}` : undefined;
@@ -101,17 +126,18 @@ export function RequestDetail({ request, plan, owner, planAccess, kgPerCage, onA
     {request.statusId === S.awaitingTrader && <p className={s.waiting}>Đang chờ thương lái trả lời</p>}
     {owner && open && request.statusId !== S.awaitingTrader && <>
       <Gated reason={propose.reason}><Button className="w-auto" variant="secondary" disabled={!propose.allowed} onClick={() => onAction("propose")}><InterfaceIcon name="pencil" className="size-4" />Gửi điều chỉnh</Button></Gated>
-      <Gated reason={accept.reason}><Button className="w-auto" disabled={!accept.allowed} onClick={() => onAction("accept")}><InterfaceIcon name="check" className="size-4" />Nhận đơn</Button></Gated></>}
+      <Gated reason={accept.reason}><Button className="w-auto" disabled={!accept.allowed} onClick={() => onAction("accept", lots)}><InterfaceIcon name="check" className="size-4" />Nhận đơn</Button></Gated></>}
     {(request.statusId === S.accepted || request.statusId === S.ordered) && orderCode && <Link href={orderHref(orderCode)} className={buttonClassName("primary", "w-auto")}>Xem đơn đặt hàng {orderCode}</Link>}
   </>;
   return <ReviewDetailFrame label={`Chi tiết yêu cầu ${request.code ?? ""}`.trim()} title={request.code ?? "Yêu cầu mua"} aside={<span className={s.statusChip}>{statusLabel(request)}</span>} footerStart={footerStart} footerEnd={footerEnd}>
-    <Steps request={request} plan={plan} />
+    <Steps request={request} plan={plan} lots={lots} />
     <dl className={s.facts}>
       <div><dt>Khách hàng</dt><dd>{request.customer.name}{who ? ` · ${who}` : ""}</dd></div>
       <div><dt>Gửi lúc</dt><dd>{viDateTime(request.sentAt)}</dd></div>
       {request.note && <div><dt>Ghi chú</dt><dd>{request.note}</dd></div>}
     </dl>
-    <div className={s.cards}><TermsCard request={request} kgPerCage={kgPerCage} /><PlanCard request={request} plan={plan} canPlan={owner} planAccess={planAccess} /></div>
+    <div className={s.cards}><TermsCard request={request} kgPerCage={kgPerCage} /><PlanCard request={request} plan={plan} canPlan={owner} planAccess={planAccess}
+      stock={fromStock ? <StockLots lots={stock} needed={termsOf(request, kgPerCage).kg} chosen={picked} onChoose={setPicked} /> : undefined} /></div>
     <History request={request} />
   </ReviewDetailFrame>;
 }

@@ -14,11 +14,11 @@ import * as c from "@/features/operations/new-module-contracts";
 import { ErrorNotice, Field, Note, Select, businessToday, money, useMutation, useRemote } from "@/features/operations/ui";
 import { product as productSchema } from "@/features/sales-api/contracts";
 import { OrderCustomerPicker, type OrderCustomer } from "@/features/sales-orders/order-customer-picker";
-import { orderHref } from "@/features/sales-orders/order-labels";
+import { orderHref, processOrderHref } from "@/features/sales-orders/order-labels";
 import { formatDate } from "@/features/trader-purchases/presentation";
 import { productRepository } from "@/features/trader-purchases/purchase-repository";
 import { useKgPerCage } from "@/features/harvest-settings-lookup/use-kg-per-cage";
-import { estimateOf, termsOf, type PlanState } from "./request-flow";
+import { estimateOf, termsOf, type ChosenLots, type PlanState } from "./request-flow";
 import { requestRepository } from "./request-repository";
 import s from "./purchase-requests.module.css";
 
@@ -34,14 +34,15 @@ function previewText(cages: number | undefined, price: number | undefined, kgPer
 const dialogShell = (pending: boolean, onClose: () => void) => ({ open: true as const, mobileLayout: "compact" as const, dismissible: !pending, onOpenChange: (open: boolean) => { if (!open) onClose(); } });
 
 /** Where an accepted request goes next: the harvest plan it already has (harvest, then weigh), or a new plan for its order when it has none; otherwise just its order. */
-function acceptedNext(plan: PlanState | undefined, orderId: string | null | undefined, planAccess: { view: boolean; create: boolean }) {
+function acceptedNext(plan: PlanState | undefined, orderId: string | null | undefined, planAccess: { view: boolean; create: boolean }, lots?: ChosenLots) {
+  if (lots && orderId) return { href: processOrderHref(orderId) ?? "", label: "Tạo hóa đơn", note: "Bước tiếp theo: lập hóa đơn từ lô đã chọn. Lô chưa được giữ riêng cho đơn này." };
   if (typeof plan === "object" && plan.source === "harvest-plan" && planAccess.view) return { href: planHref(plan.code), label: `Mở kế hoạch thu hoạch ${plan.code}`, note: `Bước tiếp theo: thu hoạch theo kế hoạch ${plan.code}, rồi cân hàng vào phiếu cân của đơn.` };
   if (plan === "none" && orderId && planAccess.create) return { href: newPlanHref([orderId]), label: "Lập kế hoạch thu hoạch", note: "Bước tiếp theo: lập kế hoạch thu hoạch cho đơn này." };
   return undefined;
 }
 
 /** "Nhận đơn": the cages accepted (at most those agreed), the delivery day, whether the customer may pay later; afterwards the link to the order and the next step of the harvest. */
-export function AcceptDialog({ request, plan, planAccess = { view: false, create: false }, onClose, onChanged }: { request: c.PurchaseRequest; /** The harvest plan of the request, as its detail shows it. */ plan?: PlanState; planAccess?: { view: boolean; create: boolean }; onClose(): void; onChanged(): void }) {
+export function AcceptDialog({ request, plan, lots, planAccess = { view: false, create: false }, onClose, onChanged }: { request: c.PurchaseRequest; /** The harvest plan of the request, as its detail shows it. */ plan?: PlanState; /** The lots with kg left it is sold from, when no harvest is planned. */ lots?: ChosenLots; planAccess?: { view: boolean; create: boolean }; onClose(): void; onChanged(): void }) {
   const terms = termsOf(request), today = businessToday(), earliest = request.workPlan && request.workPlan.workDate > today ? request.workPlan.workDate : today;
   const max = request.agreedCages || request.requestedCages;
   const [values, setValues] = useState({ cages: String(terms.cages), pickupDate: terms.pickupDate < earliest ? earliest : terms.pickupDate, payLater: false, note: "" });
@@ -51,8 +52,10 @@ export function AcceptDialog({ request, plan, planAccess = { view: false, create
   async function submit() {
     const cages = wholeNumber(values.cages);
     if (!cages || cages > max) { setFormError(`Số lồng nhận phải từ 1 đến ${max} lồng.`); return; }
+    const needed = lots ? estimateOf(cages, null, terms.kgPerCage)?.kg : undefined;
+    if (lots && needed !== undefined && needed > lots.kg) { setFormError(`Các lô đã chọn còn ${kgText(lots.kg)}, chưa đủ ${kgText(needed)} cho ${cages} lồng.`); return; }
     if (!values.pickupDate || values.pickupDate < earliest) { setFormError(`Ngày giao phải từ ${formatDate(earliest)} trở đi${earliest > today ? " (ngày làm của kế hoạch)" : ""}.`); return; }
-    const payload = c.acceptRequestSchema.safeParse({ acceptedCages: cages, pickupDate: values.pickupDate, payLaterAgreed: values.payLater, note: values.note.trim() || null, rowVersion: request.rowVersion });
+    const payload = c.acceptRequestSchema.safeParse({ acceptedCages: cages, pickupDate: values.pickupDate, payLaterAgreed: values.payLater, note: values.note.trim() || null, rowVersion: request.rowVersion, ...(lots ? { harvestLotIds: lots.ids } : {}) });
     if (!payload.success) { setFormError(`Ghi chú tối đa ${NOTE_MAX} ký tự.`); return; }
     setFormError(undefined);
     const saved = await mutation.run(() => requestRepository.accept(request.id, payload.data));
@@ -62,7 +65,7 @@ export function AcceptDialog({ request, plan, planAccess = { view: false, create
   }
 
   if (accepted) {
-    const orderCode = accepted.salesOrderCode ?? request.salesOrderCode, next = acceptedNext(plan, accepted.salesOrderId ?? request.salesOrderId, planAccess);
+    const orderCode = accepted.salesOrderCode ?? request.salesOrderCode, next = acceptedNext(plan, accepted.salesOrderId ?? request.salesOrderId, planAccess, lots);
     return <Dialog {...dialogShell(false, onClose)} title="Đã nhận đơn">
       <div className={s.success}>
         <p>Yêu cầu {code(request)} đã được nhận: {accepted.response?.acceptedCages ?? wholeNumber(values.cages)} lồng, giao ngày {formatDate(accepted.response?.pickupDate ?? values.pickupDate)}.</p>
@@ -70,14 +73,14 @@ export function AcceptDialog({ request, plan, planAccess = { view: false, create
         <div className={s.formFooter}>
           {orderCode && <Link className="text-sm font-medium text-primary underline" href={orderHref(orderCode)}>Xem đơn đặt hàng {orderCode}</Link>}
           <Button className="w-auto" variant={next ? "secondary" : "primary"} onClick={onClose}>Xong</Button>
-          {next && <Link href={next.href} className={buttonClassName("primary", "w-auto")}><InterfaceIcon name="calendar" className="size-4" />{next.label}</Link>}
+          {next && <Link href={next.href} className={buttonClassName("primary", "w-auto")}><InterfaceIcon name={lots ? "receipt" : "calendar"} className="size-4" />{next.label}</Link>}
         </div>
       </div>
     </Dialog>;
   }
   return <Dialog {...dialogShell(mutation.pending, onClose)} title={`Nhận đơn ${code(request)}`}>
     <form className={s.form} onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-      <p className={s.note}>{request.customer.name} · {request.productName} · thương lái đặt {max} lồng.</p>
+      <p className={s.note}>{request.customer.name} · {request.productName} · thương lái đặt {max} lồng.{lots ? ` Bán từ ${lots.ids.length} lô còn dư (${kgText(lots.kg)}).` : ""}</p>
       <div className={s.formRow}>
         <UnitField label={`Số lồng nhận * (tối đa ${max})`} unit="lồng" decimals={0} required value={values.cages} disabled={mutation.pending} onChange={(cages) => setValues({ ...values, cages })} />
         <Field label="Ngày giao *" type="date" required min={earliest} value={values.pickupDate} disabled={mutation.pending} onChange={(event) => setValues({ ...values, pickupDate: event.target.value })} />
