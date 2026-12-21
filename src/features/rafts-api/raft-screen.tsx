@@ -28,7 +28,7 @@ import { NurserySeedingNotice } from "./nursery-seeding-notice";
 import { RaftCreateDialog } from "./raft-create-dialog";
 import type { RaftAccess } from "./raft-detail-panel";
 import type { WorkspaceResult } from "@/features/api-workspace/workspace-repository";
-import { defaultRaftFilters, filterRafts, readRaftsOfZones, readZoneRafts, sortRafts, type RaftFilters, type RaftSortKey, type ZonedRaftRow } from "./raft-model";
+import { defaultRaftFilters, filterRafts, raftPhaseOptions, readRaftsOfZones, readZoneRafts, sortRafts, type RaftFilters, type RaftSortKey, type ZonedRaftRow } from "./raft-model";
 import { RaftTable, raftColumns } from "./raft-table";
 import { useRememberedFilters } from "@/components/ui/management-screen/use-remembered-filters";
 
@@ -124,7 +124,7 @@ function RaftWorkspace({ zones: offered, filter, pinnedId, onRelease, helpHref }
   if (shownZones !== zonesKey) { setShownZones(zonesKey); setPage(1); setExpanded(undefined); }
   const change = (apply: () => void) => void guard.leave(() => { apply(); setPage(1); setExpanded(undefined); });
   const setFilter = <K extends keyof RaftFilters>(key: K, value: RaftFilters[K]) => change(() => setFilters(previous => ({ ...previous, [key]: value })));
-  const hasFilter = !!filters.search || filters.statusId !== defaultRaftFilters.statusId;
+  const hasFilter = !!filters.search || !!filters.phase || filters.statusId !== defaultRaftFilters.statusId;
   const zoneLabel = zoneLabelOf(zones[0]);
   const nurseryBatch = params.get("nurseryBatch");
   // Only the pre-selection leaves the address; Next keeps `useSearchParams` in step with `replaceState`, so the list is not reloaded.
@@ -134,6 +134,7 @@ function RaftWorkspace({ zones: offered, filter, pinnedId, onRelease, helpHref }
     {pinned ? <PinnedZoneField zone={pinned} filter={filter} className={styles.railSelect} beforeChange={apply => void guard.leave(apply)} onRelease={onRelease} />
       : <ZoneFilterField filter={filter} className={styles.railSelect} beforeChange={apply => void guard.leave(apply)} />}
     <FilterPills legend="Trạng thái" name="raft-status" value={filters.statusId} options={[["101", "Đang sử dụng"], ["102", "Ngừng sử dụng"]]} onChange={value => setFilter("statusId", value)} />
+    <FilterPills legend="Chu kỳ nuôi" name="raft-phase" value={filters.phase ?? ""} options={raftPhaseOptions} onChange={value => setFilter("phase", value)} />
   </>;
   return <ManagementLayout storageKey="rafts" icon="raft" title="Bè nuôi" filters={rail} filterLabel="Bộ lọc bè nuôi"
     search={<input type="search" aria-label="Tìm bè nuôi" placeholder="Theo mã bè" maxLength={200} value={filters.search} onChange={event => setFilter("search", event.target.value)} />}
