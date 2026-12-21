@@ -59,17 +59,31 @@ export const workDayPlanInfo = (plan: NonNullable<PurchaseRequest["workPlan"]>):
   ({ source: "work-day", id: plan.id, code: plan.code, date: plan.workDate, rafts: [], present: null, required: plan.requiredPeople, staffed: plan.staffed, responsible: [] });
 export const peopleText = (plan: Pick<PlanInfo, "present" | "required">) => plan.required === null ? "" : plan.present === null ? `${plan.required} người` : `${plan.present}/${plan.required}`;
 
+/** A weighed lot with free kg of the product of a request, and the lots the Owner chose to sell the request from (kg is their sum). */
+export type StockLot = { id: string; code: string; raftCode: string; harvestDate: string; freeKg: number };
+export type ChosenLots = { ids: string[]; kg: number };
+type LotLike = { id: string; lotCode: string; raftCode: string; harvestDate: string; products?: readonly { productId: string; remainingKg: number; freeKg?: number | null }[] };
+export const stockLotsOf = (lots: readonly LotLike[], productId: string): StockLot[] => lots.flatMap((lot) => {
+  const freeKg = (lot.products ?? []).filter((item) => item.productId === productId).reduce((sum, item) => sum + (item.freeKg ?? item.remainingKg), 0);
+  return freeKg > 0 ? [{ id: lot.id, code: lot.lotCode, raftCode: lot.raftCode, harvestDate: lot.harvestDate, freeKg }] : [];
+});
+const flowKg = (kg: number) => `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 }).format(kg)} kg`;
+
 export type Gate = { allowed: boolean; reason?: string };
 const yes: Gate = { allowed: true };
 const no = (reason: string): Gate => ({ allowed: false, reason });
 
-/** "Nhận đơn": the API accepts a request in 3201 or 3205 whose own work day plan is staffed, or, without one, whose order's harvest plan has every line staffed. */
-export function acceptGate(request: PurchaseRequest, plan: PlanState): Gate {
+/** "Nhận đơn": the API accepts a request in 3201 or 3205 whose own work day plan is staffed, or, without one, whose order's harvest plan has every line staffed. With no plan it also accepts one sold from chosen lots that hold enough kg. */
+export function acceptGate(request: PurchaseRequest, plan: PlanState, lots?: ChosenLots): Gate {
   if (request.statusId === S.awaitingTrader) return no("Đang chờ thương lái trả lời điều chỉnh.");
   if (request.statusId !== S.awaiting && request.statusId !== S.awaitingStaff) return no("Yêu cầu đã được xử lý.");
   if (plan === "loading") return no("Đang kiểm tra kế hoạch thu hoạch…");
   if (plan === "unknown") return yes;
-  if (plan === "none") return no(request.salesOrderId ? "Chưa có kế hoạch thu hoạch. Hãy lập kế hoạch thu hoạch rồi mời đủ người." : "Yêu cầu chưa có đơn hàng nên chưa có kế hoạch thu hoạch.");
+  if (plan === "none" && lots?.ids.length) {
+    const needed = termsOf(request).kg;
+    return needed === null || lots.kg >= needed ? yes : no(`Các lô đã chọn còn ${flowKg(lots.kg)}, chưa đủ ${flowKg(needed)}. Hãy chọn thêm lô, gửi điều chỉnh số lồng hoặc lập kế hoạch thu hoạch.`);
+  }
+  if (plan === "none") return no(request.salesOrderId ? "Chưa có kế hoạch thu hoạch. Hãy chọn lô còn dư đủ kg, hoặc lập kế hoạch thu hoạch rồi mời đủ người." : "Yêu cầu chưa có đơn hàng nên chưa có kế hoạch thu hoạch.");
   return plan.staffed ? yes : no(`Kế hoạch ${plan.code} chưa đủ người${plan.required === null ? "" : ` (${peopleText(plan)})`}. Hãy mời thêm người hoặc gửi điều chỉnh.`);
 }
 export function proposeGate(request: PurchaseRequest): Gate {
@@ -91,10 +105,11 @@ export type FlowStep = { key: "request" | "plan" | "agreement" | "accept" | "ord
 const STEP_LABELS = { request: "Yêu cầu", plan: "Kế hoạch & người", agreement: "Thoả thuận", accept: "Nhận đơn", order: "Đơn hàng" } as const;
 
 /** The five steps of a request, the one in hand highlighted; the step that blocks acceptance (no plan, short of people) is "blocked" with its reason. */
-export function flowSteps(request: PurchaseRequest, plan: PlanState): FlowStep[] {
-  const staffed = typeof plan === "object" && plan.staffed;
+export function flowSteps(request: PurchaseRequest, plan: PlanState, lots?: ChosenLots): FlowStep[] {
+  const fromLots = plan === "none" && !!lots?.ids.length && acceptGate(request, plan, lots).allowed;
+  const staffed = typeof plan === "object" && plan.staffed || fromLots;
   const step = (key: FlowStep["key"], state: StepState, note?: string): FlowStep => ({ key, label: STEP_LABELS[key], state, note });
-  const planNote = typeof plan === "object" ? (plan.staffed ? `Đủ người ${peopleText(plan)}`.trim() : `Chưa đủ người ${peopleText(plan)}`.trim()) : plan === "none" ? "Chưa lập kế hoạch" : plan === "loading" ? "Đang kiểm tra…" : undefined;
+  const planNote = fromLots ? `Bán từ ${lots.ids.length} lô còn dư` : typeof plan === "object" ? (plan.staffed ? `Đủ người ${peopleText(plan)}`.trim() : `Chưa đủ người ${peopleText(plan)}`.trim()) : plan === "none" ? "Chưa lập kế hoạch" : plan === "loading" ? "Đang kiểm tra…" : undefined;
   const agreed = request.counter ? "Thương lái đã gửi lại" : request.proposal?.agreedAt ? "Thương lái đã đồng ý" : undefined;
   const orderNote = request.salesOrderCode ?? undefined;
   const sent = step("request", "done", request.placedByCooperative ? "HTX lập thay khách" : "Thương lái gửi");
@@ -107,7 +122,7 @@ export function flowSteps(request: PurchaseRequest, plan: PlanState): FlowStep[]
   if (request.statusId === S.awaitingTrader) {
     return [sent, step("plan", staffed ? "done" : "todo", planNote), step("agreement", "current", "Chờ thương lái trả lời"), step("accept", "todo"), step("order", "todo", orderNote)];
   }
-  const blocked = !acceptGate(request, plan).allowed && plan !== "loading";
+  const blocked = !acceptGate(request, plan, lots).allowed && plan !== "loading";
   return [
     sent,
     step("plan", staffed ? "done" : blocked ? "blocked" : "current", planNote),
@@ -117,7 +132,7 @@ export function flowSteps(request: PurchaseRequest, plan: PlanState): FlowStep[]
   ];
 }
 /** The reason a blocked step gives, shown beside the ⚠. */
-export const blockedReason = (request: PurchaseRequest, plan: PlanState) => acceptGate(request, plan).reason;
+export const blockedReason = (request: PurchaseRequest, plan: PlanState, lots?: ChosenLots) => acceptGate(request, plan, lots).reason;
 
 export type HistoryEvent = { key: string; at: string; title: string; detail?: string; tone?: "danger" | "success" };
 /**

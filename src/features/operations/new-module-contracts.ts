@@ -42,8 +42,8 @@ export const purchaseRequestSchema = z.object({ id: z.guid(), customer: customer
   workPlan: requestWorkPlanSchema.nullish().catch(undefined), placedByCooperative: z.boolean().nullish(), canCancel: z.boolean().nullish() });
 export const purchaseRequestPageSchema = z.object({ items: z.array(purchaseRequestSchema), page: z.number().int().positive(), pageSize: z.number().int().positive(), total: z.number().int().nonnegative() });
 const requestText = z.string().max(1000);
-/** POST /api/purchase-requests/{id}/accept (AcceptPurchaseRequest): chỉ Chủ HTX; backend cần kế hoạch thu hoạch của yêu cầu (hoặc KHT của đơn) đã đủ người (400 "Work plan"). */
-export const acceptRequestSchema = z.strictObject({ acceptedCages: cagesSchema,pickupDate: z.iso.date(), payLaterAgreed: z.boolean(), note: requestText.nullable(), rowVersion: z.string().min(1) });
+/** POST /api/purchase-requests/{id}/accept (AcceptPurchaseRequest): chỉ Chủ HTX; backend cần kế hoạch thu hoạch của yêu cầu (hoặc KHT của đơn) đã đủ người (400 "Work plan"), hoặc khi chưa có kế hoạch thì `harvestLotIds` là các lô đã cân còn đủ kg (400 "Harvest lots"). */
+export const acceptRequestSchema = z.strictObject({ acceptedCages: cagesSchema,pickupDate: z.iso.date(), payLaterAgreed: z.boolean(), note: requestText.nullable(), rowVersion: z.string().min(1), harvestLotIds: z.array(z.guid()).min(1).max(50).optional() });
 /** POST /api/purchase-requests/{id}/decline (DeclinePurchaseRequest): lý do bắt buộc. */
 export const declineRequestSchema = z.strictObject({ note: requestText.refine((v) => v.trim().length > 0), rowVersion: z.string().min(1) });
 /** POST /api/purchase-requests/{id}/propose: fewer or as many cages as asked, a price per kg in whole VND, a pickup date (null keeps the current one). */
