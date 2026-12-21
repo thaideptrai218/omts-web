@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClassName } from "@/components/ui/button";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { WarningMark } from "@/features/harvest-plans/warning-mark";
 import { newPlanHref, planHref } from "@/features/harvest-plans/plan-labels";
@@ -40,7 +40,7 @@ function Steps({ request, plan }: { request: PurchaseRequest; plan: PlanState })
 
 function TermsCard({ request, kgPerCage }: { request: PurchaseRequest; kgPerCage?: number }) {
   const terms = termsOf(request, kgPerCage), proposal = request.statusId === S.awaitingTrader ? request.proposal : undefined;
-  return <section className={s.card} aria-label="Điều kiện đang áp dụng"><h4>Điều kiện đang áp dụng</h4>
+  return <section className={s.card} aria-label="Thông tin yêu cầu mua"><h4>Thông tin yêu cầu mua</h4>
     <dl className={s.facts}>
       <div><dt>Sản phẩm</dt><dd>{request.productName}</dd></div>
       <div><dt>Số lồng</dt><dd>{terms.cages} lồng{terms.kg !== null ? ` (~${kgText(terms.kg)})` : ""}</dd></div>
@@ -102,7 +102,7 @@ export function RequestDetail({ request, plan, owner, planAccess, kgPerCage, onA
     {owner && open && request.statusId !== S.awaitingTrader && <>
       <Gated reason={propose.reason}><Button className="w-auto" variant="secondary" disabled={!propose.allowed} onClick={() => onAction("propose")}><InterfaceIcon name="pencil" className="size-4" />Gửi điều chỉnh</Button></Gated>
       <Gated reason={accept.reason}><Button className="w-auto" disabled={!accept.allowed} onClick={() => onAction("accept")}><InterfaceIcon name="check" className="size-4" />Nhận đơn</Button></Gated></>}
-    {(request.statusId === S.accepted || request.statusId === S.ordered) && orderCode && <Link href={orderHref(orderCode)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-primary bg-primary px-3 py-2 text-[13px] font-medium text-white hover:border-primary-hover hover:bg-primary-hover lg:min-h-0 lg:py-1">Mở đơn {orderCode}</Link>}
+    {(request.statusId === S.accepted || request.statusId === S.ordered) && orderCode && <Link href={orderHref(orderCode)} className={buttonClassName("primary", "w-auto")}>Xem đơn đặt hàng {orderCode}</Link>}
   </>;
   return <ReviewDetailFrame label={`Chi tiết yêu cầu ${request.code ?? ""}`.trim()} title={request.code ?? "Yêu cầu mua"} aside={<span className={s.statusChip}>{statusLabel(request)}</span>} footerStart={footerStart} footerEnd={footerEnd}>
     <Steps request={request} plan={plan} />

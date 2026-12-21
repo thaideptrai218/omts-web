@@ -334,7 +334,7 @@ it("takes the ready sheet of the order as a locked line, shows the waiting one t
   expect(waitingBox.disabled).toBe(true); expect(waitingBox.classList.contains("omts-check")).toBe(true);
   expect(sheets.getByText("Chờ thương lái đồng ý")).toBeTruthy();
   expect(sheets.getAllByText("01/11/2026 09:30")).toHaveLength(2);
-  expect(popover.getByRole("region", { name: "Tồn tự do" })).toBeTruthy();
+  expect(popover.getByRole("region", { name: "Hàng tồn chưa gắn đơn" })).toBeTruthy();
   // The sheet leaves the invoice when unticked and comes back when ticked.
   await user.click(sheets.getByRole("checkbox", { name: "Chọn phiếu cân B01-1-P1" }));
   expect(screen.getByText("Chưa chọn lô")).toBeTruthy();

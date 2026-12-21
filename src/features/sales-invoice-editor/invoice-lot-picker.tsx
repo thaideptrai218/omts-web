@@ -83,8 +83,8 @@ function LotTable({ group, lines, lots, saved, order, onTake, onTakeSheet, onDro
         })}</tbody>
       </table>
     </section>}
-    <section className={styles.section} aria-label="Tồn tự do">
-      {order && sheets.length > 0 && <h4 className={styles.sectionTitle}>Tồn tự do</h4>}
+    <section className={styles.section} aria-label="Hàng tồn chưa gắn đơn">
+      {order && sheets.length > 0 && <h4 className={styles.sectionTitle}>Hàng tồn chưa gắn đơn</h4>}
       <table className={styles.pickerTable}>
         <thead><tr><th /><th>Lô</th><th>Ngày thu</th><th className={styles.num}>Còn (kg)</th><th className={styles.num}>Lấy ({unit})</th><th>Bán hết lô</th></tr></thead>
         <tbody>{options.map((option) => {

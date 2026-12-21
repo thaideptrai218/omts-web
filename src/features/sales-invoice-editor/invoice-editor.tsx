@@ -15,7 +15,7 @@ import { useToast } from "@/components/ui/toast-provider";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
 import { useApiWorkspace } from "@/features/api-workspace/api-workspace-shell";
 import type { WorkspaceResult } from "@/features/api-workspace/workspace-repository";
-import { customerHref, invoiceHref } from "@/features/customers/customer-links";
+import { customerDebtHref, customerHref, invoiceHref } from "@/features/customers/customer-links";
 import { useKgPerCage } from "@/features/harvest-settings-lookup/use-kg-per-cage";
 import { operationAllowed } from "@/features/operations/permissions";
 import { ErrorNotice, Skeleton, useRemote } from "@/features/operations/ui";
@@ -31,7 +31,7 @@ import { ORDERS_PATH, orderHref } from "@/features/sales-orders/order-labels";
 import { defaultPrice } from "@/features/sales-orders/order-logic";
 import { orderRepository } from "@/features/sales-orders/repository";
 import type { LotForSale, SalesInvoice, salesInvoiceSaved } from "@/features/sales-invoices/contracts";
-import { InvoiceFinishPanel } from "@/features/sales-invoices/invoice-finish-panel";
+import { InvoiceFinishPanel, invoiceOwed } from "@/features/sales-invoices/invoice-finish-panel";
 import { InvoiceQuestionDialog } from "@/features/sales-invoices/invoice-question-dialog";
 import { VietQrDialog } from "@/features/sales-invoices/vietqr-dialog";
 import { VietQrResumeNotice } from "@/features/sales-invoices/vietqr-resume-notice";
@@ -78,7 +78,7 @@ export function InvoiceEditorPage({ orderId, invoiceId, lotId }: { orderId?: str
   if (!operationAllowed("sales-invoices", identity, permissions.functionPermissions, invoiceId ? "Edit" : "Create")) return <ListStateMessage>Bạn không có quyền {invoiceId ? "sửa hóa đơn bán" : "lập hóa đơn bán"}.</ListStateMessage>;
   if (remote.loading || products.loading) return <Skeleton />;
   const failure = remote.error ?? products.error;
-  if (failure || !remote.data || !products.data) return <ListStateMessage error={failure ?? "Không tải được dữ liệu."} onRetry={() => { remote.reload(); products.reload(); }} retryLabel="Tải lại" />;
+  if (failure || !remote.data || !products.data) return <ListStateMessage error={failure ?? "Chưa tải được hóa đơn, lô hàng hoặc danh mục sản phẩm. Kiểm tra kết nối rồi bấm Tải lại."} onRetry={() => { remote.reload(); products.reload(); }} retryLabel="Tải lại" />;
   const start = remote.data;
   if (start.kind === "edit" && start.invoice.statusId === CANCELLED) return <ListStateMessage>Hóa đơn {start.invoice.code} đã hủy nên không sửa được.</ListStateMessage>;
   if (start.kind === "new" && start.draft.order.statusId !== ORDER.draft && start.draft.order.statusId !== ORDER.delivering) return <ListStateMessage>Đơn đặt hàng {start.draft.order.code} không còn ở trạng thái xử lý được.</ListStateMessage>;
@@ -119,7 +119,7 @@ function initialLines(start: Start, products: readonly ProductRow[]): EditorLine
 }
 
 function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
-  const router = useRouter(), { notify } = useToast(), confirmation = useActionDialog(), { identity } = useApiWorkspace(), { catalogue } = useVatCatalogue();
+  const router = useRouter(), { notify } = useToast(), confirmation = useActionDialog(), { identity, permissions } = useApiWorkspace(), { catalogue } = useVatCatalogue();
   const { kgPerCage } = useKgPerCage(identity.subjectType === "CooperativeOwner" ? identity.accountId : undefined); // Owner-only read: undefined for others, so kg is shown alone.
   const submitter = useInvoiceSubmit();
   const invoice = start.kind === "edit" ? start.invoice : undefined, draft = start.kind === "new" ? start.draft : undefined;
@@ -232,8 +232,10 @@ function Editor({ start, products }: { start: Start; products: ProductRow[] }) {
       const out = await submitter.run(signature, (answers) => repository.update(invoice.id, buildUpdateBody(invoice.rowVersion, form, answers, totals)), { verb: "lưu" });
       if (!out) return;
       if (out.status === "stopped") { setError(out.message); return; }
-      const savedCode = out.data.invoice.code;
-      notify({ tone: "success", title: `Đã lưu hóa đơn ${savedCode}.` });
+      const savedCode = out.data.invoice.code, owed = invoiceOwed(out.data.invoice), customerCode = out.data.invoice.customer?.code;
+      // A change that leaves the customer owing offers the next step: taking the payment on the customer's "Nợ cần thu".
+      const collect = owed > 0 && customerCode && operationAllowed("customer-payments", identity, permissions.functionPermissions, "Create") ? { description: `Khách còn nợ ${fmt(owed)} đ trên hóa đơn này.`, action: { label: "Thu tiền", href: customerDebtHref(customerCode) } } : {};
+      notify({ tone: "success", title: `Đã lưu hóa đơn ${savedCode}.`, ...collect });
       router.push(invoiceHref(savedCode));
       return;
     }

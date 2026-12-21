@@ -31,7 +31,7 @@ import { useOrderAccess, type OrderAccess } from "./order-access";
 import { OrderAdvanceFields } from "./order-advance-fields";
 import { OrderCustomerPicker, type OrderCustomer } from "./order-customer-picker";
 import { OrderQuestionDialog, type OrderQuestion } from "./order-dialogs";
-import { ORDERS_PATH, orderHref, orderStatusLabel } from "./order-labels";
+import { ORDERS_PATH, orderHref, orderStatusLabel, planHarvestHref } from "./order-labels";
 import { OrderLinesTable, type EditorLine, type LineUnit } from "./order-lines-table";
 import { buildOrderBody, defaultPrice, orderTotals, parseQuantity, validateForm, withAnswer, type Advance, type Decisions, type OrderForm } from "./order-logic";
 import { errorText, orderRepository, problemText } from "./repository";
@@ -76,7 +76,7 @@ export function OrderEditorPage({ id, copyFrom, requestId }: { id?: string; copy
   if (!(id ? access.edit : access.create)) return <ListStateMessage>Bạn không có quyền lập hoặc sửa đơn đặt hàng.</ListStateMessage>;
   if (remote.loading || products.loading || people.loading) return <Skeleton />;
   const failure = remote.error ?? products.error;
-  if (failure || !remote.data || !products.data) return <ListStateMessage error={failure ?? "Không tải được dữ liệu."} onRetry={() => { remote.reload(); products.reload(); }} retryLabel="Tải lại" />;
+  if (failure || !remote.data || !products.data) return <ListStateMessage error={failure ?? "Chưa tải được đơn đặt hàng hoặc danh mục sản phẩm. Kiểm tra kết nối rồi bấm Tải lại."} onRetry={() => { remote.reload(); products.reload(); }} retryLabel="Tải lại" />;
   const { order } = remote.data;
   if (id && order && (!order.allowedActions.includes("Edit") || order.statusId !== ORDER.draft && order.statusId !== ORDER.delivering)) return <ListStateMessage>Đơn {order.code} ở trạng thái {orderStatusLabel[order.statusId]} nên không sửa được.</ListStateMessage>;
   return <Editor access={access} start={remote.data} products={products.data} people={people.data ?? []} />;
@@ -151,7 +151,9 @@ function Editor({ access, start, products, people }: { access: OrderAccess; star
     const saved = result.data.order, qrPayment = saved.advances.filter((row) => row.statusId === PAYMENT.pending).at(-1);
     if (print) { const printed = await orderRepository.print(saved.id); if (printed.status !== "success") notify({ tone: "danger", title: errorText(printed) ?? "Không in được đơn đặt hàng." }); }
     setPending(false);
-    notify({ tone: "success", title: order ? `Đã lưu đơn đặt hàng ${saved.code}.` : `Đã đặt hàng ${saved.code}.` });
+    // The next step of an open order without a plan is its harvest plan: offered right in the message, the order filled in.
+    const planNext = saved.allowedActions.includes("PlanHarvest") && !saved.harvestPlans.length && (saved.statusId === ORDER.draft || saved.statusId === ORDER.delivering) ? planHarvestHref(saved.id) : undefined;
+    notify({ tone: "success", title: order ? `Đã lưu đơn đặt hàng ${saved.code}.` : `Đã đặt hàng ${saved.code}.`, ...(planNext ? { description: "Bước tiếp theo: lập kế hoạch thu hoạch cho đơn này.", action: { label: "Lập kế hoạch thu hoạch", href: planNext } } : {}) });
     if (result.data.advanceQr && qrPayment) setQr({ shown: { payment: { id: qrPayment.paymentId, code: qrPayment.paymentCode }, qr: result.data.advanceQr }, code: saved.code });
     else router.push(orderHref(saved.code));
   }

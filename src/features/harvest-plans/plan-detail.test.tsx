@@ -182,7 +182,8 @@ it("lists the short rafts in one dialog when the API answers CONFIRM_SHORT, and 
   await waitFor(() => expect(state.confirm).toHaveBeenCalledTimes(2));
   expect(state.confirm).toHaveBeenLastCalledWith(id(1), "p1", true);
   // What the API says about the rafts locked while short is shown with the success.
-  expect(await screen.findByText("Bè B1-01 (KNL000004) còn thiếu 1 người.")).toBeTruthy();
+  // ...followed by the next step of a confirmed plan.
+  expect((await screen.findByText(/Bè B1-01 \(KNL000004\) còn thiếu 1 người\./)).textContent).toContain("Bước tiếp theo: đến ngày thu, bấm Ghi nhận thu hoạch");
 });
 
 it("does not send confirmShort when the question about the short rafts is declined", async () => {

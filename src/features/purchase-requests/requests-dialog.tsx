@@ -120,7 +120,7 @@ export function PurchaseRequestsDialog({ reference, onClose, onChanged }: { refe
     renderDetail={(id) => { const request = byId.get(id); return request ? <RequestDetail request={request} plan={plans.planOf(request)} owner={owner} planAccess={planAccess.view} kgPerCage={kgPerCage} onAction={(kind) => run(kind, request)} /> : null; }}
     footerStart={owner ? <Button className="w-auto" variant="ghost" onClick={() => setPlacing(true)}><InterfaceIcon name="add" className="size-4" />Lập yêu cầu thay khách</Button> : undefined}>
     {confirmation.dialog}
-    {action?.kind === "accept" && <AcceptDialog request={action.request} onClose={() => setAction(undefined)} onChanged={refresh} />}
+    {action?.kind === "accept" && <AcceptDialog request={action.request} plan={plans.planOf(action.request)} planAccess={planAccess} onClose={() => setAction(undefined)} onChanged={refresh} />}
     {action?.kind === "propose" && <ProposeDialog request={action.request} kgPerCage={kgPerCage} onClose={() => setAction(undefined)} onChanged={refresh} />}
     {placing && <PlaceDialog onClose={() => setPlacing(false)} onPlaced={(request) => { setGroup("waiting"); setSelected(request.id); refresh(); }} />}
   </ReviewDialogLayout>;

@@ -1,6 +1,7 @@
 "use client";
 import { useToast } from "@/components/ui/toast-provider";
 import { useMutation } from "@/features/operations/ui";
+import { lotHref } from "@/features/products/product-helpers";
 import { invoiceSent, originPublished, type InvoiceDetail } from "./invoice-list-contracts";
 import { invoiceRepository } from "./use-invoice-list";
 
@@ -26,6 +27,8 @@ export function useInvoiceActions(invoiceId: string, onChanged: (invoice: Invoic
       description: missing.length
         ? `Lô ${missing.join(", ")} chưa đủ dữ liệu truy xuất. Bổ sung ở màn Truy xuất lô hàng rồi bấm lại.`
         : "Chưa có lô nào của hóa đơn đủ điều kiện công bố nguồn gốc.",
+      // The lot to complete is one click away: its trace, where the missing data is added and the origin published.
+      ...(missing.length ? { action: { label: `Mở truy xuất lô ${missing[0]}`, href: lotHref(missing[0]) } } : {}),
     });
     onChanged(done.invoice);
   }

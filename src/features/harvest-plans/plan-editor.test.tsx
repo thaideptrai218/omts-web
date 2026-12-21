@@ -109,7 +109,7 @@ it("starts from an order in four steps: the order and time, the rafts, the peopl
   await click(user, "Tiếp tục");
   expect((await screen.findByRole("alert")).textContent).toContain("Dòng 1: nhập số người cần.");
   needPeople();
-  const need = within(screen.getByRole("table", { name: "Đáp ứng đơn đặt hàng" }));
+  const need = within(screen.getByRole("table", { name: "Sản lượng so với đơn đặt hàng" }));
   expect(need.getByText("Đủ")).toBeTruthy();
   expect(need.getAllByText("100 kg (≈ 8 lồng)")).toHaveLength(2);
   await click(user, "Tiếp tục");
@@ -357,7 +357,7 @@ it("asks before saving a plan that is short of what the orders still need", asyn
   const cages = screen.getByLabelText("lồng dự kiến dòng 1") as HTMLInputElement;
   needPeople();
   await user.clear(cages); await user.type(cages, "4");
-  expect(within(screen.getByRole("table", { name: "Đáp ứng đơn đặt hàng" })).getByText("Thiếu 50 kg")).toBeTruthy();
+  expect(within(screen.getByRole("table", { name: "Sản lượng so với đơn đặt hàng" })).getByText("Thiếu 50 kg")).toBeTruthy();
   await click(user, "Tiếp tục");
   await click(user, "Tiếp tục");
   await click(user, "Lưu nháp");
@@ -378,7 +378,7 @@ it("cannot turn kg into cages when the API sends no kg per cage, and starts the 
   await click(user, /Thêm bè/);
   await user.selectOptions(screen.getByLabelText("Bè dòng 1"), ids.raft);
   expect((screen.getByLabelText("lồng dự kiến dòng 1") as HTMLInputElement).value).toBe("");
-  expect(within(screen.getByRole("table", { name: "Đáp ứng đơn đặt hàng" })).getAllByText("—")).toHaveLength(2);
+  expect(within(screen.getByRole("table", { name: "Sản lượng so với đơn đặt hàng" })).getAllByText("—")).toHaveLength(2);
   expect(screen.getByText(/Chưa biết một lồng nặng bao nhiêu kg/)).toBeTruthy();
 });
 
@@ -397,7 +397,7 @@ it("starts the next raft from what the first raft leaves short", async () => {
   await user.selectOptions(screen.getByLabelText("Bè dòng 2"), ids.raft3);
   needPeople(2);
   expect((screen.getByLabelText("lồng dự kiến dòng 2") as HTMLInputElement).value).toBe("40");
-  expect(within(screen.getByRole("table", { name: "Đáp ứng đơn đặt hàng" })).getByText("Đủ")).toBeTruthy();
+  expect(within(screen.getByRole("table", { name: "Sản lượng so với đơn đặt hàng" })).getByText("Đủ")).toBeTruthy();
 });
 
 it("refuses an account without the right to create plans", async () => {

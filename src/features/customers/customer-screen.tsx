@@ -74,11 +74,11 @@ const statuses = [["InUse", "Đang hoạt động"], ["Discontinued", "Ngừng h
  */
 export function CustomerScreen(props: { helpHref?: string }) {
   // A link without the code searches by ?search=<name or phone> and opens ?recordId=<id>, else the only customer of exactly that name or phone.
-  const params = useSearchParams(), linkedCode = params.get("code") ?? params.get("search") ?? "", linkedId = params.get("recordId") ?? "";
-  return <CustomerList key={`${linkedCode}:${linkedId}`} linkedCode={linkedCode} linkedId={linkedId} {...props} />;
+  const params = useSearchParams(), linkedCode = params.get("code") ?? params.get("search") ?? "", linkedId = params.get("recordId") ?? "", linkedTab = params.get("tab") ?? undefined;
+  return <CustomerList key={`${linkedCode}:${linkedId}:${linkedTab ?? ""}`} linkedCode={linkedCode} linkedId={linkedId} linkedTab={linkedTab} {...props} />;
 }
 
-function CustomerList({ helpHref, linkedCode, linkedId }: { helpHref?: string; linkedCode: string; linkedId: string }) {
+function CustomerList({ helpHref, linkedCode, linkedId, linkedTab }: { helpHref?: string; linkedCode: string; linkedId: string; /** The tab a link opens the linked customer on. */ linkedTab?: string }) {
   const context = useApiWorkspace();
   const can = (fn: string, action: string) => context.identity.subjectType === "CooperativeOwner" || context.permissions.functionPermissions.some((p) => p.functionCode === fn && p.action === action);
   const canView = can("CUSTOMERS", "View"), canCreate = can("CUSTOMERS", "Create"), canEdit = can("CUSTOMERS", "Edit"), canExport = can("CUSTOMERS", "Export"), canDebt = can("CUSTOMER_DEBTS", "View");
@@ -201,8 +201,8 @@ function CustomerList({ helpHref, linkedCode, linkedId }: { helpHref?: string; l
     </BulkBar>
     {(bulk.error || exportFile.error || bulkOutcome) && <div className={listStyles.feedback}>
       <ErrorNotice error={bulk.error || exportFile.error} />
-      {bulkOutcome && <div role="status"><p>Thành công {bulkOutcome.succeeded}, không thực hiện được {bulkOutcome.failed}. <button type="button" className={managementStyles.linkButton} onClick={() => setBulkOutcome(undefined)}>Đóng</button></p>
-        {failedOutcomes.length > 0 && <ul>{failedOutcomes.map((outcome) => <li key={outcome.id}>{data?.items.find((row) => row.id === outcome.id)?.name ?? outcome.id}: {outcome.code === "MSG-GEN-09" ? "Trạng thái hiện tại không cho phép." : "Không thực hiện được."}</li>)}</ul>}</div>}
+      {bulkOutcome && <div role="status"><p>Đã đổi trạng thái {bulkOutcome.succeeded} khách, chưa đổi được {bulkOutcome.failed} khách. <button type="button" className={managementStyles.linkButton} onClick={() => setBulkOutcome(undefined)}>Đóng</button></p>
+        {failedOutcomes.length > 0 && <ul>{failedOutcomes.map((outcome) => <li key={outcome.id}>{data?.items.find((row) => row.id === outcome.id)?.name ?? outcome.id}: {outcome.code === "MSG-GEN-09" ? "Trạng thái hiện tại của khách này không cho phép đổi." : "Chưa đổi được trạng thái; mở hồ sơ khách này và thử lại."}</li>)}</ul>}</div>}
     </div>}
     <ManagementScroller busy={loading}>
       {error ? <ListStateMessage error={error} onRetry={reload} retryLabel="Tải lại" />
@@ -225,7 +225,7 @@ function CustomerList({ helpHref, linkedCode, linkedId }: { helpHref?: string; l
               {visible.map((column) => <td key={column.key} className={column.numeric ? styles.num : undefined}>{column.render(row)}</td>)}
             </OpenableTableRow>
             {expanded === row.id && <DetailRow colSpan={columnCount} className={listStyles.detailCell}><div className={managementStyles.viewWidth}>
-              <CustomerDetailPanel id={row.id} access={access} required={settings?.requiredFields ?? noRequiredFields} onChanged={reload} onRemoved={() => { setExpanded(undefined); reload(); }} />
+              <CustomerDetailPanel id={row.id} access={access} startTab={row.code === linkedCode ? linkedTab : undefined} required={settings?.requiredFields ?? noRequiredFields} onChanged={reload} onRemoved={() => { setExpanded(undefined); reload(); }} />
             </div></DetailRow>}
           </Fragment>)}
         </tbody></table>}
