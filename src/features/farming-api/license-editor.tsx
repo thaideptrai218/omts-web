@@ -70,7 +70,7 @@ export function LicenseEditor({ mode, record, zoneId, zones, onClose, onMode, on
           if (mode === "update" && record) { const current = await mutation.run(() => repository.read("detail", { id: record.id }, licenseSchema), true); if (current) setLatest(current); }
           else { const current = await mutation.run(() => repository.read("list", { zoneId }, licenseOverviewSchema), true); if (current) setReconciliation(current); }
         }}>Tải hồ sơ mới để đối chiếu</Button>
-        {latest && <div className="mt-3 space-y-2"><p className="font-semibold">Giấy tờ hiện tại trên hệ thống</p><p>{licenseTypeLabel(latest.documentType)} · {latest.documentNumber} · {date(latest.effectiveDate)} – {date(latest.expiryDate)}</p>
+        {latest && <div className="mt-3 space-y-2"><p className="font-semibold">Giấy tờ đã lưu mới nhất</p><p>{licenseTypeLabel(latest.documentType)} · {latest.documentNumber} · {date(latest.effectiveDate)} – {date(latest.expiryDate)}</p>
           <p>{latest.issuingAuthority || "—"} · {latest.holder || "—"}</p><p>{latest.legalScope || "—"}</p><p>Vùng: {latest.zones.map((zone) => zone.code).join(", ")}</p><p>{stateLabel(latest.state)} {latest.replacedByDocumentId ? "· Đã có giấy thay thế" : ""}</p>
           {latest.fileUrl && <a className="block text-primary underline" href={latest.fileUrl} download>Tải tệp hiện tại</a>}
           {!mutation.uncertain && !latest.replacedByDocumentId && <Button type="button" className="w-auto" variant="secondary" onClick={() => { setBaseline(latest); setLatest(undefined); mutation.reviewed(); }}>Đã đối chiếu, giữ bản nháp để sửa tiếp</Button>}

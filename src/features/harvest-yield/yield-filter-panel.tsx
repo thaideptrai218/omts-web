@@ -53,7 +53,7 @@ export function YieldFilterPanel({ filters, zones, zonesLoading, zonesError, pro
             {rafts.map(raft => <option key={raft.id} value={raft.id}>{raft.label}</option>)}
           </SelectBox>
         </fieldset>
-        <fieldset className={s.group}><legend>Trạng thái số liệu</legend>
+        <fieldset className={s.group}><legend>Đã chốt số chưa</legend>
           <div className={s.pills}>{(Object.keys(statusLabel) as StatusKey[]).map(key => <button key={key} type="button" className={s.pill} aria-pressed={scope.statuses.includes(key)}
             onClick={() => onScope({ statuses: scope.statuses.includes(key) ? scope.statuses.filter(value => value !== key) : [...scope.statuses, key] })}>{statusLabel[key]}</button>)}</div>
         </fieldset>

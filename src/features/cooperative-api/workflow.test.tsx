@@ -133,13 +133,13 @@ describe("cooperative profile screen", () => {
   });
   it("keeps a conflict draft until the user explicitly adopts a reviewed version", async () => {
     repository.save.mockResolvedValue({ status: "error", code: "MSG06", httpStatus: 409, uncertain: false }); repository.read.mockResolvedValue({ status: "success", data: { ...cooperativeFixture(), rowVersion: "new" } });
-    mount(); edit(); fireEvent.click(barButton("Lưu hồ sơ")); fireEvent.click(await screen.findByRole("button", { name: "Tải dữ liệu mới để đối chiếu" })); await screen.findByText("Hồ sơ hiện tại trên hệ thống");
+    mount(); edit(); fireEvent.click(barButton("Lưu hồ sơ")); fireEvent.click(await screen.findByRole("button", { name: "Tải dữ liệu mới để đối chiếu" })); await screen.findByText("Hồ sơ đã lưu mới nhất");
     expect(nameInput().value).toBe("Tên nháp của tôi"); expect(repository.save).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Đã đối chiếu, giữ bản nháp để sửa tiếp" })); fireEvent.click(barButton("Lưu hồ sơ")); await waitFor(() => expect(repository.save).toHaveBeenCalledTimes(2)); expect(repository.save.mock.calls[1][0].rowVersion).toBe("new");
   });
   it("never replays an ambiguous write after a successful comparison read", async () => {
     repository.save.mockResolvedValue({ status: "error", httpStatus: 401, uncertain: true }); repository.read.mockResolvedValue({ status: "success", data: cooperativeFixture() });
-    mount(); edit(); fireEvent.click(barButton("Lưu hồ sơ")); fireEvent.click(await screen.findByRole("button", { name: "Tải dữ liệu mới để đối chiếu" })); await screen.findByText("Hồ sơ hiện tại trên hệ thống");
+    mount(); edit(); fireEvent.click(barButton("Lưu hồ sơ")); fireEvent.click(await screen.findByRole("button", { name: "Tải dữ liệu mới để đối chiếu" })); await screen.findByText("Hồ sơ đã lưu mới nhất");
     expect(screen.queryByRole("button", { name: "Đã đối chiếu, giữ bản nháp để sửa tiếp" })).toBeNull(); expect(barButton("Lưu hồ sơ").disabled).toBe(true); expect(repository.save).toHaveBeenCalledTimes(1);
   });
   it("does not submit twice while a save is pending", async () => {

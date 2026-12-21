@@ -57,14 +57,14 @@ it("shows Đo nhanh on the water subtab only for an In Use zone with water Creat
   state.zone = zone(102);
   const discontinued = open();
   fireEvent.click(await screen.findByRole("tab", { name: "Quan trắc nước" }));
-  await waitFor(() => expect(screen.getByText(/Ngưỡng đang áp dụng/)).toBeTruthy());
+  await waitFor(() => expect(screen.getByText(/Ngưỡng cảnh báo/)).toBeTruthy());
   expect(screen.queryByRole("button", { name: /Đo nhanh/ })).toBeNull();
   discontinued.unmount();
 
   state.zone = zone(101);
   open({ waterCreate: false });
   fireEvent.click(await screen.findByRole("tab", { name: "Quan trắc nước" }));
-  await waitFor(() => expect(screen.getByText(/Ngưỡng đang áp dụng/)).toBeTruthy());
+  await waitFor(() => expect(screen.getByText(/Ngưỡng cảnh báo/)).toBeTruthy());
   expect(screen.queryByRole("button", { name: /Đo nhanh/ })).toBeNull();
 });
 
