@@ -86,7 +86,9 @@ function RaftWorkspace({ zones: offered, filter, pinnedId, onRelease, helpHref }
     materialCreate: !frozenZone(zone) && operationAllowed("material-usages", identity, functions, "Create", zone),
     history: { seeding: operationAllowed("seeding", identity, functions, "View", zone), harvest: operationAllowed("harvest", identity, functions, "View", zone) } });
   const recordId =params.get("recordId") ?? "", linkedId = UUID.test(recordId) ? recordId : undefined;
-  const [filters, setFilters] = useRememberedFilters<RaftFilters>("rafts", defaultRaftFilters, { linked: !!linkedId || !!params.get("search"), initial: !!linkedId || !!params.get("search") ? { statusId: "", search: params.get("search") ?? "" } : undefined }), [sort, setSort] = useState<SortState>({ key: "code", direction: "asc" });
+  const [storedFilters, setFilters] = useRememberedFilters<RaftFilters>("rafts", defaultRaftFilters, { linked: !!linkedId || !!params.get("search"), initial: !!linkedId || !!params.get("search") ? { statusId: "", search: params.get("search") ?? "" } : undefined }), [sort, setSort] = useState<SortState>({ key: "code", direction: "asc" });
+  // Bộ lọc "Tất cả" đã nhớ từ bản cũ cũng về mặc định Đang sử dụng; chỉ khi mở bè bằng liên kết mới hiện cả bè ngừng sử dụng.
+  const searchLink = params.get("search"), filters = useMemo(() => !storedFilters.statusId && !linkedId && !searchLink ? { ...storedFilters, statusId: defaultRaftFilters.statusId } : storedFilters, [storedFilters, linkedId, searchLink]);
   // A link names its raft by id (`recordId`) or by code (`search`, opened when exactly one raft has that code); `tab` is the tab to open it on.
   const codeLink = !linkedId ? (params.get("search") ?? "").trim().toLowerCase() : "";
   const [page, setPage] = useState(1), [pageSize, setPageSize] = useState(10), [expanded, setExpanded] = useState(linkedId), [linkPlaced, setLinkPlaced] = useState(!linkedId && !codeLink), [linkTarget, setLinkTarget] = useState(linkedId);
@@ -133,7 +135,7 @@ function RaftWorkspace({ zones: offered, filter, pinnedId, onRelease, helpHref }
     <RailHead canReset={hasFilter} onReset={() => change(() => setFilters(defaultRaftFilters))} />
     {pinned ? <PinnedZoneField zone={pinned} filter={filter} className={styles.railSelect} beforeChange={apply => void guard.leave(apply)} onRelease={onRelease} />
       : <ZoneFilterField filter={filter} className={styles.railSelect} beforeChange={apply => void guard.leave(apply)} />}
-    <FilterPills legend="Trạng thái" name="raft-status" value={filters.statusId} options={[["101", "Đang sử dụng"], ["102", "Ngừng sử dụng"]]} onChange={value => setFilter("statusId", value)} />
+    <FilterPills legend="Trạng thái" name="raft-status" withoutAll value={filters.statusId} options={[["101", "Đang sử dụng"], ["102", "Ngừng sử dụng"]]} onChange={value => setFilter("statusId", value)} />
     <FilterPills legend="Chu kỳ nuôi" name="raft-phase" value={filters.phase ?? ""} options={raftPhaseOptions} onChange={value => setFilter("phase", value)} />
   </>;
   return <ManagementLayout storageKey="rafts" icon="raft" title="Bè nuôi" filters={rail} filterLabel="Bộ lọc bè nuôi"
