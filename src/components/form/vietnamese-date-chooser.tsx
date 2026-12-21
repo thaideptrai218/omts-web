@@ -45,7 +45,7 @@ export function VietnameseDateChooser({
   function choose() {
     const date = `${year}-${month}-${day}`;
     if (!isDateOnly(date)) {
-      setError("Ngày không hợp lệ. Kiểm tra lại ngày, tháng và năm.");
+      setError(`Tháng ${Number(month)}/${year} không có ngày ${Number(day)}. Hãy chọn lại ngày.`);
       return;
     }
     if (min && date < min) {

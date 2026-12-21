@@ -27,7 +27,7 @@ describe("PR19 dual message contracts", () => {
     expect(result).toMatchObject({ status: "http-error", code: "MSG-LABOR-03", employeeProblem: { kind: "duplicate-employee", existingEmployeeId: id } });
   });
   it("does not mistake the new invalid end-date code for an in-use blocker", () => {
-    const message = workspaceError({ status: "error", httpStatus: 409, code: "MSG-GEN-01", uncertain: false }); expect(message).not.toContain("đang được sử dụng"); expect(message).toContain("chưa hợp lệ");
+    const message = workspaceError({ status: "error", httpStatus: 409, code: "MSG-GEN-01", uncertain: false }); expect(message).not.toContain("đang được sử dụng"); expect(message).toContain("nhập chưa đúng");
   });
   it("keeps field binding in the prepared employee adapter under the new code", () => {
     expect(mapEmployeeProblem("employeeUpdate", 400, "MSG-GEN-01", { kind: "invalid-fields", fields: ["Phone number"] })).toMatchObject({ status: "invalid-fields", fields: ["phone"] });

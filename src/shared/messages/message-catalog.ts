@@ -1,12 +1,12 @@
 export const messageCatalog = {
-  "MSG-GEN-01": "Thông tin còn thiếu hoặc chưa hợp lệ. Vui lòng kiểm tra lại.",
+  "MSG-GEN-01": "Có ô còn trống hoặc nhập chưa đúng. Hãy xem lại các ô vừa nhập rồi thử lại.",
   "MSG-GEN-02": "Bản ghi đã tồn tại. Thông tin đang nhập được giữ; hãy sửa hoặc mở bản ghi hiện có để đối chiếu.",
   "MSG-GEN-03": "Chưa thể tải tệp lên. Các thông tin khác được giữ; hãy kiểm tra kết quả trước khi thử lại.",
   "MSG-GEN-04": "Hãy xác nhận trước khi tiếp tục. Thao tác này được ghi nhật ký.",
   "MSG-GEN-05": "Đã lưu thay đổi.",
   "MSG-GEN-06": "Bản ghi đang được sử dụng. Hãy xử lý các liên kết hiện tại trước khi tiếp tục.",
-  "MSG-GEN-08": "Bạn không có quyền thực hiện thao tác này. Dữ liệu chưa được thay đổi.",
-  "MSG-GEN-09": "Trạng thái hiện tại không cho phép thao tác này. Hãy tải dữ liệu mới để kiểm tra.",
+  "MSG-GEN-08": "Bạn không có quyền làm việc này, hoặc dữ liệu thuộc vùng bạn chưa được giao. Chưa có gì bị thay đổi.",
+  "MSG-GEN-09": "Bản ghi đang ở trạng thái không cho phép việc này, có thể vừa được người khác đổi. Bấm Tải lại để xem trạng thái mới.",
   "MSG-GEN-10": "Không có dữ liệu phù hợp với khoảng thời gian và bộ lọc đã chọn.",
   "MSG-ACCOUNT-02": "Tài khoản đã được tạo. Chứng từ cũ sẽ hiện sau khi hợp tác xã bổ sung liên kết. Hãy đăng nhập để tiếp tục.",
   "MSG-ACCOUNT-03": "Email hoặc số điện thoại này đã đăng ký. Hãy đăng nhập hoặc dùng Quên mật khẩu.",
@@ -62,12 +62,12 @@ export const messageCatalog = {
   "MSG-LABOR-36": "Hai kỳ lương kế tiếp là {period_1} và {period_2}. {automatic_note} Lưu thiết lập kỳ lương?",
   // Not a backend code: the 409 of finalize (MSG-LABOR-28 with reasonCode TOTALS_CHANGED) when the sheet changed since it was viewed.
   PAYROLL_TOTALS_CHANGED: "Chưa chốt bảng lương ({period}): số liệu đã thay đổi từ lần bạn xem. Trước đó {slips_before} phiếu, tổng {total_before} đ; nay {slips_now} phiếu, tổng {total_now} đ. Hãy kiểm tra rồi chốt lại.",
-  MSG01: "Vui lòng kiểm tra lại thông tin đã nhập.",
-  MSG02: "Bạn không có quyền thực hiện thao tác này.",
+  MSG01: "Có ô còn trống hoặc nhập chưa đúng. Hãy xem lại các ô vừa nhập rồi thử lại.",
+  MSG02: "Bạn không có quyền làm việc này. Nếu cần, hãy nhờ Chủ hợp tác xã cấp quyền cho tài khoản của bạn.",
   MSG03:
     "{object_name} đã tồn tại. Hệ thống không tạo bản sao; hãy kiểm tra bản ghi hiện có.",
-  MSG04: "Hệ thống đang tạm thời gián đoạn. Vui lòng thử lại sau.",
-  MSG05: "Chưa thể xử lý tệp. Vui lòng kiểm tra kết quả trước khi thử lại.",
+  MSG04: "Không kết nối được máy chủ. Hãy thử lại sau ít phút.",
+  MSG05: "Chưa xử lý được tệp. Hãy xem lại danh sách tệp đã lưu trước khi tải lên lại.",
   MSG06:
     "Dữ liệu vừa được {user_name} cập nhật lúc {time}. Thay đổi của bạn chưa được lưu; vui lòng tải dữ liệu mới để kiểm tra.",
   MSG09:
@@ -85,7 +85,7 @@ export const messageCatalog = {
   MSG16: "Mã xác minh không đúng hoặc đã hết hạn. Bạn có thể nhập lại hoặc yêu cầu mã mới.",
   MSG17: "Mật khẩu hiện tại không đúng. Mật khẩu của bạn chưa được thay đổi.",
   MSG18: "Mật khẩu của bạn đã được thay đổi.",
-  MSG19: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+  MSG19: "Phiên đăng nhập đã kết thúc. Hãy đăng nhập lại để làm tiếp.",
   MSG20:
     "Bạn không thể tự thay đổi tên đăng nhập. Vui lòng liên hệ Chủ nhiệm HTX hoặc kênh hỗ trợ.",
   MSG21:

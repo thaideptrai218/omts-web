@@ -101,7 +101,7 @@ function ReceiptsList({ helpHref, linkedCode, kind }: { helpHref?: string; linke
   async function removeSelected() {
     if (!(await confirmation.confirm(`Xóa ${selected.size} phiếu tạm đã chọn?`))) return;
     const result = await removeReceipts([...selected]);
-    if (result.status === "success") { notify({ tone: "success", title: `Đã xóa ${result.data} phiếu tạm.` }); setSelected(new Set()); reload(); } else notify({ tone: "danger", title: errorText(result) ?? "Không thực hiện được." });
+    if (result.status === "success") { notify({ tone: "success", title: `Đã xóa ${result.data} phiếu tạm.` }); setSelected(new Set()); reload(); } else notify({ tone: "danger", title: errorText(result) ?? "Chưa xóa được các phiếu tạm đã chọn. Hãy tải lại danh sách rồi thử lại." });
   }
   if (!access.view) return <p role="alert" className="rounded-card border border-border bg-surface p-6">Bạn không có quyền xem chức năng này.</p>;
 

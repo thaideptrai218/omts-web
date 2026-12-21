@@ -20,7 +20,7 @@ it("repeats a form error as a toast with its cause, without the buttons of the a
   render(<ToastProvider><AlertToasts /><Form message="Vui lòng nhập số tài khoản." /></ToastProvider>);
   fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }));
   const region = screen.getByLabelText("Thông báo hệ thống");
-  expect(await within(region).findByText("Thông tin nhập chưa hợp lệ")).toBeTruthy();
+  expect(await within(region).findByText("Cần sửa thông tin đã nhập")).toBeTruthy();
   expect(within(region).getByText("Vui lòng nhập số tài khoản.")).toBeTruthy();
   expect(within(region).queryByText(/Tải lại/)).toBeNull();
 });
@@ -51,9 +51,29 @@ it("says an unchanged error again on each try, in place of the box on screen", a
 });
 
 it("tells a system fault from a wrong field and keeps the neutral title for the rest", () => {
-  expect(alertToastKind("Chưa kết nối được dịch vụ. Hãy kiểm tra backend và thử tải lại.").title).toBe("Lỗi hệ thống hoặc kết nối");
-  expect(alertToastKind("Vui lòng kiểm tra lại thông tin đã nhập.").title).toBe("Thông tin nhập chưa hợp lệ");
-  expect(alertToastKind("Số lượng phải lớn hơn 0.").title).toBe("Thông tin nhập chưa hợp lệ");
-  expect(alertToastKind("Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.").title).toBe("Hết phiên đăng nhập");
-  expect(alertToastKind("Hóa đơn đã có phiếu trả hàng nên không thể sửa hoặc hủy.").title).toBe("Chưa thực hiện được");
+  expect(alertToastKind("Không kết nối được máy chủ. Hãy thử lại sau ít phút.").title).toBe("Mất kết nối hoặc máy chủ gặp sự cố");
+  expect(alertToastKind("Ô “Số lượng” còn trống hoặc nhập chưa đúng. Hãy sửa ô này rồi thử lại.").title).toBe("Cần sửa thông tin đã nhập");
+  expect(alertToastKind("Số lượng phải lớn hơn 0.").title).toBe("Cần sửa thông tin đã nhập");
+  expect(alertToastKind("Màn hình gửi yêu cầu không đúng. Hãy tải lại trang rồi thử lại.").title).toBe("Cần tải lại trang");
+  expect(alertToastKind("Dữ liệu vừa được người khác sửa. Bấm Tải lại để xem bản mới rồi làm lại.").title).toBe("Dữ liệu vừa thay đổi hoặc đang được dùng");
+  expect(alertToastKind("Phiên đăng nhập đã kết thúc. Hãy đăng nhập lại để làm tiếp.").title).toBe("Hết phiên đăng nhập");
+  expect(alertToastKind("Hóa đơn đã có phiếu trả hàng nên không thể sửa hoặc hủy.").title).toBe("Không làm được việc này");
+});
+
+/** Một biểu mẫu có ô Số lượng: lỗi máy chủ nêu tên ô thì con trỏ chuyển tới ô đó. */
+function NamedFieldForm() {
+  const [error, setError] = useState<string>();
+  return <form onSubmit={(event) => { event.preventDefault(); setError("Ô “Số lượng” còn trống hoặc nhập chưa đúng. Hãy sửa ô này rồi thử lại."); }}>
+    {error && <div role="alert"><p>{error}</p></div>}
+    <label>Ghi chú<input /></label>
+    <label>Số lượng *<input /></label>
+    <button type="submit">Lưu</button>
+  </form>;
+}
+
+it("moves the focus to the field a refusal names", async () => {
+  render(<ToastProvider><AlertToasts /><NamedFieldForm /></ToastProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+  await within(screen.getByLabelText("Thông báo hệ thống")).findByText(/Ô “Số lượng”/);
+  expect(document.activeElement).toBe(screen.getByLabelText(/Số lượng/));
 });

@@ -1,9 +1,10 @@
 import type { ZoneFailure } from "../domain/farming-zone";
+import { invalidFieldText } from "@/shared/messages/failure-text";
 
 export function zoneFailureText(result: ZoneFailure): string {
   switch (result.status) {
     case "forbidden":
-      return "Bạn không có quyền thực hiện thao tác này.";
+      return "Bạn không có quyền sửa vùng này. Nếu cần, hãy nhờ Chủ hợp tác xã cấp quyền cho tài khoản của bạn.";
     case "not-found":
       return "Không tìm thấy hồ sơ. Hãy đóng và tải lại danh sách để kiểm tra.";
     case "duplicate":
@@ -17,6 +18,6 @@ export function zoneFailureText(result: ZoneFailure): string {
     case "replaced":
       return "Giấy tờ này đã có bản thay thế. Hãy mở bản mới nhất để chỉnh sửa hoặc gia hạn.";
     case "invalid":
-      return "Thông tin chưa hợp lệ. Hãy kiểm tra các mục được đánh dấu trước khi lưu.";
+      return invalidFieldText({ fields: result.fields }) ?? "Có ô còn trống hoặc nhập chưa đúng. Hãy sửa các ô được đánh dấu rồi lưu lại.";
   }
 }

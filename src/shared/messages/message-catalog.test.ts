@@ -71,7 +71,7 @@ const cooperativeProvisioningMessages = [
 ] as const satisfies readonly (readonly [MessageCode, string])[];
 
 const cooperativeProfileMessages = [
-  ["MSG02", "Bạn không có quyền thực hiện thao tác này."],
+  ["MSG02", "Bạn không có quyền làm việc này. Nếu cần, hãy nhờ Chủ hợp tác xã cấp quyền cho tài khoản của bạn."],
   ["MSG10", "Hồ sơ hợp tác xã đã được lưu."],
 ] as const satisfies readonly (readonly [MessageCode, string])[];
 

@@ -74,7 +74,7 @@ it("shows the API error with a retry and no placeholder rows", async () => {
   const user = userEvent.setup();
   render(<PayrollScreen />);
   const alert = await screen.findByRole("alert");
-  expect(alert.textContent).toContain("Chưa kết nối được dịch vụ");
+  expect(alert.textContent).toContain("Không kết nối được máy chủ");
   expect(screen.queryByText("BL000001")).toBeNull();
   await user.click(screen.getByRole("button", { name: "Tải lại" }));
   await screen.findByText("BL000001");
@@ -182,7 +182,7 @@ it("shows the API error of the history with a retry, then the empty state", asyn
   render(<PayrollScreen />);
   await user.click(await screen.findByText("Bảng lương tháng 5/2026"));
   await user.click(await screen.findByRole("tab", { name: "Lịch sử thanh toán" }));
-  expect((await screen.findByRole("alert")).textContent).toContain("Chưa kết nối được dịch vụ");
+  expect((await screen.findByRole("alert")).textContent).toContain("Không kết nối được máy chủ");
   await user.click(screen.getByRole("button", { name: "Tải lại" }));
   expect(await screen.findByText("Bảng lương chưa có thanh toán.")).toBeTruthy();
 });

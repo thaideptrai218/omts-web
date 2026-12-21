@@ -72,7 +72,7 @@ it("payslips tab: empty for an employee without payslips, and an error with retr
   state.repo.employeeSlips.mockResolvedValueOnce(fail(503));
   const user = userEvent.setup();
   render(<EmployeePayslipsTab employeeId={ids.empA} />);
-  expect((await screen.findByRole("alert")).textContent).toContain("Chưa kết nối được dịch vụ");
+  expect((await screen.findByRole("alert")).textContent).toContain("Không kết nối được máy chủ");
   await user.click(screen.getByRole("button", { name: "Tải lại" }));
   await screen.findByRole("table", { name: "Phiếu lương của nhân viên" });
 });

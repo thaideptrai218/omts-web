@@ -6,7 +6,7 @@ import { accountLabel, dateLabel, employmentLabel, employeeTypeLabel } from "./e
 export function ProfileComparison({ employee }: { employee: Employee }) {
   return (
     <div className="space-y-2">
-      <h3 className="font-semibold">Hồ sơ hiện tại trên hệ thống</h3>
+      <h3 className="font-semibold">Hồ sơ đã lưu mới nhất</h3>
       <p>
         {employee.fullName} · {employee.phoneNumber || "—"} · {employmentLabel(employee.status)} ·{" "}
         {dateLabel(employee.lastWorkingDay)}

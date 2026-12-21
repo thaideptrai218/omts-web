@@ -16,6 +16,7 @@ import { handleFarmingRequest } from "../farming/farming-http";
 import { handleEmployeeApi } from "../employees/employee-api-http";
 import { readFarmingProblem } from "../backend/farming-problem-copy";
 import { readHrProblem } from "../backend/hr-problem-copy";
+import { readUserProblem } from "../backend/user-problem-copy";
 import { farmingRecordUpload, farmingRecordUploadActions, farmingRecordPayload, appendFarmingFields } from "./farming-record-upload";
 export { localFileTarget } from "./evidence-target";
 
@@ -87,7 +88,7 @@ export async function handleOperationRequest(request: Request, areaName: string)
     const context = await gateway.application(request.headers.get("cookie"));
     if (context.status !== "ready") return json({ status: "unavailable" }, 503);
     if (!operationAllowed(area.data, context.context.identity, context.context.permissions.functionPermissions, plan.permission, plan.zoneId)
-      || plan.file === "export" && !operationAllowed(area.data, context.context.identity, context.context.permissions.functionPermissions, "View", plan.zoneId)) return json({ status: "forbidden", code: "MSG02" }, 403);
+      || plan.file === "export" && !operationAllowed(area.data, context.context.identity, context.context.permissions.functionPermissions, "View", plan.zoneId)) return json({ status: "forbidden", code: "MSG02", permission: plan.permission }, 403);
     if (request.signal.aborted) return json({ status: "unavailable" }, 503);
     let payload: string | FormData | undefined = plan.body === undefined ? undefined : JSON.stringify(plan.body);
     if (plan.multipartFields) {
@@ -165,7 +166,9 @@ export async function handleOperationRequest(request: Request, areaName: string)
           const hrProblem = await readHrProblem(hrCopy);
           // A refused sale of a lot (waiting for the trader's agreement, lot not for sale) names only its reason code and the lot code.
           const saleProblem = problem ?? (area.data === "sales-invoices" ? result.saleLotProblem : undefined);
-          return json({ status: "rejected", code: result.code, ...(saleProblem ? { problem: saleProblem } : {}), ...(hrProblem ? { hrProblem } : {}), ...(result.invoiceConfirmation ? { invoiceConfirmation: result.invoiceConfirmation } : {}) }, result.httpStatus);
+          // Every other area: the field the backend names and its Vietnamese text, so the screen can say what to fix.
+          const userProblem = problem ? undefined : await readUserProblem(failedCopy);
+          return json({ status: "rejected", code: result.code, ...(saleProblem ? { problem: saleProblem } : {}), ...(userProblem ? { userProblem } : {}), ...(hrProblem ? { hrProblem } : {}), ...(result.invoiceConfirmation ? { invoiceConfirmation: result.invoiceConfirmation } : {}) }, result.httpStatus);
         }
         if (result.status !== "success" || ![200, 201, 202].includes(result.httpStatus)) return json({ status: "unavailable" }, 503);
         const parsed = plan.schema.safeParse(result.data);

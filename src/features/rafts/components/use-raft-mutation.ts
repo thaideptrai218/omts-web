@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { RaftFailure, RaftMutationResult } from "../domain/raft";
+import { invalidFieldText } from "@/shared/messages/failure-text";
 
 export function raftFailureText(result: RaftFailure): string {
   switch (result.status) {
     case "forbidden":
-      return "Bạn không còn quyền thực hiện thao tác này. Vui lòng kiểm tra lại tài khoản.";
+      return "Bạn không còn quyền sửa bè này. Nếu cần, hãy nhờ Chủ hợp tác xã cấp quyền cho tài khoản của bạn.";
     case "not-found":
       return "Không tìm thấy bè. Nội dung đang nhập vẫn được giữ lại.";
     case "conflict":
@@ -23,7 +24,7 @@ export function raftFailureText(result: RaftFailure): string {
     case "invalid-photo":
       return "Chọn ảnh JPEG hoặc PNG không quá 10 MB. Nội dung tệp phải đúng định dạng ảnh.";
     case "invalid":
-      return "Thông tin chưa hợp lệ. Vui lòng kiểm tra các ô đang nhập và sơ đồ làn nuôi.";
+      return invalidFieldText({ fields: result.fields }) ?? "Có ô còn trống hoặc nhập chưa đúng ở thông tin bè hoặc sơ đồ làn. Hãy sửa các ô được đánh dấu rồi lưu lại.";
   }
 }
 export function useRaftMutation(
