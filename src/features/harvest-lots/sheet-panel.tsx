@@ -6,7 +6,10 @@ import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { ListStateMessage } from "@/components/ui/management-screen/management-table";
 import { useToast } from "@/components/ui/toast-provider";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
+import { useApiWorkspace } from "@/features/api-workspace/api-workspace-shell";
 import type { WorkspaceResult } from "@/features/api-workspace/workspace-repository";
+import { operationAllowed } from "@/features/operations/permissions";
+import { processOrderHref } from "@/features/sales-orders/order-labels";
 import type { harvestDetail } from "@/features/cultivation-api/records-contracts";
 import { useAllowed } from "@/features/cultivation-api/records-shared";
 import { ErrorNotice, Skeleton, operationError, useRemote } from "@/features/operations/ui";
@@ -59,7 +62,8 @@ type Props = {
  * take nothing. Cages for no order go to the lot's sheet without an order, which is made the first time one is weighed into it.
  */
 export function SheetPanel({ lot, zoneId, summary, sheetId, slotsBase, onSelect, onSheetsChanged, onSaved, onDeleted }: Props) {
-  const { notify } = useToast(), confirmation = useActionDialog(), allowed = useAllowed("harvest", zoneId);
+  const { notify } = useToast(), confirmation = useActionDialog(), allowed = useAllowed("harvest", zoneId), { identity, permissions } = useApiWorkspace();
+  const mayInvoice = operationAllowed("sales-invoices", identity, permissions.functionPermissions, "Create", zoneId);
   const isFree = sheetId === FREE;
   const ref = useMemo<SheetRef>(() => ({ lotId: lot.id, sheetId, zoneId }), [lot.id, sheetId, zoneId]);
   const queueId = queueIdOf(ref);
@@ -160,7 +164,11 @@ export function SheetPanel({ lot, zoneId, summary, sheetId, slotsBase, onSelect,
     const result = await runInQueue(queueId, () => lotRepository.weigh(lot.id, zoneId, { sheetId, rowVersion: (sheetRef.current ?? current).rowVersion }), (data) => { if (data.sheet) applySheet(queueId, data.sheet); });
     setCompleting(false);
     if (result.status !== "success") { setError(failureText(result, "complete")); return; }
-    notify({ tone: "success", title: `Đã hoàn tất cân phiếu ${current.sheetCode}: ${fmt(sumKg(current.cages.map((cage) => cage.kg)))} kg.` });
+    // The next step of a completed sheet: the trader's agreement when the sheet waits for it, otherwise the invoice of its order (on this lot), for who may make invoices.
+    const done = result.data.sheet ?? current, orderId = done.salesOrderId, orderHref = orderId ? processOrderHref(orderId) : undefined;
+    const next = done.needsAgreement ? { description: `Bước tiếp theo: chờ ${done.traderName || "thương lái"} đồng ý số cân trên ứng dụng, rồi lập hóa đơn.` }
+      : orderHref && mayInvoice ? { description: `Bước tiếp theo: lập hóa đơn cho đơn ${done.orderCode ?? ""}.`.replace(" .", "."), action: { label: "Lập hóa đơn", href: `${orderHref}&lot=${encodeURIComponent(lot.id)}` } } : {};
+    notify({ tone: "success", title: `Đã hoàn tất cân phiếu ${current.sheetCode}: ${fmt(sumKg(current.cages.map((cage) => cage.kg)))} kg.`, ...next });
     onSheetsChanged(); onSaved();
   }
 

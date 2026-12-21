@@ -62,7 +62,7 @@ export function PlanEditorPage({ id, copyFrom, orderIds = [], plannedOn, startRa
   if (!(id ? access.edit : access.create)) return <ListStateMessage>Bạn không có quyền lập hoặc sửa kế hoạch thu hoạch.</ListStateMessage>;
   if (remote.loading || rafts.loading) return <Skeleton />;
   const failure = remote.error ?? rafts.error;
-  if (failure || !remote.data || !rafts.data) return <ListStateMessage error={failure ?? "Không tải được dữ liệu."} onRetry={() => { remote.reload(); rafts.reload(); }} retryLabel="Tải lại" />;
+  if (failure || !remote.data || !rafts.data) return <ListStateMessage error={failure ?? "Chưa tải được kế hoạch, danh sách bè hoặc đơn đặt hàng. Kiểm tra kết nối rồi bấm Tải lại."} onRetry={() => { remote.reload(); rafts.reload(); }} retryLabel="Tải lại" />;
   const { plan } = remote.data;
   if (plan && (!plan.allowedActions.includes("Edit") || plan.statusId === PLAN.completed || plan.statusId === PLAN.cancelled)) return <ListStateMessage>Kế hoạch {plan.code} ở trạng thái {planStatusLabel[plan.statusId]} nên không sửa được.</ListStateMessage>;
   return <Editor access={access} start={remote.data} eligible={rafts.data} plannedOn={plannedOn} startRaftId={startRaftId} />;
@@ -156,17 +156,19 @@ function Editor({ access, start, eligible, plannedOn, startRaftId }: { access: P
     if (confirm) {
       // The plan is saved by now: one call confirms it and locks the rafts; a raft short of people comes back as a question and the call is sent again.
       const confirmed = await confirmHarvestPlan(written.id, undefined, confirmation.confirm);
-      if (confirmed === "declined") { setPending(false); notify({ tone: "warning", title: `Đã lưu ${written.code} nhưng chưa chốt kế hoạch.` }); router.push(planHref(written.code)); return; }
+      if (confirmed === "declined") { setPending(false); notify({ tone: "warning", title: `Đã lưu ${written.code} nhưng chưa chốt kế hoạch.`, description: "Khi đủ người, bấm Chốt kế hoạch ở kế hoạch này." }); router.push(planHref(written.code)); return; }
       if (confirmed.status !== "success") {
         setPending(false);
-        notify({ tone: "danger", title: `Đã lưu ${written.code} nhưng chưa chốt được: ${errorText(confirmed) ?? "không rõ lỗi"}` });
+        notify({ tone: "danger", title: `Đã lưu ${written.code} nhưng chưa chốt được.`, description: `${errorText(confirmed) ?? "Máy chủ không trả lời rõ lý do."} Kiểm tra lại rồi bấm Chốt kế hoạch ở kế hoạch này.` });
         router.push(planHref(written.code));
         return;
       }
       warnings = confirmWarnings(confirmed.data);
     }
     setPending(false);
-    notify({ tone: warnings.length ? "warning" : "success", title: confirm ? `Đã lưu và chốt kế hoạch ${written.code}.` : `Đã lưu kế hoạch thu hoạch ${written.code}.`, ...(warnings.length ? { description: warnings.join(" ") } : {}) });
+    // The message says what comes next: a draft is confirmed once staffed; a confirmed plan is harvested raft by raft, then weighed in its lots.
+    const nextStep = confirm ? "Bước tiếp theo: đến ngày thu, bấm Ghi nhận thu hoạch ở từng bè rồi cân hàng ở lô thu hoạch." : "Bước tiếp theo: kiểm tra nhân công từng bè rồi bấm Chốt kế hoạch.";
+    notify({ tone: warnings.length ? "warning" : "success", title: confirm ? `Đã lưu và chốt kế hoạch ${written.code}.` : `Đã lưu kế hoạch thu hoạch ${written.code}.`, description: [...warnings, nextStep].join(" ") });
     router.push(planHref(written.code));
   }
 

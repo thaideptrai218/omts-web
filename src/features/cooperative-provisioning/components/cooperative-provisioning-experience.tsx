@@ -62,7 +62,7 @@ export function CooperativeProvisioningExperience() {
 
         <aside aria-label="Lưu ý về quy trình" className="space-y-4">
           <section className="rounded-card border border-primary/20 bg-primary-soft p-5 text-primary-hover">
-            <h2 className="font-semibold">Sau khi khởi tạo</h2>
+            <h2 className="font-semibold">Sau khi tạo hợp tác xã</h2>
             <ol className="mt-3 space-y-3 text-sm leading-6">
               <li className="flex gap-3">
                 <span className="font-bold">1.</span>

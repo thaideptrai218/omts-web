@@ -33,8 +33,9 @@ const invoiceStatus: Record<number, string> = { 3501: "Hoàn thành", 3502: "Đ�
 const requestStatus: Record<number, string> = { 3201: "Chờ phản hồi", 3202: "Đã chấp nhận", 3203: "Đã từ chối", 3204: "Đã hủy", 3206: "Hoàn thành" };
 const signed = (value: number) => value < 0 ? `-${fmt(-value)}` : fmt(value);
 
-export function CustomerDetailPanel({ id, access, required = noRequiredFields, onChanged, onRemoved }: { id: string; access: CustomerAccess; required?: RequiredFields; onChanged(): void; onRemoved(): void }) {
-  const [tab, setTab] = useState<Tab>("info");
+/** `startTab` opens the row on a tab a link names ("debt" from an invoice that left a debt), when the account may see it. */
+export function CustomerDetailPanel({ id, access, required = noRequiredFields, startTab, onChanged, onRemoved }: { id: string; access: CustomerAccess; required?: RequiredFields; startTab?: string; onChanged(): void; onRemoved(): void }) {
+  const [tab, setTab] = useState<Tab>(() => startTab === "debt" && access.debt ? "debt" : startTab === "sales" && access.history ? "sales" : "info");
   const tabs = useMemo(() => [{ key: "info" as const, label: "Thông tin" }, ...(access.history ? [{ key: "sales" as const, label: "Lịch sử bán" }] : []),
     ...(access.requests ? [{ key: "requests" as const, label: "Yêu cầu mua" }] : []), ...(access.debt ? [{ key: "debt" as const, label: "Nợ cần thu" }] : [])], [access.history, access.requests, access.debt]);
   return <section className={listStyles.detail} aria-label="Chi tiết khách hàng">

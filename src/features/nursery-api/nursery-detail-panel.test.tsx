@@ -2,8 +2,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
-const mocks = vi.hoisted(() => ({ detail: vi.fn(), save: vi.fn(), allowed: true }));
+const mocks = vi.hoisted(() => ({ detail: vi.fn(), save: vi.fn(), allowed: true, plan: false }));
 vi.mock("./service", () => ({ nurseryService: mocks }));
+vi.mock("@/features/work-day-plans/use-plan-rights", () => ({ usePlanRights: () => ({ can: () => mocks.plan }) }));
+vi.mock("@/features/work-day-plans/plan-dialog", () => ({ WorkDayPlanDialog: ({ defaults }: { defaults: Record<string, string> }) => <div role="dialog" aria-label="Kế hoạch ngày làm">{JSON.stringify(defaults)}</div> }));
 vi.mock("@/features/api-workspace/api-workspace-shell", () => ({ useApiWorkspace: () => ({ identity: {}, permissions: { functionPermissions: [] } }) }));
 vi.mock("@/features/operations/permissions", () => ({ operationAllowed: () => mocks.allowed }));
 import { nurseryDetailSchema, type NurseryDetail } from "./contracts";
@@ -13,10 +15,10 @@ const batch = nurseryDetailSchema.parse({ id: "n", code: "NU01", zoneId: "z", zo
   startDate: "2026-11-01", daysNursing: 13, statusId: 4002, status: "Completed", rowVersion: "v1", canCorrectSurvivors: true, survivors: 900,
   seeded: 400, remaining: 500, seedLot: { id: "lot", code: "PN1-1", itemName: "Giống hàu", unit: "con" },
   usage: [{ raftId: "r", raftCode: "B1-06", cycleId: "c", seeded: 400, lastSeedingOn: "2026-11-12" }] });
-afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.allowed = true; });
-function mount(record: NurseryDetail, onComplete = vi.fn()) {
+afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.allowed = true; mocks.plan = false; });
+function mount(record: NurseryDetail, onComplete = vi.fn(), openSeeding = false) {
   mocks.detail.mockResolvedValue({ status: "success", data: record });
-  render(<NurseryDetailPanel id="n" zoneId="z" onChanged={vi.fn()} onCorrect={vi.fn()} onComplete={onComplete}
+  render(<NurseryDetailPanel id="n" zoneId="z" onChanged={vi.fn()} onCorrect={vi.fn()} onComplete={onComplete} openSeeding={openSeeding}
     guard={{ dirty: { current: false }, pending: { current: false }, leave: vi.fn(), dialog: undefined }} />);
 }
 describe("nursery detail V2", () => {
@@ -81,6 +83,21 @@ describe("nursery detail V2", () => {
     mount({ ...batch, crew: [{ id: "00000000-0000-4000-8000-000000000005", code: "NV01", name: "An" }] });
     await screen.findByText("Kho ươm");
     expect(screen.queryByRole("button", { name: "Hoàn tất ươm" })).toBeNull();
+  });
+  it("plans the seeding of a waiting batch right here, with the batch and its zone filled in, when the account may plan", async () => {
+    mocks.plan = true; mount(batch);
+    fireEvent.click(await screen.findByRole("button", { name: "Thả giống vào bè" }));
+    expect(JSON.parse(screen.getByRole("dialog", { name: "Kế hoạch ngày làm" }).textContent!)).toEqual({ kind: "Seeding", zoneId: "z", sourceBatchId: "n" });
+    expect(screen.queryByRole("link", { name: "Thả giống" })).toBeNull();
+  });
+  it("opens the seeding plan straight away from a ?seed=1 link", async () => {
+    mocks.plan = true; mount(batch, vi.fn(), true);
+    expect(await screen.findByRole("dialog", { name: "Kế hoạch ngày làm" })).toBeTruthy();
+  });
+  it("plans the care of a running batch", async () => {
+    mocks.plan = true; mount({ ...batch, statusId: 4001, canEdit: true, canComplete: true });
+    fireEvent.click(await screen.findByRole("button", { name: "Lên kế hoạch chăm sóc" }));
+    expect(JSON.parse(screen.getByRole("dialog", { name: "Kế hoạch ngày làm" }).textContent!)).toEqual({ kind: "Nursery", nurseryAction: "Care", zoneId: "z", nurseryBatchId: "n" });
   });
   it("hides write actions without edit permission", async () => {
     mocks.allowed = false; mount(batch);

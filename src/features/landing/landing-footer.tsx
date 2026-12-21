@@ -22,7 +22,7 @@ export function LandingFooter({ links, entry }: Props) {
         </a>
       </section>
       <nav aria-labelledby="foot-links">
-        <h2 id="foot-links" className={s.heading}>Cổng thông tin</h2>
+        <h2 id="foot-links" className={s.heading}>Liên kết nhanh</h2>
         <div className={s.links}>{links}<a href="/landing/nguon-anh.txt">Nguồn ảnh</a><Link href={entry.href}>{entry.label}</Link></div>
       </nav>
     </div>

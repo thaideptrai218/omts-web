@@ -2,6 +2,7 @@
 import { useEffect } from "react";
 import { useToast } from "@/components/ui/toast-provider";
 import { alertToastKind } from "./alert-toast-kind";
+import { focusNamedField } from "./focus-named-field";
 
 const ALERT = '[role="alert"]';
 // The toasts themselves, and full-page fallbacks that are already all the user sees.
@@ -62,6 +63,8 @@ export function AlertToasts() {
         if (announced.get(element) === text) continue;
         announced.set(element, text);
         messages.push(text);
+        // A refusal that names a field of the form just submitted takes the user to that field.
+        if (acted?.contains(element)) focusNamedField(text, acted);
       }
       waiting.clear();
       show(messages);

@@ -21,7 +21,7 @@ export const yieldColumns: readonly ColumnDef[] = [
   { key: "daysToLast", label: "Ngày nuôi đến lần thu cuối", sort: "daysToLast", num: true },
   { key: "nurseryQuantityIn", label: "Mảnh vào ươm (ước tính)", sort: "nurseryQuantityIn", num: true },
   { key: "nurseryLossPieces", label: "Hao hụt ươm (ước tính)", sort: "nurseryLossPieces", num: true },
-  { key: "status", label: "Trạng thái số liệu" },
+  { key: "status", label: "Đã chốt số chưa" },
 ];
 export const allColumnKeys = yieldColumns.map((column) => column.key);
 const storageKey = "omts.harvest-yield.columns";

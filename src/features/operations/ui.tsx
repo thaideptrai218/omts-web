@@ -18,7 +18,6 @@ import { farmingErrorText } from "@/features/cultivation-api/farming-error-text"
 export function operationError(result: Exclude<WorkspaceResult<unknown>, { status: "success" }>) {
   const farming = farmingErrorText(result);
   if (farming !== undefined) return farming;
-  if (result.httpStatus === 401 && result.uncertain) return "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại và đối chiếu kết quả trước khi lập lượt mới.";
   const hr = hrProblemMessage(result.code, result.hrProblem);
   if (hr) return hr;
   const messages: Record<string, string> = { MSG41: "Số tiền phải là bội số của 1.000 đồng.", MSG45: "Số tiền hoặc số lượng vượt mức cho phép. Hãy đối chiếu số còn nợ hoặc số còn được trả.",
@@ -30,9 +29,8 @@ export function operationError(result: Exclude<WorkspaceResult<unknown>, { statu
     "MSG-CLAIM-03": "Hóa đơn đã bị hủy hoặc đã trả hàng nên chưa thể chấp nhận khiếu nại này.",
     "MSG-PURCHASE-05": "Khoản chi vượt công nợ hiện tại. Hãy đối chiếu và xác nhận phần trả trước nếu muốn tiếp tục.",
     "MSG-PURCHASE-06": "Mã giao dịch ngân hàng đã được ghi nhận. Hãy đối chiếu trước khi xác nhận dùng lại mã này.",
-    "MSG-GEN-09": "Trạng thái hiện tại không cho phép thao tác. Hãy đọc dữ liệu mới để đối chiếu.",
-    MSG59: "Số lượng phải lớn hơn 0, tối đa 3 chữ số thập phân; đơn giá phải là số nguyên không âm.", MSG61: "Trạng thái hiện tại không cho phép thao tác này. Hãy tải dữ liệu mới để kiểm tra.",
-    MSG28: "Ngưỡng tối thiểu phải nhỏ hơn ngưỡng tối đa.", MSG05: "Chưa thể xử lý tệp. Hãy kiểm tra kết quả trước khi tải lại.", MSG04: "Dịch vụ chưa phản hồi. Hãy kiểm tra bản ghi đã lưu trước khi thử lại." };
+    MSG59: "Số lượng phải lớn hơn 0, tối đa 3 chữ số thập phân; đơn giá phải là số nguyên không âm.", MSG61: "Bản ghi đang ở trạng thái không cho phép việc này, có thể vừa được người khác đổi. Bấm Tải lại để xem trạng thái mới.",
+    MSG28: "Ngưỡng tối thiểu phải nhỏ hơn ngưỡng tối đa.", MSG05: "Chưa xử lý được tệp. Hãy xem lại danh sách tệp đã lưu trước khi tải lên lại.", MSG04: "Máy chủ chưa trả lời. Hãy tải lại để xem việc vừa làm đã lưu chưa rồi mới thử lại." };
   return result.code && messages[result.code] || workspaceError(result);
 }
 

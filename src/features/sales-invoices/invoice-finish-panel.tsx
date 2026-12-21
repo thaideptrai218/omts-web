@@ -2,10 +2,15 @@
 import { SalesVatRow } from "@/features/sales-pos/line-vat-field";
 import { useCallback, useState } from "react";
 import { z } from "zod";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { Button, buttonClassName } from "@/components/ui/button";
 import { StatusPill } from "@/components/ui/management-page";
 import { InvoiceQrCard } from "@/features/invoice-qr/invoice-qr-card";
+import { useApiWorkspace } from "@/features/api-workspace/api-workspace-shell";
+import { customerDebtHref, invoiceHref } from "@/features/customers/customer-links";
+import { operationAllowed } from "@/features/operations/permissions";
 import { createOperationsRepository } from "@/features/operations/repository";
+import { lotHref } from "@/features/products/product-helpers";
 import { safeUrl } from "@/features/sales-invoice-list/invoice-info-tab";
 import { ErrorNotice, money, operationError, Skeleton, useRemote } from "@/features/operations/ui";
 import { publishCheck, salesInvoiceSent, type SalesInvoice } from "./contracts";
@@ -19,6 +24,30 @@ type Sent = z.infer<typeof salesInvoiceSent>;
 function noQrReason(lots: Sent["lots"]): string {
   const blocked = lots.filter((lot) => lot.originState !== "Published").map((lot) => lot.lotCode);
   return blocked.length ? `lô ${blocked.join(", ")} chưa đủ dữ liệu để công bố nguồn gốc.` : "chưa có lô nào của hóa đơn đủ điều kiện công bố nguồn gốc.";
+}
+
+const PAYMENT_CANCELLED = 3603;
+/** Số khách còn nợ trên hóa đơn: tổng (trừ giảm giá sau khiếu nại) trừ các khoản đã trả, không tính khoản đã hủy; khoản trả lại khách làm tăng nợ. */
+export function invoiceOwed(invoice: Pick<SalesInvoice, "total" | "priceCutTotal" | "payments" | "allocatedPayments">): number {
+  const paid = [...(invoice.payments ?? []), ...(invoice.allocatedPayments ?? [])].reduce((sum, payment) => payment.statusId === PAYMENT_CANCELLED ? sum : sum + (payment.kind === "PaidBack" ? -payment.amount : payment.amount), 0);
+  return Math.max(0, invoice.total - invoice.priceCutTotal - paid);
+}
+
+/** Bước tiếp theo sau khi hóa đơn đã lập và gửi: thu phần khách còn nợ, công bố nguồn gốc các lô chưa công bố, xem hóa đơn. Mỗi nút chỉ hiện với người có quyền làm bước đó. */
+function NextSteps({ invoice, lots }: { invoice: SalesInvoice; lots: Sent["lots"] }) {
+  const { identity, permissions } = useApiWorkspace(), functions = permissions.functionPermissions;
+  const owed = invoiceOwed(invoice), customerCode = invoice.customer?.code;
+  const collect = owed > 0 && !!customerCode && operationAllowed("customer-payments", identity, functions, "Create");
+  // A lot not yet public is published from its trace: offered to who may publish (PROVENANCE), shown as "Xem truy xuất" to who may only read it.
+  const mayPublish = operationAllowed("lot-tracing", identity, functions, "Publish"), unpublished = operationAllowed("lot-tracing", identity, functions) ? lots.filter((lot) => lot.originState !== "Published") : [];
+  const seeInvoice = operationAllowed("sales-invoice-list", identity, functions);
+  if (!collect && !unpublished.length && !seeInvoice) return null;
+  return <div className={s.actions} aria-label="Bước tiếp theo" role="group">
+    {owed > 0 && <p className={s.hint}>Khách còn nợ {money(owed)} trên hóa đơn này.{collect ? "" : " Báo người phụ trách thu tiền để thu."}</p>}
+    {collect && customerCode && <Link className={buttonClassName("primary", "w-auto")} href={customerDebtHref(customerCode)}>Thu tiền</Link>}
+    {unpublished.map((lot) => <Link key={lot.harvestLotId} className={buttonClassName("secondary", "w-auto")} href={lotHref(lot.lotCode)}>{mayPublish ? `Công bố nguồn gốc lô ${lot.lotCode}` : `Xem truy xuất lô ${lot.lotCode}`}</Link>)}
+    {seeInvoice && <Link className={buttonClassName("secondary", "w-auto")} href={invoiceHref(invoice.code)}>Xem hóa đơn</Link>}
+  </div>;
 }
 
 /** Sau khi lập xong (SALE-05 bước 9-11): hỏi có kèm mã QR nguồn gốc không, gửi hóa đơn cho khách và cho phép gửi lại. `onDone` đưa người dùng về nơi họ bắt đầu (danh sách đơn đặt hàng). */
@@ -77,6 +106,7 @@ export function InvoiceFinishPanel({ invoice, change, subtracted, onDone, doneLa
           {qr && <InvoiceQrCard url={qr} invoiceCode={sent.invoice.code} lines={sent.invoice.lines} />}
           {wantedQr && !sent.qrUrl && <p role="status" className={s.hint}>Chưa tạo được mã QR: {noQrReason(sent.lots)} Hóa đơn vẫn hợp lệ nhưng sẽ không có mã QR; hãy bổ sung dữ liệu truy xuất của lô trước khi lập hóa đơn sau.</p>}
           {sent.deliveryStatus !== "Sent" && <p role="status" className={s.hint}>{sendFailureText(sent)}</p>}
+          <NextSteps invoice={sent.invoice} lots={sent.lots} />
           <ErrorNotice error={error} />
           <div className={s.actions}>
             {sent.deliveryStatus !== "Sent" && !!sent.invoice.customer && <Button className="w-auto" variant="secondary" isPending={busy} onClick={() => void run("resend", {})}>Gửi lại</Button>}

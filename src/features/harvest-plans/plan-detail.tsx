@@ -13,6 +13,7 @@ import { viDateTime } from "@/features/purchase-documents/document-parts";
 import docStyles from "@/features/purchase-documents/purchases.module.css";
 import { productHref } from "@/features/products/product-helpers";
 import { LotLink } from "@/features/products/lot-link";
+import { lotWeighHref, lotsHref } from "@/features/harvest-lots/lot-labels";
 import { orderHref } from "@/features/sales-orders/order-labels";
 import listStyles from "@/features/suppliers-api/suppliers.module.css";
 import { PLAN, type PlanAction, type PlanView } from "./contracts";
@@ -28,6 +29,12 @@ import styles from "./plans.module.css";
 import { errorText, planRepository, type Result } from "./repository";
 
 type Tab = "info" | "staffing" | "weighing";
+
+/** Under a harvested raft, the next step of its lot: weigh it while it has no kg, otherwise open it (its sheets, its invoice). */
+function LotNextLink({ lot }: { lot: { lotCode: string; weighedKg?: number | null } }) {
+  const weighed = lot.weighedKg != null;
+  return <Link className={`${docStyles.link} ${docStyles.sub}`} href={weighed ? lotsHref(lot.lotCode) : lotWeighHref(lot.lotCode)}>{weighed ? "Mở lô thu hoạch" : "Cân hàng"}</Link>;
+}
 const tabs = [{ key: "info" as const, label: "Thông tin" }, { key: "staffing" as const, label: "Bè và nhân công" }, { key: "weighing" as const, label: "Cân và giao hàng" }];
 const dash = (value: string | null | undefined) => value || "—";
 
@@ -55,14 +62,15 @@ function Body({ plan, access, onChanged }: { plan: PlanView; access: PlanAccess;
   // A purchase request behind an order is accepted before the plan is confirmed.
   const waiting = can("Confirm") ? pendingOfPlan(plan.orders) : [];
 
-  async function run(work: () => Promise<Result<unknown> | "declined">, done: string) {
+  async function run(work: () => Promise<Result<unknown> | "declined">, done: string, next?: string) {
     setPending(true); setError(undefined);
     const result = await work();
     setPending(false);
     if (result === "declined") return;
     if (result.status === "success") {
       const warnings = confirmWarnings(result.data);
-      notify({ tone: warnings.length ? "warning" : "success", title: done, ...(warnings.length ? { description: warnings.join(" ") } : {}) });
+      const description = [...warnings, ...(next ? [next] : [])].join(" ");
+      notify({ tone: warnings.length ? "warning" : "success", title: done, ...(description ? { description } : {}) });
       onChanged();
     } else setError(errorText(result));
   }
@@ -73,7 +81,7 @@ function Body({ plan, access, onChanged }: { plan: PlanView; access: PlanAccess;
   async function confirmPlan() {
     if (!await confirmation.confirm(`Chốt kế hoạch thu hoạch ${plan.code}? Các bè chưa chốt lịch được chốt đội cùng lúc; sau đó các bè ghi nhận thu hoạch theo kế hoạch ngày làm.`)) return;
     // One call confirms the KHT and locks the rafts; a raft short of people comes back as a question (CONFIRM_SHORT) and the call is sent again.
-    await run(() => confirmHarvestPlan(plan.id, plan.rowVersion, confirmation.confirm), `Đã chốt kế hoạch ${plan.code}.`);
+    await run(() => confirmHarvestPlan(plan.id, plan.rowVersion, confirmation.confirm), `Đã chốt kế hoạch ${plan.code}.`, "Bước tiếp theo: đến ngày thu, bấm Ghi nhận thu hoạch ở từng bè rồi cân hàng ở lô thu hoạch.");
   }
 
   return <div className={listStyles.tabBody}>{confirmation.dialog}
@@ -98,7 +106,7 @@ function Body({ plan, access, onChanged }: { plan: PlanView; access: PlanAccess;
         <td><Link className={docStyles.link} href={farmingReferenceHref("raft", { zoneId: line.zone.id, recordId: line.raftId, search: line.raftCode })}>{line.raftCode}</Link>{line.note && <span className={docStyles.sub}>{line.note}</span>}</td>
         <td>{line.expectedProduct ? <><Link className={docStyles.link} href={productHref(line.expectedProduct.code)}>{line.expectedProduct.name} ({line.expectedProduct.code})</Link></> : "—"}</td>
         <td className={docStyles.num}>{line.expectedCageCount == null ? "—" : line.expectedCageCount.toLocaleString("vi-VN")}</td>
-        <td>{line.lot ? <LotLink className={docStyles.link} code={line.lot.lotCode} /> : "—"}</td>
+        <td>{line.lot ? <><LotLink className={docStyles.link} code={line.lot.lotCode} />{access.viewHarvests && <LotNextLink lot={line.lot} />}</> : "—"}</td>
         <td><PlanLineActions plan={plan} line={line} access={access} onChanged={onChanged} /></td>
       </tr>)}
       {!plan.lines.length && <tr><td colSpan={6} className={docStyles.empty}>Kế hoạch chưa có dòng nào.</td></tr>}</tbody></table></div>

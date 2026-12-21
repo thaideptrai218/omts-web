@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { CollapsibleSection } from "@/components/ui/management-screen/management-table";
 import { loadOptions } from "@/features/operations/lookups";
 import { attendanceSettingsSchema } from "@/features/operations/new-module-contracts";
@@ -130,6 +130,16 @@ export function PlanPlaceFields({ values, set, plan, fixed, choices }: { values:
     const batch = allBatches.find((item) => item.id === batchId);
     set({ sourceBatchId: batchId, expectedQuantity: batch ? String(batch.available) : "", ...(chosenRaft && raftBlock(chosenRaft, batch?.kindProductId, plan?.raft?.id) ? { raftId: "" } : {}) });
   }
+  // A new plan opened from a nursery batch ("Thả giống vào bè") starts with that batch: once the zone's batches are read, the pieces it still has fill the quantity,
+  // or the batch is let go (the select then asks for one) when the zone no longer offers it with pieces left. Done once, so a quantity the owner clears stays cleared.
+  const prefilled = useRef(false);
+  useEffect(() => {
+    if (prefilled.current || plan || !seeding || !values.sourceBatchId || !options.data) return;
+    prefilled.current = true;
+    const batch = options.data.batches.find((item) => item.id === values.sourceBatchId);
+    if (!batch || batch.available <= 0) set({ sourceBatchId: "", expectedQuantity: "" });
+    else if (!values.expectedQuantity) set({ expectedQuantity: String(batch.available) });
+  }, [plan, seeding, values.sourceBatchId, values.expectedQuantity, options.data, set]);
   const pickLot = (lotId: string) => set({ sourceSeedLotId: lotId, expectedQuantity: lotList.find((lot) => lot.id === lotId) ? String(lotList.find((lot) => lot.id === lotId)!.available) : "" });
   const pieces = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 3 });
 

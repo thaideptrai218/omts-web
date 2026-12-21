@@ -27,7 +27,9 @@ import type { JourneyAction } from "@/features/cycles-api/cycle-journey-model";
 import { IN_USE, raftStatusLabel, type RaftDetail } from "./raft-model";
 import { CompleteSeedingJourneyDialog } from "./raft-journey-record";
 
-const viewOnly: CycleAccess = { view: true, create: false, edit: false, remove: false, logs: false, logsCreate: false, logsEdit: false };
+/** The finished nursery batch the raft screen was opened for ("Thả giống" of a batch, `?nurseryBatch=<id>`): a new seeding plan starts with it chosen. Read when the plan opens, so "Bỏ chọn" on the notice is respected. */
+const linkedNurseryBatch = () => typeof window === "undefined" ? undefined : new URLSearchParams(window.location.search).get("nurseryBatch")?.trim() || undefined;
+const viewOnly: CycleAccess ={ view: true, create: false, edit: false, remove: false, logs: false, logsCreate: false, logsEdit: false };
 type Summary = z.infer<typeof cycleSummary>;
 /**
  * "Chu kỳ nuôi": the cycle screen inside the raft. No open cycle: "Bắt đầu chu kỳ". An open cycle: its journey (thả giống, thu hoạch, tổng kết with "Kết thúc chu kỳ").
@@ -39,7 +41,7 @@ export function RaftCyclesTab({ raft, zoneId, zoneLabel, access, guard, onChange
   raft: RaftDetail; zoneId: string; zoneLabel: string; access: CycleAccess | undefined; guard: UnsavedGuard; onChanged(notice: string): void; onOpenLogs(): void;
 }) {
   const router = useRouter(), planRights = usePlanRights();
-  const [planning, setPlanning] = useState<{ planId?: string }>();
+  const [planning, setPlanning] = useState<{ planId?: string; sourceBatchId?: string }>();
   const openPlans = useRaftOpenPlans(raft.id, zoneId, planRights.can("View", zoneId));
   const history = useStickyRemote(useCallback((signal: AbortSignal) => readCycles({ action: "history", raftId: raft.id }, cycleHistory, signal), [raft.id]));
   const [planOpen, setPlanOpen] = useState(false), [completing, setCompleting] = useState(false), [viewing, setViewing] = useState<Summary>(), [revision, setRevision] = useState(0);
@@ -53,16 +55,17 @@ export function RaftCyclesTab({ raft, zoneId, zoneLabel, access, guard, onChange
   const startRecording = (action: JourneyAction) => {
     if (action.key === "journey-seeding-complete") setCompleting(true);
     else if (action.screen === "harvest") router.push(newPlanHref([], undefined, raft.id));
-    else setPlanning({});
+    else setPlanning({ sourceBatchId: linkedNurseryBatch() });
   };
   const changed = (notice: string) => { history.reload(); setRevision(value => value + 1); onChanged(notice); };
+  const planSeeding = planRights.can("Create", zoneId);
   if (history.loading && !cycles) return <Skeleton />;
   if (!cycles) return <ListStateMessage error={history.error ?? "Không tải được chu kỳ của bè."} onRetry={history.reload} retryLabel="Tải lại" />;
   return <>
     {open
       ? <CycleJourneyTab key={`${open.id}:${revision}`} part="all" row={row} zoneId={zoneId} access={rights} onJump={tab => void guard.leave(() => { if (tab === "logs") onOpenLogs(); else setPlanOpen(true); })} onChanged={changed} onRecord={startRecording}
         openPlans={{ ...(openPlans.seeding ? { seeding: { id: openPlans.seeding.id, label: planChipText(openPlans.seeding) } } : {}), ...(openPlans.harvest ? { harvest: { id: openPlans.harvest.id, label: planChipText(openPlans.harvest) } } : {}) }} onOpenPlan={planId => setPlanning({ planId })} />
-      : <CycleStartAction row={row} zoneId={zoneId} zoneLabel={zoneLabel} canCreate={rights.create} variant="empty" onStarted={() => changed("Đã bắt đầu chu kỳ nuôi")} />}
+      : <CycleStartAction row={row} zoneId={zoneId} zoneLabel={zoneLabel} canCreate={rights.create} variant="empty" onStarted={() => changed(planSeeding ? `Đã bắt đầu chu kỳ nuôi bè ${raft.code}. Bước tiếp theo: bấm Lên kế hoạch thả giống ở bước Thả giống của hành trình.` : `Đã bắt đầu chu kỳ nuôi bè ${raft.code}.`)} />}
     {cycles.length > 0 && <section aria-label="Lịch sử chu kỳ" className="mt-4">
       <h4 className="mb-2 text-sm font-semibold">Lịch sử chu kỳ</h4>
       <table className={styles.subTable}><thead><tr><th scope="col">Chu kỳ</th><th scope="col">Bắt đầu</th><th scope="col">Đóng</th><th scope="col">Loại hàu</th><th scope="col">Tình trạng</th></tr></thead>
@@ -76,7 +79,7 @@ export function RaftCyclesTab({ raft, zoneId, zoneLabel, access, guard, onChange
       <CyclePlanTab key={open.id} row={row} zoneId={zoneId} access={rights} dirtyRef={guard.dirty} onChanged={notice => { setPlanOpen(false); changed(notice); }} />
     </Dialog>}
     {completing && open && <CompleteSeedingJourneyDialog zoneId={zoneId} cycleId={open.id} onClose={() => setCompleting(false)} onDone={() => { setCompleting(false); changed(""); }} />}
-    {planning && <WorkDayPlanDialog key={planning.planId ?? "new"} planId={planning.planId} defaults={{ kind: "Seeding", zoneId, raftId: raft.id }} onChanged={() => openPlans.refresh()} onClose={() => { setPlanning(undefined); openPlans.refresh(); }} />}
+    {planning && <WorkDayPlanDialog key={planning.planId ?? "new"} planId={planning.planId} defaults={{ kind: "Seeding", zoneId, raftId: raft.id, sourceBatchId: planning.sourceBatchId }} onChanged={() => openPlans.refresh()} onClose={() => { setPlanning(undefined); openPlans.refresh(); }} />}
     {viewing && <Dialog open size="xl" title={`Chu kỳ từ ${formatVietnameseDate(viewing.startDate)}`} onOpenChange={next => { if (!next) setViewing(undefined); }}>
       <Facts items={[["Bắt đầu", formatVietnameseDate(viewing.startDate)], ["Kết thúc", viewing.closeDate ? formatVietnameseDate(viewing.closeDate) : "Đang nuôi"], ["Loại hàu", farmedKindText(viewing)], ["Đợt ươm", viewing.nurseryCode]]} />
       <div className="mt-3"><CycleJourneyTab key={viewing.id} part="all" row={rowOf(viewing, false)} zoneId={zoneId} access={viewOnly} onJump={() => undefined} onChanged={() => undefined} /></div>

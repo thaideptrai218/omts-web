@@ -58,7 +58,7 @@ export function LandingAdminScreen() {
             className="space-y-3 rounded-card border border-border bg-surface p-4 sm:p-6" aria-label="Hóa đơn làm mẫu truy xuất"
             onSubmit={(event) => { event.preventDefault(); void change("example", { invoiceCode: code.trim() }, code.trim() ? "Đã chọn hóa đơn mẫu." : "Đã bỏ hóa đơn mẫu."); }}
           >
-            <h2 className="text-lg font-semibold">Lô hàu thật cho khách xem</h2>
+            <h2 className="text-lg font-semibold">Hóa đơn mẫu cho khách xem truy xuất</h2>
             <p className="text-sm text-text-muted">Nhập mã một hóa đơn đã công bố nguồn gốc. Khách bấm vào thẻ ở đầu trang sẽ xem được trang truy xuất của hóa đơn đó (không có giá, số lượng, người mua). Để trống thì hiện thẻ minh họa.</p>
             <div className="flex flex-wrap items-end gap-3">
               <label className="grid gap-1 text-sm font-medium">

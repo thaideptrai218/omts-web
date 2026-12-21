@@ -126,7 +126,7 @@ describe("the detail", () => {
     const steps = await screen.findByRole("list", { name: "Các bước của yêu cầu mua" });
     await waitFor(() => expect(within(steps).getByText(/Kế hoạch & người/).closest("li")?.getAttribute("aria-current")).toBe("step"));
     expect(await within(steps).findByText(/Bị chặn: Kế hoạch KHT000005 chưa đủ người/)).toBeTruthy();
-    const terms = screen.getByRole("region", { name: "Điều kiện đang áp dụng" });
+    const terms = screen.getByRole("region", { name: "Thông tin yêu cầu mua" });
     expect(terms.textContent).toContain("12 lồng (~300 kg)"); expect(terms.textContent).toContain("50.000 ₫/kg"); expect(terms.textContent).toContain("15.000.000 ₫"); expect(terms.textContent).toContain("12/12/2999");
     const plan = screen.getByRole("region", { name: "Kế hoạch thu hoạch" });
     expect(plan.textContent).toContain("KHT000005"); expect(plan.textContent).toContain("B01"); expect(plan.textContent).toContain("Chủ HTX");
@@ -163,7 +163,7 @@ describe("the detail", () => {
     await user.click(tab("Chờ thương lái đồng ý"));
     expect(await screen.findByText("Đang chờ thương lái trả lời")).toBeTruthy();
     await user.click(tab("Đã xử lý"));
-    expect((await screen.findByRole("link", { name: "Mở đơn DH000031" })).getAttribute("href")).toBe("/sales/orders?code=DH000031");
+    expect((await screen.findByRole("link", { name: "Xem đơn đặt hàng DH000031" })).getAttribute("href")).toBe("/sales/orders?code=DH000031");
   });
   it("opens on the request a link names by its code", async () => {
     lists["3201"] = [request(), request({ id: "529ec3ce-af8f-42f7-a08f-4bab36ba7e92", code: "YC000015", customer: { id: "y", name: "Thương lái Cúc", phoneNumber: null, currentDebt: 0, code: "KH000010" } })];
@@ -191,7 +191,9 @@ describe("answering", () => {
     await user.click(within(dialog).getByRole("button", { name: "Nhận đơn" }));
     await waitFor(() => expect(mocks.write).toHaveBeenCalledWith("accept", { acceptedCages: 10, pickupDate: "2999-12-12", payLaterAgreed: true, note: null, rowVersion: "AAAA" }, expect.anything(), request().id));
     const done = await screen.findByRole("dialog", { name: "Đã nhận đơn" });
-    expect(within(done).getByRole("link", { name: "Mở đơn DH000031" }).getAttribute("href")).toBe("/sales/orders?code=DH000031");
+    expect(within(done).getByRole("link", { name: "Xem đơn đặt hàng DH000031" }).getAttribute("href")).toBe("/sales/orders?code=DH000031");
+    // The next step is offered at once: the harvest plan the request already has.
+    expect(within(done).getByRole("link", { name: "Mở kế hoạch thu hoạch KHT000005" }).getAttribute("href")).toBe("/farming/harvest-plans?code=KHT000005");
     expect(onChanged).toHaveBeenCalled();
   });
   it("does not accept more cages than the trader asked for", async () => {

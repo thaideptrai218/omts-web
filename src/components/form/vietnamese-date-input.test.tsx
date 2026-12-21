@@ -67,7 +67,8 @@ it("uses Vietnamese picker controls and refuses impossible or out-of-range dates
   });
   const dialog = within(screen.getByRole("dialog"));
   fireEvent.click(dialog.getByRole("button", { name: "Chọn ngày" }));
-  expect(screen.getByRole("alert").textContent).toContain("Ngày không hợp lệ");
+  expect(screen.getByRole("alert").textContent).toContain("Tháng 2/");
+  expect(screen.getByRole("alert").textContent).toContain("không có ngày 31");
   fireEvent.change(screen.getByRole("combobox", { name: "Ngày" }), {
     target: { value: "01" },
   });

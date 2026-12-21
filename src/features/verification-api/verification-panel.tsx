@@ -13,7 +13,8 @@ export function verificationError(result: VerificationResult) {
   if (result.code === "VERIFICATION_BUSY") return "Một thao tác đang diễn ra ở tab khác. Hãy chờ thao tác đó kết thúc rồi bấm lại.";
   if (result.code === "VERIFICATION_SESSION") return "Chưa thể kiểm tra phiên. Hãy trở về đăng nhập để kiểm tra lại.";
   if (result.code && Object.hasOwn(messageCatalog, result.code)) return formatMessage({ code: result.code as MessageCode });
-  return result.uncertain ? "Chưa xác định được kết quả. Hãy đối chiếu trạng thái hiện tại trước khi bắt đầu lượt mới; hệ thống không tự gửi lại lệnh." : "Chưa thể thực hiện thao tác. Hãy kiểm tra trạng thái lượt xác minh và thử lại khi phù hợp.";
+  return result.uncertain ? "Chưa biết mã đã được gửi hay xác minh xong chưa vì máy chủ không trả lời. Hãy tải lại trang để xem trạng thái trước khi bắt đầu lượt mới."
+    : "Chưa xác minh được lúc này. Hãy tải lại trang để xem lượt xác minh còn hiệu lực không, rồi thử lại.";
 }
 export function VerificationPanel({ purpose, onReady, onCompleted, onClose, onBusyChange, initialContact }: { purpose: VerificationPurpose; onReady?(flow: VerificationView): void; onCompleted?(): void; onClose?(): void; onBusyChange?(busy: boolean): void; initialContact?: { channel: "Email" | "Sms"; target: string } }) {
   const repository = useMemo(() => createVerificationRepository(), []), live = useRef(true), pending = useRef(false);

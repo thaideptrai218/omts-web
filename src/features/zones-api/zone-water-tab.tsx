@@ -29,8 +29,8 @@ export function ZoneWaterTab({ zoneId, zoneName, canCreate }: { zoneId: string; 
   const remote = useRemote(useCallback((signal: AbortSignal) => water.read("list", { zoneId, page: String(page), pageSize: String(pageSize) }, waterHistorySchema, signal), [zoneId, page, pageSize]));
   const saved = () => { setAdding(false); setPage(1); remote.reload(); };
   return <div className={local.tabBody}>
-    {limits.data ? <p className={local.thresholds}><strong>Ngưỡng đang áp dụng:</strong> {thresholdsLine(limits.data.thresholds)}</p>
-      : limits.error ? <p className={local.thresholds}>Không tải được ngưỡng đang áp dụng. <button type="button" className={managementStyles.linkButton} onClick={limits.reload}>Tải lại</button></p> : null}
+    {limits.data ? <p className={local.thresholds}><strong>Ngưỡng cảnh báo:</strong> {thresholdsLine(limits.data.thresholds)}</p>
+      : limits.error ? <p className={local.thresholds}>Không tải được ngưỡng cảnh báo của vùng. <button type="button" className={managementStyles.linkButton} onClick={limits.reload}>Tải lại</button></p> : null}
     {remote.loading ? <Skeleton /> : remote.error || !remote.data ? <ListStateMessage error={remote.error ?? "Không tải được dữ liệu chất lượng nước."} onRetry={remote.reload} retryLabel="Tải lại" />
       : <>
         <DataTable responsive headings={["Thời điểm", "Bè", "pH", "Độ mặn (‰)", "Nhiệt độ (°C)", "Cảnh báo"]} empty={!remote.data.items.length}>{remote.data.items.map(row => {

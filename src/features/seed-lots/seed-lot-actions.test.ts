@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cycleFromBatchHref, lotActions, lotIsOpen, nurseHref, returnLotHref } from "./seed-lot-actions";
+import { cycleFromBatchHref, lotActions, lotIsOpen, nurseHref, nurserySeedHref, returnLotHref } from "./seed-lot-actions";
 import { seedLotStates } from "./contracts";
 import { combinedSeedLotState, isFinalSeedLotState, seedLotStateLabel } from "./seed-lot-state";
 import { seedLotTimeline } from "./seed-lot-timeline";
@@ -26,6 +26,7 @@ describe("the prefill addresses of the actions", () => {
   it("opens a new nursery batch and a return with the lot chosen, and a cycle start with a finished batch chosen, by id only in the query", () => {
     expect(nurseHref(ids.line)).toBe(`/farming/nursery?lot=${ids.line}`);
     expect(cycleFromBatchHref("b1")).toBe("/farming/rafts?nurseryBatch=b1");
+    expect(nurserySeedHref("NU 01")).toBe("/farming/nursery?code=NU%2001&seed=1");
     expect(returnLotHref({ id: ids.line, receiptId: ids.receipt })).toBe(`/operations/seed-returns/new?receipt=${ids.receipt}&line=${ids.line}`);
   });
 });

@@ -6,6 +6,7 @@ import { getSessionGateway } from "../auth/session-gateway.instance";
 import { createCsrfGuard } from "../auth/csrf-guard";
 import { parseServerBackendConfig } from "../config/backend-config";
 import { readFarmingProblem } from "../backend/farming-problem-copy";
+import { readUserProblem } from "../backend/user-problem-copy";
 import { projectCoordinateWarnings } from "@/features/farming-api/coordinate-warnings";
 import { readBackendResponse } from "../backend/backend-response";
 import { sameEmployeeSession } from "../employees/employee-session";
@@ -84,7 +85,7 @@ export async function handleResourceRequest(request: Request, resourceName: stri
     const context = await gateway.application(request.headers.get("cookie"));
     if (context.status !== "ready") return json({ status: "unavailable" }, 503);
     const permissionAction = action === "list" || action === "read" ? "View" : action === "create" ? "Create" : "Edit";
-    if (!resourceAllowed(key, context.context.identity, context.context.permissions.functionPermissions, permissionAction)) return json({ status: "forbidden", code: "MSG02" }, 403);
+    if (!resourceAllowed(key, context.context.identity, context.context.permissions.functionPermissions, permissionAction)) return json({ status: "forbidden", code: "MSG02", permission: permissionAction }, 403);
     if (action === "proposal" && initial.session.identity.subjectType !== "CooperativeOwner") return json({ status: "forbidden", code: "MSG02" }, 403);
     if (key === "rafts" && !recordId && !zoneId) return json({ status: "invalid-input" }, 400);
     let path = key === "rafts" && !recordId ? `/api/zones/${zoneId}/rafts` : paths[key] + (recordId ? `/${recordId}` : "");
@@ -109,13 +110,16 @@ export async function handleResourceRequest(request: Request, resourceName: stri
       const response = await fetch(target, { method, headers: { Accept: "application/json", Authorization: `Bearer ${initial.session.readAccessTokenForBackend()}`,
         ...(payload ? { "Content-Type": "application/json" } : {}) }, body: payload ? JSON.stringify(payload) : undefined,
         credentials: "omit", redirect: "error", cache: "no-store", signal: controller.signal });
-      failedCopy = response.ok || key !== "zones" && key !== "rafts" ? undefined : response.clone();
+      failedCopy = response.ok ? undefined : response.clone();
       upstream = await readBackendResponse(response, "profileRead", ["suppliers", "input-items"].includes(key));
     } finally { clearTimeout(timeout); request.signal.removeEventListener("abort", onAbort); }
     const current = await gateway.resolve(request.headers.get("cookie"));
     if (current.status !== "resolved" || !sameEmployeeSession(initial.session, current.session)) return json({ status: "session-expired" }, 401);
     if (request.signal.aborted) return json({ status: "unavailable" }, 503);
-    if (upstream.status === "http-error") return json({ status: "rejected", code: upstream.code, ...(await readFarmingProblem(failedCopy).then(problem => problem ? { problem } : {})), ...(upstream.catalogueProblem ? { catalogueProblem: upstream.catalogueProblem } : {}) }, upstream.httpStatus);
+    // Zones and rafts carry the Nuôi trồng problem; every other resource the field the backend names and its Vietnamese text.
+    if (upstream.status === "http-error") return json({ status: "rejected", code: upstream.code, ...(key === "zones" || key === "rafts"
+      ? await readFarmingProblem(failedCopy).then(problem => problem ? { problem } : {})
+      : await readUserProblem(failedCopy).then(userProblem => userProblem ? { userProblem } : {})), ...(upstream.catalogueProblem ? { catalogueProblem: upstream.catalogueProblem } : {}) }, upstream.httpStatus);
     if (upstream.status !== "success" || ![200, 201].includes(upstream.httpStatus)) return json({ status: "unavailable" }, 503);
     if (action === "proposal") {
       const proposal = z.object({ code: z.string().min(1).max(30), seedUnit: z.string().min(1).max(50).nullish() }).safeParse(upstream.data);

@@ -12,6 +12,7 @@ import { cycleAccessFor } from "@/features/cycles-api/cycle-access";
 import { resourceAllowed } from "@/features/api-workspace/resources";
 import { ListSkeleton, RailHead } from "@/features/farming-management/detail-parts";
 import { useStickyRemote } from "@/features/farming-management/use-sticky-remote";
+import { farmingReferenceHref } from "@/features/farming-management/farming-reference-href";
 import { useFarmingRecordsChanged } from "@/features/farming-management/farming-records-changed";
 import { useZoneChoice } from "@/features/farming-management/use-zone-choice";
 import { PinnedZoneField, useLinkedZoneSettled, usePinnedZone } from "@/features/farming-management/header-linked-zone";
@@ -152,6 +153,12 @@ function RaftWorkspace({ zones: offered, filter, pinnedId, onRelease, helpHref }
           initialTabOf={linkTarget} initialTab={params.get("tab") ?? undefined}
           onToggle={id => void guard.leave(() => setExpanded(open => open === id ? undefined : id))} onChanged={notice => { list.reload(); if (notice !== "") notify({ tone: "success", title: notice ?? "Đã cập nhật bè nuôi." }); }} />}
     </ManagementScroller>
-    {creating && <RaftCreateDialog zoneId={zoneId} zoneLabel={zoneLabel} onClose={() => setCreating(false)} onCreated={() => { setCreating(false); notify({ tone: "success", title: "Đã thêm bè nuôi." }); list.reload(); }} />}
+    {creating && <RaftCreateDialog zoneId={zoneId} zoneLabel={zoneLabel} onClose={() => setCreating(false)} onCreated={created => {
+      setCreating(false); list.reload();
+      // The next step of a new raft is its first cycle, started on its "Chu kỳ nuôi" tab.
+      const code = typeof created.code === "string" ? created.code : "";
+      notify({ tone: "success", title: code ? `Đã thêm bè nuôi ${code}.` : "Đã thêm bè nuôi.",
+        ...(accessIn(zoneId).cycle?.create ? { description: "Bước tiếp theo: bắt đầu chu kỳ nuôi cho bè này.", action: { label: "Bắt đầu chu kỳ nuôi", href: farmingReferenceHref("raft", { zoneId, recordId: created.id, tab: "cycles" }) } } : {}) });
+    }} />}
   </ManagementLayout>;
 }

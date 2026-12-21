@@ -15,6 +15,7 @@ import { OpenableTableRow } from "@/components/ui/openable-table-row";
 import { useActionDialog } from "@/components/ui/use-action-dialog";
 import { useApiWorkspace } from "@/features/api-workspace/api-workspace-shell";
 import { workspaceError } from "@/features/api-workspace/workspace-error";
+import { bulkOutcomeText } from "@/shared/messages/failure-text";
 import { ErrorNotice, Money, useMutation } from "@/features/operations/ui";
 import { IN_USE, supplierTypes, typeLabel, type BulkResult, type SupplierPage, type SupplierRow } from "./contracts";
 import { supplierRepository, type SupplierQuery } from "./repository";
@@ -153,8 +154,8 @@ function SupplierList({ helpHref, linkedCode, linkedId }: { helpHref?: string; l
     </BulkBar>
     {(bulk.error || exportFile.error || bulkOutcome) && <div className={styles.feedback}>
       <ErrorNotice error={bulk.error || exportFile.error} />
-      {bulkOutcome && <div role="status"><p>Thành công {bulkOutcome.succeeded}, không thực hiện được {bulkOutcome.failed}. <button type="button" className={managementStyles.linkButton} onClick={() => setBulkOutcome(undefined)}>Đóng</button></p>
-        {failedOutcomes.length > 0 && <ul>{failedOutcomes.map((outcome) => <li key={outcome.id}>{data?.items.find((row) => row.id === outcome.id)?.name ?? outcome.id}: {outcome.code === "MSG-GEN-09" ? "Trạng thái hiện tại không cho phép." : "Không thực hiện được."}</li>)}</ul>}</div>}
+      {bulkOutcome && <div role="status"><p>Đã đổi {bulkOutcome.succeeded} nhà cung cấp{bulkOutcome.failed > 0 ? `; ${bulkOutcome.failed} nhà cung cấp giữ nguyên, lý do ở dưới` : ""}.{" "}<button type="button" className={managementStyles.linkButton} onClick={() => setBulkOutcome(undefined)}>Đóng</button></p>
+        {failedOutcomes.length > 0 && <ul>{failedOutcomes.map((outcome) => <li key={outcome.id}>{data?.items.find((row) => row.id === outcome.id)?.name ?? outcome.id}: {bulkOutcomeText(outcome.code, outcome.message)}</li>)}</ul>}</div>}
     </div>}
     <ManagementScroller busy={loading}>
       {error ? <ListStateMessage error={error} onRetry={reload} retryLabel="Tải lại" />

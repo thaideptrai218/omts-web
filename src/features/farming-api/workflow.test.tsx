@@ -47,7 +47,7 @@ describe("license editor draft and history behavior", () => {
     fireEvent.change(screen.getByLabelText("Cơ quan cấp"), { target: { value: "Bản nháp" } });
     fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
     fireEvent.click(await screen.findByRole("button", { name: "Tải hồ sơ mới để đối chiếu" }));
-    await screen.findByText("Giấy tờ hiện tại trên hệ thống");
+    await screen.findByText("Giấy tờ đã lưu mới nhất");
     expect(repository.upload).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name: "Đã đối chiếu, giữ bản nháp để sửa tiếp" })).toBeNull();
     expect((screen.getByRole("button", { name: "Lưu" }) as HTMLButtonElement).disabled).toBe(true);
@@ -109,7 +109,7 @@ describe("license editor draft and history behavior", () => {
     fireEvent.submit(screen.getByRole("button", { name: "Lưu" }).closest("form")!);
     fireEvent.click(await screen.findByRole("button", { name: "Tải hồ sơ mới để đối chiếu" }));
     fireEvent.click(await screen.findByRole("button", { name: "Đối chiếu bản QA-GP-01" }));
-    await screen.findByText("Giấy tờ hiện tại trên hệ thống");
+    await screen.findByText("Giấy tờ đã lưu mới nhất");
     expect((screen.getByLabelText("Số giấy tờ *") as HTMLInputElement).value).toBe("Bản nháp đang nhập");
     expect(callbacks.onNavigate).not.toHaveBeenCalled(); expect(repository.upload).toHaveBeenCalledTimes(1);
   });

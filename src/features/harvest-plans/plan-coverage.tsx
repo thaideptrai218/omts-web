@@ -17,7 +17,7 @@ export function PlanCoverage({ rows, loading, error, onRetry }: { rows: readonly
   if (loading) return <p className={purchaseStyles.sub}>Đang tải hàng của đơn…</p>;
   if (error) return <p className={purchaseStyles.sub} role="alert">Không tải được hàng của đơn. <button type="button" className={styles.retry} onClick={onRetry}>Tải lại</button></p>;
   if (!rows.length) return <p className={purchaseStyles.sub}>Các đơn liên kết không còn hàng phải giao.</p>;
-  return <div className={purchaseStyles.innerScroll}><table className={purchaseStyles.inner} aria-label="Đáp ứng đơn đặt hàng">
+  return <div className={purchaseStyles.innerScroll}><table className={purchaseStyles.inner} aria-label="Sản lượng so với đơn đặt hàng">
     <thead><tr><th>Sản phẩm</th><th className={purchaseStyles.num}>Cần</th><th className={purchaseStyles.num}>Dự kiến</th><th className={purchaseStyles.num}>Thiếu</th></tr></thead>
     <tbody>{rows.map((row) => <tr key={row.productId}>
       <td>{row.productName}</td>

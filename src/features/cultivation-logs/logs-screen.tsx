@@ -108,7 +108,7 @@ function LogsList({ helpHref, linkedZone, linkedRaft }: { helpHref?: string; lin
     <ManagementScroller busy={loading}>
       {error ? <ListStateMessage error={error} onRetry={reload} retryLabel="Tải lại" />
         : !data ? <div role="status" aria-label="Đang tải danh sách" className={listStyles.skeleton}>{[1, 2, 3, 4, 5].map(key => <div key={key} />)}</div>
-        : !data.items.length ? <ListStateMessage>{search || hasFilter ? "Không có nhật ký phù hợp bộ lọc." : "Chưa có nhật ký chăm sóc nào."}</ListStateMessage>
+        : !data.items.length ? <ListStateMessage>{search || hasFilter ? "Không có nhật ký phù hợp bộ lọc. Bỏ bớt bộ lọc hoặc đổi từ khóa để xem thêm." : canCreate ? "Chưa có nhật ký chăm sóc nào. Bấm Ghi nhật ký để ghi lần chăm sóc bè đầu tiên." : "Chưa có nhật ký chăm sóc nào."}</ListStateMessage>
         : <LogsTable items={data.items} visible={visible} sort={sort} onSort={changed<SortState>(setSort)} onOpen={setViewing} />}
     </ManagementScroller>
     {viewing && <LogCard log={viewing} cycleId={viewing.cycleId} zoneId={viewing.zoneId} canEdit={operationAllowed("cultivation-cycles", identity, functions, "LogsEdit", viewing.zoneId)} guard={guard}

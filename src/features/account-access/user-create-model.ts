@@ -67,7 +67,16 @@ export function checkCreateAccount(values: CreateAccountValues, rows: readonly G
     displayName: values.displayName, username: values.username, phoneNumber: values.phoneNumber, email: values.email.trim() || null,
     employeeId: values.employeeId, grants: rowsToGrants(rows), note: values.note.trim() || null,
   });
-  if (!parsed.success) return { ok: false, field: "username", message: parsed.error.issues.find((issue) => issue.path[0] === "username")?.message ?? "Kiểm tra lại thông tin đã nhập." };
+  if (!parsed.success) {
+    const username = parsed.error.issues.find((issue) => issue.path[0] === "username");
+    if (username) return { ok: false, field: "username", message: username.message };
+    // Any other refused value: name its field instead of a bare "check what you typed".
+    const first = String(parsed.error.issues[0]?.path[0] ?? "");
+    const labels: Record<string, [CreateAccountField, string]> = { displayName: ["displayName", "Tên hiển thị"], phoneNumber: ["phoneNumber", "Số điện thoại"], email: ["email", "Email"], note: ["note", "Ghi chú"], grants: ["grants", "Vùng và vai trò"] };
+    const fallback: [CreateAccountField, string] = ["username", "Tên đăng nhập"];
+    const [field, label] = labels[first] ?? fallback;
+    return { ok: false, field, message: `Ô “${label}” còn trống hoặc nhập chưa đúng. Hãy sửa ô này rồi tạo lại.` };
+  }
   return problem ? { ok: false, field: "grants", message: problem } : { ok: true, body: parsed.data };
 }
 
@@ -83,12 +92,17 @@ export function duplicateFieldOf(result: { field?: string }): ({ field: "usernam
 export function createAccountError(result: Exclude<WorkspaceResult<unknown>, { status: "success" }>): string {
   if (result.uncertain) return "Chưa biết tài khoản đã được tạo chưa. Hãy đóng hộp này và xem lại danh sách trước khi tạo lại.";
   if (result.httpStatus === 403 || result.code === "MSG-GEN-08") return "Chỉ chủ hợp tác xã được tạo tài khoản.";
-  if (result.httpStatus === 401) return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
+  if (result.httpStatus === 401) return "Phiên đăng nhập đã kết thúc. Hãy đăng nhập lại để làm tiếp.";
   if (["MSG-ACCOUNT-09", "MSG03", "MSG-GEN-02"].includes(result.code ?? "")) {
     const used = duplicateFieldOf(result);
     return used ? `${used.label} này đã có người dùng. Hãy nhập ${used.again}.` : "Tên đăng nhập, số điện thoại hoặc email này đã có người dùng. Hãy kiểm tra lại.";
   }
   if (["MSG-GEN-09", "MSG06", "MSG-GEN-06", "MSG24"].includes(result.code ?? "")) return "Nhân viên này đã có tài khoản hoặc đã nghỉ việc. Hãy đóng hộp này và tải lại danh sách.";
-  if (["MSG-GEN-01", "MSG01"].includes(result.code ?? "")) return "Thông tin chưa hợp lệ. Hãy kiểm tra tên đăng nhập, số điện thoại, email và vùng đã chọn.";
-  return "Chưa tạo được tài khoản. Hãy kiểm tra lại thông tin và kết nối.";
+  if (["MSG-GEN-01", "MSG01"].includes(result.code ?? "")) {
+    const named = duplicateFieldOf(result);
+    return named ? `Ô “${named.label}” còn trống hoặc nhập chưa đúng. Hãy sửa ô này rồi tạo lại.`
+      : "Có ô chưa đúng trong tên đăng nhập, số điện thoại, email hoặc vùng đã chọn. Hãy xem lại các ô này rồi tạo lại.";
+  }
+  if (result.httpStatus === 0 || result.httpStatus >= 500) return "Không kết nối được máy chủ nên chưa tạo được tài khoản. Hãy thử lại sau ít phút.";
+  return "Chưa tạo được tài khoản. Hãy tải lại trang rồi thử lại; nếu vẫn gặp, báo cho quản trị viên.";
 }

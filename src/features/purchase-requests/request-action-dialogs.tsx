@@ -3,7 +3,9 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { z } from "zod";
 import { MoneyField, UnitField } from "@/components/form/number-fields";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClassName } from "@/components/ui/button";
+import { InterfaceIcon } from "@/components/ui/interface-icon";
+import { newPlanHref, planHref } from "@/features/harvest-plans/plan-labels";
 import { Dialog } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast-provider";
@@ -16,7 +18,7 @@ import { orderHref } from "@/features/sales-orders/order-labels";
 import { formatDate } from "@/features/trader-purchases/presentation";
 import { productRepository } from "@/features/trader-purchases/purchase-repository";
 import { useKgPerCage } from "@/features/harvest-settings-lookup/use-kg-per-cage";
-import { estimateOf, termsOf } from "./request-flow";
+import { estimateOf, termsOf, type PlanState } from "./request-flow";
 import { requestRepository } from "./request-repository";
 import s from "./purchase-requests.module.css";
 
@@ -31,8 +33,15 @@ function previewText(cages: number | undefined, price: number | undefined, kgPer
 }
 const dialogShell = (pending: boolean, onClose: () => void) => ({ open: true as const, mobileLayout: "compact" as const, dismissible: !pending, onOpenChange: (open: boolean) => { if (!open) onClose(); } });
 
-/** "Nhận đơn": the cages accepted (at most those agreed), the delivery day, whether the customer may pay later; afterwards the link to the order. */
-export function AcceptDialog({ request, onClose, onChanged }: { request: c.PurchaseRequest; onClose(): void; onChanged(): void }) {
+/** Where an accepted request goes next: the harvest plan it already has (harvest, then weigh), or a new plan for its order when it has none; otherwise just its order. */
+function acceptedNext(plan: PlanState | undefined, orderId: string | null | undefined, planAccess: { view: boolean; create: boolean }) {
+  if (typeof plan === "object" && plan.source === "harvest-plan" && planAccess.view) return { href: planHref(plan.code), label: `Mở kế hoạch thu hoạch ${plan.code}`, note: `Bước tiếp theo: thu hoạch theo kế hoạch ${plan.code}, rồi cân hàng vào phiếu cân của đơn.` };
+  if (plan === "none" && orderId && planAccess.create) return { href: newPlanHref([orderId]), label: "Lập kế hoạch thu hoạch", note: "Bước tiếp theo: lập kế hoạch thu hoạch cho đơn này." };
+  return undefined;
+}
+
+/** "Nhận đơn": the cages accepted (at most those agreed), the delivery day, whether the customer may pay later; afterwards the link to the order and the next step of the harvest. */
+export function AcceptDialog({ request, plan, planAccess = { view: false, create: false }, onClose, onChanged }: { request: c.PurchaseRequest; /** The harvest plan of the request, as its detail shows it. */ plan?: PlanState; planAccess?: { view: boolean; create: boolean }; onClose(): void; onChanged(): void }) {
   const terms = termsOf(request), today = businessToday(), earliest = request.workPlan && request.workPlan.workDate > today ? request.workPlan.workDate : today;
   const max = request.agreedCages || request.requestedCages;
   const [values, setValues] = useState({ cages: String(terms.cages), pickupDate: terms.pickupDate < earliest ? earliest : terms.pickupDate, payLater: false, note: "" });
@@ -53,13 +62,15 @@ export function AcceptDialog({ request, onClose, onChanged }: { request: c.Purch
   }
 
   if (accepted) {
-    const orderCode = accepted.salesOrderCode ?? request.salesOrderCode;
+    const orderCode = accepted.salesOrderCode ?? request.salesOrderCode, next = acceptedNext(plan, accepted.salesOrderId ?? request.salesOrderId, planAccess);
     return <Dialog {...dialogShell(false, onClose)} title="Đã nhận đơn">
       <div className={s.success}>
         <p>Yêu cầu {code(request)} đã được nhận: {accepted.response?.acceptedCages ?? wholeNumber(values.cages)} lồng, giao ngày {formatDate(accepted.response?.pickupDate ?? values.pickupDate)}.</p>
+        {(next || orderCode) && <p className={s.note}>{next?.note ?? `Mở đơn ${orderCode} để theo dõi giao hàng và lập hóa đơn.`}</p>}
         <div className={s.formFooter}>
-          {orderCode && <Link className="text-sm font-medium text-primary underline" href={orderHref(orderCode)}>Mở đơn {orderCode}</Link>}
-          <Button className="w-auto" onClick={onClose}>Xong</Button>
+          {orderCode && <Link className="text-sm font-medium text-primary underline" href={orderHref(orderCode)}>Xem đơn đặt hàng {orderCode}</Link>}
+          <Button className="w-auto" variant={next ? "secondary" : "primary"} onClick={onClose}>Xong</Button>
+          {next && <Link href={next.href} className={buttonClassName("primary", "w-auto")}><InterfaceIcon name="calendar" className="size-4" />{next.label}</Link>}
         </div>
       </div>
     </Dialog>;

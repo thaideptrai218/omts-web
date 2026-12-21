@@ -193,7 +193,7 @@ describe("Nhật ký chăm sóc screen", () => {
   it("shows an empty state and a load error with a retry", async () => {
     mocks.page.mockResolvedValueOnce(answer([])).mockResolvedValueOnce({ status: "error", httpStatus: 500, uncertain: false }).mockResolvedValue(answer());
     show();
-    expect(await screen.findByText("Chưa có nhật ký chăm sóc nào.")).toBeTruthy();
+    expect(await screen.findByText(/^Chưa có nhật ký chăm sóc nào\./)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Tìm nhật ký"), { target: { value: "x" } });
     fireEvent.click(await screen.findByRole("button", { name: "Tải lại" }));
     expect(await screen.findByRole("button", { name: "Xem nhật ký B1-01 ngày 21/11/2026" })).toBeTruthy();

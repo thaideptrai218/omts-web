@@ -2,7 +2,7 @@ import { bffFetch } from "@/features/auth/api/bff-fetch";
 import { zipStoredFiles } from "@/shared/downloads/zip-store";
 import { z } from "zod";
 import { invoiceConfirmationSchema } from "@/features/sales-invoices/confirmation-problem";
-import type { WorkspaceResult } from "@/features/api-workspace/workspace-repository";
+import { failureFacts, type WorkspaceResult } from "@/features/api-workspace/workspace-repository";
 import type { OperationArea } from "./permissions";
 import { projectFarmingProblem } from "@/features/cultivation-api/farming-problem";
 import { projectHrProblem } from "@/shared/messages/hr-problem";
@@ -28,7 +28,7 @@ async function send<T>(area: RepositoryArea, query: Query, schema: z.ZodType<T>,
     const invoiceConfirmation = ["sales-invoices", "customer-payments", "sales-invoice-list", "sales-returns"].includes(area) ? invoiceConfirmationSchema.safeParse(result.invoiceConfirmation) : undefined;
     const farming = projectFarmingProblem(result.problem);
     const hr = projectHrProblem(result.hrProblem);
-    return { status: "error", httpStatus: response.status, code: typeof result.code === "string" ? result.code : undefined, ...(employeeProblem?.success ? { employeeProblem: employeeProblem.data } : {}), ...(invoiceConfirmation?.success ? { invoiceConfirmation: invoiceConfirmation.data } : {}), ...(farming ? { problem: farming } : {}), ...(hr ? { hrProblem: hr } : {}),
+    return { status: "error", httpStatus: response.status, code: typeof result.code === "string" ? result.code : undefined, ...failureFacts(result), ...(employeeProblem?.success ? { employeeProblem: employeeProblem.data } : {}), ...(invoiceConfirmation?.success ? { invoiceConfirmation: invoiceConfirmation.data } : {}), ...(farming ? { problem: farming } : {}), ...(hr ? { hrProblem: hr } : {}),
       uncertain: body !== undefined && (response.status >= 500 || response.ok || response.status === 401) };
   } catch { return { status: "error", httpStatus: 0, uncertain: body !== undefined }; }
 }

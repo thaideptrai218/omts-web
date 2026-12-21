@@ -76,7 +76,7 @@ export function BlockedProfileReview({
       </Button>
       {latest && (
         <div className="space-y-3 break-words">
-          <h2 className="font-semibold">Hồ sơ hiện tại trên hệ thống</h2>
+          <h2 className="font-semibold">Hồ sơ đã lưu mới nhất</h2>
           <p>Tên hiển thị: {latest.displayName}</p>
           <ContactLines latest={latest} />
           <p>

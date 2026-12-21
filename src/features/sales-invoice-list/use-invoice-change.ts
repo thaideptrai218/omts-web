@@ -17,7 +17,7 @@ export type ChangeAnswer = { confirmOwedBack: true } | { customerId: string } | 
  */
 export function useInvoiceChange<F extends object>(kind: "correct" | "cancel", invoice: InvoiceDetail, onDone: (invoice: InvoiceDetail) => void) {
   const mutation = useMutation(), flags = useRef<Flags>({ confirmOwedBack: false, cash: {} }), last = useRef<{ key: string; fields: F } | undefined>(undefined);
-  const [invalid, setInvalid] = useState(false), failure = mutation.failure;
+  const [invalid, setInvalid] = useState<string>(), failure = mutation.failure;
   const question: InvoiceConfirmation | undefined = failure?.httpStatus === 409 ? failure.invoiceConfirmation : undefined;
 
   async function submit(fields: F) {
@@ -27,7 +27,7 @@ export function useInvoiceChange<F extends object>(kind: "correct" | "cancel", i
     const f = flags.current, cash = Object.entries(f.cash).map(([paymentId, givenBack]) => ({ paymentId, givenBack }));
     const raw = { ...fields, rowVersion: invoice.rowVersion, ...(f.confirmOwedBack ? { confirmOwedBack: true } : {}), ...(f.customerId ? { customerId: f.customerId } : {}), ...(kind === "cancel" && cash.length ? { cashGivenBack: cash } : {}) };
     const body = (kind === "correct" ? correctionBody : cancelBody).safeParse(raw);
-    setInvalid(!body.success);
+    setInvalid(body.success ? undefined : invalidText(String(body.error.issues[0]?.path[0] ?? "")));
     if (!body.success) return;
     const sent = await mutation.run(() => invoiceRepository.write(kind, body.data, invoiceSent, invoice.id));
     if (sent) onDone(sent.invoice);
@@ -39,8 +39,14 @@ export function useInvoiceChange<F extends object>(kind: "correct" | "cancel", i
     else flags.current.confirmOwedBack = true;
     if (last.current) void submit(last.current.fields);
   }
+  /** Câu báo cho ô đầu tiên chưa đúng của form sửa hoặc hủy hóa đơn. */
+  function invalidText(field: string) {
+    if (field === "reason") return "Ô “Lý do” còn trống hoặc dài quá 500 ký tự. Hãy ghi ngắn gọn lý do rồi lưu lại.";
+    if (field === "priceCutAmount") return "Ô “Số tiền giảm” phải là số tiền lớn hơn 0, không có số lẻ.";
+    return "Hóa đơn vừa thay đổi trên màn hình. Hãy tải lại hóa đơn rồi làm lại.";
+  }
   return {
     submit, answer, question, pending: mutation.pending, blocked: mutation.blocked, dismissQuestion: mutation.reviewed,
-    error: invalid ? "Thông tin chưa hợp lệ. Hãy kiểm tra lại các ô đã nhập." : question ? undefined : failure ? changeErrorText(failure.httpStatus, failure.code) ?? mutation.error : mutation.error,
+    error: invalid ? invalid : question ? undefined : failure ? changeErrorText(failure.httpStatus, failure.code) ?? mutation.error : mutation.error,
   };
 }

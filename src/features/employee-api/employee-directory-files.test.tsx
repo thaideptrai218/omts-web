@@ -121,7 +121,7 @@ it("shows the 5000-row refusal and other export failures in the standard error n
   fireEvent.click(screen.getByRole("button", { name: "Xuất file" }));
   expect((await screen.findByRole("alert")).textContent).toContain("tối đa 5.000 nhân viên");
   fireEvent.click(screen.getByRole("button", { name: "Xuất file" }));
-  await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Chưa kết nối được dịch vụ"));
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Không kết nối được máy chủ"));
 });
 
 it("Import file opens the dialog; a successful import refreshes the list and keeps the dialog on its result", async () => {

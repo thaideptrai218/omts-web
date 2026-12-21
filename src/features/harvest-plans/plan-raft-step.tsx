@@ -31,8 +31,8 @@ type Props = {
 export function PlanRaftStep({ lines, catalog, restrict, wanted, plannedDate, disabled, coverage, responsiblesOf, responsibleNameOf, onPickRaft, onPatchLine, onAddLine, onRemoveLine }: Props) {
   const raftOf = (raftId: string) => catalog.find((raft) => raft.raftId === raftId);
   return <div className={styles.stepStack}>
-    {coverage.linked && <section className={styles.stepCard} aria-label="Đáp ứng đơn đặt hàng">
-      <h3>Đáp ứng đơn đặt hàng</h3>
+    {coverage.linked && <section className={styles.stepCard} aria-label="Sản lượng so với đơn đặt hàng">
+      <h3>Sản lượng so với đơn đặt hàng</h3>
       <PlanCoverage rows={coverage.rows} loading={coverage.loading} error={coverage.error} onRetry={coverage.reload} />
     </section>}
     <div className={`${purchaseStyles.linesPanel} ${styles.raftPanel}`}>

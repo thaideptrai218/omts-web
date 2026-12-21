@@ -37,9 +37,10 @@ describe("work-day plan messages", () => {
   });
 
   it("names the refused fields of a form and the duplicate code", () => {
-    expect(planError(refused("MSG-GEN-01", 400, { field: "Required people" }))).toBe("Vui lòng kiểm tra lại: Số người cần.");
-    expect(planError(refused("MSG-GEN-01", 400, { fields: ["Work date", "Zone"] }))).toBe("Vui lòng kiểm tra lại: Ngày làm, Vùng.");
-    expect(planError(refused("MSG-GEN-01", 400, { fields: ["Nursery action", "Source seed lot"] }))).toBe("Vui lòng kiểm tra lại: Công việc ươm, Lô giống nguồn.");
+    const fix = (names: string) => `Chưa lưu được vì các ô sau chưa đúng: ${names}. Sửa các ô này rồi lưu lại.`;
+    expect(planError(refused("MSG-GEN-01", 400, { field: "Required people" }))).toBe(fix("Số người cần"));
+    expect(planError(refused("MSG-GEN-01", 400, { fields: ["Work date", "Zone"] }))).toBe(fix("Ngày làm, Vùng"));
+    expect(planError(refused("MSG-GEN-01", 400, { fields: ["Nursery action", "Source seed lot"] }))).toBe(fix("Công việc ươm, Lô giống nguồn"));
     expect(planError(refused("MSG-GEN-02", 409, { field: "Code", existingId: "x" }))).toContain("Mã kế hoạch này đã có");
   });
 

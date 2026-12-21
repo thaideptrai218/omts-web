@@ -116,7 +116,7 @@ function WaterWorkspace({ initialZoneId, helpHref }: { initialZoneId: string; he
 
   const list = history.error && !loaded ? <ListStateMessage error={history.error} onRetry={history.reload} retryLabel="Tải lại" />
     : !loaded ? <ListSkeleton />
-    : !shown.length ? <ListStateMessage>{hasFilter ? "Không có phép đo phù hợp bộ lọc." : "Chưa có phép đo trong khoảng thời gian này."}</ListStateMessage>
+    : !shown.length ? <ListStateMessage>{hasFilter ? "Không có phép đo phù hợp bộ lọc. Bỏ bớt bộ lọc hoặc đổi từ khóa để xem thêm." : canCreate ? "Chưa có phép đo trong khoảng thời gian này. Bấm Thêm phép đo để ghi kết quả đo nước của vùng." : "Chưa có phép đo trong khoảng thời gian này."}</ListStateMessage>
     : <WaterHistoryTable rows={shown} visible={visible} sort={sort} onSort={next => change(() => setSort(next))} expandedId={expanded} canEditIn={id => !frozen(id) && operationAllowed("water", identity, functions, "Edit", id)} guard={guard} onChanged={changed}
       onToggle={id => void guard.leave(() => setExpanded(open => open === id ? undefined : id))} />;
   const noZone = zones.error && !zones.data ? <ListStateMessage error={zones.error} onRetry={zones.reload} retryLabel="Tải lại danh sách vùng" />

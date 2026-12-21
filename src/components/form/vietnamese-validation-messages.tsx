@@ -27,14 +27,26 @@ export function vietnameseValidationMessage(field: Field): string {
     if (field instanceof HTMLInputElement && (field.type === "checkbox" || field.type === "radio")) return `Vui lòng đánh dấu${subject || " lựa chọn này"}.`;
     return `Vui lòng nhập${subject || " thông tin này"}.`;
   }
-  if (validity.typeMismatch) return field instanceof HTMLInputElement && field.type === "email" ? "Email chưa đúng định dạng." : "Giá trị chưa đúng định dạng.";
-  if (validity.patternMismatch) return "Giá trị chưa đúng định dạng yêu cầu.";
-  if (validity.tooShort) return `Cần nhập ít nhất ${field.getAttribute("minlength")} ký tự.`;
-  if (validity.tooLong) return `Chỉ được nhập tối đa ${field.getAttribute("maxlength")} ký tự.`;
-  if (validity.rangeUnderflow) return `Giá trị phải từ ${field.getAttribute("min")} trở lên.`;
-  if (validity.rangeOverflow) return `Giá trị chỉ được đến ${field.getAttribute("max")}.`;
-  if (validity.stepMismatch || validity.badInput) return "Giá trị không hợp lệ.";
+  // Every other rule names the field it is about ("Ô “Số người cần”: phải từ 1 trở lên."), so a list of problems says where each one is.
+  const where = name ? `Ô “${name}”: ` : "", min = field.getAttribute("min"), max = field.getAttribute("max");
+  const range = min && max ? `phải từ ${min} đến ${max}` : undefined;
+  if (validity.typeMismatch) return field instanceof HTMLInputElement && field.type === "email" ? `${where}email chưa đúng dạng, ví dụ ten@example.com.` : `${where}chưa đúng dạng.`;
+  if (validity.patternMismatch) return `${where}chưa đúng dạng${field.title ? `: ${field.title}` : ""}.`;
+  if (validity.tooShort) return `${where}cần ít nhất ${field.getAttribute("minlength")} ký tự.`;
+  if (validity.tooLong) return `${where}tối đa ${field.getAttribute("maxlength")} ký tự.`;
+  if (validity.rangeUnderflow) return `${where}${range ?? `phải từ ${min} trở lên`}.`;
+  if (validity.rangeOverflow) return `${where}${range ?? `tối đa ${max}`}.`;
+  if (validity.badInput) return `${where}${field instanceof HTMLInputElement && /date|time|month/.test(field.type) ? "ngày giờ chưa đúng, hãy chọn lại" : "chỉ nhập số"}.`;
+  if (validity.stepMismatch) return `${where}${stepText(field.getAttribute("step"))}.`;
   return "";
+}
+
+/** What a `step` allows, in words: whole numbers, at most N decimals, or multiples of the step. */
+function stepText(step: string | null): string {
+  if (!step || step === "1") return "chỉ nhập số nguyên";
+  const decimals = /^0\.(0*)1$/.exec(step);
+  if (decimals) return `tối đa ${decimals[1].length + 1} chữ số thập phân`;
+  return `phải là bội số của ${step}`;
 }
 
 /**

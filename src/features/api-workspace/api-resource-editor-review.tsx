@@ -72,7 +72,7 @@ export function LatestRecordReview({
       </Button>
       {latest && (
         <div className="mt-4">
-          <p className="font-semibold">Dữ liệu hiện tại trên hệ thống</p>
+          <p className="font-semibold">Bản đã lưu mới nhất</p>
           <FieldValues resource={resource} record={latest} itemClassName="mt-2" />
           <Button
             className="mt-4 w-auto"

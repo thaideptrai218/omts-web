@@ -32,6 +32,9 @@ import { NurseryInventoryFacts } from "./nursery-inventory-facts";
 import { NurseryCloseDialog } from "./nursery-close-dialog";
 import { nurseryService } from "./service";
 import { useNurseryMutation } from "./use-nursery-mutation";
+import { WorkDayPlanDialog } from "@/features/work-day-plans/plan-dialog";
+import type { PlanDraftDefaults } from "@/features/work-day-plans/plan-form-model";
+import { usePlanRights } from "@/features/work-day-plans/use-plan-rights";
 
 type Tab = "info" | "photos" | "history";
 const tabs: { key: Tab; label: string }[] = [{ key: "info", label: "Thông tin" }, { key: "photos", label: "Ảnh hiện trường" }, { key: "history", label: "Lịch sử" }];
@@ -39,8 +42,10 @@ const tabs: { key: Tab; label: string }[] = [{ key: "info", label: "Thông tin" 
  * `popup` shows the batch in the shared record layout of a dialog (Thông tin, Người làm, Lịch sử; "Chỉnh sửa" and "Đóng" in the footer) instead of the tabs of an opened row; `onBatch` tells the dialog
  * which batch was read so its header can name the status and the plan. Every button and flow is the same as in the row.
  */
-export function NurseryDetailPanel({ id, zoneId, onChanged, onCorrect, onComplete, guard, popup }: {
+export function NurseryDetailPanel({ id, zoneId, onChanged, onCorrect, onComplete, guard, popup, openSeeding }: {
   id: string; zoneId: string; guard: UnsavedGuard; popup?: { onClose(): void; onBatch?(batch: NurseryDetail): void }; onChanged(batch: NurseryDetail): void;
+  /** Opened by a "Thả giống vào bè" link (`?code=…&seed=1`): the seeding plan opens as soon as the batch is read, when it is waiting in the pool and the account may plan. */
+  openSeeding?: boolean;
   onCorrect(batch: NurseryDetail): void;
   /** "Hoàn tất ươm": the parent opens the survivor form. It is a plain record of the batch, no work-day plan and no crew. */
   onComplete(batch: NurseryDetail): void;
@@ -49,7 +54,7 @@ export function NurseryDetailPanel({ id, zoneId, onChanged, onCorrect, onComplet
   const [tab, setTab] = useState<Tab>("info"), [editing, setEditing] = useState(false), [reviewRequested, setReviewRequested] = useState(false);
   const [closing, setClosing] = useState(false);
   const editGuard = useRef<NurseryEditGuard>(null);
-  const mutation = useNurseryMutation(), confirmation = useActionDialog(), { identity, permissions } = useApiWorkspace(), blocked = useZoneActionBlocked(zoneId);
+  const mutation = useNurseryMutation(), confirmation = useActionDialog(), { identity, permissions } = useApiWorkspace(), blocked = useZoneActionBlocked(zoneId), planRights = usePlanRights();
   const { pending: pendingRef } = guard;
   useEffect(() => {
     if (!mutation.pending) return;
@@ -65,6 +70,20 @@ export function NurseryDetailPanel({ id, zoneId, onChanged, onCorrect, onComplet
   const close = batch?.statusId === 4002 && batch.remaining > 0 && can("Edit");
   // "Thả giống" is the next step of a batch waiting in the pool: it starts a cycle on a raft with this batch chosen.
   const seed = batch?.statusId === 4002 && batch.remaining > 0 && can("Create");
+  // The next step as a work-day plan, opened right here with the batch and its zone filled in: "Thả giống vào bè" for a batch waiting in the pool (the raft is picked in the plan),
+  // "Lên kế hoạch chăm sóc" for a running batch. Shown only to whom may make plans in the zone; without that right a waiting batch keeps the link to the raft screen.
+  const canPlan = !!batch && !blocked("Create") && planRights.can("Create", batch.zoneId);
+  const seedPlan = batch?.statusId === 4002 && batch.remaining > 0 && canPlan, carePlan = batch?.statusId === 4001 && canPlan;
+  const [planning, setPlanning] = useState<PlanDraftDefaults | undefined>(), [seedAsked, setSeedAsked] = useState(!!openSeeding);
+  const seedDefaults = (record: NurseryDetail): PlanDraftDefaults => ({ kind: "Seeding", zoneId: record.zoneId, sourceBatchId: record.id });
+  const careDefaults = (record: NurseryDetail): PlanDraftDefaults => ({ kind: "Nursery", nurseryAction: "Care", zoneId: record.zoneId, nurseryBatchId: record.id });
+  const shownPlan = planning ?? (seedAsked && seedPlan && batch ? seedDefaults(batch) : undefined);
+  function closePlan() {
+    setPlanning(undefined); setSeedAsked(false);
+    // The link that asked for the plan ("…&seed=1") has done its job: a reload of the page should not open the plan again.
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("seed")) { url.searchParams.delete("seed"); window.history.replaceState(null, "", url); }
+  }
   const busy = detail.loading || mutation.pending || mutation.blocked;
   function saved(record: NurseryDetail) { detail.replace(record); setEditing(false); setClosing(false); onChanged(record); }
   async function leaveEditor(action: () => void) {
@@ -82,9 +101,12 @@ export function NurseryDetailPanel({ id, zoneId, onChanged, onCorrect, onComplet
   const popupDelete = batch && edit ? <Button key="cancel-nursery" type="button" variant="ghost" className="w-auto text-danger" disabled={busy} onClick={() => void cancel()}><InterfaceIcon name="trash" className="size-4" />Xóa đợt ươm</Button> : undefined;
   const popupActions = batch && <>
     {close && <Button key="close-nursery" type="button" variant="secondary" className="w-auto" disabled={busy} onClick={() => setClosing(true)}>Đóng đợt ươm</Button>}
-    {seed && !busy && <Link key="seed-from-nursery" className={buttonClassName("secondary", "w-auto")} href={cycleFromBatchHref(batch.id)}>Thả giống</Link>}
+    {seedPlan ? <Button key="plan-seeding-from-nursery" type="button" variant="secondary" className="w-auto" disabled={busy} onClick={() => setPlanning(seedDefaults(batch))}>Thả giống vào bè</Button>
+      : seed && !busy && <Link key="seed-from-nursery" className={buttonClassName("secondary", "w-auto")} href={cycleFromBatchHref(batch.id)}>Thả giống</Link>}
+    {carePlan && <Button key="plan-nursery-care" type="button" variant="secondary" className="w-auto" disabled={busy} onClick={() => setPlanning(careDefaults(batch))}>Lên kế hoạch chăm sóc</Button>}
     {complete && <Button key="complete-nursery" type="button" variant="secondary" className="w-auto" disabled={busy} onClick={() => onComplete(batch)}>Hoàn tất ươm</Button>}
   </>;
+  const planDialog = shownPlan && <WorkDayPlanDialog defaults={shownPlan} onClose={closePlan} />;
   const canChange = edit || correct;
   if (popup) return <section aria-label="Chi tiết đợt ươm giống">{confirmation.dialog}
     {releaseNotice && <p role="status" className="text-sm">{releaseNotice}</p>}
@@ -96,6 +118,7 @@ export function NurseryDetailPanel({ id, zoneId, onChanged, onCorrect, onComplet
       : <NurseryBatchView batch={batch} onClose={popup.onClose} footerLeft={popupDelete} footerRight={popupActions} onEdit={canChange && !busy ? () => edit ? setEditing(true) : onCorrect(batch) : undefined}
         />)}
     {batch && closing && <NurseryCloseDialog key={`${batch.id}-${batch.rowVersion}`} batch={batch} guard={guard} onClose={() => setClosing(false)} onSaved={saved} />}
+    {planDialog}
   </section>;
   return <section className={styles.detail} aria-label="Chi tiết đợt ươm giống">{confirmation.dialog}
     {releaseNotice && <p role="status" className="text-sm">{releaseNotice}</p>}
@@ -133,13 +156,16 @@ export function NurseryDetailPanel({ id, zoneId, onChanged, onCorrect, onComplet
             right={<>{edit && <Button key="edit-nursery" type="button" variant="secondary" className="w-auto" disabled={busy} onClick={() => setEditing(true)}>Chỉnh sửa</Button>}
               {correct && <Button key="correct-nursery" type="button" variant="secondary" className="w-auto" disabled={busy} onClick={() => onCorrect(batch)}>Sửa số sống sót</Button>}
               {close && <Button key="close-nursery" type="button" variant="secondary" className="w-auto" disabled={busy} onClick={() => setClosing(true)}>Đóng đợt ươm</Button>}
-              {seed && !busy && <Link key="seed-from-nursery" className={buttonClassName("primary", "w-auto")} href={cycleFromBatchHref(batch.id)}>Thả giống</Link>}
-              {complete && <Button key="complete-nursery" type="button" className="w-auto" disabled={busy} onClick={() => onComplete(batch)}>Hoàn tất ươm</Button>}</>} />
+              {seedPlan ? <Button key="plan-seeding-from-nursery" type="button" className="w-auto" disabled={busy} onClick={() => setPlanning(seedDefaults(batch))}>Thả giống vào bè</Button>
+                : seed && !busy && <Link key="seed-from-nursery" className={buttonClassName("primary", "w-auto")} href={cycleFromBatchHref(batch.id)}>Thả giống</Link>}
+              {carePlan && <Button key="plan-nursery-care" type="button" variant="secondary" className="w-auto" disabled={busy} onClick={() => setPlanning(careDefaults(batch))}>Lên kế hoạch chăm sóc</Button>}
+              {complete &&<Button key="complete-nursery" type="button" className="w-auto" disabled={busy} onClick={() => onComplete(batch)}>Hoàn tất ươm</Button>}</>} />
         </>)}
         {tab === "photos" && <NurseryPhotoGallery batch={batch} />}
         {tab === "history" && <NurseryHistoryTab key={batch.rowVersion} id={batch.id} zoneId={batch.zoneId} />}
       </div>
       {closing && <NurseryCloseDialog key={`${batch.id}-${batch.rowVersion}`} batch={batch} guard={guard} onClose={() => setClosing(false)} onSaved={saved} />}
+      {planDialog}
     </>}
   </section>;
 }

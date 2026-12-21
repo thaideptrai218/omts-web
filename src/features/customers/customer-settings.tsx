@@ -64,7 +64,7 @@ export function CustomerSettingsPanel() {
     {settings.claimWindowDays !== undefined && <ClaimWindowBlock key={settings.claimWindowDays} days={settings.claimWindowDays} owner={owner} pending={pending}
       onSave={(claimWindowDays) => void save({ claimWindowDays }, "Đã lưu số ngày được trả hàng.")} />}
     <section className={s.block} aria-labelledby="customer-required">
-      <div className={s.head}><div><h3 id="customer-required">Thiết lập thông tin bắt buộc</h3><p>Thiết lập tính bắt buộc cho các trường thông tin khách hàng.</p></div></div>
+      <div className={s.head}><div><h3 id="customer-required">Thông tin bắt buộc khi thêm khách</h3><p>Chọn những ô phải điền khi thêm hoặc sửa khách hàng.</p></div></div>
       <div className={s.grid}>
         <div>
           {lockedRows.map((label) => <Toggle key={label} label={label} checked disabled locked onChange={() => undefined} />)}

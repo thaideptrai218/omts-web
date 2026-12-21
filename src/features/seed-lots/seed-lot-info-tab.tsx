@@ -46,6 +46,6 @@ export function SeedLotInfoTab({ lot }: { lot: SeedLotDetail }) {
         <div className={styles.strong}><span>Còn lại</span><span>{fmt(lot.remainingQty)} {lot.unitName}</span></div>
       </div>
     </div>
-    <SeedLotFooter lot={lot} show={["nurse", "return"]} />
+    <SeedLotFooter lot={lot} show={["nurse", "return"]} waiting={nurseryPool(lot).waitingBatches} />
   </>;
 }

@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useState } from "react";
+import { invoiceHref } from "@/features/customers/customer-links";
 import { createOperationsRepository } from "@/features/operations/repository";
 import { useToast } from "@/components/ui/toast-provider";
 import { useMutation, useRemote } from "@/features/operations/ui";
@@ -25,7 +26,10 @@ export function useTraceDetail(lotId: string) {
     const result = await publishing.run(() => repo.write("publish", {}, published, lotId));
     if (!result) return;
     setCheck(undefined);
-    notify({ tone: "success", title: result.republished ? `Đã công bố lại thông tin nguồn gốc lô ${result.lot.lotCode}.` : `Đã công bố thông tin nguồn gốc lô ${result.lot.lotCode}.` });
+    // The next step: the invoice that sold the lot, where the origin QR code for the customer is shown or made public.
+    const sold = trace.data?.invoices.at(-1);
+    notify({ tone: "success", title: result.republished ? `Đã công bố lại thông tin nguồn gốc lô ${result.lot.lotCode}.` : `Đã công bố thông tin nguồn gốc lô ${result.lot.lotCode}.`,
+      ...(sold ? { description: `Mở hóa đơn ${sold.invoiceCode} để lấy mã QR nguồn gốc cho khách.`, action: { label: `Mở hóa đơn ${sold.invoiceCode}`, href: invoiceHref(sold.invoiceCode) } } : {}) });
     trace.reload();
   }
   const closePublish = () => { setCheck(undefined); publishing.reviewed(); };

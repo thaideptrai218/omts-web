@@ -17,7 +17,7 @@ describe("the sentences of a refused sale of a lot and of a locked cage count", 
   it("names the lot that is not for sale any more for the sale callers only", () => {
     expect(saleRefusalText(failed("MSG-GEN-09", { lotCode: "B02" }))).toBe("Lô B02 không còn bán được. Hãy bỏ lô này và chọn lô khác.");
     // Any other screen keeps the generic wording: a lot code there means something else.
-    expect(operationError(failed("MSG-GEN-09", { lotCode: "B02" }))).toBe("Trạng thái hiện tại không cho phép thao tác. Hãy đọc dữ liệu mới để đối chiếu.");
+    expect(operationError(failed("MSG-GEN-09", { lotCode: "B02" }))).toBe("Bản ghi đang ở trạng thái không cho phép việc này, có thể vừa được người khác đổi. Bấm Tải lại để xem trạng thái mới.");
     expect(saleRefusalText(failed("MSG-GEN-09", { lotCode: "B02" }, 400))).toBeUndefined();
     expect(saleRefusalText(failed("MSG-GEN-09", { reasonCode: "OTHER", lotCode: "B02" }))).toBeUndefined();
   });
@@ -33,7 +33,7 @@ describe("the sentences of a refused sale of a lot and of a locked cage count", 
     expect(operationError(failed("MSG-GEN-06", {}))).toContain("Bản ghi đang được sử dụng");
   });
   it("leaves any other 409 to the generic wording, and drops a malformed lot code", () => {
-    expect(operationError(failed("MSG-GEN-09", {}))).toBe("Trạng thái hiện tại không cho phép thao tác. Hãy đọc dữ liệu mới để đối chiếu.");
+    expect(operationError(failed("MSG-GEN-09", {}))).toBe("Bản ghi đang ở trạng thái không cho phép việc này, có thể vừa được người khác đổi. Bấm Tải lại để xem trạng thái mới.");
     expect(projectFarmingProblem({ lotCode: "<b>x</b>" })).toBeUndefined();
   });
   it("words the refusals of the weighing sheets by their reason code, naming the sheet", () => {

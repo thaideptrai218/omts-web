@@ -114,7 +114,7 @@ function Editor({ start, claimCode }: { start: Start; claimCode?: string }) {
 
   async function complete() {
     const undecided = firstUndecided(groups, choices);
-    if (undecided) { setError(`Thông tin chưa hợp lệ: chọn Nhập lại để bán hoặc Hủy bỏ cho lô ${undecided.lotCode}.`); document.getElementsByName(`outcome-${undecided.id}`)[0]?.scrollIntoView({ block: "center" }); return; }
+    if (undecided) { setError(`Lô ${undecided.lotCode} chưa chọn cách xử lý hàng trả: bấm Nhập lại để bán hoặc Hủy bỏ.`); document.getElementsByName(`outcome-${undecided.id}`)[0]?.scrollIntoView({ block: "center" }); return; }
     const text = reason.trim();
     if (!text) { setError("Nhập lý do trả hàng."); showReason(); return; }
     if (text.length > MAX_REASON) { setError(`Lý do tối đa ${MAX_REASON} ký tự.`); showReason(); return; }

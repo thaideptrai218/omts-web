@@ -6,7 +6,9 @@ import { InterfaceIcon } from "@/components/ui/interface-icon";
 import { ListStateMessage, Subtabs } from "@/components/ui/management-screen/management-table";
 import { useToast } from "@/components/ui/toast-provider";
 import { useApiWorkspace } from "@/features/api-workspace/api-workspace-shell";
+import { customerDebtHref } from "@/features/customers/customer-links";
 import { operationAllowed } from "@/features/operations/permissions";
+import { fmt } from "@/features/purchase-documents/document-parts";
 import { ErrorNotice, Skeleton, useRemote } from "@/features/operations/ui";
 import { returnHref } from "@/features/sales-returns/return-labels";
 import listStyles from "@/features/suppliers-api/suppliers.module.css";
@@ -59,6 +61,9 @@ function Body({ invoice, tab, canExport, showQr, onChanged, onReload }: { invoic
 function Actions({ invoice, tab, canExport, showQr, onChanged, onReload }: { invoice: InvoiceDetail; tab: Tab; canExport: boolean; showQr: boolean; onChanged: Changed; onReload(): void }) {
   const router = useRouter(), { notify } = useToast(), actions = useInvoiceActions(invoice.id, onChanged), { identity, permissions } = useApiWorkspace();
   const mayReturn = operationAllowed("sales-returns", identity, permissions.functionPermissions, "Create");
+  // A completed invoice the customer still owes on leads to taking the payment, on the customer's "Nợ cần thu".
+  const unpaid = invoice.debtEffect?.unpaid ?? 0, customerCode = invoice.customer?.code;
+  const collectHref = invoice.statusId === INVOICE.completed && unpaid > 0 && customerCode && operationAllowed("customer-payments", identity, permissions.functionPermissions, "Create") ? customerDebtHref(customerCode) : undefined;
   const [cancelling, setCancelling] = useState(false), [cutting, setCutting] = useState(false), [showingQr, setShowingQr] = useState(showQr);
   const originUrl = safeUrl(invoice.qrUrl);
   const allowed = allowedSet(invoice.allowedActions), completed = invoice.statusId === INVOICE.completed;
@@ -74,6 +79,7 @@ function Actions({ invoice, tab, canExport, showQr, onChanged, onReload }: { inv
       {!originUrl && completed && can("PublishOrigin") && <Button className="w-auto" variant="secondary" isPending={actions.publishing} disabled={actions.publishing} onClick={() => void actions.publishOrigin()}><InterfaceIcon name="grid" className="size-4" />Công khai nguồn gốc</Button>}
       {can("Resend") && <Button className="w-auto" variant="secondary" isPending={actions.resending} disabled={actions.blocked || actions.resending} onClick={() => void actions.resend()}><InterfaceIcon name="refresh" className="size-4" />Gửi lại</Button>}
       {mayChange && tab === "history" && <Button className="w-auto" variant="secondary" onClick={() => setCutting(true)}><InterfaceIcon name="payment" className="size-4" />Giảm giá sau khiếu nại</Button>}
+      {collectHref && <Button className="w-auto" title={`Khách còn nợ ${fmt(unpaid)} đ trên hóa đơn này`} onClick={() => router.push(collectHref)}><InterfaceIcon name="payment" className="size-4" />Thu tiền</Button>}
       {can("CreateReturn") && completed && mayReturn && <Button className="w-auto" variant="secondary" onClick={() => router.push(returnHref(invoice.code))}><InterfaceIcon name="upload" className="size-4" />Trả hàng</Button>}
     </div>
     {showingQr && originUrl && <InvoiceOriginQrDialog code={invoice.code} url={originUrl} onClose={() => setShowingQr(false)} />}
