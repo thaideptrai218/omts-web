@@ -28,7 +28,7 @@ export function NurserySeedingNotice({ batchId, zones, onDismiss }: { batchId: s
     <div className={styles.text}>
       <strong>{batch ? `Đang chọn đợt ươm ${batch.code} để thả giống` : "Đang chọn một đợt ươm để thả giống"}</strong>
       {found && <span className={styles.facts}>{[found.batch.productName ?? found.batch.name, `còn ${wholePieces(found.batch.remaining)} mảnh (ước tính)`, `Vùng ${zoneLabel(found.zone)}`].filter(Boolean).join(" · ")}</span>}
-      <span>Mở bè cần thả giống{batch ? " trong vùng này" : ""}, vào tab Chu kỳ nuôi. Bè chưa có chu kỳ thì bấm Bắt đầu chu kỳ nuôi với đúng loại hàu của đợt ươm, sau đó lên kế hoạch thả giống và chọn đợt ươm này.</span>
+      <span>Mở bè cần thả giống{batch ? " trong vùng này" : ""}, vào tab Chu kỳ nuôi. Bè chưa có chu kỳ thì bấm Bắt đầu chu kỳ nuôi với đúng loại hàu của đợt ươm. Sau đó bấm Lên kế hoạch thả giống: đợt ươm này đã được chọn sẵn trong kế hoạch.</span>
     </div>
     <button type="button" className={styles.dismiss} onClick={onDismiss}><InterfaceIcon name="close" className="size-4" />Bỏ chọn</button>
   </div>;

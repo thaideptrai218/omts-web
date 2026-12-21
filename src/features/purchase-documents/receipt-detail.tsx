@@ -3,7 +3,8 @@ import { useToast } from "@/components/ui/toast-provider";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClassName } from "@/components/ui/button";
+import { nurseHref, useCanStartCycle } from "@/features/seed-lots/seed-lot-actions";
 import { voucherLink } from "@/features/farming-management/entity-links";
 import { Dialog } from "@/components/ui/dialog";
 import { InterfaceIcon } from "@/components/ui/interface-icon";
@@ -159,10 +160,26 @@ function Actions({ receipt, access, header, onChanged, onSaved }: { receipt: Rec
       {canOpen && <Button className="w-auto" variant="secondary" isPending={pending} disabled={!header} onClick={() => void saveHeader()}><InterfaceIcon name="check" className="size-4" />Lưu</Button>}
       {access.edit && receipt.statusId !== RECEIPT.cancelled && <Button className="w-auto" variant="secondary" onClick={() => setPricing(true)}><InterfaceIcon name="payment" className="size-4" />Thiết lập giá</Button>}
       {canReturn && <Button className="w-auto" variant="secondary" onClick={() => router.push(`${kindText[receipt.kind].returnsPath}/new?receipt=${receipt.id}`)}><InterfaceIcon name="upload" className="size-4" />{kindText[receipt.kind].receiptReturn}</Button>}
+      {completed && receipt.kind === "Seed" && <SeedNextSteps receipt={receipt} />}
     </div>
     {pricing && <PriceSetupDialog receiptId={receipt.id} receiptCode={receipt.code} onClose={() => setPricing(false)} />}
     {preview && <CancelDialog receipt={receipt} preview={preview} onClose={() => setPreview(undefined)} onDone={() => { setPreview(undefined); onChanged(`Đã hủy phiếu ${receipt.code}.`); }} />}
   </footer></>;
+}
+
+/**
+ * The next step of a completed seed receipt: its lots go to the nursery. Each lot still unused or partly used with seed left gets "Ươm giống" with the lot chosen (one lot: "Ươm giống từ lô này");
+ * a receipt of one lot also opens that lot on Lô giống. Only for an account that may start nursery batches.
+ */
+function SeedNextSteps({ receipt }: { receipt: Receipt }) {
+  const router = useRouter(), mayNurse = useCanStartCycle();
+  const lots = receipt.lines.filter((line) => line.seedLotCode && line.seedLot && (line.seedLot.state === "Unused" || line.seedLot.state === "PartlySeeded") && line.seedLot.remainingQty > 0);
+  const onlyCode = receipt.lines.length === 1 ? receipt.lines[0].seedLotCode : undefined;
+  return <>
+    {onlyCode && <Link className={buttonClassName("secondary", "w-auto")} href={seedLotsHref(onlyCode)}><InterfaceIcon name="product" className="size-4" />Xem lô giống</Link>}
+    {mayNurse && lots.map((line) => <Button key={line.id} className="w-auto" onClick={() => router.push(nurseHref(line.id))}>
+      <InterfaceIcon name="product" className="size-4" />{lots.length === 1 ? "Ươm giống từ lô này" : `Ươm giống lô ${line.seedLotCode}`}</Button>)}
+  </>;
 }
 
 function CancelDialog({ receipt, preview, onClose, onDone }: { receipt: Receipt; preview: CancelPreview; onClose(): void; onDone(): void }) {

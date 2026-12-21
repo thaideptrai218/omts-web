@@ -164,7 +164,7 @@ describe("Chu kỳ nuôi tab", () => {
     fireEvent.change(within(dialog).getByLabelText("Sản lượng dự kiến (kg) *"), { target: { value: "2000" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Tiếp tục" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận bắt đầu chu kỳ" }));
-    await waitFor(() => expect(onChanged).toHaveBeenCalledWith("Đã bắt đầu chu kỳ nuôi"));
+    await waitFor(() => expect(onChanged).toHaveBeenCalledWith("Đã bắt đầu chu kỳ nuôi bè QA-RAFT. Bước tiếp theo: bấm Lên kế hoạch thả giống ở bước Thả giống của hành trình."));
     expect(mocks.write.mock.calls[0].slice(0, 2)).toEqual(["start", raft]);
     expect((mocks.write.mock.calls[0][2] as FormData).get("productId")).toBe(product);
     expect((await screen.findByLabelText("Hành trình chu kỳ")).textContent).toContain(`all ${cycle}`);

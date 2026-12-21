@@ -47,19 +47,19 @@ it("shows the five tabs and, on Thông tin, the facts with links, the quantity b
 it.each<[SeedLotState, boolean]>([["Unused", true], ["PartlySeeded", true], ["Nursing", false], ["FullySeeded", false], ["FullyReturned", false], ["FullyLost", false], ["UsedUp", false]])(
   "the actions of a %s lot are shown: %s", async (lotState, shown) => {
     await mount({ remainingQty: lotState === "Unused" || lotState === "PartlySeeded" ? 500 : 0, availableQty: lotState === "Unused" || lotState === "PartlySeeded" ? 500 : 0 }, lotState);
-    for (const name of ["Ươm", "Trả hàng"]) expect(!!screen.queryByRole("button", { name })).toBe(shown);
+    for (const name of ["Bắt đầu ươm", "Trả hàng"]) expect(!!screen.queryByRole("button", { name })).toBe(shown);
     // Seed is nursed before it is hung: a seed lot never offers Treo.
     expect(screen.queryByRole("button", { name: "Thả giống" })).toBeNull();
   });
 
 it("offers no action on an open lot whose remaining stock is all in the nursery", async () => {
   await mount({ remainingQty: 300, nursingQty: 300, availableQty: 0 }, "PartlySeeded");
-  expect(screen.queryByRole("button", { name: "Ươm" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Bắt đầu ươm" })).toBeNull();
 });
 
 it("opens the nursery and the return with the lot chosen from the footer of Thông tin", async () => {
   await mount();
-  fireEvent.click(screen.getByRole("button", { name: "Ươm" }));
+  fireEvent.click(screen.getByRole("button", { name: "Bắt đầu ươm" }));
   fireEvent.click(screen.getByRole("button", { name: "Trả hàng" }));
   expect(state.push.mock.calls.map(([href]) => href)).toEqual([`/farming/nursery?lot=${ids.line}`, `/operations/seed-returns/new?receipt=${ids.receipt}&line=${ids.line}`]);
 });
@@ -67,24 +67,24 @@ it("opens the nursery and the return with the lot chosen from the footer of Thô
 it("keeps the Ươm action on Ươm, hangs a finished batch from its row, and has no action on Treo", async () => {
   await mount();
   tab("Ươm");
-  expect(screen.getByRole("button", { name: "Ươm" })).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Thả giống" }).getAttribute("href")).toBe(`/farming/rafts?nurseryBatch=${ids.nursery}`);
+  expect(screen.getByRole("button", { name: "Bắt đầu ươm" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Thả giống vào bè" }).getAttribute("href")).toBe("/farming/nursery?code=NU000002&seed=1");
   tab("Thả giống");
-  expect(screen.queryByRole("button", { name: /^(Ươm|Thả giống|Trả hàng)$/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^(Bắt đầu ươm|Thả giống|Trả hàng)$/ })).toBeNull();
   tab("Trả hàng");
   expect(screen.getByRole("button", { name: "Trả hàng" })).toBeTruthy();
   tab("Lịch sử");
-  expect(screen.queryByRole("button", { name: /^(Ươm|Thả giống|Trả hàng)$/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^(Bắt đầu ươm|Thả giống|Trả hàng)$/ })).toBeNull();
 });
 
 it("hides the actions an account has no right for", async () => {
   state.context.identity.subjectType = "Staff";
   grant(["PURCHASE_RECEIPTS", "View"], ["CULTIVATION_CYCLES", "View"], ["PURCHASE_RECEIPTS", "Create"]);
   await mount();
-  expect(screen.queryByRole("button", { name: "Ươm" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Bắt đầu ươm" })).toBeNull();
   expect(screen.getByRole("button", { name: "Trả hàng" })).toBeTruthy();
   tab("Ươm");
-  expect(screen.queryByRole("link", { name: "Thả giống" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Thả giống vào bè" })).toBeNull();
 });
 
 it("lists the nursery batches with their status and a link by code", async () => {
@@ -97,7 +97,7 @@ it("lists the nursery batches with their status and a link by code", async () =>
 
 it("says so on a tab with nothing to list", async () => {
   await mount({ nurseryBatches: [], seedings: [], cycles: [], harvestLots: [], returns: [], issues: [] }, "Unused");
-  tab("Ươm"); expect(screen.getByText("Lô chưa được ươm.")).toBeTruthy();
+  tab("Ươm"); expect(screen.getByText(/^Lô chưa được ươm\. /)).toBeTruthy();
   tab("Thả giống"); expect(screen.getByText(/^Lô chưa được thả giống\. Giống phải ươm trước/)).toBeTruthy();
   tab("Trả hàng"); expect(screen.getByText("Lô chưa có phiếu trả hay phiếu xuất nào.")).toBeTruthy();
 });
@@ -125,6 +125,10 @@ it("calls the pieces of a finished nursery batch waiting to be hung, not still n
   expect(within(chips).getByText("Ươm xong, chờ thả")).toBeTruthy();
   expect(within(chips).queryByText("Đang ươm")).toBeNull();
   expect(within(screen.getByRole("table", { name: "Số lượng của lô giống" })).getByText("Ươm xong, chờ thả")).toBeTruthy();
+  // The next step of the lot leads the footer: the seeding plan of the waiting batch, opened on the nursery screen.
+  expect(screen.getByRole("link", { name: "Thả giống từ NU000002" }).getAttribute("href")).toBe("/farming/nursery?code=NU000002&seed=1");
+  tab("Thả giống");
+  expect(screen.getByRole("link", { name: "Thả giống từ NU000002" })).toBeTruthy();
 });
 
 it("shows an error with a retry, and a loading state before", async () => {

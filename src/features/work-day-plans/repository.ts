@@ -120,6 +120,6 @@ export function planError(result: Failure): string {
   if (code === "MSG-LABOR-07") return "Có nhân viên đã điểm danh trong ngày nên không thể gỡ hoặc đổi chỗ làm.";
   if (code === "MSG-GEN-02" && problem?.field === "Code") return "Mã kế hoạch này đã có. Hãy nhập mã khác hoặc để trống để hệ thống tự tạo.";
   const names = [...(problem?.fields ?? []), ...(problem?.field ? [problem.field] : [])].map((name) => fieldNames[name] ?? name);
-  if (result.httpStatus === 400 && names.length) return `Vui lòng kiểm tra lại: ${[...new Set(names)].join(", ")}.`;
+  if (result.httpStatus === 400 && names.length) return `Chưa lưu được vì các ô sau chưa đúng: ${[...new Set(names)].join(", ")}. Sửa các ô này rồi lưu lại.`;
   return inputError(result);
 }

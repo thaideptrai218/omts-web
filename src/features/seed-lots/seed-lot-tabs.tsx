@@ -8,7 +8,8 @@ import { fmt, viDate, viDateTime } from "@/features/purchase-documents/document-
 import styles from "@/features/purchase-documents/purchases.module.css";
 import { returnStatusLabel } from "@/features/purchase-documents/types";
 import type { SeedLotDetail } from "./contracts";
-import { cycleFromBatchHref, SeedLotFooter, useCanStartCycle } from "./seed-lot-actions";
+import { lotIsOpen, nurserySeedHref, SeedLotFooter, useCanSeedFromBatch } from "./seed-lot-actions";
+import { nurseryPool } from "./seed-lot-progress";
 import { HistoryOrderToggle, sortHistory, useHistoryOrder } from "@/features/history/history-order";
 import { seedLotTimeline } from "./seed-lot-timeline";
 
@@ -20,15 +21,15 @@ const issueHref = (kind: string, code: string) => `${kind === "Disposal" ? "/inp
 
 /** Tab "Ươm": the nursery batches made from the lot, with the pieces that went in and the survivors. The footer starts a new batch with the lot chosen. */
 export function SeedLotNurseryTab({ lot }: { lot: SeedLotDetail }) {
-  const mayStart = useCanStartCycle();
+  const maySeed = useCanSeedFromBatch();
   return <>
-    {!lot.nurseryBatches.length ? <p className={styles.empty}>Lô chưa được ươm.</p>
+    {!lot.nurseryBatches.length ? <p className={styles.empty}>Lô chưa được ươm. {lotIsOpen(lot) ? "Bấm Bắt đầu ươm để đưa giống của lô vào một đợt ươm." : "Lô không còn giống trong kho để ươm."}</p>
       : <div className={styles.innerScroll}><table className={styles.inner} aria-label="Đợt ươm của lô giống"><thead><tr><th>Đợt ươm</th><th>Ngày bắt đầu</th><th>Trạng thái</th><th className={styles.num}>Số lượng vào ươm</th><th className={styles.num}>Sống sót</th><th /></tr></thead>
         <tbody>{lot.nurseryBatches.map((batch) => <tr key={batch.id}>
           <td><Link className={styles.link} href={farmingReferenceHref("nursery", { code: batch.code })}>{batch.code}</Link></td><td>{when(batch.startDate)}</td><td>{nurseryStatus(batch.statusId)}</td>
           <td className={styles.num}>{fmt(batch.quantityIn)}</td><td className={styles.num}>{fmt(batch.survivors)}</td>
-          {/* A finished batch is hung on a raft by starting a cycle from it. */}
-          <td>{batch.statusId === NURSERY_DONE && mayStart && <Link className={styles.link} href={cycleFromBatchHref(batch.id)}>Thả giống</Link>}</td></tr>)}</tbody></table></div>}
+          {/* A finished batch goes on a raft through a seeding plan, opened on the batch in the nursery screen with the batch and its zone filled in. */}
+          <td>{batch.statusId === NURSERY_DONE && maySeed && <Link className={styles.link} href={nurserySeedHref(batch.code)}>Thả giống vào bè</Link>}</td></tr>)}</tbody></table></div>}
     <SeedLotFooter lot={lot} show={["nurse"]} />
   </>;
 }
@@ -38,6 +39,7 @@ export function SeedLotSeedingTab({ lot }: { lot: SeedLotDetail }) {
   const empty = !lot.seedings.length && !lot.cycles.length && !lot.harvestLots.length;
   return <>
     {empty && <p className={styles.empty}>Lô chưa được thả giống. Giống phải ươm trước: thả giống từ đợt ươm đang Chờ thả ở tab Ươm.</p>}
+    <SeedLotFooter lot={lot} show={[]} waiting={nurseryPool(lot).waitingBatches} />
     {lot.seedings.length > 0 && <div className={styles.innerScroll}><table className={styles.inner} aria-label="Lần thả giống của lô"><thead><tr><th>Ngày thả</th><th>Bè</th><th>Vùng</th><th className={styles.num}>Số lượng ({lot.unitName})</th></tr></thead>
       <tbody>{lot.seedings.map((seeding) => <tr key={seeding.id}><td>{when(seeding.seededAt)}</td>
         <td>{seeding.raftCode ? <Link className={styles.link} href={farmingReferenceHref("raft", { search: seeding.raftCode, tab: "seeding" })}>{seeding.raftCode}</Link> : "—"}</td>
