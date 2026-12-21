@@ -165,9 +165,10 @@ export function FilterGroup({ legend, children }: { legend: string; children: Re
 }
 
 /** For a short, fixed set of options; a list that may grow belongs in a select. */
-export function FilterPills({ legend, name, value, options, onChange }: {
-  legend: string; name: string; value: string; options: readonly (readonly [string, string])[]; onChange(value: string): void;
+/** `withoutAll` bỏ lựa chọn "Tất cả" khi danh sách mặc định chỉ nên hiện một nhóm (ví dụ Đang sử dụng) và nhóm còn lại chỉ xem khi cần. */
+export function FilterPills({ legend, name, value, options, onChange, withoutAll = false }: {
+  legend: string; name: string; value: string; options: readonly (readonly [string, string])[]; onChange(value: string): void; withoutAll?: boolean;
 }) {
-  return <FilterGroup legend={legend}><div className={styles.pills}>{[["", "Tất cả"] as const, ...options].map(([key, label]) =>
+  return <FilterGroup legend={legend}><div className={styles.pills}>{[...(withoutAll ? [] : [["", "Tất cả"] as const]), ...options].map(([key, label]) =>
     <label key={key} className={styles.pill}><input type="radio" className="sr-only" name={name} checked={value === key} onChange={() => onChange(key)} />{label}</label>)}</div></FilterGroup>;
 }
