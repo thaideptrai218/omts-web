@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { geometryOf, laneOverrides, raftGeometryFields, raftGeometryRequest, raftLaneFields, retainedLaneNumbers } from "./raft-geometry";
 import { composeRaftSize } from "./raft-size";
-import { raftCurrentCycleSchema, raftLaneSummarySchema } from "./raft-current-state";
+import { cyclePhaseLabel, raftCurrentCycleSchema, raftLaneSummarySchema } from "./raft-current-state";
 import { apiIdSchema } from "@/features/auth/api/auth-contract.schemas";
 import { createWorkspaceRepository, type WorkspaceResult } from "@/features/api-workspace/workspace-repository";
 import { loadOptions } from "@/features/operations/lookups";
@@ -56,13 +56,16 @@ export const parseRaftDetail = (value: unknown): RaftDetail | undefined => {
 };
 
 export type RaftSortKey = "code" | "lanes" | "status";
-export type RaftFilters = { search: string; statusId: string };
-export const emptyRaftFilters: RaftFilters = { search: "", statusId: "" };
+export type RaftFilters = { search: string; statusId: string; /** Chu kỳ nuôi hiện tại của bè: nhãn của cyclePhaseLabel, rỗng là tất cả. */ phase?: string };
+export const emptyRaftFilters: RaftFilters = { search: "", statusId: "", phase: "" };
+/** Các lựa chọn của bộ lọc "Chu kỳ nuôi", cùng nhãn với cột Chu kỳ nuôi của danh sách. */
+export const raftPhaseOptions: readonly (readonly [string, string])[] = [["", "Tất cả"], ["Đang nuôi", "Đang nuôi"], ["Chờ thả giống", "Chờ thả giống"], ["Đã thu xong", "Đã thu xong"], ["Chưa có chu kỳ", "Không nuôi (chưa có chu kỳ)"]];
 /** What the rail shows on a first visit and after "Đặt lại": the rafts in use. */
 export const defaultRaftFilters: RaftFilters = { ...emptyRaftFilters, statusId: "101" };
 export function filterRafts<T extends RaftRow>(rows: readonly T[], filters: RaftFilters): T[] {
   const term = foldVietnamese(filters.search.trim());
-  return rows.filter(row => (!filters.statusId || String(row.statusId) === filters.statusId) && (!term || foldVietnamese(row.code).includes(term)));
+  return rows.filter(row => (!filters.statusId || String(row.statusId) === filters.statusId) && (!term || foldVietnamese(row.code).includes(term))
+    && (!filters.phase || cyclePhaseLabel(!!row.currentCycle, row.laneSummary).label === filters.phase));
 }
 export function sortRafts<T extends RaftRow>(rows: readonly T[], key: RaftSortKey, direction: "asc" | "desc"): T[] {
   const sign = direction === "asc" ? 1 : -1;
